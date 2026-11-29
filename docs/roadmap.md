@@ -1869,7 +1869,10 @@ Today's logs say placement: on 2026-11-19 14:38 (0.24.34) Healing Hands was
 The overrides now cover the emergencies (the player's critical vitals,
 CriticalAllyHealth since 0.24.35), so these are about what sits just below.
 
-- **The combat freeze queues an obvious winner.** A challenger takes a frozen
+- **The combat freeze queues an obvious winner.** (0.24.41: the most wanted
+  ready challenger goes first, and a lead of `fCombatUpsertSkipSpacingLead`,
+  3.0, skips the page's 3 s; seen again 2026-11-28, Featherfall waiting 7.6 s
+  behind two Fortify Jump potions at a cliff.) A challenger takes a frozen
   key after leading by 1.00 for 1.5 s, one change per page per 3 s, first come
   first served. Healing Hands, leading by +6.57, waited 4.1 s behind two
   smaller changes (Fracture, a resist potion). Proposal: grant the next change

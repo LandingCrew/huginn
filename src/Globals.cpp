@@ -6,6 +6,7 @@
 #include "override/OverrideManager.h"
 #include "slot/SlotAllocator.h"
 #include "slot/Remembrance.h"
+#include "core/CombatUpsert.h"  // 0.24.41: kDefaultSkipSpacingLead, SkipSpacingLead
 #include "input/HandEquipGate.h"
 #include "learning/SelectionTracker.h"
 #include "learning/SelectionLogV3.h"
@@ -261,6 +262,10 @@ Slot::SlotLockConfig LoadSlotLockerConfigFromINI(const CSimpleIniA& ini) {
     const double upsertCooldown = ini.GetDoubleValue(section, "fCombatUpsertCooldownSec", 0.0);
     config.combatUpsertCooldownSec = !std::isfinite(upsertCooldown) ? 0.0f
       : static_cast<float>(std::clamp(upsertCooldown, 0.0, 300.0));
+    // 0.24.41: the lead that lands inside the page's spacing (0 = off).
+    const double skipLead = ini.GetDoubleValue(section, "fCombatUpsertSkipSpacingLead", Core::kDefaultSkipSpacingLead);
+    config.combatUpsertSkipSpacingLead = !std::isfinite(skipLead) ? 0.0f
+      : static_cast<float>(std::clamp(skipLead, 0.0, 20.0));
   }
 
   logger::info("[SlotLockerConfig] duration={:.0f}ms, min={:.0f}ms, lockOnFill={}, overridesBreak={}, breakPri={}, combat={}",
@@ -271,9 +276,12 @@ Slot::SlotLockConfig LoadSlotLockerConfigFromINI(const CSimpleIniA& ini) {
   logger::info("[SlotLockerConfig] combat lock lets go after {:.1f}s with no enemy (0 = never)",
     config.combatNoEnemyReleaseSec);
   if (config.combatChallengerMargin >= 0.0f) {
+    const double skip = Core::SkipSpacingLead(config.combatUpsertSkipSpacingLead, config.combatChallengerMargin);
     logger::info("[SlotLockerConfig] combat upsert: a challenger wanted for {:.1f}s that beats a held key's item by "
-      "{:.2f} takes it (one change per 3s on the page; {:.0f}s per key)",
-      config.combatWantedSec, config.combatChallengerMargin, config.combatUpsertCooldownSec);
+      "{:.2f} takes it, the most wanted first (one change per 3s on the page{}; {:.0f}s per key)",
+      config.combatWantedSec, config.combatChallengerMargin,
+      skip > 0.0 ? std::format(", sooner for a lead of {:.2f}", skip) : std::string(),
+      config.combatUpsertCooldownSec);
   } else {
     logger::info("[SlotLockerConfig] combat upsert: off");
   }

@@ -147,8 +147,9 @@ namespace Huginn::Slot
                 : m_config.combatLockDurationMs == 0.0f ? std::string("normal lock")
                 : std::format("{:.0f}ms", m_config.combatLockDurationMs),
             m_config.combatChallengerMargin >= 0.0f
-                ? std::format("a lead of {:.2f}, wanted {:.1f}s, {:.0f}s per key",
-                      m_config.combatChallengerMargin, m_config.combatWantedSec, m_config.combatUpsertCooldownSec)
+                ? std::format("a lead of {:.2f}, wanted {:.1f}s, {:.0f}s per key, {}",
+                      m_config.combatChallengerMargin, m_config.combatWantedSec, m_config.combatUpsertCooldownSec,
+                      SkipSpacingText(m_config))
                 : std::string("off"));
     }
 
@@ -969,6 +970,12 @@ namespace Huginn::Slot
             Core::kCombatUpsertPageSpacingMs);
     }
 
+    std::string SlotLocker::SkipSpacingText(const SlotLockConfig& config)
+    {
+        const double skip = Core::SkipSpacingLead(config.combatUpsertSkipSpacingLead, config.combatChallengerMargin);
+        return skip > 0.0 ? std::format("spacing skipped at {:.2f}", skip) : std::string("spacing skip off");
+    }
+
     void SlotLocker::ApplyCombatUpserts(SlotAssignments& result, const SlotAssignments& wanted, const RunContext& run,
         std::chrono::steady_clock::time_point now)
     {
@@ -1017,30 +1024,43 @@ namespace Huginn::Slot
         // every return below: the earliest time after this run at which a
         // challenger's time gates all open. `keysOpenAtMs`: when a key may
         // first take it (-inf: one may now, or this run did not look).
+        // 0.24.29: one line -- the challenger's score must beat the key's item
+        // by fCombatChallengerMargin; below 0 the upsert is off.
+        const double margin = static_cast<double>(m_config.combatChallengerMargin);
+        // 0.24.41: a lead this wide does not wait out the page's spacing (0 = off).
+        const double skipLead = Core::SkipSpacingLead(m_config.combatUpsertSkipSpacingLead, margin);
+        const bool pageOpen = m_upsertMemory.PageOpen(nowMs, Core::kCombatUpsertPageSpacingMs);
+        // ... and comes at least kCombatUpsertSkipFloorMs after the last change.
+        const bool skipOpen = skipLead > 0.0 && m_upsertMemory.PageOpen(nowMs, Core::kCombatUpsertSkipFloorMs);
+
         const auto scheduleWake = [&](double keysOpenAtMs) {
             const double pageOpenAt = m_upsertMemory.PageOpenAtMs(Core::kCombatUpsertPageSpacingMs);
+            const double skipOpenAt = m_upsertMemory.PageOpenAtMs(Core::kCombatUpsertSkipFloorMs);
             const double wheelOpenAt = m_wheelClosedAt == std::chrono::steady_clock::time_point{} ? kNever
                 : SteadyMs(m_wheelClosedAt) + Core::WheelCloseHoldMs(run.pressGraceMs);
             std::vector<double> openAt;
-            openAt.reserve(wantedNow.size());
+            openAt.reserve(wantedNow.size() * 2);
             for (const SlotAssignment* c : wantedNow) {
                 const double forMs = m_wantedClock.ForMs(c->formID, c->uniqueID, c->name, nowMs);
-                openAt.push_back(Core::UpsertOpenAtMs(nowMs - forMs + wantMs,
-                    m_upsertMemory.ExcludedUntilMs(c->formID, c->uniqueID, c->name, recentMs), pageOpenAt,
-                    wheelOpenAt, keysOpenAtMs));
+                const double maturesAt = nowMs - forMs + wantMs;
+                const double excludedUntil = m_upsertMemory.ExcludedUntilMs(c->formID, c->uniqueID, c->name, recentMs);
+                openAt.push_back(Core::UpsertOpenAtMs(maturesAt, excludedUntil, pageOpenAt, wheelOpenAt, keysOpenAtMs));
+                // 0.24.41: inside the spacing a challenger is also judged when
+                // its own gates and the skip's floor open -- a big lead may land then.
+                if (skipLead > 0.0) {
+                    openAt.push_back(Core::UpsertOpenAtMs(maturesAt, excludedUntil, skipOpenAt, wheelOpenAt, keysOpenAtMs));
+                }
             }
             m_upsertWakeMs.store(Core::NextUpsertWakeMs(openAt, nowMs), std::memory_order_relaxed);
         };
 
-        // 0.24.29: one line -- the challenger's score must beat the key's item
-        // by fCombatChallengerMargin; below 0 the upsert is off.
-        const double margin = static_cast<double>(m_config.combatChallengerMargin);
         if (!(margin >= 0.0)) {
             m_upsertWakeMs.store(std::numeric_limits<double>::infinity(), std::memory_order_relaxed);
             return;
         }
-        // One upsert per page per run, kCombatUpsertPageSpacingMs apart.
-        if (!m_upsertMemory.PageOpen(nowMs, Core::kCombatUpsertPageSpacingMs)) {
+        // One upsert per page per run, kCombatUpsertPageSpacingMs apart --
+        // unless (0.24.41) a lead of skipLead may land inside it (planned below).
+        if (!pageOpen && !skipOpen) {
             scheduleWake(kNever);
             return;
         }
@@ -1142,17 +1162,33 @@ namespace Huginn::Slot
             }
         }
 
-        for (const auto& pick : Core::PlanCombatUpserts(frozen, scores, fits, margin, /*maxPicks=*/1)) {
+        // 0.24.41: what each item answers -- its explanation term's effect
+        // column. Inside the spacing a challenger skips only when no other key
+        // shows its answer already (core/CombatUpsert.h AnsweredOnAnotherKey).
+        const auto answerOf = [](const SlotAssignment& a) -> int {
+            if (a.IsEmpty() || !a.candidate) return Core::kNoAnswer;
+            const auto& t = a.candidate->choice.top[0];
+            return t.col >= 0 && t.value > 0.0 ? static_cast<int>(t.col) : Core::kNoAnswer;
+        };
+        std::vector<int> keyAnswers(n, Core::kNoAnswer);
+        std::vector<int> challengerAnswers(pool.size(), Core::kNoAnswer);
+        if (!pageOpen) {
+            for (size_t k = 0; k < n; ++k) keyAnswers[k] = answerOf(result[k]);
+            for (size_t c = 0; c < pool.size(); ++c) challengerAnswers[c] = answerOf(*pool[c]);
+        }
+        for (const auto& pick : Core::PlanCombatUpserts(frozen, scores, fits, margin, /*maxPicks=*/1,
+                 /*requiredLead=*/pageOpen ? 0.0 : skipLead, keyAnswers, challengerAnswers)) {
             const size_t k = pick.key;
             auto& slot = m_lockedSlots[k];
             SlotAssignment next = *pool[pick.challenger];
             next.slotIndex = k;
             next.classification = result[k].classification;
             next.seatMoved = false;
-            spdlog::info("[SlotLocker] Slot {} combat upsert: '{}' -> '{}' (s={:+.3f} vs {:+.3f}, {}, wanted {:.1f}s)",
+            spdlog::info("[SlotLocker] Slot {} combat upsert: '{}' -> '{}' (s={:+.3f} vs {:+.3f}, {}, wanted {:.1f}s{})",
                 k, result[k].name, next.name, next.score, result[k].score,
                 pick.covered ? std::string("its need is covered") : std::format("lead {:+.3f} > {:.2f}", pick.lead, margin),
-                wantedFor[pick.challenger] / 1000.0);
+                wantedFor[pick.challenger] / 1000.0,
+                pageOpen ? std::string() : std::format(", inside the page's spacing: lead >= {:.2f}", skipLead));
             m_upsertMemory.NoteLeft({ result[k].formID, result[k].uniqueID, result[k].name }, nowMs);
             m_upsertMemory.NoteUpsert(nowMs);
             result[k] = next;
