@@ -1098,7 +1098,31 @@ challenger's answer (the effect column of its explanation term,
 `AnsweredOnAnotherKey`; the key it replaces does not count): then the key asks
 its next fitting challenger, which may answer something else. A covered key
 asks no lead, so it waits out the spacing. The log line then ends `, inside
-the page's spacing: lead >= 3.00`. None in a run where any key of the page
+the page's spacing: lead >= 3.00`.
+
+**One answer per page in a fight** (0.24.42, `core/CombatUpsert.h`). An item's
+answer is the first specific effect among its explanation terms, the largest
+first, that adds to its score (`AnswerOf`: `resist_fire`, `restore_magicka`,
+`restore_health_other`, `damage_health_frost`); a family, modifier, item
+feature or weapon / armour stat column says how, not what, so a weapon or an
+item explained only by `kind_spell` has none and is never held back. No
+upsert, inside the spacing or not, puts an item on a key while another key
+shows its answer; the key it replaces does not count, so a stronger resist
+can replace a weaker one, and a blocked challenger lets the key ask its next
+fitting one. And a key that changes in a fight for any other reason -- an
+override or a Remembrance hold ending, an override's expiry handing back the
+old item, a dedup refill, a pre-combat lock running out -- to an ordinary item
+whose answer another key shows takes the best item that does not repeat one
+instead: from the same source page as the upsert, on no key, not equipped, not
+just off a key, fitting the key's class (`SlotLocker::ApplyOneAnswerRefills`,
+`PickOneAnswerRefill`; before the upsert, so the swap is that run's one
+change). Lower-scored changing keys go first, so of two new keys with one
+answer the better stays. Nothing else fits: the key keeps what it was given.
+Overrides and Remembrance items are placed on purpose and never swapped; keys
+that held their item into the fight are not reshuffled. One info line,
+`[SlotLocker] Slot N one answer per page: 'Old' -> 'New' (s=... vs ...;
+restore_magicka is on slot M)`. Against a fire mage (2026-11-29) the page held
+three or four fire resists and two or three magicka potions, none pressed. None in a run where any key of the page
 changes (one visible change per run; checked for the whole page before the
 per-key gates); since an item only leaves a key that changes, that also stops
 an item an override displaced this run from upserting another key in the same
@@ -1108,7 +1132,8 @@ line a lower score cannot clear what the best one missed. The keys' picks are
 paired greedy, covered keys first, then (0.24.41) the higher challenger score,
 the item the ranking wants most, and only then the widest lead
 (`PlanCombatUpserts`): by lead alone two Fortify Jump potions replacing weak
-items went ahead of Featherfall at a cliff (2026-11-28).
+items went ahead of Featherfall at a cliff (2026-11-28). A challenger whose
+answer another key shows is passed over (0.24.42, below).
 Never on a key showing
 an override, a Remembrance item or a wildcard, that the allocator wants for an
 override or Remembrance item this run (a non-urgent override waiting out

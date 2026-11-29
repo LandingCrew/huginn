@@ -70,15 +70,22 @@
 // potion's upsert (2026-11-19 14:38:06-09). A covered key takes no lead, so
 // it waits out the spacing.
 //
-// Not every big lead skips (0.24.41, the first fight with the skip,
-// 2026-11-29 13:32:51-52): a challenger whose answer -- the effect column of
-// its explanation term, ChoiceParts::top[0] -- another key of the page
-// already shows waits out the spacing like any other (a lower challenger with
-// another answer may skip instead); and a skip comes at least
-// kCombatUpsertSkipFloorMs after the page's last upsert (other changes -- an
-// override, a refill -- only hold the run they happen in). Against a fire
-// mage, Fire Shell on Self skipped in 1.7 s, then a Resist Fire potion 1.2 s
-// after it: two keys for one answer inside one spacing.
+// A skip comes at least kCombatUpsertSkipFloorMs after the page's last
+// upsert (0.24.41; other changes -- an override, a refill -- only hold the
+// run they happen in).
+//
+// One answer per page in a fight (0.24.42): an item's answer is the first
+// specific effect among its explanation terms (AnswerOf: resist_fire,
+// restore_magicka, restore_health_other; a weapon or a descriptor column
+// such as kind_spell is none). No challenger takes a key while another key
+// shows its answer -- the key it replaces does not count, so a stronger
+// resist may replace a weaker one -- and the key asks its next fitting
+// challenger instead. A key that changes for another reason in a fight (an
+// override or a Remembrance hold ending, a dedup refill) takes the best item
+// that does not repeat another key's answer (PickOneAnswerRefill). Against a
+// fire mage on 2026-11-29 the page held three or four fire resists (Fire
+// Shell on Self, two Resist Fire potions, Fire Shell on Target) and two or
+// three magicka potions, none of them pressed.
 //
 // Never on a key that
 //   - is not combat-locked;
@@ -109,6 +116,7 @@
 //
 // Pure (the standard library), host-tested in tests/core/CombatUpsertTests.cpp.
 
+#include "core/EffectColumns.h"
 #include "core/SlotScoreMath.h"
 
 #include <algorithm>
@@ -279,8 +287,33 @@ namespace Huginn::Core
         bool covered = false;         ///< the key's item's need was covered: no lead asked
     };
 
-    /// No answer: an item without an explanation term.
+    /// No answer: an item without a specific effect among its explanation terms.
     inline constexpr int kNoAnswer = -1;
+
+    /// One explanation term: its effect column (an index into the effect
+    /// columns; a cross-feature lies past them) and its part of the score.
+    struct AnswerTerm
+    {
+        int col = -1;
+        double value = 0.0;
+    };
+
+    /// What an item is for in a fight (0.24.42): the column of the first term,
+    /// the largest first, that adds to its score and is a specific effect
+    /// (Effect::Level::Specific: resist_fire, restore_magicka, damage_health_frost);
+    /// kNoAnswer when none is. A family, a modifier, an item feature or a
+    /// weapon / armour stat says how, not what: kind_spell or weapon_melee
+    /// would make every spell or blade one answer.
+    template <class Terms>
+    [[nodiscard]] inline int AnswerOf(const Terms& terms) noexcept
+    {
+        for (const auto& t : terms) {
+            const int col = static_cast<int>(t.col);
+            if (col < 0 || static_cast<std::size_t>(col) >= Effect::kColumnCount || !(t.value > 0.0)) continue;
+            if (Effect::LevelOf(static_cast<Effect::Col>(col)) == Effect::Level::Specific) return col;
+        }
+        return kNoAnswer;
+    }
 
     /// Whether a key other than `key` shows an item with the answer `answer`
     /// (the effect column of its explanation term; kNoAnswer never matches).
@@ -313,10 +346,11 @@ namespace Huginn::Core
     /// `requiredLead` > 0 (0.24.41: the page is inside its spacing, and
     /// SkipSpacingLead is on): only a pick that leads by at least that much,
     /// never a covered one (it asks no lead, so it waits for the page), and
-    /// never a challenger whose answer (`challengerAnswers[c]`) another key
-    /// already shows (`keyAnswers`, AnsweredOnAnotherKey); the key then asks
-    /// its next fitting challenger, which may answer something else (review
-    /// of #263). Missing entries: no answer.
+    ///
+    /// Never (0.24.42, inside the spacing or not) a challenger whose answer
+    /// (`challengerAnswers[c]`) another key already shows (`keyAnswers`,
+    /// AnsweredOnAnotherKey): the key then asks its next fitting challenger,
+    /// which may answer something else. Missing entries: no answer.
     [[nodiscard]] inline std::vector<CombatUpsertPick> PlanCombatUpserts(
         const std::vector<std::optional<UpsertKey>>& keys, const std::vector<SlotScore>& challengers,
         const std::vector<std::vector<bool>>& fits, double margin,
@@ -355,13 +389,11 @@ namespace Huginn::Core
                     // a lead the best one missed.
                     if (!key.covered && !CombatUpsertBeats(challengers[c], key.score, margin)) break;
                     const CombatUpsertPick pick{ k, c, challengers[c] - key.score, key.covered };
-                    if (spaced) {
-                        if (pick.covered || pick.lead < requiredLead) break;
-                        // Its answer is on another key: the next one down may
-                        // answer something else and still clear the lead.
-                        const int answer = c < challengerAnswers.size() ? challengerAnswers[c] : kNoAnswer;
-                        if (AnsweredOnAnotherKey(keyAnswers, k, answer)) continue;
-                    }
+                    if (spaced && (pick.covered || pick.lead < requiredLead)) break;
+                    // Its answer is on another key: the next one down may
+                    // answer something else and still clear the line.
+                    const int answer = c < challengerAnswers.size() ? challengerAnswers[c] : kNoAnswer;
+                    if (AnsweredOnAnotherKey(keyAnswers, k, answer)) continue;
                     if (!best || before(pick, *best)) best = pick;
                     break;
                 }
@@ -372,6 +404,29 @@ namespace Huginn::Core
             picks.push_back(*best);
         }
         return picks;
+    }
+
+    /// An item a key that changes in a fight could take instead (0.24.42).
+    struct RefillOption
+    {
+        SlotScore score = kUnrankedScore;
+        int answer = kNoAnswer;
+    };
+
+    /// The key `key` changes this run to an item whose answer another key
+    /// shows: the best option (highest score, ties the lower index; a score
+    /// that is not finite never) whose answer no key but `key` shows; nullopt
+    /// when none does, and the key keeps the item it was given.
+    [[nodiscard]] inline std::optional<std::size_t> PickOneAnswerRefill(const std::vector<int>& keyAnswers,
+        std::size_t key, const std::vector<RefillOption>& options)
+    {
+        std::optional<std::size_t> best;
+        for (std::size_t i = 0; i < options.size(); ++i) {
+            const auto& o = options[i];
+            if (!std::isfinite(o.score) || AnsweredOnAnotherKey(keyAnswers, key, o.answer)) continue;
+            if (!best || o.score > options[*best].score) best = i;
+        }
+        return best;
     }
 
     /// An item as the upsert compares them: the same form and stack, or the

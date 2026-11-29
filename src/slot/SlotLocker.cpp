@@ -613,6 +613,7 @@ namespace Huginn::Slot
         const auto runNow = run.now == std::chrono::steady_clock::time_point{}
             ? std::chrono::steady_clock::now() : run.now;
         if (m_inCombat) {
+            ApplyOneAnswerRefills(result, newAssignments, run, runNow);
             ApplyCombatUpserts(result, newAssignments, run, runNow);
         }
 
@@ -970,6 +971,90 @@ namespace Huginn::Slot
             Core::kCombatUpsertPageSpacingMs);
     }
 
+    namespace
+    {
+        // 0.24.42: what the item on a key is for (core/CombatUpsert.h AnswerOf).
+        int AnswerOfAssignment(const SlotAssignment& a)
+        {
+            if (a.IsEmpty() || !a.candidate) return Core::kNoAnswer;
+            return Core::AnswerOf(a.candidate->choice.top);
+        }
+    }
+
+    void SlotLocker::ApplyOneAnswerRefills(SlotAssignments& result, const SlotAssignments& wanted,
+        const RunContext& run, std::chrono::steady_clock::time_point now)
+    {
+        const size_t n = std::min(result.size(), MAX_SLOTS);
+        std::vector<int> keyAnswers(n, Core::kNoAnswer);
+        for (size_t k = 0; k < n; ++k) keyAnswers[k] = AnswerOfAssignment(result[k]);
+        // The keys that change this run to an ordinary item with an answer
+        // (an override or Remembrance item was placed on purpose); the lower
+        // score first, so of two new keys with one answer the better stays.
+        std::vector<size_t> changing;
+        for (size_t i = 0; i < n; ++i) {
+            const auto& a = result[i];
+            const auto& slot = m_lockedSlots[i];
+            if (a.type != AssignmentType::Normal || keyAnswers[i] == Core::kNoAnswer) continue;
+            if (!slot.shownEmpty && slot.shownFormID == a.formID && slot.shownUniqueID == a.uniqueID) continue;
+            changing.push_back(i);
+        }
+        if (changing.empty()) return;
+        std::stable_sort(changing.begin(), changing.end(),
+            [&result](size_t a, size_t b) { return result[a].score < result[b].score; });
+
+        const SlotAssignments& source = run.haveMemorylessPage ? run.memorylessPage : wanted;
+        const double nowMs = SteadyMs(now);
+        const double recentMs = UpsertRecentMs();
+        for (const size_t i : changing) {
+            if (!Core::AnsweredOnAnotherKey(keyAnswers, i, keyAnswers[i])) continue;
+            size_t other = 0;
+            while (other < n && (other == i || keyAnswers[other] != keyAnswers[i])) ++other;
+            // The options: the source page's ordinary picks on no key, not
+            // equipped (the locker cannot see bSkipEquipped), not just off a
+            // key, and fitting this key's class.
+            std::vector<const SlotAssignment*> pool;
+            std::vector<Core::RefillOption> options;
+            for (size_t j = 0; j < std::min(source.size(), MAX_SLOTS); ++j) {
+                const auto& c = source[j];
+                if (c.type != AssignmentType::Normal || !c.candidate || !std::isfinite(c.score)) continue;
+                if (Candidate::GetBase(c.candidate->candidate).isEquipped) continue;
+                const Core::UpsertItem item{ c.formID, c.uniqueID, c.name };
+                bool onAKey = false;
+                for (size_t k = 0; k < n && !onAKey; ++k) {
+                    onAKey = !result[k].IsEmpty() && item.Same(result[k].formID, result[k].uniqueID, result[k].name);
+                }
+                if (onAKey || m_upsertMemory.Excluded(c.formID, c.uniqueID, c.name, nowMs, recentMs)) continue;
+                if (!SlotClassifier::Matches(*c.candidate, result[i].classification)) continue;
+                pool.push_back(&c);
+                options.push_back({ c.score, AnswerOfAssignment(c) });
+            }
+            const auto pick = Core::PickOneAnswerRefill(keyAnswers, i, options);
+            const auto answerName = Core::Effect::Name(static_cast<Core::Effect::Col>(keyAnswers[i]));
+            if (!pick) {
+                spdlog::debug("[SlotLocker] Slot {} one answer per page: '{}' stays ({} is on slot {} too; nothing else fits)",
+                    i, result[i].name, answerName, other);
+                continue;
+            }
+            SlotAssignment next = *pool[*pick];
+            next.slotIndex = i;
+            next.classification = result[i].classification;
+            next.seatMoved = false;
+            spdlog::info("[SlotLocker] Slot {} one answer per page: '{}' -> '{}' (s={:+.3f} vs {:+.3f}; {} is on slot {})",
+                i, result[i].name, next.name, next.score, result[i].score, answerName, other);
+            result[i] = next;
+            keyAnswers[i] = AnswerOfAssignment(result[i]);
+            auto& slot = m_lockedSlots[i];
+            if (slot.isLocked) {
+                LockNow(slot, result[i]);
+            } else {
+                slot.assignment = result[i];
+                TruncateCandidateViews(slot.assignment);
+            }
+            slot.previousFormID = slot.assignment.formID;
+            slot.hadContent = true;
+        }
+    }
+
     std::string SlotLocker::SkipSpacingText(const SlotLockConfig& config)
     {
         const double skip = Core::SkipSpacingLead(config.combatUpsertSkipSpacingLead, config.combatChallengerMargin);
@@ -1162,20 +1247,12 @@ namespace Huginn::Slot
             }
         }
 
-        // 0.24.41: what each item answers -- its explanation term's effect
-        // column. Inside the spacing a challenger skips only when no other key
-        // shows its answer already (core/CombatUpsert.h AnsweredOnAnotherKey).
-        const auto answerOf = [](const SlotAssignment& a) -> int {
-            if (a.IsEmpty() || !a.candidate) return Core::kNoAnswer;
-            const auto& t = a.candidate->choice.top[0];
-            return t.col >= 0 && t.value > 0.0 ? static_cast<int>(t.col) : Core::kNoAnswer;
-        };
+        // 0.24.42: what each item is for (core/CombatUpsert.h AnswerOf). No
+        // challenger takes a key while another key shows its answer.
         std::vector<int> keyAnswers(n, Core::kNoAnswer);
         std::vector<int> challengerAnswers(pool.size(), Core::kNoAnswer);
-        if (!pageOpen) {
-            for (size_t k = 0; k < n; ++k) keyAnswers[k] = answerOf(result[k]);
-            for (size_t c = 0; c < pool.size(); ++c) challengerAnswers[c] = answerOf(*pool[c]);
-        }
+        for (size_t k = 0; k < n; ++k) keyAnswers[k] = AnswerOfAssignment(result[k]);
+        for (size_t c = 0; c < pool.size(); ++c) challengerAnswers[c] = AnswerOfAssignment(*pool[c]);
         for (const auto& pick : Core::PlanCombatUpserts(frozen, scores, fits, margin, /*maxPicks=*/1,
                  /*requiredLead=*/pageOpen ? 0.0 : skipLead, keyAnswers, challengerAnswers)) {
             const size_t k = pick.key;
