@@ -70,6 +70,14 @@
 // potion's upsert (2026-11-19 14:38:06-09). A covered key takes no lead, so
 // it waits out the spacing.
 //
+// Not every big lead skips (0.24.41, the first fight with the skip,
+// 2026-11-29 13:32:51-52): a challenger whose answer -- the effect column of
+// its explanation term, ChoiceParts::top[0] -- another key of the page
+// already shows waits out the spacing like any other; and a skip comes at
+// least kCombatUpsertSkipFloorMs after the page's last change. Against a fire
+// mage, Fire Shell on Self skipped in 1.7 s, then a Resist Fire potion 1.2 s
+// after it: two keys for one answer inside one spacing.
+//
 // Never on a key that
 //   - is not combat-locked;
 //   - shows an override or Remembrance ("Swap Back") item, or has an active
@@ -145,6 +153,11 @@ namespace Huginn::Core
     /// window with room to look. The replay of the 2026-10-11 log puts the
     /// rate near two a minute, so the spacing bites only on such bursts.
     inline constexpr double kCombatUpsertPageSpacingMs = 3000.0;
+
+    /// A skip of the spacing (SkipSpacingLead) comes at least this long after
+    /// the page's last change (0.24.41): two skips 1.2 s apart were two keys
+    /// changing almost at once.
+    inline constexpr double kCombatUpsertSkipFloorMs = 1000.0;
 
     /// The shortest a press keeps its key from an upsert, whatever
     /// fPressGraceMs says (0 included): the longer of the input handler's
@@ -261,6 +274,23 @@ namespace Huginn::Core
         bool covered = false;         ///< the key's item's need was covered: no lead asked
     };
 
+    /// No answer: an item without an explanation term.
+    inline constexpr int kNoAnswer = -1;
+
+    /// Whether a key other than `key` shows an item with the answer `answer`
+    /// (the effect column of its explanation term; kNoAnswer never matches).
+    /// `keyAnswers[k]`: the answer of the item on key k, every key of the
+    /// page, open to an upsert or not.
+    [[nodiscard]] inline bool AnsweredOnAnotherKey(const std::vector<int>& keyAnswers, std::size_t key,
+        int answer) noexcept
+    {
+        if (answer < 0) return false;
+        for (std::size_t k = 0; k < keyAnswers.size(); ++k) {
+            if (k != key && keyAnswers[k] == answer) return true;
+        }
+        return false;
+    }
+
     /// Which challenger takes which key this run. `keys[k]`: the item on key
     /// k, nullopt when the key is not open to an upsert. `challengers[c]`:
     /// challenger scores. `fits[k][c]`: challenger c may go on key k (missing
@@ -277,11 +307,15 @@ namespace Huginn::Core
     ///
     /// `requiredLead` > 0 (0.24.41: the page is inside its spacing, and
     /// SkipSpacingLead is on): only a pick that leads by at least that much,
-    /// never a covered one (it asks no lead, so it waits for the page).
+    /// never a covered one (it asks no lead, so it waits for the page), and
+    /// never a challenger whose answer (`challengerAnswers[c]`) another key
+    /// already shows (`keyAnswers`, AnsweredOnAnotherKey). Missing entries:
+    /// no answer.
     [[nodiscard]] inline std::vector<CombatUpsertPick> PlanCombatUpserts(
         const std::vector<std::optional<UpsertKey>>& keys, const std::vector<SlotScore>& challengers,
         const std::vector<std::vector<bool>>& fits, double margin,
-        std::size_t maxPicks = std::numeric_limits<std::size_t>::max(), double requiredLead = 0.0)
+        std::size_t maxPicks = std::numeric_limits<std::size_t>::max(), double requiredLead = 0.0,
+        const std::vector<int>& keyAnswers = {}, const std::vector<int>& challengerAnswers = {})
     {
         std::vector<CombatUpsertPick> picks;
         if (!(margin >= 0.0) || !std::isfinite(margin)) return picks;   // off
@@ -314,7 +348,9 @@ namespace Huginn::Core
                     // The best fitting challenger only.
                     if (key.covered || CombatUpsertBeats(challengers[c], key.score, margin)) {
                         const CombatUpsertPick pick{ k, c, challengers[c] - key.score, key.covered };
-                        const bool passes = !spaced || (!pick.covered && pick.lead >= requiredLead);
+                        const int answer = c < challengerAnswers.size() ? challengerAnswers[c] : kNoAnswer;
+                        const bool passes = !spaced || (!pick.covered && pick.lead >= requiredLead &&
+                                                           !AnsweredOnAnotherKey(keyAnswers, k, answer));
                         if (passes && (!best || before(pick, *best))) best = pick;
                     }
                     break;

@@ -1024,9 +1024,12 @@ namespace Huginn::Slot
         // 0.24.41: a lead this wide does not wait out the page's spacing (0 = off).
         const double skipLead = Core::SkipSpacingLead(m_config.combatUpsertSkipSpacingLead, margin);
         const bool pageOpen = m_upsertMemory.PageOpen(nowMs, Core::kCombatUpsertPageSpacingMs);
+        // ... and comes at least kCombatUpsertSkipFloorMs after the last change.
+        const bool skipOpen = skipLead > 0.0 && m_upsertMemory.PageOpen(nowMs, Core::kCombatUpsertSkipFloorMs);
 
         const auto scheduleWake = [&](double keysOpenAtMs) {
             const double pageOpenAt = m_upsertMemory.PageOpenAtMs(Core::kCombatUpsertPageSpacingMs);
+            const double skipOpenAt = m_upsertMemory.PageOpenAtMs(Core::kCombatUpsertSkipFloorMs);
             const double wheelOpenAt = m_wheelClosedAt == std::chrono::steady_clock::time_point{} ? kNever
                 : SteadyMs(m_wheelClosedAt) + Core::WheelCloseHoldMs(run.pressGraceMs);
             std::vector<double> openAt;
@@ -1037,9 +1040,9 @@ namespace Huginn::Slot
                 const double excludedUntil = m_upsertMemory.ExcludedUntilMs(c->formID, c->uniqueID, c->name, recentMs);
                 openAt.push_back(Core::UpsertOpenAtMs(maturesAt, excludedUntil, pageOpenAt, wheelOpenAt, keysOpenAtMs));
                 // 0.24.41: inside the spacing a challenger is also judged when
-                // its own gates open -- a big lead may land then.
+                // its own gates and the skip's floor open -- a big lead may land then.
                 if (skipLead > 0.0) {
-                    openAt.push_back(Core::UpsertOpenAtMs(maturesAt, excludedUntil, kNever, wheelOpenAt, keysOpenAtMs));
+                    openAt.push_back(Core::UpsertOpenAtMs(maturesAt, excludedUntil, skipOpenAt, wheelOpenAt, keysOpenAtMs));
                 }
             }
             m_upsertWakeMs.store(Core::NextUpsertWakeMs(openAt, nowMs), std::memory_order_relaxed);
@@ -1051,7 +1054,7 @@ namespace Huginn::Slot
         }
         // One upsert per page per run, kCombatUpsertPageSpacingMs apart --
         // unless (0.24.41) a lead of skipLead may land inside it (planned below).
-        if (!pageOpen && !(skipLead > 0.0)) {
+        if (!pageOpen && !skipOpen) {
             scheduleWake(kNever);
             return;
         }
@@ -1153,8 +1156,22 @@ namespace Huginn::Slot
             }
         }
 
+        // 0.24.41: what each item answers -- its explanation term's effect
+        // column. Inside the spacing a challenger skips only when no other key
+        // shows its answer already (core/CombatUpsert.h AnsweredOnAnotherKey).
+        const auto answerOf = [](const SlotAssignment& a) -> int {
+            if (a.IsEmpty() || !a.candidate) return Core::kNoAnswer;
+            const auto& t = a.candidate->choice.top[0];
+            return t.col >= 0 && t.value > 0.0 ? static_cast<int>(t.col) : Core::kNoAnswer;
+        };
+        std::vector<int> keyAnswers(n, Core::kNoAnswer);
+        std::vector<int> challengerAnswers(pool.size(), Core::kNoAnswer);
+        if (!pageOpen) {
+            for (size_t k = 0; k < n; ++k) keyAnswers[k] = answerOf(result[k]);
+            for (size_t c = 0; c < pool.size(); ++c) challengerAnswers[c] = answerOf(*pool[c]);
+        }
         for (const auto& pick : Core::PlanCombatUpserts(frozen, scores, fits, margin, /*maxPicks=*/1,
-                 /*requiredLead=*/pageOpen ? 0.0 : skipLead)) {
+                 /*requiredLead=*/pageOpen ? 0.0 : skipLead, keyAnswers, challengerAnswers)) {
             const size_t k = pick.key;
             auto& slot = m_lockedSlots[k];
             SlotAssignment next = *pool[pick.challenger];

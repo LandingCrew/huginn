@@ -487,7 +487,8 @@ namespace
             mem.Prune(nowMs, recentMs);
             const bool pageOpen = mem.PageOpen(nowMs, kCombatUpsertPageSpacingMs);
             const double spacedLead = SkipSpacingLead(skipLead, margin);
-            if (!pageOpen && !(spacedLead > 0.0)) return;
+            const bool skipOpen = spacedLead > 0.0 && mem.PageOpen(nowMs, kCombatUpsertSkipFloorMs);
+            if (!pageOpen && !skipOpen) return;
             std::vector<std::optional<UpsertKey>> frozen;
             for (const auto& k : keys) frozen.push_back(UpsertKey{ k.score, false });
             std::vector<SlotScore> scores;
@@ -617,6 +618,8 @@ TEST_CASE("combat upsert: a big lead lands inside the page's spacing; a modest o
     // key 1's challenger, inside the spacing
     std::vector<Page::Key> next{ { 0x9, "pad", -9.0, false }, { 0x4, "Healing Hands", 6.606, false } };
     page.Run(1400.0, next, b, 10000.0, 3.0);
+    CHECK(page.changes == 1);   // inside the skip's floor
+    page.Run(1000.0 + kCombatUpsertSkipFloorMs, next, b, 10000.0, 3.0);
     CHECK(page.changes == 2);
     CHECK(page.keys[1].formID == 0x4);
     // The same with the skip off: it waits for the page.
@@ -631,8 +634,64 @@ TEST_CASE("combat upsert: a big lead lands inside the page's spacing; a modest o
     Page modest;
     modest.keys = { { 0x1, "Steel Sword", 0.117, false }, { 0x2, "Scroll", 1.1, false } };
     modest.Run(1000.0, { { 0x3, "Resist Fire", 3.595, false } }, b, 10000.0, 3.0);
-    modest.Run(1400.0, { { 0x9, "pad", -9.0, false }, { 0x5, "Featherfall", 2.6, false } }, b, 10000.0, 3.0);
+    modest.Run(2400.0, { { 0x9, "pad", -9.0, false }, { 0x5, "Featherfall", 2.6, false } }, b, 10000.0, 3.0);
     CHECK(modest.changes == 1);
+}
+
+TEST_CASE("combat upsert: a big lead whose answer another key shows waits out the spacing (0.24.41)")
+{
+    // 2026-11-29 13:32:51-52: Fire Shell on Self (resist_fire) skipped onto
+    // key 7, then a Resist Fire potion (resist_fire) skipped onto key 6.
+    const int resistFire = 42;
+    const int melee = 7;
+    const std::vector<std::optional<UpsertKey>> keys{ Held(0.7), std::nullopt, Held(0.3) };
+    const std::vector<SlotScore> challengers{ 3.74 };
+    const std::vector<std::vector<bool>> fits{ { true }, { false }, { true } };
+    // Key 1 (not open) shows Fire Shell on Self: the potion waits.
+    const std::vector<int> page{ melee, resistFire, kNoAnswer };
+    CHECK(PlanCombatUpserts(keys, challengers, fits, 1.0, 1, 3.0, page, { resistFire }).empty());
+    // With the page open it upserts as ever.
+    CHECK(PlanCombatUpserts(keys, challengers, fits, 1.0, 1, 0.0, page, { resistFire }).size() == 1);
+    // Another answer skips.
+    auto picks = PlanCombatUpserts(keys, challengers, fits, 1.0, 1, 3.0, page, { melee + 1 });
+    REQUIRE(picks.size() == 1);
+    CHECK(picks[0].key == 2);   // the wider lead
+    // The answer on the key it replaces does not count: a stronger resist
+    // over a weaker one skips.
+    const std::vector<int> onItsKey{ melee, kNoAnswer, resistFire };
+    picks = PlanCombatUpserts(keys, challengers, fits, 1.0, 1, 3.0, onItsKey, { resistFire });
+    REQUIRE(picks.size() == 1);
+    CHECK(picks[0].key == 2);
+    // ... but not onto key 0 while key 2 still shows it.
+    const std::vector<std::vector<bool>> onlyKey0{ { true }, { false }, { false } };
+    CHECK(PlanCombatUpserts(keys, challengers, onlyKey0, 1.0, 1, 3.0, onItsKey, { resistFire }).empty());
+    // No answer never matches.
+    CHECK_FALSE(AnsweredOnAnotherKey({ kNoAnswer, kNoAnswer }, 0, kNoAnswer));
+    CHECK(AnsweredOnAnotherKey({ 3, 5 }, 0, 5));
+    CHECK_FALSE(AnsweredOnAnotherKey({ 3, 5 }, 1, 5));
+}
+
+TEST_CASE("combat upsert: a skip comes at least the floor after the page's last change (0.24.41)")
+{
+    const double b = 1.0;
+    Page page;
+    page.keys = { { 0x1, "Ice Shiv", 0.6, false }, { 0x2, "Telepathic Instinct", 0.3, false },
+        { 0x3, "Staff", 0.7, false } };
+    page.Run(1000.0, { { 0x4, "Ice Shiv II", 2.2, false } }, b, 10000.0, 3.0);
+    REQUIRE(page.changes == 1);
+    const std::vector<Page::Key> burst{ { 0x9, "pad", -9.0, false }, { 0x5, "Fire Shell", 4.34, false },
+        { 0x9, "pad", -9.0, false } };
+    page.Run(1700.0, burst, b, 10000.0, 3.0);
+    CHECK(page.changes == 1);
+    page.Run(1000.0 + kCombatUpsertSkipFloorMs, burst, b, 10000.0, 3.0);
+    CHECK(page.changes == 2);
+    // The next big lead waits the floor again, from the skip.
+    const std::vector<Page::Key> second{ { 0x9, "pad", -9.0, false }, { 0x9, "pad", -9.0, false },
+        { 0x6, "Ghostblade", 4.0, false } };
+    page.Run(2500.0, second, b, 10000.0, 3.0);
+    CHECK(page.changes == 2);
+    page.Run(3000.0, second, b, 10000.0, 3.0);
+    CHECK(page.changes == 3);
 }
 
 TEST_CASE("combat upsert: two keys clearing the margin at once change one at a time")
