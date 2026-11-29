@@ -49,6 +49,10 @@ namespace Huginn::Slot
         float combatWantedSec = 1.5f;
         // At most one upsert per key per this many seconds. 0 = no limit.
         float combatUpsertCooldownSec = 0.0f;
+        // 0.24.41: a lead this wide (fCombatUpsertSkipSpacingLead, score
+        // units, 0-20, never under the margin; 0 = off) lands inside the
+        // page's 3 s spacing (core/CombatUpsert.h SkipSpacingLead).
+        float combatUpsertSkipSpacingLead = 3.0f;
     };
 
     // =============================================================================

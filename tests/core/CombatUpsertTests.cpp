@@ -482,10 +482,12 @@ namespace
         CombatUpsertMemory mem;
         int changes = 0;
 
-        void Run(double nowMs, const std::vector<Key>& wanted, double margin, double recentMs)
+        void Run(double nowMs, const std::vector<Key>& wanted, double margin, double recentMs, double skipLead = 0.0)
         {
             mem.Prune(nowMs, recentMs);
-            if (!mem.PageOpen(nowMs, kCombatUpsertPageSpacingMs)) return;
+            const bool pageOpen = mem.PageOpen(nowMs, kCombatUpsertPageSpacingMs);
+            const double spacedLead = SkipSpacingLead(skipLead, margin);
+            if (!pageOpen && !(spacedLead > 0.0)) return;
             std::vector<std::optional<UpsertKey>> frozen;
             for (const auto& k : keys) frozen.push_back(UpsertKey{ k.score, false });
             std::vector<SlotScore> scores;
@@ -504,7 +506,7 @@ namespace
                     fits[k][c] = src[c] == k || wanted[src[c]].fitsAll;
                 }
             }
-            for (const auto& p : PlanCombatUpserts(frozen, scores, fits, margin, 1)) {
+            for (const auto& p : PlanCombatUpserts(frozen, scores, fits, margin, 1, pageOpen ? 0.0 : spacedLead)) {
                 auto& key = keys[p.key];
                 mem.NoteLeft({ key.formID, 0, key.name }, nowMs);
                 mem.NoteUpsert(nowMs);
@@ -541,6 +543,96 @@ TEST_CASE("combat upsert: no cascade through the item an upsert displaced (verif
     CHECK(page.changes == 2);
     CHECK(page.keys[1].formID == 0xA);
     CHECK(page.keys[0].formID == 0xB);
+}
+
+TEST_CASE("combat upsert: the challenger the ranking wants most goes first, not the widest lead (0.24.41)")
+{
+    // 2026-11-28 21:01:23: key 0 shows a Steel Sword (0.68), which only the
+    // jump potion fits; key 1 a scroll (1.13), which both fit. By lead alone the
+    // potion (2.65, +1.97) went ahead of Featherfall (2.69, +1.56), the #1.
+    const std::vector<std::optional<UpsertKey>> keys{ Held(0.684), Held(1.125) };
+    const std::vector<SlotScore> challengers{ 2.651, 2.688 };   // 0 = Fortify Jump, 1 = Featherfall
+    const std::vector<std::vector<bool>> fits{ { true, false }, { true, true } };
+    const auto picks = PlanCombatUpserts(keys, challengers, fits, 1.0, 1);
+    REQUIRE(picks.size() == 1);
+    CHECK(picks[0].challenger == 1);
+    CHECK(picks[0].key == 1);
+    // Unlimited picks: the potion still gets key 0 after it.
+    const auto all = PlanCombatUpserts(keys, challengers, fits, 1.0);
+    REQUIRE(all.size() == 2);
+    CHECK(all[1].challenger == 0);
+    CHECK(all[1].key == 0);
+}
+
+TEST_CASE("combat upsert: one challenger best for two keys takes the one it leads most")
+{
+    const std::vector<std::optional<UpsertKey>> keys{ Held(0.5), Held(-1.0) };
+    const std::vector<SlotScore> challengers{ 3.0 };
+    const std::vector<std::vector<bool>> fits{ { true }, { true } };
+    const auto picks = PlanCombatUpserts(keys, challengers, fits, 1.0, 1);
+    REQUIRE(picks.size() == 1);
+    CHECK(picks[0].key == 1);   // +4.0 over +2.5
+}
+
+TEST_CASE("combat upsert: the skip-spacing lead -- at least the margin, off at 0 or below (0.24.41)")
+{
+    CHECK(SkipSpacingLead(3.0, 1.0) == doctest::Approx(3.0));
+    CHECK(SkipSpacingLead(0.5, 1.0) == doctest::Approx(1.0));   // never under the margin
+    CHECK(SkipSpacingLead(0.0, 1.0) == 0.0);
+    CHECK(SkipSpacingLead(-1.0, 1.0) == 0.0);
+    CHECK(SkipSpacingLead(std::nan(""), 1.0) == 0.0);
+    CHECK(SkipSpacingLead(3.0, -1.0) == 0.0);                   // the upsert off
+}
+
+TEST_CASE("combat upsert: inside the spacing only a lead past the required one, never a covered key")
+{
+    const std::vector<std::optional<UpsertKey>> keys{ Held(0.0), Held(2.0) };
+    const std::vector<SlotScore> challengers{ 2.5, 6.6 };
+    const std::vector<std::vector<bool>> fits{ { true, false }, { false, true } };
+    // +2.5 on key 0 misses 3.0; +4.6 on key 1 clears it.
+    auto picks = PlanCombatUpserts(keys, challengers, fits, 1.0, 1, 3.0);
+    REQUIRE(picks.size() == 1);
+    CHECK(picks[0].key == 1);
+    CHECK(picks[0].lead == doctest::Approx(4.6));
+    // Nothing clears it: nothing.
+    const std::vector<SlotScore> modest{ 2.5, 4.0 };
+    CHECK(PlanCombatUpserts(keys, modest, fits, 1.0, 1, 3.0).empty());
+    // A covered key asks no lead, so it waits for the page.
+    const std::vector<std::optional<UpsertKey>> covered{ Covered(5.0) };
+    const std::vector<SlotScore> any{ 1.0 };
+    const std::vector<std::vector<bool>> one{ { true } };
+    CHECK(PlanCombatUpserts(covered, any, one, 1.0, 1, 3.0).empty());
+    CHECK(PlanCombatUpserts(covered, any, one, 1.0, 1).size() == 1);
+}
+
+TEST_CASE("combat upsert: a big lead lands inside the page's spacing; a modest one waits (0.24.41)")
+{
+    // 2026-11-19 14:38: a resist potion took key 0; 0.4 s later Healing Hands,
+    // +6.57 over its key, waited 2.6 s for the spacing.
+    const double b = 1.0;
+    Page page;
+    page.keys = { { 0x1, "Steel Sword", 0.117, false }, { 0x2, "Telepathic Instinct", 0.034, false } };
+    page.Run(1000.0, { { 0x3, "Resist Fire", 3.595, false } }, b, 10000.0, 3.0);
+    CHECK(page.changes == 1);
+    // key 1's challenger, inside the spacing
+    std::vector<Page::Key> next{ { 0x9, "pad", -9.0, false }, { 0x4, "Healing Hands", 6.606, false } };
+    page.Run(1400.0, next, b, 10000.0, 3.0);
+    CHECK(page.changes == 2);
+    CHECK(page.keys[1].formID == 0x4);
+    // The same with the skip off: it waits for the page.
+    Page off;
+    off.keys = { { 0x1, "Steel Sword", 0.117, false }, { 0x2, "Telepathic Instinct", 0.034, false } };
+    off.Run(1000.0, { { 0x3, "Resist Fire", 3.595, false } }, b, 10000.0, 0.0);
+    off.Run(1400.0, next, b, 10000.0, 0.0);
+    CHECK(off.changes == 1);
+    off.Run(1000.0 + kCombatUpsertPageSpacingMs, next, b, 10000.0, 0.0);
+    CHECK(off.changes == 2);
+    // A modest lead (+1.5) inside the spacing waits even with the skip on.
+    Page modest;
+    modest.keys = { { 0x1, "Steel Sword", 0.117, false }, { 0x2, "Scroll", 1.1, false } };
+    modest.Run(1000.0, { { 0x3, "Resist Fire", 3.595, false } }, b, 10000.0, 3.0);
+    modest.Run(1400.0, { { 0x9, "pad", -9.0, false }, { 0x5, "Featherfall", 2.6, false } }, b, 10000.0, 3.0);
+    CHECK(modest.changes == 1);
 }
 
 TEST_CASE("combat upsert: two keys clearing the margin at once change one at a time")

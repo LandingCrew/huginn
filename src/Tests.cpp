@@ -5984,6 +5984,9 @@ void RunSlotLockerOverrideScopeTest()
     testConfig.overridesBreakLock = true;
     testConfig.immediateBreakPriority = 50;
     testConfig.combatLockDurationMs = -1.0f;
+    // 0.24.41: the upsert cases below test the page's spacing as it was; 5k
+    // turns the skip-spacing lead on.
+    testConfig.combatUpsertSkipSpacingLead = 0.0f;
     locker.SetConfig(testConfig);
     locker.Reset();
     (void)locker.SetInCombat(false);
@@ -6564,6 +6567,33 @@ void RunSlotLockerOverrideScopeTest()
             passed = false;
         }
         (void)locker.SetInCombat(false);
+
+        // 5k (0.24.41). fCombatUpsertSkipSpacingLead 3.0: key 0 on A (0.0),
+        //     key 1 on C (-2.0). D (+1.5) takes key 0 at 1 s; 0.4 s later,
+        //     inside the page's 3 s, G leads key 1 by +4.0 and lands; a
+        //     challenger leading by +1.5 there waits for the page.
+        {
+            auto skipCfg = cfg;
+            skipCfg.combatUpsertSkipSpacingLead = 3.0f;
+            skipCfg.combatUpsertCooldownSec = 0.0f;
+            locker.SetConfig(skipCfg);
+            for (const bool big : { true, false }) {
+                locker.Reset();
+                (void)locker.SetInCombat(true);
+                const auto t4 = std::chrono::steady_clock::now();
+                (void)locker.ApplyLocks(scoredPage({ { A, 0.0 }, { C, -2.0 } }), none, {}, at(t4, 0));
+                shown = locker.ApplyLocks(scoredPage({ { D, 1.5 }, { C, -2.0 } }), none, {}, at(t4, 1000));
+                const bool dTook = shows(shown, 0, D);
+                shown = locker.ApplyLocks(scoredPage({ { D, 1.5 }, { G, big ? 2.0 : -0.5 } }), none, {}, at(t4, 1400));
+                const bool gTook = shows(shown, 1, G);
+                if (!dTook || gTook != big) {
+                    logger::error("TEST FAIL: skip-spacing lead ({} lead: D took {}, G took {} inside the spacing; want {})"sv,
+                        big ? "a +4.0" : "a +1.5", dTook, gTook, big);
+                    passed = false;
+                }
+                (void)locker.SetInCombat(false);
+            }
+        }
         locker.SetConfig(testConfig);
     }
 

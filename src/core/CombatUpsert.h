@@ -54,6 +54,22 @@
 // Each key is asked about its best fitting challenger only: under one fixed
 // line a lower score cannot clear what the best one missed.
 //
+// Which ready challenger goes first (0.24.41; the user, 2026-11-19 / -28:
+// "the combat freeze queues an obvious winner"): the covered keys first, then
+// the challenger the ranking wants most -- the higher score -- and only then
+// the wider lead. By lead alone, a Fortify Jump potion (2.65) replacing a
+// Steel Sword (0.68) went ahead of Featherfall (2.69, the #1) replacing a
+// scroll (1.13), and a second jump potion after it: Featherfall waited 7.6 s
+// at a cliff (2026-11-28 21:01:21-29).
+//
+// A lead of fCombatUpsertSkipSpacingLead or more (3.0: twenty times likelier
+// to be the pick; at least the margin; 0 = off) does not wait out the page's
+// spacing (0.24.41). Everything else still holds: the wanted clock, one change
+// per run, press grace, the per-key cooldown, the wheel. Healing Hands led its
+// key by +6.57 with the follower badly hurt and waited 2.6 s behind a resist
+// potion's upsert (2026-11-19 14:38:06-09). A covered key takes no lead, so
+// it waits out the spacing.
+//
 // Never on a key that
 //   - is not combat-locked;
 //   - shows an override or Remembrance ("Swap Back") item, or has an active
@@ -107,6 +123,19 @@ namespace Huginn::Core
             return false;
         }
         return ScoreExceedsByMargin(challenger, frozen, margin);
+    }
+
+    /// fCombatUpsertSkipSpacingLead's default (0.24.41): a lead this wide
+    /// lands inside the page's spacing.
+    inline constexpr double kDefaultSkipSpacingLead = 3.0;
+
+    /// The lead that skips the page's spacing: fCombatUpsertSkipSpacingLead,
+    /// never under the margin; 0 (off) for a value not above 0, not finite,
+    /// or a margin that turns the upsert off.
+    [[nodiscard]] inline double SkipSpacingLead(double skipLead, double margin) noexcept
+    {
+        if (!(skipLead > 0.0) || !std::isfinite(skipLead) || !(margin >= 0.0) || !std::isfinite(margin)) return 0.0;
+        return std::max(skipLead, margin);
     }
 
     /// At most one upsert per page per this long (and one per run). Several
@@ -241,14 +270,18 @@ namespace Huginn::Core
     /// For each open key, its best challenger (highest score, ties: lower
     /// index) that fits and is not already placed: it takes the key when the
     /// key is covered, or when it beats the key's item by the margin. Greedy
-    /// over the keys' picks, the covered keys first and then the widest lead
-    /// (ties: lower key): one challenger per key and one key per challenger,
-    /// at most `maxPicks` in all (the game passes 1: one upsert per page per
-    /// run).
+    /// over the keys' picks: the covered keys first, then (0.24.41) the
+    /// higher challenger score, then the wider lead (ties: lower key); one
+    /// challenger per key and one key per challenger, at most `maxPicks` in
+    /// all (the game passes 1: one upsert per page per run).
+    ///
+    /// `requiredLead` > 0 (0.24.41: the page is inside its spacing, and
+    /// SkipSpacingLead is on): only a pick that leads by at least that much,
+    /// never a covered one (it asks no lead, so it waits for the page).
     [[nodiscard]] inline std::vector<CombatUpsertPick> PlanCombatUpserts(
         const std::vector<std::optional<UpsertKey>>& keys, const std::vector<SlotScore>& challengers,
         const std::vector<std::vector<bool>>& fits, double margin,
-        std::size_t maxPicks = std::numeric_limits<std::size_t>::max())
+        std::size_t maxPicks = std::numeric_limits<std::size_t>::max(), double requiredLead = 0.0)
     {
         std::vector<CombatUpsertPick> picks;
         if (!(margin >= 0.0) || !std::isfinite(margin)) return picks;   // off
@@ -259,10 +292,16 @@ namespace Huginn::Core
         std::stable_sort(order.begin(), order.end(),
             [&challengers](std::size_t a, std::size_t b) { return challengers[a] > challengers[b]; });
         // The covered keys rank before any lead; among them, the lower key.
-        auto before = [](const CombatUpsertPick& a, const CombatUpsertPick& b) {
+        // Then the challenger the ranking wants most, then the wider lead.
+        auto before = [&challengers](const CombatUpsertPick& a, const CombatUpsertPick& b) {
             if (a.covered != b.covered) return a.covered;
-            return !a.covered && a.lead > b.lead;
+            if (a.covered) return false;
+            const SlotScore sa = challengers[a.challenger];
+            const SlotScore sb = challengers[b.challenger];
+            if (sa != sb) return sa > sb;
+            return a.lead > b.lead;
         };
+        const bool spaced = requiredLead > 0.0 && std::isfinite(requiredLead);
         std::vector<bool> keyTaken(keys.size(), false);
         std::vector<bool> challengerTaken(challengers.size(), false);
         while (picks.size() < maxPicks) {
@@ -275,7 +314,8 @@ namespace Huginn::Core
                     // The best fitting challenger only.
                     if (key.covered || CombatUpsertBeats(challengers[c], key.score, margin)) {
                         const CombatUpsertPick pick{ k, c, challengers[c] - key.score, key.covered };
-                        if (!best || before(pick, *best)) best = pick;
+                        const bool passes = !spaced || (!pick.covered && pick.lead >= requiredLead);
+                        if (passes && (!best || before(pick, *best))) best = pick;
                     }
                     break;
                 }
