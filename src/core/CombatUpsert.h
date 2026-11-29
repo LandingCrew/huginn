@@ -82,7 +82,9 @@
 // resist may replace a weaker one -- and the key asks its next fitting
 // challenger instead. A key that changes for another reason in a fight (an
 // override or a Remembrance hold ending, a dedup refill) takes the best item
-// that does not repeat another key's answer (PickOneAnswerRefill). Against a
+// that does not repeat another key's answer (PickOneAnswerRefill). An
+// override's key counts too: its item's terms from this run's ranking, else
+// its largest specific effect (AnswerOfCap). Against a
 // fire mage on 2026-11-29 the page held three or four fire resists (Fire
 // Shell on Self, two Resist Fire potions, Fire Shell on Target) and two or
 // three magicka potions, none of them pressed.
@@ -313,6 +315,26 @@ namespace Huginn::Core
             if (Effect::LevelOf(static_cast<Effect::Col>(col)) == Effect::Level::Specific) return col;
         }
         return kNoAnswer;
+    }
+
+    /// 0.24.42: the answer of an item with no explanation terms (an override
+    /// whose item this run did not rank): its largest specific column in
+    /// cap(i), the first on a tie; kNoAnswer when it has none. `cap`: the
+    /// nonzero columns as {col, v} (Effect::Cap).
+    template <class Cap>
+    [[nodiscard]] inline int AnswerOfCap(const Cap& cap) noexcept
+    {
+        int best = kNoAnswer;
+        double bestValue = 0.0;
+        for (const auto& e : cap) {
+            const int col = static_cast<int>(e.col);
+            const double v = static_cast<double>(e.v);
+            if (col < 0 || static_cast<std::size_t>(col) >= Effect::kColumnCount || !(v > bestValue)) continue;
+            if (Effect::LevelOf(static_cast<Effect::Col>(col)) != Effect::Level::Specific) continue;
+            best = col;
+            bestValue = v;
+        }
+        return best;
     }
 
     /// Whether a key other than `key` shows an item with the answer `answer`

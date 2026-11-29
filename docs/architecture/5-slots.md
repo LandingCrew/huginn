@@ -1105,7 +1105,9 @@ answer is the first specific effect among its explanation terms, the largest
 first, that adds to its score (`AnswerOf`: `resist_fire`, `restore_magicka`,
 `restore_health_other`, `damage_health_frost`); a family, modifier, item
 feature or weapon / armour stat column says how, not what, so a weapon or an
-item explained only by `kind_spell` has none and is never held back. No
+item explained only by `kind_spell` has none and is never held back. An
+override's key counts too: its item's terms from this run's ranking, else its
+largest specific effect in cap(i) (`AnswerOfCap`). No
 upsert, inside the spacing or not, puts an item on a key while another key
 shows its answer; the key it replaces does not count, so a stronger resist
 can replace a weaker one, and a blocked challenger lets the key ask its next

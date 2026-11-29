@@ -704,6 +704,26 @@ TEST_CASE("combat upsert: an item's answer is its first specific effect (0.24.42
     CHECK(AnswerOf(std::vector<AnswerTerm>{}) == kNoAnswer);
 }
 
+TEST_CASE("combat upsert: an override's item it did not rank answers from cap(i) (0.24.42)")
+{
+    // 2026-11-29 16:16: the follower-heal override's Healing Hands and
+    // Critical Magicka's potion had no terms, so their keys blocked nothing.
+    using Effect::Col;
+    struct CapValue { Col col; float v; };
+    const auto col = [](Col c) { return static_cast<int>(c); };
+    CHECK(AnswerOfCap(std::vector<CapValue>{ { Col::restore_magicka, 1.0f } }) == col(Col::restore_magicka));
+    // The largest specific column, descriptors and families skipped.
+    CHECK(AnswerOfCap(std::vector<CapValue>{ { Col::kind_spell, 5.0f }, { Col::resist_fire, 0.4f },
+              { Col::restore_health_other, 0.9f } }) == col(Col::restore_health_other));
+    // A tie: the first.
+    CHECK(AnswerOfCap(std::vector<CapValue>{ { Col::resist_fire, 0.5f }, { Col::resist_frost, 0.5f } }) ==
+          col(Col::resist_fire));
+    // Only descriptors, a weapon, nothing positive, nothing: none.
+    CHECK(AnswerOfCap(std::vector<CapValue>{ { Col::weapon_melee, 1.0f }, { Col::kind_spell, 1.0f } }) == kNoAnswer);
+    CHECK(AnswerOfCap(std::vector<CapValue>{ { Col::restore_magicka, -1.0f } }) == kNoAnswer);
+    CHECK(AnswerOfCap(std::vector<CapValue>{}) == kNoAnswer);
+}
+
 TEST_CASE("combat upsert: no challenger repeats another key's answer, the page open or not (0.24.42)")
 {
     // 2026-11-29 14:17:34: Restore Magicka (Faint) took key 2 while keys 1

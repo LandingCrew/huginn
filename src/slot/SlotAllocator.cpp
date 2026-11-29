@@ -531,6 +531,16 @@ namespace Huginn::Slot
                     // +inf sentinel (the old 1000.0 utility would overflow exp()).
                     Scoring::ScoredCandidate sc;
                     sc.candidate = *overrides.activeOverrides[overrideIndex[s.src]].candidate;
+                    // 0.24.42: the item's explanation terms when this run ranked
+                    // it, so the key counts for one answer per page in a fight
+                    // (SlotLocker AnswerOfAssignment). Only the terms: the label
+                    // shows no score for an override.
+                    for (const auto& c : candidates) {
+                        if (!c.isRememberedOnly && c.GetFormID() == sc.GetFormID() && c.GetUniqueID() == sc.GetUniqueID()) {
+                            sc.choice.top = c.choice.top;
+                            break;
+                        }
+                    }
                     auto a = SlotAssignment::FromCandidate(i, cls, sc, AssignmentType::Override);
                     a.score = Core::kPinnedScore;
                     dst.push_back(std::move(a));

@@ -1,6 +1,7 @@
 #include "SlotLocker.h"
 #include "override/OverrideConditions.h"
 #include "SlotClassifier.h"
+#include "effect/EffectCatalog.h"
 #include "core/CombatLock.h"
 #include "core/ChallengerRule.h"
 #include "core/ChoiceBeliefs.h"
@@ -974,10 +975,20 @@ namespace Huginn::Slot
     namespace
     {
         // 0.24.42: what the item on a key is for (core/CombatUpsert.h AnswerOf).
+        // An override whose item this run did not rank has no terms: its
+        // largest specific effect in cap(i) instead (AnswerOfCap). Two
+        // repeats got past an override key on 2026-11-29: Healing Touch
+        // beside the follower-heal override's Healing Hands, and a second
+        // magicka potion beside Critical Magicka's.
         int AnswerOfAssignment(const SlotAssignment& a)
         {
             if (a.IsEmpty() || !a.candidate) return Core::kNoAnswer;
-            return Core::AnswerOf(a.candidate->choice.top);
+            const int answer = Core::AnswerOf(a.candidate->choice.top);
+            if (answer != Core::kNoAnswer || !a.IsOverride()) return answer;
+            auto& catalog = Effect::EffectCatalog::GetSingleton();
+            if (!catalog.Ready() || a.formID == 0) return Core::kNoAnswer;
+            const auto* entry = catalog.FindOrMapId(a.formID);
+            return entry ? Core::AnswerOfCap(entry->cap) : Core::kNoAnswer;
         }
     }
 
