@@ -50,7 +50,7 @@ namespace Huginn::Slot
         // At most one upsert per key per this many seconds. 0 = no limit.
         float combatUpsertCooldownSec = 0.0f;
         // 0.24.41: a lead this wide (fCombatUpsertSkipSpacingLead, score
-        // units, 0-20, never under the margin; 0 = off) lands inside the
+        // units, 0-20; off at 0 or at or under the margin) lands inside the
         // page's 3 s spacing (core/CombatUpsert.h SkipSpacingLead).
         float combatUpsertSkipSpacingLead = 3.0f;
     };
@@ -536,6 +536,8 @@ namespace Huginn::Slot
         /// whose class they fit. At most one per run,
         /// kCombatUpsertPageSpacingMs apart. The new item is locked like any
         /// other. Caller holds m_mutex.
+        // The config line's skip clause: "spacing skipped at X" or "spacing skip off".
+        static std::string SkipSpacingText(const SlotLockConfig& config);
         void ApplyCombatUpserts(SlotAssignments& result, const SlotAssignments& wanted, const RunContext& run,
             std::chrono::steady_clock::time_point now);
 

@@ -1090,14 +1090,25 @@ displaced may come back after that, if it beats the key's item by the margin
 again. At most one upsert per page per run, and 3 s apart
 (`kCombatUpsertPageSpacingMs`): a context flip can put several keys past the
 line at once, and the spacing shows them one at a time, each past the press
-grace and the double-tap window. None in a run where any key of the page
+grace and the double-tap window. A lead of `fCombatUpsertSkipSpacingLead`
+(default 3.0, 0-20; off at 0 or at or under the margin; 0.24.41) lands inside
+the spacing, at least 1 s after the page's last upsert
+(`kCombatUpsertSkipFloorMs`), unless another key already shows the
+challenger's answer (the effect column of its explanation term,
+`AnsweredOnAnotherKey`; the key it replaces does not count): then the key asks
+its next fitting challenger, which may answer something else. A covered key
+asks no lead, so it waits out the spacing. The log line then ends `, inside
+the page's spacing: lead >= 3.00`. None in a run where any key of the page
 changes (one visible change per run; checked for the whole page before the
 per-key gates); since an item only leaves a key that changes, that also stops
 an item an override displaced this run from upserting another key in the same
 run. A page switch clears each key's upsert cooldown and press record.
 Each open key asks its best fitting challenger (by score): under one fixed
 line a lower score cannot clear what the best one missed. The keys' picks are
-paired greedy, covered keys first, then the widest lead (`PlanCombatUpserts`).
+paired greedy, covered keys first, then (0.24.41) the higher challenger score,
+the item the ranking wants most, and only then the widest lead
+(`PlanCombatUpserts`): by lead alone two Fortify Jump potions replacing weak
+items went ahead of Featherfall at a cliff (2026-11-28).
 Never on a key showing
 an override, a Remembrance item or a wildcard, that the allocator wants for an
 override or Remembrance item this run (a non-urgent override waiting out
@@ -1556,6 +1567,7 @@ fCombatNoEnemyReleaseSec = 5    ; ...but combat ends for the lock after this lon
 fCombatChallengerMargin = 1.0   ; Combat upsert: the lead over a held key's item it needs; below 0 = off (0.24.29)
 fCombatWantedSec = 1.5          ; ...and how long the challenger must have been wanted, s; 0-30
 fCombatUpsertCooldownSec = 0    ; At most one combat upsert per key per this long; 0 = no limit
+fCombatUpsertSkipSpacingLead = 3.0 ; A lead this wide lands inside the page's 3 s spacing; 0 or <= margin = off (0.24.41)
 fPressGraceMs = 600             ; Misclick guard: a key changed this recently acts on its previous item; 0-2000, 0 = off
 fVitalBucketHysteresis = 0.03   ; HP/MP/SP level moves up only this far past a boundary (falls at it); 0-0.1
 fDistanceBucketHysteresis = 0.1 ; Distance band moves only this fraction past a boundary, both ways; 0-0.5

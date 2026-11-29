@@ -147,9 +147,9 @@ namespace Huginn::Slot
                 : m_config.combatLockDurationMs == 0.0f ? std::string("normal lock")
                 : std::format("{:.0f}ms", m_config.combatLockDurationMs),
             m_config.combatChallengerMargin >= 0.0f
-                ? std::format("a lead of {:.2f}, wanted {:.1f}s, {:.0f}s per key, spacing skipped at {:.2f}",
+                ? std::format("a lead of {:.2f}, wanted {:.1f}s, {:.0f}s per key, {}",
                       m_config.combatChallengerMargin, m_config.combatWantedSec, m_config.combatUpsertCooldownSec,
-                      Core::SkipSpacingLead(m_config.combatUpsertSkipSpacingLead, m_config.combatChallengerMargin))
+                      SkipSpacingText(m_config))
                 : std::string("off"));
     }
 
@@ -968,6 +968,12 @@ namespace Huginn::Slot
         // cooldown of 0 must not let a departed item straight back).
         return std::max(static_cast<double>(m_config.combatUpsertCooldownSec) * 1000.0,
             Core::kCombatUpsertPageSpacingMs);
+    }
+
+    std::string SlotLocker::SkipSpacingText(const SlotLockConfig& config)
+    {
+        const double skip = Core::SkipSpacingLead(config.combatUpsertSkipSpacingLead, config.combatChallengerMargin);
+        return skip > 0.0 ? std::format("spacing skipped at {:.2f}", skip) : std::string("spacing skip off");
     }
 
     void SlotLocker::ApplyCombatUpserts(SlotAssignments& result, const SlotAssignments& wanted, const RunContext& run,

@@ -575,10 +575,12 @@ TEST_CASE("combat upsert: one challenger best for two keys takes the one it lead
     CHECK(picks[0].key == 1);   // +4.0 over +2.5
 }
 
-TEST_CASE("combat upsert: the skip-spacing lead -- at least the margin, off at 0 or below (0.24.41)")
+TEST_CASE("combat upsert: the skip-spacing lead -- off at 0, or at or under the margin (0.24.41)")
 {
     CHECK(SkipSpacingLead(3.0, 1.0) == doctest::Approx(3.0));
-    CHECK(SkipSpacingLead(0.5, 1.0) == doctest::Approx(1.0));   // never under the margin
+    CHECK(SkipSpacingLead(0.5, 1.0) == 0.0);                    // under the margin: every upsert would skip
+    CHECK(SkipSpacingLead(3.0, 3.0) == 0.0);                    // at it, too
+    CHECK(SkipSpacingLead(3.0, 4.0) == 0.0);
     CHECK(SkipSpacingLead(0.0, 1.0) == 0.0);
     CHECK(SkipSpacingLead(-1.0, 1.0) == 0.0);
     CHECK(SkipSpacingLead(std::nan(""), 1.0) == 0.0);
@@ -665,6 +667,18 @@ TEST_CASE("combat upsert: a big lead whose answer another key shows waits out th
     // ... but not onto key 0 while key 2 still shows it.
     const std::vector<std::vector<bool>> onlyKey0{ { true }, { false }, { false } };
     CHECK(PlanCombatUpserts(keys, challengers, onlyKey0, 1.0, 1, 3.0, onItsKey, { resistFire }).empty());
+    // The next challenger down, with another answer, skips in its place
+    // (review of #263): Healing Hands is not kept waiting by the potion.
+    const int heal = 9;
+    const std::vector<SlotScore> two{ 6.0, 5.0 };
+    const std::vector<std::vector<bool>> both{ { true, true }, { false, false }, { false, false } };
+    picks = PlanCombatUpserts(keys, two, both, 1.0, 1, 3.0, page, { resistFire, heal });
+    REQUIRE(picks.size() == 1);
+    CHECK(picks[0].key == 0);
+    CHECK(picks[0].challenger == 1);
+    // ... but not one whose lead falls short.
+    const std::vector<SlotScore> weak{ 6.0, 3.0 };
+    CHECK(PlanCombatUpserts(keys, weak, both, 1.0, 1, 3.0, page, { resistFire, heal }).empty());
     // No answer never matches.
     CHECK_FALSE(AnsweredOnAnotherKey({ kNoAnswer, kNoAnswer }, 0, kNoAnswer));
     CHECK(AnsweredOnAnotherKey({ 3, 5 }, 0, 5));

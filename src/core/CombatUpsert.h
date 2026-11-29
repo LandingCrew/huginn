@@ -63,7 +63,7 @@
 // at a cliff (2026-11-28 21:01:21-29).
 //
 // A lead of fCombatUpsertSkipSpacingLead or more (3.0: twenty times likelier
-// to be the pick; at least the margin; 0 = off) does not wait out the page's
+// to be the pick; off at 0 or at or under the margin) does not wait out the page's
 // spacing (0.24.41). Everything else still holds: the wanted clock, one change
 // per run, press grace, the per-key cooldown, the wheel. Healing Hands led its
 // key by +6.57 with the follower badly hurt and waited 2.6 s behind a resist
@@ -73,8 +73,10 @@
 // Not every big lead skips (0.24.41, the first fight with the skip,
 // 2026-11-29 13:32:51-52): a challenger whose answer -- the effect column of
 // its explanation term, ChoiceParts::top[0] -- another key of the page
-// already shows waits out the spacing like any other; and a skip comes at
-// least kCombatUpsertSkipFloorMs after the page's last change. Against a fire
+// already shows waits out the spacing like any other (a lower challenger with
+// another answer may skip instead); and a skip comes at least
+// kCombatUpsertSkipFloorMs after the page's last upsert (other changes -- an
+// override, a refill -- only hold the run they happen in). Against a fire
 // mage, Fire Shell on Self skipped in 1.7 s, then a Resist Fire potion 1.2 s
 // after it: two keys for one answer inside one spacing.
 //
@@ -137,13 +139,15 @@ namespace Huginn::Core
     /// lands inside the page's spacing.
     inline constexpr double kDefaultSkipSpacingLead = 3.0;
 
-    /// The lead that skips the page's spacing: fCombatUpsertSkipSpacingLead,
-    /// never under the margin; 0 (off) for a value not above 0, not finite,
-    /// or a margin that turns the upsert off.
+    /// The lead that skips the page's spacing: fCombatUpsertSkipSpacingLead;
+    /// 0 (off) for a value not above 0, not finite, a margin that turns the
+    /// upsert off, or a value at or under the margin (review of #263: every
+    /// upsert would skip, and a margin raised to calm the keys would change
+    /// them every second).
     [[nodiscard]] inline double SkipSpacingLead(double skipLead, double margin) noexcept
     {
         if (!(skipLead > 0.0) || !std::isfinite(skipLead) || !(margin >= 0.0) || !std::isfinite(margin)) return 0.0;
-        return std::max(skipLead, margin);
+        return skipLead > margin ? skipLead : 0.0;
     }
 
     /// At most one upsert per page per this long (and one per run). Several
@@ -155,8 +159,9 @@ namespace Huginn::Core
     inline constexpr double kCombatUpsertPageSpacingMs = 3000.0;
 
     /// A skip of the spacing (SkipSpacingLead) comes at least this long after
-    /// the page's last change (0.24.41): two skips 1.2 s apart were two keys
-    /// changing almost at once.
+    /// the page's last upsert (0.24.41): two skips 1.2 s apart were two keys
+    /// changing almost at once. Other changes of the page hold only their own
+    /// run (one visible change per run).
     inline constexpr double kCombatUpsertSkipFloorMs = 1000.0;
 
     /// The shortest a press keeps its key from an upsert, whatever
@@ -309,8 +314,9 @@ namespace Huginn::Core
     /// SkipSpacingLead is on): only a pick that leads by at least that much,
     /// never a covered one (it asks no lead, so it waits for the page), and
     /// never a challenger whose answer (`challengerAnswers[c]`) another key
-    /// already shows (`keyAnswers`, AnsweredOnAnotherKey). Missing entries:
-    /// no answer.
+    /// already shows (`keyAnswers`, AnsweredOnAnotherKey); the key then asks
+    /// its next fitting challenger, which may answer something else (review
+    /// of #263). Missing entries: no answer.
     [[nodiscard]] inline std::vector<CombatUpsertPick> PlanCombatUpserts(
         const std::vector<std::optional<UpsertKey>>& keys, const std::vector<SlotScore>& challengers,
         const std::vector<std::vector<bool>>& fits, double margin,
@@ -345,14 +351,18 @@ namespace Huginn::Core
                 const auto& key = *keys[k];
                 for (const std::size_t c : order) {
                     if (challengerTaken[c] || c >= fits[k].size() || !fits[k][c]) continue;
-                    // The best fitting challenger only.
-                    if (key.covered || CombatUpsertBeats(challengers[c], key.score, margin)) {
-                        const CombatUpsertPick pick{ k, c, challengers[c] - key.score, key.covered };
+                    // The best fitting challenger: a lower score cannot clear
+                    // a lead the best one missed.
+                    if (!key.covered && !CombatUpsertBeats(challengers[c], key.score, margin)) break;
+                    const CombatUpsertPick pick{ k, c, challengers[c] - key.score, key.covered };
+                    if (spaced) {
+                        if (pick.covered || pick.lead < requiredLead) break;
+                        // Its answer is on another key: the next one down may
+                        // answer something else and still clear the lead.
                         const int answer = c < challengerAnswers.size() ? challengerAnswers[c] : kNoAnswer;
-                        const bool passes = !spaced || (!pick.covered && pick.lead >= requiredLead &&
-                                                           !AnsweredOnAnotherKey(keyAnswers, k, answer));
-                        if (passes && (!best || before(pick, *best))) best = pick;
+                        if (AnsweredOnAnotherKey(keyAnswers, k, answer)) continue;
                     }
+                    if (!best || before(pick, *best)) best = pick;
                     break;
                 }
             }

@@ -264,7 +264,7 @@ Slot::SlotLockConfig LoadSlotLockerConfigFromINI(const CSimpleIniA& ini) {
       : static_cast<float>(std::clamp(upsertCooldown, 0.0, 300.0));
     // 0.24.41: the lead that lands inside the page's spacing (0 = off).
     const double skipLead = ini.GetDoubleValue(section, "fCombatUpsertSkipSpacingLead", Core::kDefaultSkipSpacingLead);
-    config.combatUpsertSkipSpacingLead = !std::isfinite(skipLead) ? static_cast<float>(Core::kDefaultSkipSpacingLead)
+    config.combatUpsertSkipSpacingLead = !std::isfinite(skipLead) ? 0.0f
       : static_cast<float>(std::clamp(skipLead, 0.0, 20.0));
   }
 
