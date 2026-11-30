@@ -219,10 +219,13 @@ TEST_CASE("filter reasons: names, groups and lookup")
     // R8.1 (0.23.55): the four hard gates, appended. The values below stay
     // pinned (old files index their own head's list, but the plugin reads the
     // reasons by value), and the head lists them in this order.
-    CHECK(Filter::kReasonCount == 22);   // 0.24.29: lock_out_of_reach, resist_weaker; 0.24.31: no_ally_aimed
+    CHECK(Filter::kReasonCount == 23);   // 0.24.29: lock_out_of_reach, resist_weaker; 0.24.31: no_ally_aimed; 0.24.43: unlock_overreach
     CHECK(static_cast<int>(Reason::resist_weaker) == 20);
     CHECK(static_cast<int>(Reason::no_ally_aimed) == 21);
+    CHECK(static_cast<int>(Reason::unlock_overreach) == 22);
     CHECK(Filter::ReasonName(Reason::no_ally_aimed) == "no_ally_aimed");
+    CHECK(Filter::ReasonName(Reason::unlock_overreach) == "unlock_overreach");
+    CHECK_FALSE(Filter::FreesCombatKey(Reason::unlock_overreach));
     // A combat key frees for the active-buff reasons, no_ally_aimed and no_follower only.
     CHECK(Filter::FreesCombatKey(Reason::resist));
     CHECK(Filter::FreesCombatKey(Reason::armor));

@@ -32,6 +32,7 @@ namespace Huginn::Candidate
         size_t filteredByFullVitals = 0;     // Healing when health is full, etc.
         size_t filteredByHardGate = 0;       // R8.1: no follower / no workstation / not dark / suppressed favourite
         size_t filteredByResistPick = 0;     // 0.24.29: a weaker resist potion (sResistPotionPick = Greedy)
+        size_t filteredByUnlockPick = 0;     // 0.24.43: an unlock item past the least that opens the lock
         size_t outputCount = 0;              // Candidates after all filtering
 
         /// Reset all counters to zero
@@ -45,6 +46,7 @@ namespace Huginn::Candidate
             filteredByFullVitals = 0;
             filteredByHardGate = 0;
             filteredByResistPick = 0;
+            filteredByUnlockPick = 0;
             outputCount = 0;
         }
     };

@@ -49,6 +49,9 @@ GOLDEN_0_24_9 = REPO / "tests" / "core" / "fixtures" / "decisions" / "synthetic_
 # br, ak, bk; 0.24.17).
 GOLDEN_0_24_16 = REPO / "tests" / "core" / "fixtures" / "decisions" / "synthetic_v3_0.24.16.jsonl"
 GOLDEN_0_24_28 = REPO / "tests" / "core" / "fixtures" / "decisions" / "synthetic_v3_0.24.28.jsonl"
+# The golden file as 0.24.31-0.24.42 wrote it: 22 filters, before 0.24.43
+# appended unlock_overreach.
+GOLDEN_0_24_42 = REPO / "tests" / "core" / "fixtures" / "decisions" / "synthetic_v3_0.24.42.jsonl"
 OLD_KEYS = ("est", "a", "n", "ucb", "rec", "prior", "cw", "fl", "wu", "hk")
 SHADOW_KEYS = ("mu", "sd", "lm", "um", "ex")
 SHADOW_A_KEYS = ("amu", "ar", "br", "ak", "bk")   # 0.24.17
@@ -100,8 +103,9 @@ class GoldenFile(unittest.TestCase):
         self.assertEqual(h["filters"][14:], ["truncated", "no_follower", "no_workstation", "not_dark",
                                              "favorite_suppressed", "lock_out_of_reach",
                                              "resist_weaker",    # 0.24.29: appended
-                                             "no_ally_aimed"])   # 0.24.31: appended
-        self.assertEqual(len(h["filters"]), 22)
+                                             "no_ally_aimed",    # 0.24.31: appended
+                                             "unlock_overreach"])   # 0.24.43: appended
+        self.assertEqual(len(h["filters"]), 23)
         self.assertEqual(h["kinds"][7], "Armor")
         self.assertEqual(h["episode"], {"onset": 0.5, "expiry": 0.25, "minSec": 1.0, "graceSec": 4.0,
                                         "answerSlackSec": 0.5, "deathDrops": 1,
@@ -347,6 +351,20 @@ class GoldenFile0_24_28(unittest.TestCase):
         rows = lambda decs: [(r["form"], r["fb"], r["flags"]) for d in decs for r in d["rows"]]
         self.assertEqual(rows(old), rows(new))
         self.assertTrue(any(fb for _, fb, _ in rows(new)))   # the session has filtered rows to compare
+        self.assertEqual([d["out"] for d in old], [d["out"] for d in new])
+
+
+class GoldenFile0_24_42(unittest.TestCase):
+    """The same session as 0.24.42 wrote it (22 filters, before 0.24.43
+    appended unlock_overreach): the decoded session is the same."""
+
+    def test_same_session(self):
+        old = replay.load_v3([GOLDEN_0_24_42])
+        new = replay.load_v3([GOLDEN])
+        self.assertEqual(len(old[0]["head"]["filters"]), 22)
+        self.assertEqual(new[0]["head"]["filters"][:22], old[0]["head"]["filters"])
+        rows = lambda decs: [(r["form"], r["fb"], r["flags"]) for d in decs for r in d["rows"]]
+        self.assertEqual(rows(old), rows(new))
         self.assertEqual([d["out"] for d in old], [d["out"] for d in new])
 
 

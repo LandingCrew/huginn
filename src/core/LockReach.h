@@ -26,6 +26,18 @@
 // opens it). With no lock in the crosshair nothing is dropped: the score
 // decides (lock_in_crosshair x utility_unlock is 0 then).
 //
+// The least that opens it (0.24.43, Core::Filter::Reason::unlock_overreach):
+// of the unlock items of one kind (spells, scrolls, staffs) that open the lock
+// in the crosshair, only those of the lowest reach are kept. Every one that
+// opens it scored alike on utility_unlock, and the spell terms' positive
+// magicka_cost weight and the learned bias of the one pressed last ranked the
+// dearest first: Open Expert Lock (400 magicka) at a Novice chest beside Open
+// Novice Lock (100). A spell does not stand in for a scroll or a staff (each
+// spends something else). An item of unknown reach is never dropped, nor does
+// it set the lowest. The one in hand counts (the caller adds it though the
+// equipped filter dropped it): with Open Novice Lock equipped at a Novice lock,
+// Open Apprentice Lock is not offered in its place.
+//
 // Pure: standard library only (src/core/README.md).
 // =============================================================================
 
@@ -34,6 +46,7 @@
 #include <cctype>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace Huginn::Core::Lock
 {
@@ -112,6 +125,37 @@ namespace Huginn::Core::Lock
     [[nodiscard]] constexpr bool Pickable(int lock) noexcept
     {
         return lock != kNoLock && lock < kRequiresKey;
+    }
+
+    /// One unlock item for unlock_overreach: its kind (any number the caller
+    /// keeps apart: spell, scroll, staff) and its reach.
+    struct UnlockItem
+    {
+        int kind = 0;
+        int reach = kUnknownReach;
+    };
+
+    /// unlock_overreach (0.24.43): which of `items` reach past the lowest
+    /// reach, among the items of their kind that open `lockLevel` (a known
+    /// reach at or above it). None with no pickable lock in the crosshair, and
+    /// never an item of unknown reach. `items` may hold entries that only set
+    /// the lowest (an unlock spell in hand, dropped as equipped): the caller
+    /// reads only its own entries' answers.
+    [[nodiscard]] inline std::vector<bool> OverreachingAmong(const std::vector<UnlockItem>& items, int lockLevel)
+    {
+        std::vector<bool> out(items.size(), false);
+        if (!Pickable(lockLevel)) return out;
+        const auto opens = [lockLevel](const UnlockItem& u) { return u.reach != kUnknownReach && u.reach >= lockLevel; };
+        for (std::size_t i = 0; i < items.size(); ++i) {
+            if (!opens(items[i])) continue;
+            for (const auto& other : items) {
+                if (other.kind == items[i].kind && opens(other) && other.reach < items[i].reach) {
+                    out[i] = true;
+                    break;
+                }
+            }
+        }
+        return out;
     }
 
     /// lock_out_of_reach: an unlock item that cannot open the lock in the
