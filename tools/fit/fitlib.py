@@ -14,6 +14,7 @@ otherwise; b_i ~ N(0, sigma_b^2).
 import bisect
 import csv
 import datetime as dt
+import functools
 import hashlib
 import json
 import math
@@ -190,7 +191,9 @@ def obvious_pairs(needs, cols, path=EFFECTS_CSV):
     PAIR_STRENGTH where it has one."""
     NI = {n: i for i, n in enumerate(needs)}; CI = {c: j for j, c in enumerate(cols)}
     out = {}
-    for r in csv.DictReader(open(path, encoding='utf-8')):
+    with open(path, encoding='utf-8') as f:
+        rows = list(csv.DictReader(f))
+    for r in rows:
         for t in r['obvious_needs'].split(';'):
             t = t.strip()
             neg = t.startswith('-')   # 0.24.33: "-need" is a negative pair (heal_slow x in_combat)
@@ -212,10 +215,24 @@ def obvious_pairs(needs, cols, path=EFFECTS_CSV):
 # timing_instant, delivery_self and school_alteration again: weights the game never reads,
 # fitted to explain picks the rest of the model then explains less. needs.csv's `scope`
 # column is the one list: make_need_ids.py generates it into NeedIds.h for NeedScope.h.
+# Both files are read once per process (a cv or curve run builds hundreds of Models), so one
+# run fits under one scope even if a csv is edited while it runs.
+@functools.lru_cache(maxsize=None)
 def scoped_needs(path=NEEDS_CSV):
-    """The needs whose scope reads "obvious" in needs.csv, in csv order."""
+    """The needs whose scope reads "obvious" in needs.csv, in csv order (a tuple: cached)."""
     with open(path, encoding='utf-8') as f:
-        return [r['id'] for r in csv.DictReader(f) if r.get('scope') == 'obvious']
+        return tuple(r['id'] for r in csv.DictReader(f) if r.get('scope') == 'obvious')
+
+
+@functools.lru_cache(maxsize=None)
+def _scope_columns(names, path=EFFECTS_CSV):
+    """{need: frozenset of the effect columns of its obvious pairs with sign != 0} for the
+    needs named (a tuple), from effects.csv through obvious_pairs."""
+    with open(path, encoding='utf-8') as f:
+        cols = [r['id'] for r in csv.DictReader(f)]
+    obv = obvious_pairs(names, cols, path)
+    return {n: frozenset(cols[j] for (k, j), v in obv.items() if k == i and v != 0.0)
+            for i, n in enumerate(names)}
 
 
 def scope_reach(needs, cols, K=None, J=None, scoped=None, path=EFFECTS_CSV):
@@ -232,12 +249,10 @@ def scope_reach(needs, cols, K=None, J=None, scoped=None, path=EFFECTS_CSV):
     if not rows:
         return None
     base_col = [c.split('~', 1)[0] for c in cols]
-    names = sorted(set(base_need[k] for k in rows))
-    obv = obvious_pairs(names, sorted(set(base_col)), path)
-    NI = {n: i for i, n in enumerate(names)}; CI = {c: j for j, c in enumerate(sorted(set(base_col)))}
+    reach_cols = _scope_columns(tuple(sorted(set(base_need[k] for k in rows))), path)
     reach = np.ones((K, J), dtype=bool)
     for k in rows:
-        reach[k, :] = [obv.get((NI[base_need[k]], CI[c]), 0.0) != 0.0 for c in base_col]
+        reach[k, :] = [c in reach_cols[base_need[k]] for c in base_col]
     return reach
 
 

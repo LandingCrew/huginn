@@ -141,7 +141,7 @@ class NeedScope(unittest.TestCase):
     lock_in_crosshair x timing_instant / delivery_self / school_alteration again."""
 
     def test_the_list_is_needs_csv(self):
-        self.assertEqual(fitlib.scoped_needs(), ['lock_in_crosshair'])
+        self.assertEqual(fitlib.scoped_needs(), ('lock_in_crosshair',))
 
     def test_reach(self):
         needs = ['in_combat', 'lock_in_crosshair', 'lock_in_crosshair@0.23.51', 'recent_kind_spell@5s']
