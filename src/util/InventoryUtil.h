@@ -1,6 +1,9 @@
 #pragma once
 
 #include "core/SignatureDedup.h"
+#include "util/ExtraListStability.h"
+
+#include <optional>
 
 namespace Huginn::Util
 {
@@ -327,5 +330,38 @@ namespace Huginn::Util
             return 0.0f;
         }
         return static_cast<float>(xEnch->charge);
+    }
+
+    // The charge the worn stack of a hand's weapon holds (ExtraCharge, points),
+    // or nullopt when it holds none or extra data must not be read now
+    // (IsExtraListStable: a load in progress). Right after an equip it stands
+    // in for the hand's charge actor value, which may still read 0
+    // (core/HandCharge.h, 0.24.47; that the game writes it when the weapon
+    // leaves a hand is assumed there and logged). No ExtraCharge: a weapon
+    // never used, full. The worn list is preferred, else the first,
+    // as WornEnchantmentCapacity.
+    inline std::optional<float> WornStackCharge(RE::PlayerCharacter* player, bool leftHand)
+    {
+        if (!IsExtraListStable()) {
+            return std::nullopt;
+        }
+        RE::InventoryEntryData* entry = player ? player->GetEquippedEntryData(leftHand) : nullptr;
+        if (!entry || !entry->extraLists) {
+            return std::nullopt;
+        }
+        RE::ExtraDataList* worn = nullptr;
+        for (auto* extraList : *entry->extraLists) {
+            if (!extraList) continue;
+            if (!worn) worn = extraList;
+            if (extraList->HasType<RE::ExtraWorn>() || extraList->HasType<RE::ExtraWornLeft>()) {
+                worn = extraList;
+                break;
+            }
+        }
+        const auto* xCharge = worn ? worn->GetByType<RE::ExtraCharge>() : nullptr;
+        if (!xCharge) {
+            return std::nullopt;
+        }
+        return xCharge->charge;
     }
 }

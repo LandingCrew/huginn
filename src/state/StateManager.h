@@ -17,6 +17,7 @@
 #include "core/LightHold.h"      // pure: the darkness need's held light (0.23.41)
 #include "core/EffectSourceLog.h"  // pure: drain_health / regen_suppressed source lines (0.23.41)
 #include "core/Coverage.h"       // pure: covered(i)'s active-effect table, the commanded actors (0.23.46)
+#include "core/HandCharge.h"     // pure: the hand's charge, settled after an equip (0.24.47)
 #include <array>
 #include <atomic>
 #include <mutex>
@@ -364,6 +365,7 @@ namespace Huginn::State
       // Poll thread only (PollWorldObjects), so no lock. Reset on save load.
       DarknessGate m_darkGate;
       Core::Needs::LightHold m_lightHold;   // R3 darkness: the held light (0.23.41), PollWorldObjects only
+      Core::Charge::HandSettle m_rightChargeSettle;   // the right hand's charge after an equip (0.24.47), PollPlayerEquipment only
       bool m_lastOpenDaylight = false;   // for the transition-only "[World] open daylight" line
       std::uint8_t m_lastBench = 0;      // PollWorldObjects: for the transition-only "[World] bench" line
       // Light below which it counts as dark ([ContextWeights] fDarkLightLevel,
