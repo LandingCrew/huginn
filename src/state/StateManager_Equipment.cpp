@@ -12,6 +12,7 @@
 #include "../Profiling.h"
 #include "../core/WeaponLoadout.h"
 #include "../util/InventoryUtil.h"
+#include "DropAheadProbe.h"   // GameSeconds: the hand charge's settle clock
 
 namespace Huginn::State
 {
@@ -195,7 +196,10 @@ namespace Huginn::State
            ? Util::WornStackCharge(player, false)
            : std::nullopt;
         const Core::Charge::HandSettle before = m_rightChargeSettle;
-        const double now = NeedClock::Now();
+        // The game clock (0.24.48): it stands still while the game is paused,
+        // as the AV does, so an equip in the inventory menu is still doubted
+        // after it (the steady clock ran the 3 s out inside the menu).
+        const double now = DropAheadProbe::GameSeconds();
         if (chargedRightWeapon != 0) {
            newWeaponChargePercent = Core::Charge::HandChargeFraction(m_rightChargeSettle, chargedRightWeapon,
             now, maxCharge, currentCharge, stackCharge);

@@ -26,10 +26,19 @@
 // kSettleCapSec. StateManager_Equipment logs both numbers when the doubt
 // ends, so a session shows which it is.
 //
+// Two readers apply the same rule, each with its own state (0.24.48):
+// StateManager_Equipment (the Low Charge prompt and the need; 100 ms polls,
+// right hand) and WeaponRegistry::RefreshCharges (the charge the unlock
+// filter's StaffCanCast reads; 2 Hz, both hands). They poll at different
+// times, so for a moment after an equip they can disagree.
+//
 // Keyed on the form: a swap between two copies of one form is not doubted
-// (StateManager sees no change), nor is a carried-over nonzero value.
-// The cap is on the steady clock: an alt-tab or a long menu longer than
-// kSettleCapSec ends the doubt with no poll in between.
+// by StateManager (it sees no change), nor is a carried-over nonzero value.
+// WeaponRegistry also starts over when the stack changes, so it does doubt
+// a swap between copies.
+// `now` is the game clock (DropAheadProbe::GameSeconds) in both readers: it
+// stands still while the game is paused, so an equip in the inventory menu
+// is still doubted when the menu closes.
 //
 // Pure: standard library only (src/core/README.md).
 // =============================================================================
