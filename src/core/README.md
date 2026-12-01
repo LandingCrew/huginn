@@ -152,6 +152,11 @@ A diagnostic (0.23.44): `HandModelCheck.h` (whether the drawn weapon in a hand i
 on the skeleton, judged by pose, and when a missing model is worth a log line;
 the game side is state/HandModelProbe).
 
+The hand's charge (0.24.47): `HandCharge.h` (after an equip the charge actor
+value reads 0 for a moment; until it reads above 0, or 3 s pass, the worn
+stack's ExtraCharge stands in, full when it has none; StateManager_Equipment, and
+since 0.24.48 WeaponRegistry::RefreshCharges, so the unlock filter reads the same charge).
+
 The effect catalog's late entries (0.23.41): `LateCatalog.h` (which held forms
 the catalog maps after its build -- player-made potions, spells no tome
 teaches -- and the per-load entry table).
@@ -188,6 +193,11 @@ The new model (R8.2, 0.23.56, in shadow then; it ranks since R8.3, 0.24.0):
   entries carry (`StableKey`: a hash of names, never a position).
 - `ObviousPairs.h`: GENERATED (`tools/effects/make_obvious_pairs.py`) from
   effects.csv's `obvious_needs`, with fitlib's signs.
+- `NeedScope.h` (0.24.43): the scoped needs, whose weights reach only their
+  obvious pairs' columns: the score, the explanation and the update skip the
+  rest of the row (`lock_in_crosshair`: `utility_unlock` and
+  `fortify_skill_lockpicking`; 0.24.46 `weapon_charge_deficit`:
+  `soulgem_charge`).
 - `ChoiceScore.h`: the score -- v = theta^T n once per tick, mu_i over a(i)
   (graded, presence, presence+strength), b, the features, theta_covered,
   kappa off the page, sigma_i^2 under the diagonal approximation, the

@@ -12,6 +12,7 @@
 #include "../Profiling.h"
 #include "../core/WeaponLoadout.h"
 #include "../util/InventoryUtil.h"
+#include "DropAheadProbe.h"   // GameSeconds: the hand charge's settle clock
 
 namespace Huginn::State
 {
@@ -162,9 +163,13 @@ namespace Huginn::State
 
       // Weapon charge via Actor Values (v0.12.x: replaces unreliable ExtraCharge traversal)
       // Skyrim tracks weapon charge as kRightItemCharge / kLeftItemCharge actor values,
-      // which is what the game's own HUD reads. ExtraCharge inventory data is lazily
-      // created and doesn't reliably reflect current charge for base-enchanted weapons.
+      // which is what the game's own HUD reads. ExtraCharge is created only on a
+      // weapon's first use (none = full); once it exists it was seen current, in
+      // hand and after (2026-12-01, core/HandCharge.h).
       float newWeaponChargePercent = DefaultState::FULL_CHARGE;
+      RE::FormID chargedRightWeapon = 0;
+      float maxCharge = 0.0f;
+      float currentCharge = 0.0f;
       if (newHasEnchantedWeapon && rightHand) {
       auto* weapon = rightHand->As<RE::TESObjectWEAP>();
       auto* enchantable = weapon ? weapon->As<RE::TESEnchantableForm>() : nullptr;
@@ -172,15 +177,49 @@ namespace Huginn::State
         // The form's capacity, or the player enchantment's when the form has
         // none. The current charge is kRightItemCharge either way -- the AV
         // the game's HUD reads tracks both kinds.
-        float maxCharge = enchantable->amountofEnchantment > 0
+        maxCharge = enchantable->amountofEnchantment > 0
            ? static_cast<float>(enchantable->amountofEnchantment)
            : rightPlayerEnchantCapacity;
         if (maxCharge > 0.0f) {
-           float currentCharge = player->AsActorValueOwner()->GetActorValue(
+           chargedRightWeapon = newRightHandWeapon;
+           currentCharge = player->AsActorValueOwner()->GetActorValue(
             RE::ActorValue::kRightItemCharge);
-           newWeaponChargePercent = std::clamp(currentCharge / maxCharge, 0.0f, 1.0f);
         }
       }
+      }
+      // 0.24.47: the AV lags an equip -- a full staff equipped into an empty
+      // hand read 0 at the next poll (2026-12-01 08:14:21) and put a soul gem
+      // on a key with "Low Charge". Until it reads above 0 (or 3 s pass), the
+      // worn stack's own charge stands in (core/HandCharge.h).
+      {
+        const bool doubting = m_rightChargeSettle.open || chargedRightWeapon != m_rightChargeSettle.form;
+        const std::optional<float> stackCharge = (chargedRightWeapon != 0 && doubting && !(currentCharge > 0.0f))
+           ? Util::WornStackCharge(player, false)
+           : std::nullopt;
+        const Core::Charge::HandSettle before = m_rightChargeSettle;
+        // The game clock (0.24.48): it stands still while the game is paused,
+        // as the AV does, so an equip in the inventory menu is still doubted
+        // after it (the steady clock ran the 3 s out inside the menu).
+        const double now = DropAheadProbe::GameSeconds();
+        if (chargedRightWeapon != 0) {
+           newWeaponChargePercent = Core::Charge::HandChargeFraction(m_rightChargeSettle, chargedRightWeapon,
+            now, maxCharge, currentCharge, stackCharge);
+        } else {
+           (void)Core::Charge::HandChargeFraction(m_rightChargeSettle, 0, 0.0, 0.0f, 0.0f, std::nullopt);
+        }
+        // Transitions only: the doubt opening on a 0, and its end.
+        const bool opened = m_rightChargeSettle.open && m_rightChargeSettle.form != before.form;
+        if (opened) {
+           logger::debug("[Equipment] Right hand charge: the actor value reads 0 after an equip; the stack's {} stands in until it reads above 0 (3 s at most)"sv,
+            stackCharge ? fmt::format("{:.0f}/{:.0f}", *stackCharge, maxCharge) : std::string("(no ExtraCharge: full)"));
+        }
+        if (before.open && !m_rightChargeSettle.open && m_rightChargeSettle.form == before.form) {
+           // Checks core/HandCharge.h's assumption: the stack's charge against the value that arrived.
+           logger::debug("[Equipment] Right hand charge: the actor value {} after {:.0f} ms: {:.0f}/{:.0f}; the stack held {}"sv,
+            currentCharge > 0.0f ? "arrived" : "still 0, believed", (now - before.since) * 1000.0,
+            currentCharge, maxCharge,
+            before.stackUsed >= 0.0f ? fmt::format("{:.0f}", before.stackUsed) : std::string("no ExtraCharge"));
+        }
       }
 
       // Ammo count via inventory traversal

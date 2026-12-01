@@ -3,7 +3,7 @@
 
 [color=#cc9933]The right spell, potion, weapon, or item — exactly when you need it.[/color]
 
-[size=2][b]Alpha Release[/b] — Experimental. Aimed at testers and tinkerers. Several features described below are still being tested and validated.[/size][/center]
+[size=2][b]Beta Release[/b] — Experimental. Aimed at testers and tinkerers. Several features described below are still being tested and validated.[/size][/center]
 [center][size=2]
 [youtube]VtSp32RGPZM[/youtube][/size][/center]
 
@@ -14,21 +14,21 @@ It also learns as you play. Huginn notices what you actually reach for in each k
 [line]
 [size=4][b]Why[/b][/size]
 
-Huginn is an attempt to take the chore out of inventory management.
+Huginn is an attempt to take the chore out of inventory management. It attempt to solve inventory and spell selection without the player having to remember whether they have a potion, spell, or item for the job. Ideally Huginn abstracts away the inventory and ...
 
-One of the long-standing bugbears in Skyrim is getting at your inventory and spell menus without it turning into busywork. The problem comes down to three things:
+One of my long-standing bugbears in Skyrim is getting at your inventory and spell menus without it turning into busywork. The problem comes down to three things:
 
 [list]
 [*][b]Remembering everything you carry.[/b] Players have to keep the whole list of potions, spells, and items in their heads. Under pressure, like in a boss fight, it's easy to forget you're carrying the one potion that would have turned it around.[/*]
-[*][b]Leaving the game to use it.[/b] Every trip into the menus means opening them, finding the right submenu, and picking the item. Each one pulls you out of the fight and breaks the flow.[/*]
+[*][b]Leaving the game to use it.[/b] Every trip into the menus means opening them, finding the right submenu, and picking the item. Each one pulls you out of the fight and breaks the flow of the game.[/*]
 [*][b]Wanting depth without the upkeep.[/b] Players want rich systems, not the constant tending of an inventory.[/*]
 [/list]
 
-The vanilla Favorites menu helps, and several mods have attempted to solve it in various ways. UI mods like Wheeler give you fast radial wheels, and automation mods drink potions, eat food, and consume soul gems for you. Each one solves part of the problem. Wheels go stale as items get used up and need resetting by hand. Automation is convenient, but it takes the decision out of your hands.
+The vanilla Favorites menu helps, and several mods have attempted to solve it in various ways. However each mod is limited by the some constraints such as preloading options ahead of time, live sorting, or raw automation consumation of consumables. Automation is convenient, but it takes the decision out of your hands.
 
-Huginn aims at the gap between them. It keeps an intuition menu stocked with what it thinks you need, when you need it, and leaves the choice to you. If you'd rather pick from a wheel, the optional wheelerAPI download lets Huginn keep your Wheeler wheels filled the same way (see [b]Optional Extension[/b] below).
+Huginn aims at the gap between them. It keeps an intuition menu stocked with what it thinks you need, when you need it, and leaves the choice to you. If you'd rather pick from a differnt UI/UX option, the huginn has a built in API to for other mods to connect to and have huginn feed data. An example with wheelerAPI is given in the downloads which lets Huginn keep your Wheeler wheels filled the same way (see [b]Optional Extension[/b] below).
 
-No... Why [i]Huginn[/i]? Oh, that's because [url=https://en.wikipedia.org/wiki/Huginn_and_Muninn]Huginn is the raven that sits on Odin's shoulder, bringing him knowledge and gossip.[/url] That, and there are already one too many mods named Mimir.
+No... Why [i]Huginn[/i]? Oh, that's because [url=https://en.wikipedia.org/wiki/Huginn_and_Muninn] Huginn is the raven that sits on Odin's shoulder, bringing him knowledge and gossip.[/url] That, and there are already a few mods named Mimir.
 
 [line]
 [size=4][b]Features[/b][/size]
@@ -73,7 +73,7 @@ Huginn can be installed and uninstalled at any time. Just delete or disable the 
 [line]
 [size=4][b]Configuration and Usage[/b][/size]
 
-Huginn reads three files, each with a distinct job:
+Huginn reads four files, each with a distinct job:
 
 [list]
 [*][font=Courier New]Huginn.ini[/font] in [font=Courier New]Data/SKSE/Plugins/[/font] — slots, pages, keybindings, scoring, Wheeler[/*]
@@ -212,6 +212,7 @@ A slot only accepts an override if you let it. That is the [font=Courier New]bOv
 [*][b]Health[/b] — fires when health drops below 35%. Best health potion; failing that, a healing spell you can cast right now[/*]
 [*][b]Magicka[/b] — fires when magicka drops below 35%. Best magicka potion; failing that, a restore spell you can afford[/*]
 [*][b]Stamina[/b] — fires when stamina drops below 35%. Best stamina potion; failing that, a restore spell you can afford[/*]
+[*][b]Follower badly hurt[/b] — fires in a fight when a follower within about 21 m drops below 35% health or is down on one knee. A healing spell for others you can cast right now (Healing Hands, Heal Other), on the health key; never a potion, and your own health emergency wins the key[/*]
 [*][b]Weapon charge[/b] — fires when an enchanted weapon or staff falls below 25% charge. A filled soul gem[/*]
 [*][b]Low ammo[/b] — fires when you are down to 10 arrows or bolts. The best ammo you are carrying[/*]
 [*][b]Drowning[/b] — fires when you are underwater with no waterbreathing. Waterbreathing potion[/*]
@@ -239,7 +240,7 @@ Huginn no longer runs on hand-tuned weights. It reads two things every moment:
 
 [list]
 [*][b]What the situation needs[/b] — a list of needs, each a number from 0 to 1: how hurt you are, whether you are burning, poisoned, underwater, about to fall, over-encumbered, in the dark, at a forge, and so on.[/*]
-[*][b]What each item does[/b] — read once from the load order when the main menu opens: every spell, potion, food, scroll, weapon and piece of gear, broken down into its effects (restore health, resist fire, slow fall, ...) and how strong each is compared with everything else in your load order.[/*]
+[*][b]What each item does[/b] — read once from the load order when the main menu opens: every spell, potion, food, scroll, weapon and piece of gear, broken down into its effects (restore health, resist fire, slow fall, ...) and how strong each is: what you carry and know against itself, as you would cast or drink it now (perks included), and weapon damage and armour rating against your whole load order.[/*]
 [/list]
 
 It learns how much each need cares about each effect, from what you actually press in each situation, and adds a little for each item you personally like. It ships with a starting point fitted on real play, so it is useful from the first minute, and it keeps learning in your save. [font=Courier New]hg reset weights[/font] (or [b]Reset Learned Weights[/b] in dMenu) puts it back to that starting point.
@@ -291,8 +292,7 @@ A remembered item pulses for the last few seconds before it goes. When it doesn'
 
 [list]
 [*][font=Courier New]Disallow[/font] (the default) — hide them; a key you cannot use is wasted space[/*]
-[*][font=Courier New]Penalize[/font] — keep them, ranked lower the further out of reach they are[/*]
-[*][font=Courier New]Allow[/font] — rank them normally, magicka be damned[/*]
+[*][font=Courier New]Allow[/font] — rank them normally, magicka be damned ([font=Courier New]Penalize[/font], from an older Huginn.ini, reads as Allow)[/*]
 [/list]
 
 [font=Courier New]bEnableSoulGemRecharge[/font] belongs to this section too — see the soul gem note under Emergencies above.

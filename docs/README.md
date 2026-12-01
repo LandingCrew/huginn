@@ -17,7 +17,14 @@ It is a just-in-time affordance surface.
 
 > **Core Principle:** Only recommend based on information the player already has or could easily perceive. This is a convenience tool, not a cheat tool.
 
-> **Architecture version:** verified against **v0.24.4** (R11, `CMakeLists.txt:5`), the engine rewrite on the `rewrite-r8` integration branch: the hand-tuned `ctx × (1 + λ·learn) × multipliers` engine was replaced by a learned choice model over needs and effects ([doc 9](architecture/9-context-as-learner-input.md), its [implementation map](architecture/9-implementation-map.md), the [roadmap](roadmap.md)'s R0-R12). The old learner's page is [archived](architecture/archive/4-contextual-bandits.md).
+> **Architecture version:** source-audited against **v0.24.32** on 2026-11-18;
+> brought up to **v0.24.48** on 2026-12-01.
+> Engine B ranks by default; engine A/D2 runs in shadow. The hand-tuned engine
+> remains for the D2 feature and no-bootstrap fallback. See the
+> [current pipeline](architecture/0-pipeline.md) and
+> [source audit](architecture/12-source-audit.md) for implementation defects and
+> design gaps. The old learner's page is
+> [archived](architecture/archive/4-contextual-bandits.md).
 
 ---
 
@@ -48,11 +55,12 @@ Game (SKSE)
 NeedMonitor: the need vector n -- K needs (health_deficit, poisoned, underwater, drop_ahead, encumbered, ...),
   each a response curve over a sensor ([Needs], docs/architecture/9-data/needs.csv)
   |
-Registries: what the player knows and carries (spells, alchemy, scrolls, weapons/ammo, apparel, torches)
+Registries: what the player knows and carries (spells, alchemy, scrolls, weapons/ammo, crafting apparel, torches)
   |  CandidateGenerator
   v
-Candidates --> CandidateFilters: hard gates (no follower, no workstation, not dark, suppressed favourite),
-  |            full vitals, active buffs (with the refresh pass), redundant resists, the summon limit
+Candidates --> CandidateFilters: hard gates (follower/ally aim, workstation, darkness, favourite, lock reach),
+  |            full vitals, active buffs (with the refresh pass), redundant resists, the summon limit,
+  |            the least unlock item that opens the lock (unlock_overreach, 0.24.43)
   |            -- each read off the candidate's FACETS (core/CapFacets.h over cap(i))
   v
 D2 legacy pass (bLegacyLearnFeature, or bShadowLegacy for the shadow): the old learner's ln learn mult on the rows the old floors keep
@@ -61,19 +69,40 @@ RankOnChoice: every candidate ranked on mu = sum_j (sum_k n_k theta[k][j] + rece
   |            a = cap(i) (EffectCatalog) + runtime cross-features (overshoot, charge, stack, ...)
   v
 SlotAllocator: pages and slots; slot classes and the class cap from facets; one wildcard key per page
-  |            (relevance x sd, R10); overrides (urgent restore, cure, ammo, waterbreathing, soul gem)
-SlotLocker: the hold -- a challenger replaces a key only past Delta / sigma_Delta (R9); Remembrance; home keys
+  |            (relevance x sd, R10); overrides (urgent restore, follower heal, cure, ammo, waterbreathing, soul gem)
+SlotLocker: the hold -- a challenger replaces a key only past Delta / sigma_Delta (R9); Remembrance; home keys;
+  |            in a fight, combat upserts (the most wanted first, 0.24.41) and one answer per page (0.24.42)
   v
 Display: Intuition widget (Scaleform) + Wheeler wheels; the explanation label (the largest theta n cap term)
   |
 Logs: [Recs], [Soak], the selection log v3 (one row per candidate per decision: the fit's data)
 ```
 
-Picks come back through the equip event bus: a press on a key, a Wheeler pick, a menu pick. `ChoiceLearner::OnPick` updates θ (the need × column weights of what was picked and of what was passed over on the page; Plackett-Luce for co-picks) and b, with the variance as the step; a need onset the page answered grows its need's variances (opportunity counting); the menu is a second choice set at a learned cost κ.
+Confirmed picks come back through the equip event bus. `ChoiceLearner::OnPick`
+updates need × column weights, recent-family weights, coverage and per-form b,
+using sequential choice sets for co-picks and posterior variance as the step.
+While a teammate is hurt, the evidence about a heal for someone else moves
+`ally_injured`'s weights only, not every need active beside it (owned rows,
+0.24.33, `core/ChoiceUpdate.h` `kOwnedColumns`).
+An answered need onset grows its need's variances (opportunity counting).
+Held off-page alternatives carry the bootstrap's fixed menu cost κ.
+`nothing` decisions are logged but not trained by the current live path.
 
 ### What an item is: the effect catalog
 
-`EffectCatalog` reads every spell, scroll, potion, food, poison, weapon, ammo, armour piece, soul gem and light in the load order when the main menu first opens (in slices, one per frame), maps each effect (MGEF) to a column of [effects.csv](architecture/9-data/effects.csv) and grades it against the load order's population: cap(i), 244 columns (26 families, 136 specifics, modifiers, item features, weapon and armour stats). Tempered and player-enchanted stacks get a per-instance cap; player-made potions and spells no tome teaches are mapped late. `hg dump all` writes the catalog's view of the whole load order; `hg cap <FormID>` one item.
+`EffectCatalog` initially reads spells, scrolls, alchemy, weapons, ammo, armour,
+soul gems and lights from the load order when the main menu first opens, in
+per-frame slices. It maps effects to [effects.csv](architecture/9-data/effects.csv)
+columns and builds static caps. Since 0.24.30, `LiveValues` reads supported
+effective spell/alchemy values (perks and Fortify included) and weapon/armour
+tempering, and publishes live caps that lookups prefer. Held effects are graded
+against held/known-item populations; weapon damage and armour rating retain
+load-order populations. Tempered/player-enchanted stacks can have per-instance
+caps, and late forms can be mapped on demand. Since 0.24.34 the player's vital
+restores grade their rate (per second), with the totals and a spell's rate per
+magicka in columns of their own (250 columns). `hg dump all` reports the load-order
+catalog; `hg cap <FormID>` inspects one item. Catalog coverage does not imply
+recommendation eligibility: the apparel registry is still crafting-only.
 
 Since **R11** the live engine asks every yes/no question of an item through this catalog, in one place, `src/core/CapFacets.h`: the slot classes (`sClassification = HealingAny` still names the same classes; their rules are re-derived from cap(i), reviewed in [5-slots.md](architecture/5-slots.md)), the candidate filters, the override finders, the "Ally Support" label and the widget's potion styling.
 
@@ -86,7 +115,7 @@ Each need is a curve (`linear`, `logistic`, `gaussian`, ...) over a sensor readi
 ### The learner
 
 `ChoiceLearner` holds the model (`src/core/ChoiceScore.h`, `src/core/ChoiceUpdate.h`):
-- θ[k][j]: one Gaussian belief {μ, σ²} per need × effect column (and per `recent_<family>` × column), shared by every item that carries the column;
+- θ[k][j]: one Gaussian belief {μ, σ²} per need × effect column (and per `recent_<family>` × column), shared by every item that carries the column; a scoped need (`lock_in_crosshair`, `weapon_charge_deficit`; `core/NeedScope.h`, 0.24.43) reads only its obvious pairs' columns;
 - b(i): one belief per item, prior N(0, 0.25), with a battery: it fades with play time since the item was last chosen;
 - the discovery boost (0.24.14, `src/core/DiscoveryBoost.h`): a spell learned or an item gained for the first time on this character reads b's variance × m(age) = 1 + (M − 1)·2^(−age/H) in the wildcard draw only (`[Learning] bDiscoveryBoost`, `fDiscoveryBoostVarMult` M = 4, `fDiscoveryBoostHalfLifeSec` H = 1 h of play), until it decays or the item's first pick ends it. What a load finds is never boosted. The mean, the challenger rule and the summon gate read the unboosted posterior (a larger σ would make a challenger take a key later, and would move μ at the summon limit);
 - κ, the feature weights and the outside option u0 (θ[need, out] and an intercept): fixed by the file (format v1 gives them no precision).
@@ -118,9 +147,10 @@ R6 (the offline fit, [roadmap](roadmap.md) R6) found that no variant without the
 | [9-context-as-learner-input.md](architecture/9-context-as-learner-input.md) | The engine's design: context as the learner's input (shared need × effect weights, response curves) |
 | [9-implementation-map.md](architecture/9-implementation-map.md) | What was built, phase by phase (Phases 0-10, with "as built" notes) |
 | [9-bootstrap-format.md](architecture/9-bootstrap-format.md) | The bootstrap file (format version 1): θ, u0, κ, recent, b, curves; the score and the reader's rules |
+| [9-hand-tuned.md](architecture/9-hand-tuned.md) | Hand-tuned correlations: the obvious pairs (full table, generated) and every other hand-set strength, where it lives and what would retire it |
 | [9-selection-log-v3.md](architecture/9-selection-log-v3.md) | The selection log v3 format |
 | [11-sequences-and-redundancy.md](architecture/11-sequences-and-redundancy.md) | covered(i), the refresh prior, the summon limit, anticipatory resists |
-| [0-pipeline.md](architecture/0-pipeline.md) | The tick in detail (pre-rewrite body; the banner says what changed) |
+| [0-pipeline.md](architecture/0-pipeline.md) | Current tick: invalidation, choice ranking, allocation, feedback and ownership limits |
 | [1-states.md](architecture/1-states.md) | State models and StateManager polling |
 | [2-classifiers.md](architecture/2-classifiers.md) | The old spell / item / scroll / weapon classifiers: since R11 an input to D2 only |
 | [3-candidate-filtering.md](architecture/3-candidate-filtering.md) | Candidate generation and filtering |
@@ -129,6 +159,7 @@ R6 (the offline fit, [roadmap](roadmap.md) R6) found that no variant without the
 | [7-dmenu-integration.md](architecture/7-dmenu-integration.md) | dMenu integration and the two-INI architecture |
 | [8-future-work.md](architecture/8-future-work.md) | Deferred ideas |
 | [10-client-api.md](architecture/10-client-api.md) | Proposal: Huginn as a recommendation server |
+| [12-source-audit.md](architecture/12-source-audit.md) | v0.24.32 source audit: defects, design gaps, evidence and verification |
 | [archive/4-contextual-bandits.md](architecture/archive/4-contextual-bandits.md) | ARCHIVED: the old learner (FeatureBanditLearner), kept for D2's arithmetic |
 
 ### Reference
@@ -158,11 +189,14 @@ R6 (the offline fit, [roadmap](roadmap.md) R6) found that no variant without the
 
 **Read this before trusting a deep-dive doc.** Much of `architecture/` was recovered on 2026-08-29 from an untracked snapshot describing v0.13-v0.14, and several pages predate the engine rewrite. Where a doc and the code disagree, the code is right.
 
-Maintained alongside the work, so current:
+The 2026-11-18 audit replaced the pipeline and candidate-filtering descriptions,
+updated this overview, and corrected selected state, bootstrap and decision-log
+contracts. The [audit report](architecture/12-source-audit.md) records the limits
+of source-only verification.
 
-- This page and CLAUDE.md, verified against v0.24.4 (R11)
-- [roadmap.md](roadmap.md) and the doc 9 set (9-*.md, 11-*.md)
-- [5-slots.md](architecture/5-slots.md)'s R11 section on the slot classes
-- [profiling/tracy-traces.md](profiling/tracy-traces.md), [playtest/LongPlaySoak.md](playtest/LongPlaySoak.md), [playtest/Soak-2026-10-LoreRim.md](playtest/Soak-2026-10-LoreRim.md)
-
-The pre-rewrite pages (0, 1, 3, 6, 7, 8 and the reference pages) carry an R11 banner saying what of them the rewrite changed; their body text still describes the old engine where it speaks of context weights, utility or the bandit.
+The implementation map and doc 11 retain dated plans and as-built notes.
+Their top-level status now distinguishes history from current behavior; an
+early phase's “not built” or “logged only” is not a current status claim.
+Doc 10 is still a proposal. The state, slot, UI, dMenu and reference deep dives
+retain older material; their versioned sections should not be read as a blanket
+verification of the latest release.

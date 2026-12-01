@@ -371,3 +371,62 @@ TEST_CASE("hard gates: a heal goes to a downed or badly hurt teammate without th
     CHECK_FALSE(Gate::NotAtAlly(true, false, true, Gate::AllyNeedsHeal(false, 0.75f)));
     CHECK(Gate::NotAtAlly(true, false, false, Gate::AllyNeedsHeal(false, 0.75f)));
 }
+
+TEST_CASE("lock reach: the least unlock item of each kind that opens the lock (0.24.43)")
+{
+    using Lock::UnlockItem;
+    constexpr int spell = 0, scroll = 1, staff = 2;
+    // 2026-11-29: Open Novice (100 magicka), Apprentice (200), Expert (400).
+    const std::vector<UnlockItem> known{ { spell, Lock::kNovice }, { spell, Lock::kApprentice }, { spell, Lock::kExpert } };
+    // A Novice chest: Novice only.
+    CHECK(Lock::OverreachingAmong(known, Lock::kNovice) == std::vector<bool>{ false, true, true });
+    // Apprentice: Novice cannot open it (lock_out_of_reach drops it first); Apprentice, not Expert.
+    CHECK(Lock::OverreachingAmong(known, Lock::kApprentice) == std::vector<bool>{ false, false, true });
+    // Adept and Expert (the session's two locks): Expert is the least that opens them.
+    CHECK(Lock::OverreachingAmong(known, Lock::kAdept) == std::vector<bool>{ false, false, false });
+    CHECK(Lock::OverreachingAmong(known, Lock::kExpert) == std::vector<bool>{ false, false, false });
+    // No lock, or one that needs a key: nothing.
+    CHECK(Lock::OverreachingAmong(known, Lock::kNoLock) == std::vector<bool>{ false, false, false });
+    CHECK(Lock::OverreachingAmong(known, Lock::kRequiresKey) == std::vector<bool>{ false, false, false });
+    // Kinds apart: an Expert scroll stays beside a Novice spell; a Master staff
+    // goes beside an Adept one. Unknown reach (Detonate Lock) is never dropped
+    // and sets no lowest.
+    const std::vector<UnlockItem> mixed{ { spell, Lock::kNovice }, { scroll, Lock::kExpert }, { staff, Lock::kMaster },
+                                         { staff, Lock::kAdept }, { spell, Lock::kUnknownReach } };
+    CHECK(Lock::OverreachingAmong(mixed, Lock::kNovice) == std::vector<bool>{ false, false, true, false, false });
+    const std::vector<UnlockItem> unknownOnly{ { spell, Lock::kUnknownReach }, { spell, Lock::kExpert } };
+    CHECK(Lock::OverreachingAmong(unknownOnly, Lock::kNovice) == std::vector<bool>{ false, false });
+    // 2026-11-29 20:32:40: Open Novice Lock in hand (the equipped filter drops
+    // it; the caller adds it last) still counts, so Apprentice and Expert go.
+    const std::vector<UnlockItem> inHand{ { spell, Lock::kApprentice }, { spell, Lock::kExpert }, { spell, Lock::kNovice } };
+    CHECK(Lock::OverreachingAmong(inHand, Lock::kNovice) == std::vector<bool>{ true, true, false });
+}
+
+TEST_CASE("lock reach: a staff without the charge for one cast does not count (0.24.45)")
+{
+    // Charge left over capacity, the capacity, one cast's charge.
+    CHECK(Lock::StaffCanCast(1.0f, 1500.0f, 30.0f));
+    CHECK(Lock::StaffCanCast(0.02f, 1500.0f, 30.0f));          // exactly one cast left (30 of 1500)
+    CHECK_FALSE(Lock::StaffCanCast(0.01f, 1500.0f, 30.0f));    // 15 left: the last cast's remainder
+    CHECK_FALSE(Lock::StaffCanCast(0.0f, 1500.0f, 30.0f));
+    // Rounding: the fraction is charge / capacity, read back as a product.
+    CHECK(Lock::StaffCanCast(30.0f / 1700.0f, 1700.0f, 30.0f));
+    // Unknown cost: only no charge at all is empty.
+    CHECK(Lock::StaffCanCast(0.001f, 1500.0f, 0.0f));
+    CHECK_FALSE(Lock::StaffCanCast(0.0f, 1500.0f, 0.0f));
+    // The registry's placeholder (capacity 1, full) before it reads the stack:
+    // unknown capacity, counts.
+    CHECK(Lock::StaffCanCast(1.0f, 1.0f, 30.0f));
+    CHECK(Lock::StaffCanCast(1.0f, 0.0f, 30.0f));
+
+    // The card's case: an empty Novice staff and a charged Adept one at a
+    // Novice lock. Counted, the empty one dropped the charged one as
+    // unlock_overreach; left out (the caller does not add it), the Adept
+    // staff stays.
+    using Lock::UnlockItem;
+    constexpr int staff = 2;
+    const std::vector<UnlockItem> both{ { staff, Lock::kNovice }, { staff, Lock::kAdept } };
+    CHECK(Lock::OverreachingAmong(both, Lock::kNovice) == std::vector<bool>{ false, true });
+    const std::vector<UnlockItem> chargedOnly{ { staff, Lock::kAdept } };
+    CHECK(Lock::OverreachingAmong(chargedOnly, Lock::kNovice) == std::vector<bool>{ false });
+}

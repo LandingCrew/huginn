@@ -9,6 +9,7 @@
 #include "util/InventoryUtil.h"
 #include "util/ExtraListStability.h"
 #include "core/InstanceDetail.h"
+#include "state/DropAheadProbe.h"   // GameSeconds: the hand charge's settle clock
 
 namespace Huginn::Weapon
 {
@@ -228,9 +229,25 @@ namespace Huginn::Weapon
       // the charge of whichever the loop reached first.
       std::unordered_map<uint64_t, ScannedWeapon> equippedCharge;
       uint64_t equippedKeys[2] = { 0, 0 };
+      // A load starts both hands' settle state over (StateManager's does the
+      // same in ResetTrackingState).
+      if (const uint32_t gen = g_loadGeneration.load(std::memory_order_acquire); gen != m_handSettleGeneration) {
+      m_handSettle[0] = {};
+      m_handSettle[1] = {};
+      m_handSettleKey[0] = 0;
+      m_handSettleKey[1] = 0;
+      m_handSettleGeneration = gen;
+      }
+      // The game clock: it stands still while the game is paused, as the AV
+      // does, so an equip in the inventory menu is still doubted after it.
+      const double settleNow = State::DropAheadProbe::GameSeconds();
       for (const bool leftHand : { false, true }) {
       RE::TESObjectWEAP* weapon = leftHand ? equipped.leftHand : equipped.rightHand;
+      Core::Charge::HandSettle& settle = m_handSettle[leftHand ? 1 : 0];
+      uint64_t& settleKey = m_handSettleKey[leftHand ? 1 : 0];
       if (!weapon) {
+        (void)Core::Charge::HandChargeFraction(settle, 0, 0.0, 0.0f, 0.0f, std::nullopt);   // an empty hand
+        settleKey = 0;
         continue;
       }
 
@@ -256,7 +273,37 @@ namespace Huginn::Weapon
       // wants them twice a second.
       ScannedWeapon sw = ExtractWeaponMetadata(weapon, wornList, equipped, false);
       sw.isEquipped = true;  // it is in hand; nothing read below can argue
+      // 0.24.45: the charge in hand is the hand's charge actor value, what the
+      // HUD's bar reads (as StateManager_Equipment does). 0.24.45 moved off
+      // ExtraCharge believing it lags casts in hand (a second agent's risk, not
+      // a log); the logs of 2026-12-01 show it current in hand and after
+      // (core/HandCharge.h). ExtraCharge stays the stand-in below.
+      //
+      // 0.24.48: but the AV itself lags an equip (core/HandCharge.h): a staff
+      // just equipped can read 0 for ~100 ms, and here that left it out of the
+      // unlock comparison. So a 0 right after the hand's weapon changes is
+      // doubted, as StateManager_Equipment doubts it, until the AV reads above
+      // 0 or 3 s pass; the stack's own charge stands in. ExtractWeaponMetadata
+      // has already read that into sw.currentCharge: the worn list's
+      // ExtraCharge, or full when the stack has none (never used).
+      //
+      // Keyed on the STACK here, not only the form as HandCharge.h is: this
+      // registry can tell two copies of one staff apart, so a swap between
+      // them starts the doubt over too (a cleared state reads as a new form).
       const uint64_t key = MakeWeaponKey(weapon->GetFormID(), sw.uniqueID);
+      if (key != settleKey) {
+        settle = {};
+        settleKey = key;
+      }
+      if (sw.maxCharge > 0.0f) {
+        const float av = player->AsActorValueOwner()->GetActorValue(
+           leftHand ? RE::ActorValue::kLeftItemCharge : RE::ActorValue::kRightItemCharge);
+        const float fraction = Core::Charge::HandChargeFraction(settle, weapon->GetFormID(), settleNow,
+           sw.maxCharge, av, std::optional<float>{ sw.currentCharge });
+        sw.currentCharge = fraction * sw.maxCharge;
+      } else {
+        (void)Core::Charge::HandChargeFraction(settle, 0, 0.0, 0.0f, 0.0f, std::nullopt);   // nothing to charge
+      }
       equippedKeys[leftHand ? 1 : 0] = key;
       equippedCharge[key] = std::move(sw);
       }
@@ -555,6 +602,10 @@ namespace Huginn::Weapon
            invWeapon.isFavorited = sw.isFavorited;
         }
 
+        // RefreshCharges' word on the stack in hand (it matches the hand's
+        // worn stack by key at 2 Hz), read before the scan's ExtraWorn flag
+        // overwrites it: the charge write below skips on either.
+        const bool inHandByRefresh = invWeapon.isEquipped;
         invWeapon.isEquipped = sw.isEquipped;
         // Found by a scan that read the extra data: a real stack now.
         if (safeToAccessExtraLists) {
@@ -600,7 +651,16 @@ namespace Huginn::Weapon
         // Weapons first seen while extraLists were unstable assumed full charge,
         // and RefreshCharges reads only the ≤2 equipped weapons — this is the
         // only path that corrects an unequipped weapon's charge.
-        if (safeToAccessExtraLists && invWeapon.data.hasEnchantment && sw.maxCharge > 0.0f) {
+        //
+        // 0.24.48: not the stack in hand. Its charge is the hand's actor value,
+        // which RefreshCharges reads at 2 Hz (above) and owns: one source for
+        // the hand, not two alternating every 30 s (the ExtraCharge written
+        // here was seen to agree with the actor value, 2026-12-01; this keeps
+        // a disagreement from flipping the record). Either flag counts: the scan's ExtraWorn,
+        // and RefreshCharges' key match (the record it writes the hand's charge
+        // into, which a uid-0 key collision can give a different scanned stack).
+        const bool inHand = sw.isEquipped || inHandByRefresh;
+        if (safeToAccessExtraLists && !inHand && invWeapon.data.hasEnchantment && sw.maxCharge > 0.0f) {
            float chargePercent = sw.currentCharge / sw.maxCharge;
            invWeapon.previousCharge = invWeapon.data.currentCharge;
            invWeapon.data.currentCharge = chargePercent;

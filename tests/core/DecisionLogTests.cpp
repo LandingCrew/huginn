@@ -11,7 +11,9 @@
 // wrote it (synthetic_v3_0.23.52.jsonl: before 0.23.53's old-engine columns;
 // synthetic_v3_0.24.8.jsonl: 243 columns, before 0.24.9's alcohol moved every
 // column after kind_light; synthetic_v3_0.24.9.jsonl: that column still named
-// alcohol, before 0.24.16 renamed it narcotic), so the readers keep reading it.
+// alcohol, before 0.24.16 renamed it narcotic; synthetic_v3_0.24.42.jsonl: 22
+// filters, before 0.24.43 appended unlock_overreach), so the readers keep
+// reading it.
 
 #include "core/DecisionLog.h"
 #include "core/NeedIds.h"

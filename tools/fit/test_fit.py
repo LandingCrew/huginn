@@ -105,6 +105,90 @@ class TempWork(unittest.TestCase):
         return r, buf.getvalue()
 
 
+class MeaningChanges(unittest.TestCase):
+    """0.24.34: restore_health / _magicka / _stamina grade the rate, not the total, under
+    the same names; a fit over logs on both sides is told (review of #258)."""
+
+    def test_straddling_builds_name_the_change(self):
+        got = fitlib.meaning_changes_spanned({'0.24.33 (0baf363)', '0.24.34 (1ba4cb1)'})
+        self.assertEqual(got, [('0.24.34', ('restore_health', 'restore_magicka', 'restore_stamina'))])
+
+    def test_one_side_is_quiet(self):
+        self.assertEqual(fitlib.meaning_changes_spanned({'0.23.56 (synthetic)', '0.24.33 (x)'}), [])
+        self.assertEqual(fitlib.meaning_changes_spanned({'0.24.34 (x)', '0.24.40 (y)'}), [])
+        self.assertEqual(fitlib.meaning_changes_spanned({'not a build'}), [])
+
+
+class ObviousPairs(unittest.TestCase):
+    """fitlib.obvious_pairs: the prior a refit starts from (docs/architecture/9-hand-tuned.md)."""
+
+    def test_signs_and_strengths(self):
+        needs = ['ally_injured', 'combat_regen_ok', 'downtime', 'target_element_fire']
+        cols = ['restore_health_other', 'kind_food', 'resist_fire']
+        obv = fitlib.obvious_pairs(needs, cols)
+        N = {n: i for i, n in enumerate(needs)}; C = {c: j for j, c in enumerate(cols)}
+        # 0.24.39: the follower heal's hand-set start survives a refit (it was put back to 1.0)
+        self.assertAlmostEqual(obv[(N['ally_injured'], C['restore_health_other'])], 4.19213)
+        # 0.24.39: no eating in combat, written -combat_regen_ok in effects.csv, not special-cased
+        self.assertEqual(obv[(N['combat_regen_ok'], C['kind_food'])], -1.0)
+        self.assertEqual(obv[(N['downtime'], C['kind_food'])], 1.0)
+        self.assertEqual(obv[(N['target_element_fire'], C['resist_fire'])], 2.5)
+
+
+class NeedScope(unittest.TestCase):
+    """0.24.44: a scoped need's weights off its obvious pairs are neither scored nor learned,
+    as the game leaves them out (core/NeedScope.h). Without this a refit learns
+    lock_in_crosshair x timing_instant / delivery_self / school_alteration again."""
+
+    def test_the_list_is_needs_csv(self):
+        self.assertEqual(fitlib.scoped_needs(), ('lock_in_crosshair', 'weapon_charge_deficit'))
+
+    def test_reach(self):
+        needs = ['in_combat', 'lock_in_crosshair', 'lock_in_crosshair@0.23.51', 'recent_kind_spell@5s']
+        cols = ['timing_instant', 'utility_unlock', 'fortify_skill_lockpicking', 'school_alteration',
+                'utility_unlock~strength', 'timing_instant~strength']
+        R = fitlib.scope_reach(needs, cols, K=len(needs) + 1)          # + the bias need
+        self.assertEqual(R.shape, (5, 6))
+        want = [False, True, True, False, True, False]
+        self.assertEqual(R[1].tolist(), want)
+        self.assertEqual(R[2].tolist(), want)                          # a split copy is its need
+        self.assertTrue(R[[0, 3, 4]].all())                            # others, recent, the bias need
+        self.assertIsNone(fitlib.scope_reach(['in_combat'], cols))
+        self.assertIsNone(fitlib.scope_reach(needs, cols, scoped=()))
+
+    def lock_S(self):
+        # synth_S with encumbrance read as the lock and its carry column as timing_instant: the
+        # data's strongest term is lock x timing_instant, the weight the game never reads
+        S = synth_S(800, seed=3)
+        S['needs'] = ['lock_in_crosshair', 'hunger', 'health_deficit']
+        S['cols'] = ['timing_instant', 'utility_unlock', 'restore_health']
+        return S
+
+    def test_not_learned_and_not_scored(self):
+        S = self.lock_S()
+        M = fitlib.Model(S, obvious=SYN_OBV, nitems=6, outside=False)
+        self.assertEqual(M.reach[0].tolist(), [False, True, False])
+        self.assertTrue(M.reach[1:].all())
+        self.assertEqual(M.theta0[0, 0], 0.0)                         # not the SYN_OBV pair's 1.0
+        p = fitlib.fit(M, S, maxiter=150)
+        th = M.unpack(p)['theta']
+        self.assertEqual(th[0, 0], 0.0)
+        self.assertEqual(th[0, 2], 0.0)
+        # the same data unscoped learns the weight
+        U = dict(S, needs=['lock_unscoped', 'hunger', 'health_deficit'])
+        MU = fitlib.Model(U, obvious=SYN_OBV, nitems=6, outside=False)
+        self.assertIsNone(MU.reach)
+        self.assertGreater(MU.unpack(fitlib.fit(MU, U, maxiter=150))['theta'][0, 0], 1.0)
+        # a p that carries the weight (a bootstrap's) scores as one without it, and gets no gradient
+        q = p.copy()
+        a, _ = M.off['theta']
+        q[a + 0] = 5.0                                               # theta[0, 0]
+        np.testing.assert_array_equal(M.scores(S, q)[0], M.scores(S, p)[0])
+        self.assertEqual(M.loss(S, q)[1][a + 0], 0.0)
+        self.assertEqual(M.theta_read(M.unpack(q)['theta'])[0, 0], 0.0)
+        self.assertEqual(M.info(S, p)[0, 0], 0.0)
+
+
 class Loader(TempWork):
     def files(self):
         """A rotated file (launch 1 of A, launch 2 of B, the first segment of launch 3 of A
@@ -256,7 +340,7 @@ class NarcoticColumn(TempWork):
         old = v3load.load([self.DEC / 'synthetic_v3_0.24.8.jsonl'])
         new = v3load.load([self.DEC / 'synthetic_v3.jsonl'])
         self.assertEqual(old['heads'][0]['ncols'], 243)
-        self.assertEqual(new['heads'][0]['ncols'], 244)
+        self.assertEqual(new['heads'][0]['ncols'], 250)   # 0.24.33 added heal_slow, 0.24.34 total_restore_* and rate_per_magicka
         self.assertNotIn('narcotic', old['cols'])
         self.assertNotIn('alcohol', new['cols'])
         self.assertEqual(new['cols'].index('narcotic'), new['cols'].index('kind_light') + 1)
@@ -273,7 +357,7 @@ class NarcoticColumn(TempWork):
             if 'launch' in r:
                 r['launch'] = '20261009-110000'
         D = v3load.load([self.write('old.jsonl', edit_lines(old, relaunch)), self.DEC / 'synthetic_v3.jsonl'])
-        self.assertEqual(len(D['cols']), 244)          # the union by name: narcotic appended once
+        self.assertEqual(len(D['cols']), 250)          # the union by name: narcotic and 0.24.33-0.24.34's six appended once
         self.assertEqual(D['stats']['dup_ctx'], 2)      # each file's own second segment, nothing across
         by_launch = {}
         for (launch, cid), ctx in D['ctxs'].items():
@@ -292,8 +376,9 @@ class NarcoticColumn(TempWork):
         self.assertEqual(old['heads'][0]['ncols'], 244)
         at = old['cols'].index('alcohol')
         self.assertNotIn('narcotic', old['cols'])
-        self.assertEqual(new['cols'].index('narcotic'), at)
-        self.assertEqual(old['cols'][:at] + old['cols'][at + 1:], new['cols'][:at] + new['cols'][at + 1:])
+        nc = [c for c in new['cols'] if c not in ('heal_slow', 'total_restore_health', 'total_restore_magicka', 'total_restore_stamina', 'total_restore_health_other', 'rate_per_magicka')]   # 0.24.33-0.24.34's columns, before alcohol's place
+        self.assertEqual(nc.index('narcotic'), at)
+        self.assertEqual(old['cols'][:at] + old['cols'][at + 1:], nc[:at] + nc[at + 1:])
         self.assertEqual(self.named_caps(old), self.named_caps(new))   # the session sets neither column
 
 
@@ -481,20 +566,25 @@ class ReplayEquivalence(unittest.TestCase):
         self.assertTrue(any(r[4] != 0 for d in decs for r in d['rows']))   # ln learn mult
         self.assertTrue(any(r[3] in rows[0]['items'] for d in decs for r in d['rows']))   # b
         self.assertTrue(any(r[2] == 1 for d in decs for r in d['rows']))   # kappa
+        # 0.24.44, the need scope: a lock in the crosshair beside a timing_instant row, whose
+        # lock x timing_instant weight (in the shipped file) neither side may read
+        ti = rows[0]['cols'].index('timing_instant')
+        self.assertTrue(any(n == 'lock_in_crosshair' and v > 0 for d in decs for n, v in d['n']
+                            if any(j == ti for r in d['rows'] for j, _ in r[0])))
 
 
 class HardGateDrops(TempWork):
     """0.23.55 (R8.1): a row dropped by each of the four hard gates reads its reason by the
     head's own filter list, in v3load and in tools/replay; the older reasons read the same.
     0.24.29: lock_out_of_reach and resist_weaker, appended after them, the same way; 0.24.31:
-    no_ally_aimed."""
+    no_ally_aimed; 0.24.43: unlock_overreach."""
     NEW = ('no_follower', 'no_workstation', 'not_dark', 'favorite_suppressed', 'lock_out_of_reach',
-           'resist_weaker', 'no_ally_aimed')
+           'resist_weaker', 'no_ally_aimed', 'unlock_overreach')
     SWORD = {"weapon_damage": 0.75, "weapon_type_sword": 1}
 
     def text(self):
         head, seg1, seg2 = trv3.make_session()
-        self.assertEqual(head['filters'][15:], list(self.NEW))     # the golden head (0.23.55, 0.24.29, 0.24.31)
+        self.assertEqual(head['filters'][15:], list(self.NEW))     # the golden head (0.23.55, 0.24.29, 0.24.31, 0.24.43)
         r = seg1[0]['ctx']['rows'][0]
         extra = [dict(r, form='000A000' + str(i), uid=0, kind=kind, src=None, cap=cap, flags=4, slot=-1,
                       util=None, x={}, wp=None, fb=fb, cr=None, **{k: None for k in trv3.OLD_KEYS})
@@ -505,7 +595,8 @@ class HardGateDrops(TempWork):
                      ('favorite_suppressed', 'Weapon', self.SWORD),
                      ('lock_out_of_reach', 'Spell', {"utility": 0.5, "utility_unlock": 0.5}),
                      ('resist_weaker', 'Potion', {"resist": 0.08, "resist_fire": 0.08}),
-                     ('no_ally_aimed', 'Spell', {"resist": 1.0, "resist_fire": 1.0, "delivery_aimed": 1})])]
+                     ('no_ally_aimed', 'Spell', {"resist": 1.0, "resist_fire": 1.0, "delivery_aimed": 1}),
+                     ('unlock_overreach', 'Spell', {"utility": 0.5, "utility_unlock": 0.5})])]
         seg1[0]['ctx']['rows'] = seg1[0]['ctx']['rows'] + extra
         head = dict(head, launch='20261029-120000')
         for d in seg1 + seg2:
@@ -520,7 +611,7 @@ class HardGateDrops(TempWork):
         self.assertTrue(all(not row[common.FLAGS] & common.F['eligible'] for row in rows[-len(self.NEW):]))
         self.assertEqual(rows[3][common.FB], 'cooldown')          # an older reason, unchanged
         self.assertIsNone(rows[0][common.FB])                      # an eligible row: none
-        self.assertEqual(len(D['heads'][0]['filters']), 22)
+        self.assertEqual(len(D['heads'][0]['filters']), 23)
 
     def test_replay_reader(self):
         decs = replay.load_v3([self.write('v3.jsonl', self.text())])

@@ -2,6 +2,7 @@
 
 #include "WeaponData.h"
 #include "WeaponClassifier.h"
+#include "core/HandCharge.h"
 #include "core/InstanceDetail.h"
 #include "core/StackIdentity.h"
 #include <mutex>
@@ -517,5 +518,15 @@ namespace Huginn::Weapon
       // only, but under its own mutex anyway.
       std::mutex m_equipAskedMutex;
       Core::EquipAskMemo m_equipAsked;
+
+      // 0.24.48: each hand's charge after an equip (core/HandCharge.h), as
+      // StateManager_Equipment applies it, so the unlock filter and the Low
+      // Charge prompt use the same rule. [0] right, [1] left. RefreshCharges is
+      // its one reader and writer, always under UpdateHandler's mutex (the
+      // update thread, or the console's hg refresh / hg recs through
+      // ForceUpdate). Reset when the load generation moves.
+      Core::Charge::HandSettle m_handSettle[2];
+      uint64_t m_handSettleKey[2] = { 0, 0 };   // the stack each state belongs to (MakeWeaponKey)
+      uint32_t m_handSettleGeneration = UINT32_MAX;
    };
 }

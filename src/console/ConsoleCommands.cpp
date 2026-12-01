@@ -604,6 +604,7 @@ namespace Huginn::Console
       for (std::size_t k = 0; k < Core::Choice::K; ++k) {
          if (n[k] == 0.0) continue;
          for (const auto& [j, a] : attr.a) {
+            if (!Core::NeedScope::Reaches(k, j)) continue;   // 0.24.43: not read by the score
             const auto& w = snap->model.Th(k, j);
             const double v = n[k] * w.mu * a;
             if (v != 0.0) now.push_back(Term{ k, j, v, w.mu, w.var, a });
@@ -624,6 +625,7 @@ namespace Huginn::Console
       std::vector<Term> any;
       for (std::size_t k = 0; k < Core::Choice::K; ++k) {
          for (const auto& [j, a] : attr.a) {
+            if (!Core::NeedScope::Reaches(k, j)) continue;
             const auto& w = snap->model.Th(k, j);
             if (w.mu != 0.0) any.push_back(Term{ k, j, w.mu * a, w.mu, w.var, a });
          }

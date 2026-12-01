@@ -5984,6 +5984,9 @@ void RunSlotLockerOverrideScopeTest()
     testConfig.overridesBreakLock = true;
     testConfig.immediateBreakPriority = 50;
     testConfig.combatLockDurationMs = -1.0f;
+    // 0.24.41: the upsert cases below test the page's spacing as it was; 5k
+    // turns the skip-spacing lead on.
+    testConfig.combatUpsertSkipSpacingLead = 0.0f;
     locker.SetConfig(testConfig);
     locker.Reset();
     (void)locker.SetInCombat(false);
@@ -6564,6 +6567,36 @@ void RunSlotLockerOverrideScopeTest()
             passed = false;
         }
         (void)locker.SetInCombat(false);
+
+        // 5k (0.24.41). fCombatUpsertSkipSpacingLead 3.0: key 0 on A (-1.0),
+        //     key 1 on C (-0.5). D (1.5) leads key 0 most (+2.5 over +2.0)
+        //     and takes it at 1 s; 0.4 s later G (3.0, +3.5 over key 1) waits
+        //     the skip's 1 s floor; 1.1 s later, inside the page's 3 s, it
+        //     lands; at 0.6 (+1.1) it waits for the page.
+        {
+            auto skipCfg = cfg;
+            skipCfg.combatUpsertSkipSpacingLead = 3.0f;
+            skipCfg.combatUpsertCooldownSec = 0.0f;
+            locker.SetConfig(skipCfg);
+            for (const bool big : { true, false }) {
+                locker.Reset();
+                (void)locker.SetInCombat(true);
+                const auto t4 = std::chrono::steady_clock::now();
+                (void)locker.ApplyLocks(scoredPage({ { A, -1.0 }, { C, -0.5 } }), none, {}, at(t4, 0));
+                shown = locker.ApplyLocks(scoredPage({ { D, 1.5 }, { C, -0.5 } }), none, {}, at(t4, 1000));
+                const bool dTook = shows(shown, 0, D) && shows(shown, 1, C);
+                shown = locker.ApplyLocks(scoredPage({ { D, 1.5 }, { G, big ? 3.0 : 0.6 } }), none, {}, at(t4, 1400));
+                const bool gEarly = shows(shown, 1, G);
+                shown = locker.ApplyLocks(scoredPage({ { D, 1.5 }, { G, big ? 3.0 : 0.6 } }), none, {}, at(t4, 2100));
+                const bool gTook = shows(shown, 1, G);
+                if (!dTook || gEarly || gTook != big) {
+                    logger::error("TEST FAIL: skip-spacing lead ({} lead: D took key 0 {}, G took key 1 {} inside the floor, {} inside the spacing; want false, {})"sv,
+                        big ? "a +3.5" : "a +1.1", dTook, gEarly, gTook, big);
+                    passed = false;
+                }
+                (void)locker.SetInCombat(false);
+            }
+        }
         locker.SetConfig(testConfig);
     }
 

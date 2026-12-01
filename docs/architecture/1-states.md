@@ -1,6 +1,13 @@
 # Huginn State Model
 
-> **R11 (0.24.4):** the state model below is current except where a passage is marked as history (the combat latch, the elemental window and the label signals went in R8.1-R8.4; the Pipeline Skip section was rewritten for 0.24.5); what reads it changed. Since R8.3 the hand-tuned engine (context weights × the bandit's learning score × multipliers) no longer ranks: every candidate is ranked on the choice score μ (θ over need × effect columns, b per item; doc 9, [9-implementation-map.md](9-implementation-map.md)), and the old engine runs only for the D2 feature `ln learn mult` (`[Scoring] bLegacyLearnFeature`, confined by `tools/prune/r8_check.py`). The states feed the need vector (NeedMonitor, `core/NeedEvaluator.h`) and the hard gates (`context/ContextFacts.h`); the context rules that turned them into weights are D2's input only.
+> **Status:** versioned state-layer reference, with light sampling and pipeline
+> invalidation corrected against v0.24.32 on 2026-11-18. The states feed the need
+> vector (`NeedMonitor`, `core/NeedEvaluator.h`) and hard gates
+> (`context/ContextFacts.h`). The old context rules feed D2/legacy fallback;
+> engine B ranks by default with A shadowed. Older examples below that calculate
+> context weights illustrate the legacy consumer, not the live choice score.
+> See [0-pipeline.md](0-pipeline.md) for current orchestration and
+> [12-source-audit.md](12-source-audit.md) for invalidation gaps.
 
 This document describes the state management architecture using the StateManager
 system. **Verified against `src/` at v0.19.10 (2026-08-29).** The state layer has
@@ -191,10 +198,13 @@ it — the code only stores the raw enum. -->
 
 **Poll Method:** `PollWorldObjects()` at 100ms interval (responsive crosshair detection)
 
-Light level is *derived*, not sampled: interiors get a fixed
-`LightLevel::INTERIOR_DEFAULT`, exteriors get a triangular daylight curve peaking
-at noon and floored at `LightLevel::NIGHTTIME_BASE`, then the result is quantized
-to 10% steps to keep the dirty flag from firing every tick.
+Light level is sampled from the player's high-process `lightLevel` first,
+normalized by `LightLevel::GAME_LIGHT_SCALE` and clamped to [0, 1].
+Only when that reading is unavailable do interiors use
+`LightLevel::INTERIOR_DEFAULT` and exteriors use the triangular daylight
+estimate. The result is quantized to 10% steps. The need's `LightHold` and
+the torch filter's `DarknessGate` provide separate temporal/hysteresis policies;
+raw light, the darkness need and torch eligibility are not interchangeable.
 
 Ore-vein detection keyword-matches the base object once per FormID and memoizes
 the answer in a positive and a negative cache (`m_oreVeinCache`,
@@ -317,9 +327,13 @@ active, spells of that school get a correlation bonus in scoring (see
 > copyable on the copy-out path; the struct is now all POD.
 
 Weapon charge is read from the `kRightItemCharge` actor value (what the game's own
-HUD reads), divided by the enchantment's `amountofEnchantment` — **not** from
-`ExtraCharge` inventory data, which is lazily created and unreliable for
-base-enchanted weapons.
+HUD reads), divided by the enchantment's `amountofEnchantment`. The value lags an
+equip: right after the hand's weapon changes it can read 0 for ~100 ms, so a 0 is
+doubted until it reads above 0 or 3 game seconds pass, and the worn stack's
+`ExtraCharge` stands in (`core/HandCharge.h`, 0.24.47; the weapon registry applies
+the same rule for the unlock filter, 0.24.48). `ExtraCharge` is the item record's
+charge: created on a weapon's first use (none = full), and seen current both in hand
+and after the weapon leaves the hand (2026-12-01).
 
 #### Survival (Creation Club / Mods)
 | Field | Type | Description | Poll |
@@ -529,7 +543,10 @@ deleted. This is what stops primary-target flicker driving the UI.
 
 **Follower HP Tracking:** followers (`isFollower=true`) always have their vitals
 polled regardless of distance (`ALWAYS_POLL_FOLLOWER_VITALS`). This is what makes
-healing recommendations react to an injured follower.
+healing recommendations react to an injured follower. Since 0.24.37 the poll also
+lists `healableAllies` (up to `Core::AllyHeal::kMaxTeammates`, 4): the hurt or
+downed teammates a heal for others can work on (living, not undead), with their
+distance, for the follower-heal override (`core/AllyHeal.h` `MostHurtInReach`).
 
 **IFF Classification:**
 - `isHostile=true` → Hostile (enemy)
@@ -849,7 +866,7 @@ graph TB
 | **StateFeatures** | PlayerActorState, TargetCollection | Build the 18-float feature vector for `FeatureBanditLearner` |
 | **PotionDiscriminator** | GameState (bucketed vitals + enemy count) | Potion value/timing multiplier |
 | **UtilityScorer** | All of the above | Combine context weight, learning score, priors, multipliers |
-| **OverrideManager** | PlayerActorState, WorldState | Override condition checks |
+| **OverrideManager** | PlayerActorState, WorldState, TargetCollection (0.24.37: `healableAllies`) | Override condition checks |
 
 > `PipelineCoordinator` no longer snapshots `StaminaTrackingState` or
 > `MagickaTrackingState` per tick — nothing downstream consumed them once the
@@ -1382,7 +1399,8 @@ sensor values change (health 85.1% → 85.2%), the discretized `GameState` hash 
 be identical (both `VeryHigh`). Scoring is skipped when the hash is unchanged and
 no signature moved.
 
-Both tiers need escape hatches for state the hash cannot see (as of 0.24.5):
+Both tiers need escape hatches for state the hash cannot see (as of 0.24.32;
+simplified comparison below):
 
 ```cpp
 // Tier 1 (UpdateLoop.cpp)
@@ -1396,7 +1414,8 @@ if (!stateChanged && !pageChanged &&
 const bool unhashedStateActive = ctx.fallingActive || ctx.underwaterActive || ctx.workstationActive;
 const bool signatureChanged = ctx.needSignature != m_lastNeedSignature ||
                               ctx.overrideSignature != m_lastOverrideSignature ||
-                              ctx.refreshDue != m_lastRefreshDue;
+                              ctx.refreshDue != m_lastRefreshDue ||
+                              ctx.lockLevel != m_lastLockLevel;
 if (ctx.stateHash == m_lastPipelineHash && !pageChanged &&
     !unhashedStateActive && !signatureChanged && !NeedsForcedRun()) {
     Learning::PipelineStateCache::GetSingleton().RefreshTimestamp();
@@ -1411,20 +1430,29 @@ Three states bypass the hash gate because they change no hashed bucket:
 - **At a workstation** (#63/#65) — a bench whose craft the old mapping knows
   (`CraftSkillForWorkstation`)
 
-And three signatures re-run it on any change: the need signature (R8.3: any need
+Four comparisons re-run the inner gate on change: the need signature (R8.3: any need
 moving a 0.05 step; it replaced the ambient signature and the elemental window),
 the override signature (a vital crossing an override threshold) and `refreshDue`
-(R8.1: a buff entering or leaving its refresh window).
+(R8.1: a buff entering or leaving its refresh window), plus crosshair lock level
+(0.24.29; since 0.24.43 the level `Core::Lock::LockHold` keeps 5 s after the
+crosshair leaves a pickable lock, so the hold's end is a run).
 
 `NeedsForcedRun()` (asked by both tiers) holds the one further run after a fall
-or a dive ends, a pending reason downgrade (#62), a learner update and a need
-signature that moved since the last committed run. All bounded: a fall ends in
+or a dive ends, a pending reason downgrade (#62), a relevant learner update, a need
+signature that moved since the last committed run, and a due combat upsert.
+The short holds are bounded: a fall normally ends in
 about a second, and a reason hold expires within
 `REASON_HOLD_MS / UPDATE_INTERVAL_MS` runs.
 
 Note that both tiers still call `PipelineStateCache::RefreshTimestamp()` on the
 skip path, so external equip events are not rejected as stale during a quiet
 scene.
+
+**Audit finding (0.24.32):** `allyInCrosshair` and `allyDown` participate in
+`ComputeTargetDigest` and can set the outer dirty flag, but neither is in the
+inner gate's signature or forced-run list. A quiet-scene ally transition can
+therefore be skipped despite changing `no_ally_aimed`. See
+[source audit A2](12-source-audit.md#a2-high-ally-gates-do-not-invalidate-the-inner-skip-gate).
 
 ---
 

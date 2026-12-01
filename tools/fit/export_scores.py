@@ -296,6 +296,22 @@ def synthetic_D(doc, n_dec=48, seed=5):
         names[f'{fid:08X}'] = nm or names[f'{fid:08X}']
     cap_of = {f: int(rng.integers(len(caps))) for f in forms}
     cap_of['00012345'] = -1                                      # outside the catalog
+    # 0.24.44, the need scope: an unlock spell and a self-cast Alteration spell, read in the
+    # contexts with a lock in the crosshair below. The game reads lock_in_crosshair only on
+    # utility_unlock and fortify_skill_lockpicking (core/NeedScope.h), not on the shipped
+    # file's lock x timing_instant / delivery_self / school_alteration weights. Set after
+    # the random draws, so they stay as they were.
+    lock = 'lock_in_crosshair'
+    caps.append(tuple(sorted({CI['utility']: 0.5, CI['utility_unlock']: 0.5, CI['kind_spell']: 1.0,
+                              CI['school_alteration']: 1.0, CI['timing_instant']: 1.0,
+                              CI['magicka_cost']: 0.3}.items())))
+    cap_of['FE123456'] = len(caps) - 1
+    caps.append(tuple(sorted({CI['kind_spell']: 1.0, CI['school_alteration']: 1.0, CI['timing_instant']: 1.0,
+                              CI['delivery_self']: 1.0, CI['magicka_cost']: 0.2}.items())))
+    cap_of['00ABCDEF'] = len(caps) - 1
+    nrand = len(needs)
+    if lock not in needs:
+        needs.append(lock)
     ctxs, decs = {}, []
     launches = ['20261020-100000', '20261021-100000']
     seq = defaultdict(int)
@@ -332,8 +348,10 @@ def synthetic_D(doc, n_dec=48, seed=5):
         ckey = (launch, k)
         utc = (t - dt.timedelta(milliseconds=300)).strftime('%Y-%m-%d %H:%M:%S.%f')[:23]
         need = {}
-        for j in rng.choice(len(needs), 4, replace=False):
+        for j in rng.choice(nrand, 4, replace=False):
             need[int(j)] = float(np.round(rng.uniform(0.05, 1.0), 4))
+        if k % 3 == 0:
+            need[needs.index(lock)] = 1.0                        # a lock in the crosshair (step curve)
         enc = needs.index('encumbrance') if 'encumbrance' in needs else None
         inn = {}
         if enc is not None:

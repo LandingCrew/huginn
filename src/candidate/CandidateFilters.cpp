@@ -3,6 +3,7 @@
 #include "core/Coverage.h"     // SummonLimitReached (0.23.46)
 #include "core/RefreshPass.h"  // the refresh pass (R8.1)
 #include "core/ResistPotions.h"  // 0.24.29: resist potions do not stack
+#include "core/LockReach.h"      // 0.24.43: the least unlock item that opens the lock
 #include "effect/EffectCatalog.h"
 #include <algorithm>
 
@@ -383,15 +384,22 @@ namespace Huginn::Candidate
         // their order.
         const bool greedyResist = m_config.filterRedundantResists &&
                                   m_config.resistPotionPick == ResistPotionPick::Greedy;
+        // 0.24.43: with a lock in the crosshair, the least unlock item of each
+        // kind that opens it (core/LockReach.h OverreachingAmong); the others
+        // drop as unlock_overreach. Over the survivors, as the resist pick.
+        const bool leastUnlock = Core::Lock::Pickable(gates.lockLevel);
+        const bool deferred = greedyResist || leastUnlock;
         struct Kept
         {
             size_t index = 0;                 ///< into gatherBuffer
             Core::Facets::Subject subject;
             size_t resist = SIZE_MAX;         ///< into keptResist; SIZE_MAX: not a resist potion
+            size_t unlock = SIZE_MAX;         ///< into keptUnlock; SIZE_MAX: not an unlock item
         };
         std::vector<Kept> kept;
         std::vector<Core::ResistPotions::Strengths> keptResist;
-        if (greedyResist) kept.reserve(gatherBuffer.size());
+        std::vector<Core::Lock::UnlockItem> keptUnlock;
+        if (deferred) kept.reserve(gatherBuffer.size());
 
         // Single forward pass: filter + dedup, moving survivors into output
         // (under the greedy pick, after it). Each candidate is moved at most
@@ -468,6 +476,17 @@ namespace Huginn::Candidate
                         case R::equipped:
                             ++stats.filteredByEquipped;
                             if (isWeapon) ++weaponsFilteredByEquipped;
+                            // 0.24.43: an unlock spell in hand counts for the
+                            // least that opens the lock. Dropped here, it let the
+                            // next one up take a key the moment the least was
+                            // equipped (2026-11-29 20:32:40: Open Novice Lock
+                            // pressed at a Novice lock, Open Apprentice Lock in).
+                            // A staff is never dropped as equipped, so it counts
+                            // as a survivor.
+                            if (leastUnlock && std::holds_alternative<SpellCandidate>(c) &&
+                                subject.facets.Has(Core::Facets::F::Unlock)) {
+                                keptUnlock.push_back({ 0, subject.unlockReach });
+                            }
                             break;
                         case R::full_health:
                         case R::full_magicka:
@@ -514,13 +533,32 @@ namespace Huginn::Candidate
 
             // Passed all filters — move into output (single move per survivor)
             if (isWeapon) ++weaponsPassed;
-            if (greedyResist) {
-                // 7. Held for the greedy resist pick below.
+            if (deferred) {
+                // 7. Held for the greedy resist pick and the least unlock below.
                 Kept k{ static_cast<size_t>(&c - gatherBuffer.data()), subject };
-                if (const auto* item = std::get_if<ItemCandidate>(&c)) {
+                if (const auto* item = std::get_if<ItemCandidate>(&c); item && greedyResist) {
                     if (const auto s = ResistPotionStrengths(item->formID)) {
                         k.resist = keptResist.size();
                         keptResist.push_back(*s);
+                    }
+                }
+                if (leastUnlock) {
+                    using F = Core::Facets::F;
+                    std::optional<Core::Lock::UnlockItem> u;
+                    if (std::holds_alternative<SpellCandidate>(c) || std::holds_alternative<ScrollCandidate>(c)) {
+                        if (subject.facets.Has(F::Unlock))
+                            u = Core::Lock::UnlockItem{ std::holds_alternative<SpellCandidate>(c) ? 0 : 1, subject.unlockReach };
+                    } else if (const auto* w = std::get_if<WeaponCandidate>(&c); w && w->type == Weapon::WeaponType::Staff) {
+                        // 0.24.45: a staff without the charge for one cast does
+                        // not count, or an empty Novice staff dropped a charged
+                        // Adept one (core/LockReach.h StaffCanCast).
+                        if (const auto staff = Effect::FacetsOfForm(w->formID); staff.known && staff.facets.Has(F::Unlock) &&
+                            Core::Lock::StaffCanCast(w->currentCharge, w->maxCharge, staff.chargeCost))
+                            u = Core::Lock::UnlockItem{ 2, staff.unlockReach };
+                    }
+                    if (u) {
+                        k.unlock = keptUnlock.size();
+                        keptUnlock.push_back(*u);
                     }
                 }
                 kept.push_back(std::move(k));
@@ -531,14 +569,22 @@ namespace Huginn::Candidate
         }
 
         // 7. 0.24.29: a resist potion weaker than another of its element that
-        // passed (resist_weaker); the rest move into output in pass order.
-        if (greedyResist) {
+        // passed (resist_weaker); 0.24.43: an unlock item past the least of its
+        // kind that opens the lock (unlock_overreach); the rest move into
+        // output in pass order.
+        if (deferred) {
             const auto weaker = Core::ResistPotions::WeakerAmong(keptResist);
+            const auto overreach = Core::Lock::OverreachingAmong(keptUnlock, gates.lockLevel);
             for (auto& k : kept) {
                 auto& c = gatherBuffer[k.index];
                 if (k.resist != SIZE_MAX && weaker[k.resist]) {
                     recordDrop(c, Core::Filter::Reason::resist_weaker);
                     ++stats.filteredByResistPick;
+                    continue;
+                }
+                if (k.unlock != SIZE_MAX && overreach[k.unlock]) {
+                    recordDrop(c, Core::Filter::Reason::unlock_overreach);
+                    ++stats.filteredByUnlockPick;
                     continue;
                 }
                 output.push_back(std::move(c));

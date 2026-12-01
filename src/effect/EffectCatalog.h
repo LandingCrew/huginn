@@ -81,6 +81,7 @@ namespace Huginn::Effect
         // magicka, stamina), and whether that restore is a full-restore sentinel.
         std::array<float, 3> restoreAmount{};
         std::array<bool, 3> fullRestore{};
+        std::array<float, 3> restoreSeconds{};   // 0.24.34: the restore's longest row, seconds (0 instant)
         Core::Effect::School school = Core::Effect::School::None;
         // 0.23.30: rows that fire only with a perk, graded, NOT in `cap`: the
         // catalog is built at the main menu, before there is a player, so a
@@ -90,6 +91,10 @@ namespace Huginn::Effect
         // 0.24.29: the highest lock level its unlock rows open
         // (core/LockReach.h; -1 unknown or none), for lock_out_of_reach.
         int unlockReach = -1;
+        // 0.24.45: an enchanted weapon's or staff's charge per use (its
+        // enchantment's base cost; 0 unknown), for the unlock pick's
+        // StaffCanCast (core/LockReach.h).
+        float chargeCost = 0.0f;
     };
 
     /// 0.24.30: one effect of a spell, potion or food as the player would

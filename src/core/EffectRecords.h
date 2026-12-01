@@ -212,6 +212,11 @@ namespace Huginn::Core::Effect
         float speed = 0.0f;
         float reach = 0.0f;
         float critDamage = 0.0f;
+        // 0.24.45: an enchanted weapon's or staff's charge per use, its
+        // enchantment's base cost (a perk that cuts it is not read); 0 unknown
+        // or not enchanted. Not graded: the unlock pick reads it (LockReach.h
+        // StaffCanCast), not cap(i).
+        float chargeCost = 0.0f;
 
         // Ammo: the engine's NonBolt flag (dump gap 2); unknown in old dumps
         std::optional<bool> ammoNonBolt;
