@@ -36,7 +36,9 @@
 // spends something else). An item of unknown reach is never dropped, nor does
 // it set the lowest. The one in hand counts (the caller adds it though the
 // equipped filter dropped it): with Open Novice Lock equipped at a Novice lock,
-// Open Apprentice Lock is not offered in its place.
+// Open Apprentice Lock is not offered in its place. A staff that cannot cast
+// once more does not count (0.24.45, StaffCanCast): an empty Novice staff
+// dropped a charged Adept one at a Novice lock, leaving only the useless one.
 //
 // Pure: standard library only (src/core/README.md).
 // =============================================================================
@@ -193,6 +195,25 @@ namespace Huginn::Core::Lock
             }
         }
         return out;
+    }
+
+    /// 0.24.45: whether a staff has the charge for one more cast, for the
+    /// least-reach pick (a staff that cannot is not an UnlockItem: it neither
+    /// sets the lowest nor is dropped for it). `chargeFraction` is the charge
+    /// left over the capacity (0-1), `capacity` the charge it holds full,
+    /// `costPerUse` one cast's charge: its enchantment's base cost. A perk that
+    /// cuts the cost is not read, so a staff with exactly a cheapened cast left
+    /// reads empty; it is then only left out of the comparison, never dropped.
+    /// The weapon registry reads a capacity of 1 before it reads the stack
+    /// (WeaponClassifier's placeholder, full), and real capacities run to
+    /// hundreds: a capacity of 1 or less, or an unknown cost (0 or less),
+    /// counts as unknown, and then only a staff with no charge at all is empty.
+    [[nodiscard]] constexpr bool StaffCanCast(float chargeFraction, float capacity, float costPerUse) noexcept
+    {
+        if (!(chargeFraction > 0.0f)) return false;
+        if (!(capacity > 1.0f) || !(costPerUse > 0.0f)) return true;
+        // the fraction is charge / capacity; a hair of slack for its rounding
+        return chargeFraction * capacity >= costPerUse * (1.0f - 1e-4f);
     }
 
     /// lock_out_of_reach: an unlock item that cannot open the lock in the

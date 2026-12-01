@@ -281,6 +281,7 @@ namespace Huginn::Core::Effect
         std::vector<GroupedFeature> grouped;
         bool constantItem = false;
         float magickaCost = 0.0f;           // spells: graded within spells
+        float chargeCost = 0.0f;            // 0.24.45: an enchanted weapon's charge per use (ItemRecord), not graded
         int value = 0;                      // consumables: graded within kind
         bool consumable = false;
         // Absolute restore amounts (overshoot_*), not graded: total restored
