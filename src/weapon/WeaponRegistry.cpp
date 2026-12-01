@@ -256,6 +256,16 @@ namespace Huginn::Weapon
       // wants them twice a second.
       ScannedWeapon sw = ExtractWeaponMetadata(weapon, wornList, equipped, false);
       sw.isEquipped = true;  // it is in hand; nothing read below can argue
+      // 0.24.45: the charge in hand is the hand's charge actor value, what the
+      // HUD's bar reads (as StateManager_Equipment does), not ExtraCharge, which
+      // is created lazily and lags for base-enchanted weapons. A staff emptied
+      // in hand read full, so it still set the lowest reach and dropped a
+      // charged one (core/LockReach.h StaffCanCast).
+      if (sw.maxCharge > 0.0f) {
+        const float av = player->AsActorValueOwner()->GetActorValue(
+           leftHand ? RE::ActorValue::kLeftItemCharge : RE::ActorValue::kRightItemCharge);
+        sw.currentCharge = std::clamp(av, 0.0f, sw.maxCharge);
+      }
       const uint64_t key = MakeWeaponKey(weapon->GetFormID(), sw.uniqueID);
       equippedKeys[leftHand ? 1 : 0] = key;
       equippedCharge[key] = std::move(sw);
