@@ -26,6 +26,10 @@
 // kSettleCapSec. StateManager_Equipment logs both numbers when the doubt
 // ends, so a session shows which it is.
 //
+// Two readers, one state each (0.24.48): StateManager_Equipment (the Low
+// Charge prompt and the need) and WeaponRegistry::RefreshCharges (the charge
+// the unlock filter's StaffCanCast reads), so both see one charge.
+//
 // Keyed on the form: a swap between two copies of one form is not doubted
 // (StateManager sees no change), nor is a carried-over nonzero value.
 // The cap is on the steady clock: an alt-tab or a long menu longer than

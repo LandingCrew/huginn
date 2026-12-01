@@ -154,7 +154,8 @@ the game side is state/HandModelProbe).
 
 The hand's charge (0.24.47): `HandCharge.h` (after an equip the charge actor
 value reads 0 for a moment; until it reads above 0, or 3 s pass, the worn
-stack's ExtraCharge stands in, full when it has none; StateManager_Equipment).
+stack's ExtraCharge stands in, full when it has none; StateManager_Equipment, and
+since 0.24.48 WeaponRegistry::RefreshCharges, so the unlock filter reads the same charge).
 
 The effect catalog's late entries (0.23.41): `LateCatalog.h` (which held forms
 the catalog maps after its build -- player-made potions, spells no tome

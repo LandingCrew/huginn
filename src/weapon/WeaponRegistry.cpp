@@ -9,6 +9,7 @@
 #include "util/InventoryUtil.h"
 #include "util/ExtraListStability.h"
 #include "core/InstanceDetail.h"
+#include "state/NeedSensorState.h"   // NeedClock (the hand charge's settle clock)
 
 namespace Huginn::Weapon
 {
@@ -228,9 +229,19 @@ namespace Huginn::Weapon
       // the charge of whichever the loop reached first.
       std::unordered_map<uint64_t, ScannedWeapon> equippedCharge;
       uint64_t equippedKeys[2] = { 0, 0 };
+      // A load starts both hands' settle state over (StateManager's does the
+      // same in ResetTrackingState).
+      if (const uint32_t gen = g_loadGeneration.load(std::memory_order_acquire); gen != m_handSettleGeneration) {
+      m_handSettle[0] = {};
+      m_handSettle[1] = {};
+      m_handSettleGeneration = gen;
+      }
+      const double settleNow = State::NeedClock::Now();
       for (const bool leftHand : { false, true }) {
       RE::TESObjectWEAP* weapon = leftHand ? equipped.leftHand : equipped.rightHand;
+      Core::Charge::HandSettle& settle = m_handSettle[leftHand ? 1 : 0];
       if (!weapon) {
+        (void)Core::Charge::HandChargeFraction(settle, 0, 0.0, 0.0f, 0.0f, std::nullopt);   // an empty hand
         continue;
       }
 
@@ -261,10 +272,22 @@ namespace Huginn::Weapon
       // is created lazily and lags for base-enchanted weapons. A staff emptied
       // in hand read full, so it still set the lowest reach and dropped a
       // charged one (core/LockReach.h StaffCanCast).
+      //
+      // 0.24.48: but the AV itself lags an equip (core/HandCharge.h): a staff
+      // just equipped can read 0 for ~100 ms, and here that left it out of the
+      // unlock comparison. So a 0 right after the hand's weapon changes is
+      // doubted, as StateManager_Equipment doubts it, until the AV reads above
+      // 0 or 3 s pass; the stack's own charge stands in. ExtractWeaponMetadata
+      // has already read that into sw.currentCharge: the worn list's
+      // ExtraCharge, or full when the stack has none (never used).
       if (sw.maxCharge > 0.0f) {
         const float av = player->AsActorValueOwner()->GetActorValue(
            leftHand ? RE::ActorValue::kLeftItemCharge : RE::ActorValue::kRightItemCharge);
-        sw.currentCharge = std::clamp(av, 0.0f, sw.maxCharge);
+        const float fraction = Core::Charge::HandChargeFraction(settle, weapon->GetFormID(), settleNow,
+           sw.maxCharge, av, std::optional<float>{ sw.currentCharge });
+        sw.currentCharge = fraction * sw.maxCharge;
+      } else {
+        (void)Core::Charge::HandChargeFraction(settle, 0, 0.0, 0.0f, 0.0f, std::nullopt);   // nothing to charge
       }
       const uint64_t key = MakeWeaponKey(weapon->GetFormID(), sw.uniqueID);
       equippedKeys[leftHand ? 1 : 0] = key;
@@ -610,7 +633,14 @@ namespace Huginn::Weapon
         // Weapons first seen while extraLists were unstable assumed full charge,
         // and RefreshCharges reads only the ≤2 equipped weapons — this is the
         // only path that corrects an unequipped weapon's charge.
-        if (safeToAccessExtraLists && invWeapon.data.hasEnchantment && sw.maxCharge > 0.0f) {
+        //
+        // 0.24.48: not the stack in hand. Its charge is the hand's actor value,
+        // which RefreshCharges reads at 2 Hz (above); ExtraCharge lags it. This
+        // pass runs right after RefreshCharges in the same tick, so writing
+        // ExtraCharge here put the lagging value back -- a staff emptied in hand
+        // read its stale stack charge for up to 500 ms every 30 s, and at once
+        // on any weapon departure.
+        if (safeToAccessExtraLists && !sw.isEquipped && invWeapon.data.hasEnchantment && sw.maxCharge > 0.0f) {
            float chargePercent = sw.currentCharge / sw.maxCharge;
            invWeapon.previousCharge = invWeapon.data.currentCharge;
            invWeapon.data.currentCharge = chargePercent;
