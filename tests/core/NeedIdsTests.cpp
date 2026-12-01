@@ -39,7 +39,7 @@ TEST_CASE("need ids match needs.csv, in order, with their default curves")
     const auto header = Huginn::Test::SplitCsv(line);
     std::map<std::string, std::size_t> col;
     for (std::size_t i = 0; i < header.size(); ++i) col[header[i]] = i;
-    for (const char* name : { "id", "group", "priority", "curve_kind", "curve_p1", "curve_p2", "r3_input" }) {
+    for (const char* name : { "id", "group", "priority", "curve_kind", "curve_p1", "curve_p2", "r3_input", "scope" }) {
         REQUIRE_MESSAGE(col.contains(name), "needs.csv has no column " << name);
     }
 
@@ -60,6 +60,7 @@ TEST_CASE("need ids match needs.csv, in order, with their default curves")
         CHECK(info.curve.p1 == ParseFloat(f[col["curve_p1"]]));
         CHECK(info.curve.p2 == ParseFloat(f[col["curve_p2"]]));
         CHECK(info.deferred == f[col["r3_input"]].starts_with("0 (deferred"));
+        CHECK(info.scoped == (f[col["scope"]] == "obvious"));   // 0.24.44: core/NeedScope.h
         CHECK(CurveProblem(info.curve).empty());
         CHECK(FromName(info.id) == static_cast<NeedId>(i));
         ++i;

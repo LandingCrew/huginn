@@ -158,10 +158,12 @@ def document(S, Sv, M, p, spec_name, grading, three, forms, curves, source, log=
     K, J = len(S['needs']), len(S['cols'])        # the base needs and effect columns
     Fm, _ = row_features(Sv, M.feat_spec)
     info = M.info(Sv, p, Fm) if M.theta else None
-    theta = q['theta'] if M.theta else np.zeros((M.K, Sv['J']))
+    # 0.24.44: a scoped need's weights off its obvious pairs are written 0 (fitlib.scope_reach)
+    theta = M.theta_read(q['theta']) if M.theta else np.zeros((M.K, Sv['J']))
     prec = (info + 1.0 / M.sig ** 2) if M.theta else np.zeros((M.K, Sv['J']))
     if M.theta and M.fixed is not None:
-        # a held weight (--hold-needs) was not learned: it carries its prior's precision only
+        # a held weight (--hold-needs, or out of a need's scope) was not learned: it carries
+        # its prior's precision only
         prec = np.where(M.fixed, 1.0 / M.sig ** 2, prec)
     strength = grading == 'presence+strength'
     blk = lambda m, rows: (m[rows, :J], m[rows, J:2 * J] if strength else None)

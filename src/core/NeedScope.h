@@ -16,6 +16,11 @@
 // reshuffled three or four keys at once (22:12:42, 22:13:05, 22:13:15; about
 // 36 changes a minute in a room full of locks).
 //
+// Which needs are scoped (0.24.44): needs.csv's `scope` column ("obvious"),
+// generated into NeedIds.h's `scoped` flag (tools/needs/make_need_ids.py).
+// The offline fit reads the same column (tools/fit/fitlib.py scoped_needs), so
+// a refit neither scores nor learns the weights the game leaves out.
+//
 // Pure: standard library only (src/core/README.md).
 // =============================================================================
 
@@ -28,8 +33,28 @@
 
 namespace Huginn::Core::NeedScope
 {
-    /// The scoped needs.
-    inline constexpr std::array kScoped{ Needs::NeedId::lock_in_crosshair };
+    namespace Detail
+    {
+        consteval std::size_t CountScoped()
+        {
+            std::size_t n = 0;
+            for (const auto& info : Needs::kNeeds) n += info.scoped ? 1 : 0;
+            return n;
+        }
+
+        consteval std::array<Needs::NeedId, CountScoped()> BuildScoped()
+        {
+            std::array<Needs::NeedId, CountScoped()> out{};
+            std::size_t s = 0;
+            for (std::size_t k = 0; k < Needs::kNeedCount; ++k) {
+                if (Needs::kNeeds[k].scoped) out[s++] = static_cast<Needs::NeedId>(k);
+            }
+            return out;
+        }
+    }
+
+    /// The scoped needs: needs.csv scope "obvious", in csv order.
+    inline constexpr auto kScoped = Detail::BuildScoped();
 
     namespace Detail
     {

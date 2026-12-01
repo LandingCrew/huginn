@@ -14,6 +14,7 @@ otherwise; b_i ~ N(0, sigma_b^2).
 import bisect
 import csv
 import datetime as dt
+import functools
 import hashlib
 import json
 import math
@@ -58,6 +59,7 @@ def data_key(S, obv=None):
             h.update(repr(v.tolist() if isinstance(v, np.ndarray) else v).encode('utf-8', 'replace'))
     if obv is not None:
         h.update(repr(sorted(obv.items())).encode())
+    h.update(repr(scoped_needs()).encode())   # 0.24.44: the need scope changes what is fitted
     return h.hexdigest()
 
 
@@ -189,7 +191,9 @@ def obvious_pairs(needs, cols, path=EFFECTS_CSV):
     PAIR_STRENGTH where it has one."""
     NI = {n: i for i, n in enumerate(needs)}; CI = {c: j for j, c in enumerate(cols)}
     out = {}
-    for r in csv.DictReader(open(path, encoding='utf-8')):
+    with open(path, encoding='utf-8') as f:
+        rows = list(csv.DictReader(f))
+    for r in rows:
         for t in r['obvious_needs'].split(';'):
             t = t.strip()
             neg = t.startswith('-')   # 0.24.33: "-need" is a negative pair (heal_slow x in_combat)
@@ -200,6 +204,56 @@ def obvious_pairs(needs, cols, path=EFFECTS_CSV):
                     sign = 0.0
                 out[(NI[t], CI[r['id']])] = sign * PAIR_STRENGTH.get((t, r['id']), 1.0)
     return out
+
+
+# ---------------------------------------------------------------------------
+# need scope (0.24.44)
+# ---------------------------------------------------------------------------
+# A scoped need's theta[k, j] counts only on its obvious pairs' columns (sign != 0): the game
+# leaves every other weight of its row out of the score, the explanation and the update
+# (core/NeedScope.h, 0.24.43). Without the same rule here a refit learns lock_in_crosshair on
+# timing_instant, delivery_self and school_alteration again: weights the game never reads,
+# fitted to explain picks the rest of the model then explains less. needs.csv's `scope`
+# column is the one list: make_need_ids.py generates it into NeedIds.h for NeedScope.h.
+# Both files are read once per process (a cv or curve run builds hundreds of Models), so one
+# run fits under one scope even if a csv is edited while it runs.
+@functools.lru_cache(maxsize=None)
+def scoped_needs(path=NEEDS_CSV):
+    """The needs whose scope reads "obvious" in needs.csv, in csv order (a tuple: cached)."""
+    with open(path, encoding='utf-8') as f:
+        return tuple(r['id'] for r in csv.DictReader(f) if r.get('scope') == 'obvious')
+
+
+@functools.lru_cache(maxsize=None)
+def _scope_columns(names, path=EFFECTS_CSV):
+    """{need: frozenset of the effect columns of its obvious pairs with sign != 0} for the
+    needs named (a tuple), from effects.csv through obvious_pairs."""
+    with open(path, encoding='utf-8') as f:
+        cols = [r['id'] for r in csv.DictReader(f)]
+    obv = obvious_pairs(names, cols, path)
+    return {n: frozenset(cols[j] for (k, j), v in obv.items() if k == i and v != 0.0)
+            for i, n in enumerate(names)}
+
+
+def scope_reach(needs, cols, K=None, J=None, scoped=None, path=EFFECTS_CSV):
+    """K x J bool: whether theta[k, j] counts (core/NeedScope.h Reaches), or None when no need
+    is scoped. False only on a scoped need's row off its obvious pairs (sign != 0). A split
+    copy '<need>@<segment>' (split_needs) is its need; a '<col>~strength' column
+    (presence_grading) reads as its presence column, as the game's strength block does. Rows
+    past the names (the bias need) and recent_<family> rows reach everything."""
+    scoped = set(scoped_needs() if scoped is None else scoped)
+    K = len(needs) if K is None else K
+    J = len(cols) if J is None else J
+    base_need = [n.split('@', 1)[0] for n in needs]
+    rows = [k for k, n in enumerate(base_need) if n in scoped]
+    if not rows:
+        return None
+    base_col = [c.split('~', 1)[0] for c in cols]
+    reach_cols = _scope_columns(tuple(sorted(set(base_need[k] for k in rows))), path)
+    reach = np.ones((K, J), dtype=bool)
+    for k in rows:
+        reach[k, :] = [c in reach_cols[base_need[k]] for c in base_col]
+    return reach
 
 
 # ---------------------------------------------------------------------------
@@ -991,7 +1045,12 @@ class Model:
                  nitems=None, theta_fixed=None):
         """theta_fixed: an optional bool mask (needs x columns, without the bias need) of theta
         weights held at their prior centre theta0: their gradient is zeroed, so a fit started from
-        init() (or from a p that holds them at theta0) never moves them (curve.py)."""
+        init() (or from a p that holds them at theta0) never moves them (curve.py).
+
+        0.24.44, the need scope (scope_reach): a scoped need's weights off its obvious pairs
+        are not read by the score (self.reach masks theta in scores, as core/ChoiceScore.h
+        skips them) and not learned (they join self.fixed, at theta0 = 0), whatever p holds
+        there, so a p built from a bootstrap that carries them scores as the game does."""
         self.theta, self.item, self.kappa, self.outside = theta, item, kappa, outside
         self.feat_spec = list(feat_spec)
         self.K = S['K'] + (1 if bias_need else 0); self.J = S['J']
@@ -1005,6 +1064,12 @@ class Model:
         if theta_fixed is not None:
             self.fixed = np.zeros((self.K, self.J), dtype=bool)
             self.fixed[:theta_fixed.shape[0], :theta_fixed.shape[1]] = theta_fixed
+        self.reach = None
+        if 'needs' in S and 'cols' in S:
+            self.reach = scope_reach(S['needs'], S['cols'], self.K, self.J)
+        if self.reach is not None:
+            self.theta0[~self.reach] = 0.0
+            self.fixed = ~self.reach if self.fixed is None else (self.fixed | ~self.reach)
         F_, self.fnames = row_features(S, self.feat_spec)
         self.nf = len(self.fnames)
         # layout
@@ -1031,6 +1096,11 @@ class Model:
         return {'theta': g('theta').reshape(self.K, self.J) if self.theta else None, 'b': g('b') if self.item else None,
                 'kappa': g('kappa')[0] if self.kappa else 0.0, 'uout': g('uout') if self.outside else None, 'w': g('w')}
 
+    def theta_read(self, theta):
+        """theta as the score reads it: a scoped need's weights off its obvious pairs at 0
+        (scope_reach; core/NeedScope.h). What export.py writes, too."""
+        return theta if self.reach is None else np.where(self.reach, theta, 0.0)
+
     def Nmat(self, S):
         return np.hstack([S['N'], np.ones((len(S['N']), 1))]) if self.bias_need else S['N']
 
@@ -1041,7 +1111,7 @@ class Model:
         s = np.zeros((Dn, R))
         N = self.Nmat(S)
         if self.theta:
-            NT = N @ q['theta']                                # D x J
+            NT = N @ self.theta_read(q['theta'])               # D x J
             Wcap = NT @ S['CapMat'].T                          # D x ncap+1
             s += np.take_along_axis(Wcap, S['CAPID'], axis=1)
             s += np.einsum('drx,dx->dr', S['X'], NT[:, S['xcol']])
@@ -1125,7 +1195,9 @@ class Model:
         Ec[:, S['xcol']] += Ex; Ec2[:, S['xcol']] += Ex2
         V = np.maximum(Ec2 - Ec ** 2, 0)
         N = self.Nmat(S)
-        return (N ** 2).T @ V
+        I = (N ** 2).T @ V
+        # 0.24.44: a weight the score does not read carries no information
+        return I if self.reach is None else np.where(self.reach, I, 0.0)
 
 
 def lbfgs(fun, x0, maxiter=300, m=12, tol=1e-6, verbose=False):

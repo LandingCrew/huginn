@@ -23,6 +23,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 DATA = REPO / 'docs' / 'architecture' / '9-data'
 EFFECTS_CSV = DATA / 'effects.csv'
+NEEDS_CSV = DATA / 'needs.csv'
 
 F = {'eligible': 1, 'scored': 2, 'held': 4, 'equipped': 8, 'shown': 16, 'wildcard': 32,
      'override': 64, 'remembered': 128, 'addedAtPick': 256, 'favorite': 512}

@@ -28,6 +28,9 @@ namespace
 
 TEST_CASE("need scope: lock_in_crosshair reaches only the unlock effects (0.24.43)")
 {
+    // 0.24.44: the list comes from needs.csv's scope column (NeedIds.h `scoped`).
+    REQUIRE(NeedScope::kScoped.size() == 1);
+    CHECK(NeedScope::kScoped[0] == Needs::NeedId::lock_in_crosshair);
     CHECK(NeedScope::Scoped(kLock));
     CHECK(NeedScope::Reaches(kLock, kUnlock));
     CHECK(NeedScope::Reaches(kLock, kPicking));
