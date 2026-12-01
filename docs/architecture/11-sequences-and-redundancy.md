@@ -1,14 +1,32 @@
 # Sequences and redundancy: what was just picked, what is already up
 
-> **R11 (0.24.4):** sections 1 to 3 describe the code at v0.23.24 on purpose. Since then the filters in section 2.1 read the effect catalog's facets (`core/CapFacets.h` via `effect/Facets.h`), not the classifiers' tags and types: the summon filter is the Summon facet against the summon limit (0.23.46), the armour filter the ArmorBuff facet (a ward no longer counts), and the two resist checks are one, `CandidateFilters::IsResistRedundant`, over the resist_* facets for potions and spells alike. A hostile or damaging item is never resist-filtered (`Core::Facets::ResistJudgeable`): LoreRim's elemental cloaks carry a resistance to the opposite element beside their damage, and cloaks stay unfiltered as the table says. Since R8.3 the hand-tuned engine (context weights × the bandit's learning score × multipliers) no longer ranks: every candidate is ranked on the choice score μ (doc 9, [9-implementation-map.md](9-implementation-map.md)), and the old engine runs only for the D2 feature `ln learn mult` (`[Scoring] bLegacyLearnFeature`).
+> **Historical R11 note (0.24.4):** sections 1 to 3 intentionally describe
+> v0.23.24. R11 moved item predicates to catalog facets, with summon-limit and
+> ward-aware armour tests. The resist threshold used at that time has since
+> been replaced; see the current-status paragraph below.
 
-**Status: proposal (2026-10-10). Nothing here is built.** Sections 1 to 3
+**Status: historical proposal (2026-10-10), partially implemented.** Sections 1 to 3
 describe the code at `f04c1a9` (v0.23.24, branch `engine-rewrite`) and the
 selection log as it stood at 16:42 that day, and cite them by file and line.
 Section 4 onwards is a proposal. Guesses are marked *(guess)*.
 The user answered the open questions the same evening; section 7 records the
 decisions (2026-10-10) and the body follows them. Section 8 adds a proposal
 for anticipation: a resist offered before the hit.
+
+**Current status (v0.24.32, source audit 2026-11-18):** coverage is logged and
+scored, `theta_covered` and recent-family weights learn online, the summon
+upgrade gate is in the choice pass, and active-buff filters have the refresh
+pass. Hard filters have not been retired. Since 0.24.29, resist filtering uses
+running potion effects / a spell's own effects rather than the total-resist
+threshold described in older sections. Engine B ranks by default with engine
+A shadowed. Since then: in a fight the page holds one answer per effect
+(0.24.42, `core/CombatUpsert.h` `AnswerOf` / `PickOneAnswerRefill`: no upsert or
+refill takes a key while another key shows its answer, see
+[5-slots.md](5-slots.md)), and only the least unlock of each kind that opens the
+lock in the crosshair stays eligible (0.24.43, filter reason `unlock_overreach`).
+Read the dated paragraphs below as design history; current behavior
+is in [0-pipeline.md](0-pipeline.md) and
+[3-candidate-filtering.md](3-candidate-filtering.md).
 
 **As built (0.23.46): steps 3 and 4.** Logged only, moved ahead of R6 so the
 rest of the R5 data play records them (`9-selection-log-v3.md` has the

@@ -94,7 +94,21 @@ effect catalog's cap, `core/EffectMapper.h`; 0 where the item has none) and
 
 A cross-feature adds to the `theta` block only, never to `theta_strength`.
 Cross-features that name no effect column (`covered`, 0.23.46) are in no term:
-the fit does not read them yet.
+the format-v1 fit does not read them. The live scorer separately adds
+`theta_covered * covered(i)`, seeded from `[Scoring] fCoveredPrior`, learned
+online and persisted in THTA. The fitted file score is therefore not the
+complete live score.
+
+**Scoped needs** (0.24.43, `core/NeedScope.h`): a need whose `needs.csv`
+`scope` is `obvious` (`lock_in_crosshair`; `weapon_charge_deficit` since
+0.24.46) reads only the columns of its own obvious pairs: in `T_k(i)` the sum
+over j runs over those columns, and the rest of its `theta` (and
+`theta_strength`) row is left unread, though it stays in the file and the
+cosave. Since 0.24.44 the fit applies the same mask (`fitlib.scope_reach`) and
+`export.py` writes the out-of-scope weights 0 with the prior's precision; a
+file written before then can carry other weights on such a row (the shipped
+file's `weapon_charge_deficit × weapon_enchanted`, 1.51), which the plugin does
+not read.
 
 `theta_bias` reads the item the same way, with the bias need fixed at 1
 (`T_bias(i)` with `theta_bias` as its row). The writer refuses a bias need with
@@ -174,6 +188,12 @@ carry-weight picks from a documented prior on its centre near 0.9 (roadmap R6;
 doc 11 section 3, decision 1).
 
 ## Precision
+
+**Audit caveat (0.24.32):** item precision below describes the exporter and
+online implementation's per-row approximation. For multiple stacks sharing
+one FormID bias, it is not the shared parameter's diagonal Hessian: that is
+`q * (1 - q)`, where `q` is the sum of those stacks' probabilities. See
+[audit A3](12-source-audit.md#a3-medium-shared-item-bias-precision-is-overcounted).
 
 `theta_precision[k][j]` (and the strength, recent and item precisions) is the
 diagonal of the posterior's curvature at the fit: the weight's Fisher
@@ -322,7 +342,10 @@ beyond the rules above:
   `core/ObviousPairs.h`, generated from effects.csv's `obvious_needs` by
   `tools/effects/make_obvious_pairs.py` (a host test checks the two agree).
   The shipped file predates three of the build's needs (`time_to_edge`,
-  `edge_approach`, `loadout_quarterstaff`): their rows read the prior. The
+  `edge_approach`, `loadout_quarterstaff`) and seven of its columns
+  (`narcotic`; 0.24.33-0.24.34's `heal_slow`, `total_restore_health` /
+  `_magicka` / `_stamina` / `_health_other` and `rate_per_magicka`): their rows
+  and columns read the prior. The
   recent rows a file lacks are filled for the build's families (effects.csv's
   family level, then the `kind_*` columns: `fitlib.recent_families`' list) at
   each of the file's `taus_s`, at the dense prior. A recent row's strength
