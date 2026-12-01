@@ -34,6 +34,7 @@ TEST_CASE("hand charge: a used staff reads its stack's charge until the actor va
 {
     HandSettle s;
     CHECK(HandChargeFraction(s, kNoviceStaff, 5.0, 500.0f, 0.0f, 230.0f) == doctest::Approx(0.46f));
+    CHECK(s.stackUsed == 230.0f);   // for the log line when the doubt ends
     CHECK(HandChargeFraction(s, kNoviceStaff, 5.1, 500.0f, 230.0f, 230.0f) == doctest::Approx(0.46f));
     CHECK_FALSE(s.open);
 }

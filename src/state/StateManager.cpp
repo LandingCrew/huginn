@@ -146,6 +146,7 @@ namespace Huginn::State
       m_castingDebounce.Reset();
       m_darkGate.Reset();
       m_lightHold.Reset();
+      m_rightChargeSettle = {};   // 0.24.47: the weapon in hand after a load is doubted again
       m_drainHealthWatch.Reset();
       m_regenWatch.Reset();
 

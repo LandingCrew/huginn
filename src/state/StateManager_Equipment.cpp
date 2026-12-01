@@ -194,16 +194,26 @@ namespace Huginn::State
         const std::optional<float> stackCharge = (chargedRightWeapon != 0 && doubting && !(currentCharge > 0.0f))
            ? Util::WornStackCharge(player, false)
            : std::nullopt;
-        const bool wasOpen = m_rightChargeSettle.open;
+        const Core::Charge::HandSettle before = m_rightChargeSettle;
+        const double now = NeedClock::Now();
         if (chargedRightWeapon != 0) {
            newWeaponChargePercent = Core::Charge::HandChargeFraction(m_rightChargeSettle, chargedRightWeapon,
-            NeedClock::Now(), maxCharge, currentCharge, stackCharge);
+            now, maxCharge, currentCharge, stackCharge);
         } else {
            (void)Core::Charge::HandChargeFraction(m_rightChargeSettle, 0, 0.0, 0.0f, 0.0f, std::nullopt);
         }
-        if (m_rightChargeSettle.open && !(currentCharge > 0.0f) && !wasOpen) {
+        // Transitions only: the doubt opening on a 0, and its end.
+        const bool opened = m_rightChargeSettle.open && m_rightChargeSettle.form != before.form;
+        if (opened) {
            logger::debug("[Equipment] Right hand charge: the actor value reads 0 after an equip; the stack's {} stands in until it reads above 0 (3 s at most)"sv,
             stackCharge ? fmt::format("{:.0f}/{:.0f}", *stackCharge, maxCharge) : std::string("(no ExtraCharge: full)"));
+        }
+        if (before.open && !m_rightChargeSettle.open && m_rightChargeSettle.form == before.form) {
+           // Checks core/HandCharge.h's assumption: the stack's charge against the value that arrived.
+           logger::debug("[Equipment] Right hand charge: the actor value {} after {:.0f} ms: {:.0f}/{:.0f}; the stack held {}"sv,
+            currentCharge > 0.0f ? "arrived" : "still 0, believed", (now - before.since) * 1000.0,
+            currentCharge, maxCharge,
+            before.stackUsed >= 0.0f ? fmt::format("{:.0f}", before.stackUsed) : std::string("no ExtraCharge"));
         }
       }
 

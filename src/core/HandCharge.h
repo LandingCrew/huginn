@@ -14,10 +14,22 @@
 //
 // So after the hand's weapon changes, an actor value of 0 is not believed
 // until it has read above 0 once, or kSettleCapSec has passed. Until then the
-// charge is the stack's: its ExtraCharge, which the game wrote when the weapon
-// left a hand (and the actor value starts from), or full when the stack has
-// none (a weapon never used is full). A weapon that really is empty still reads
-// 0 at once: its stack holds 0. An actor value above 0 is always believed.
+// charge is the stack's ExtraCharge, or full when the stack has none (a weapon
+// never used is full, as WeaponRegistry and the selection log read it). An
+// actor value above 0 is always believed.
+//
+// ASSUMED, not yet seen: that the game writes the stack's ExtraCharge when a
+// weapon leaves a hand, so a weapon drained in hand and equipped again reads
+// its stack's (low) charge at once. The repo's own notes call ExtraCharge lazy
+// for a weapon IN hand. If the write does not happen, such a weapon reads its
+// stale stack (or full) until the actor value arrives -- at most
+// kSettleCapSec. StateManager_Equipment logs both numbers when the doubt
+// ends, so a session shows which it is.
+//
+// Keyed on the form: a swap between two copies of one form is not doubted
+// (StateManager sees no change), nor is a carried-over nonzero value.
+// The cap is on the steady clock: an alt-tab or a long menu longer than
+// kSettleCapSec ends the doubt with no poll in between.
 //
 // Pure: standard library only (src/core/README.md).
 // =============================================================================
@@ -37,6 +49,7 @@ namespace Huginn::Core::Charge
         std::uint32_t form = 0;   // the weapon last seen in the hand (0 = none)
         double since = 0.0;       // when it came into the hand, seconds
         bool open = false;        // the actor value is still doubted
+        float stackUsed = -1.0f;  // the last stack charge read while doubted, points (-1 none)
     };
 
     /// The charge fraction (0..1) of the weapon in a hand.
@@ -57,6 +70,9 @@ namespace Huginn::Core::Charge
         }
         if (s.open && (actorValue > 0.0f || now - s.since >= kSettleCapSec)) {
             s.open = false;
+        }
+        if (s.open && stackCharge) {
+            s.stackUsed = *stackCharge;
         }
         const float points = s.open ? stackCharge.value_or(capacity) : actorValue;
         return std::clamp(points / capacity, 0.0f, 1.0f);
