@@ -371,3 +371,33 @@ TEST_CASE("hard gates: a heal goes to a downed or badly hurt teammate without th
     CHECK_FALSE(Gate::NotAtAlly(true, false, true, Gate::AllyNeedsHeal(false, 0.75f)));
     CHECK(Gate::NotAtAlly(true, false, false, Gate::AllyNeedsHeal(false, 0.75f)));
 }
+
+TEST_CASE("lock reach: the least unlock item of each kind that opens the lock (0.24.43)")
+{
+    using Lock::UnlockItem;
+    constexpr int spell = 0, scroll = 1, staff = 2;
+    // 2026-11-29: Open Novice (100 magicka), Apprentice (200), Expert (400).
+    const std::vector<UnlockItem> known{ { spell, Lock::kNovice }, { spell, Lock::kApprentice }, { spell, Lock::kExpert } };
+    // A Novice chest: Novice only.
+    CHECK(Lock::OverreachingAmong(known, Lock::kNovice) == std::vector<bool>{ false, true, true });
+    // Apprentice: Novice cannot open it (lock_out_of_reach drops it first); Apprentice, not Expert.
+    CHECK(Lock::OverreachingAmong(known, Lock::kApprentice) == std::vector<bool>{ false, false, true });
+    // Adept and Expert (the session's two locks): Expert is the least that opens them.
+    CHECK(Lock::OverreachingAmong(known, Lock::kAdept) == std::vector<bool>{ false, false, false });
+    CHECK(Lock::OverreachingAmong(known, Lock::kExpert) == std::vector<bool>{ false, false, false });
+    // No lock, or one that needs a key: nothing.
+    CHECK(Lock::OverreachingAmong(known, Lock::kNoLock) == std::vector<bool>{ false, false, false });
+    CHECK(Lock::OverreachingAmong(known, Lock::kRequiresKey) == std::vector<bool>{ false, false, false });
+    // Kinds apart: an Expert scroll stays beside a Novice spell; a Master staff
+    // goes beside an Adept one. Unknown reach (Detonate Lock) is never dropped
+    // and sets no lowest.
+    const std::vector<UnlockItem> mixed{ { spell, Lock::kNovice }, { scroll, Lock::kExpert }, { staff, Lock::kMaster },
+                                         { staff, Lock::kAdept }, { spell, Lock::kUnknownReach } };
+    CHECK(Lock::OverreachingAmong(mixed, Lock::kNovice) == std::vector<bool>{ false, false, true, false, false });
+    const std::vector<UnlockItem> unknownOnly{ { spell, Lock::kUnknownReach }, { spell, Lock::kExpert } };
+    CHECK(Lock::OverreachingAmong(unknownOnly, Lock::kNovice) == std::vector<bool>{ false, false });
+    // 2026-11-29 20:32:40: Open Novice Lock in hand (the equipped filter drops
+    // it; the caller adds it last) still counts, so Apprentice and Expert go.
+    const std::vector<UnlockItem> inHand{ { spell, Lock::kApprentice }, { spell, Lock::kExpert }, { spell, Lock::kNovice } };
+    CHECK(Lock::OverreachingAmong(inHand, Lock::kNovice) == std::vector<bool>{ true, true, false });
+}

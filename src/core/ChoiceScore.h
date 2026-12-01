@@ -43,6 +43,7 @@
 #include "core/EffectColumns.h"
 #include "core/EffectMapper.h"
 #include "core/NeedIds.h"
+#include "core/NeedScope.h"   // 0.24.43: a scoped need's weights reach only its own effects
 
 #include <algorithm>
 #include <array>
@@ -242,13 +243,16 @@ namespace Huginn::Core::Choice
             t.active.push_back(static_cast<std::uint16_t>(k));
             const double n2 = nk * nk;
             const Weight* row = &m.theta[k * J];
+            const bool scoped = NeedScope::Scoped(k);   // 0.24.43: core/NeedScope.h
             for (std::size_t j = 0; j < J; ++j) {
+                if (scoped && !NeedScope::Reaches(k, j)) continue;
                 t.v[j] += nk * row[j].mu;
                 t.W[j] += n2 * row[j].var;
             }
             if (st) {
                 const Weight* srow = &m.strength[k * J];
                 for (std::size_t j = 0; j < J; ++j) {
+                    if (scoped && !NeedScope::Reaches(k, j)) continue;
                     t.vs[j] += nk * srow[j].mu;
                     t.Ws[j] += n2 * srow[j].var;
                 }
@@ -335,6 +339,7 @@ namespace Huginn::Core::Choice
             const double nk = t.n[k];
             const Weight* row = &m.theta[static_cast<std::size_t>(k) * J];
             for (const auto& [j, a] : at.a) {
+                if (!NeedScope::Reaches(k, j)) continue;
                 const double term = row[j].mu * nk * a;
                 if (term > best) {
                     best = term;

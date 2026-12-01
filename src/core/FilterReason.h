@@ -63,6 +63,8 @@ namespace Huginn::Core::Filter
         resist_weaker,        // a resist potion weaker than another of its element on hand (core/ResistPotions.h)
         // 0.24.31 (core/HardGates.h NotAtAlly), appended
         no_ally_aimed,        // a spell or scroll for someone else, no ally in the crosshair
+        // 0.24.43 (core/LockReach.h OverreachingAmong), appended
+        unlock_overreach,     // an unlock item reaching past the least of its kind that opens the lock in the crosshair
         _Count
     };
     inline constexpr std::size_t kReasonCount = static_cast<std::size_t>(Reason::_Count);
@@ -72,7 +74,7 @@ namespace Huginn::Core::Filter
         "invisibility",  "muffle",       "armor",       "summon_limit",   "warming",
         "waterbreathing", "resist",      "cooldown",    "duplicate",      "truncated",
         "no_follower",    "no_workstation", "not_dark", "favorite_suppressed",
-        "lock_out_of_reach", "resist_weaker", "no_ally_aimed",
+        "lock_out_of_reach", "resist_weaker", "no_ally_aimed", "unlock_overreach",
     };
 
     [[nodiscard]] constexpr std::string_view ReasonName(Reason r) noexcept

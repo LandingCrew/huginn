@@ -327,11 +327,20 @@ namespace Huginn::Core::Choice
             const auto& g = own ? G : Gr;
             const auto& vs = own ? Vs : Vsr;
             const auto& gs = own ? Gs : Gsr;
-            for (const std::uint16_t j : cols) Detail::Step(m.Th(k, j), c, v[j], g[j]);
-            res.weightsMoved += cols.size();
+            // 0.24.43: a scoped need learns only on its own effects
+            // (core/NeedScope.h); the rest of its row is not read, so not moved.
+            const bool scoped = NeedScope::Scoped(k);
+            for (const std::uint16_t j : cols) {
+                if (scoped && !NeedScope::Reaches(k, j)) continue;
+                Detail::Step(m.Th(k, j), c, v[j], g[j]);
+                ++res.weightsMoved;
+            }
             if (st) {
-                for (const std::uint16_t j : colsS) Detail::Step(m.strength[static_cast<std::size_t>(k) * J + j], c, vs[j], gs[j]);
-                res.weightsMoved += colsS.size();
+                for (const std::uint16_t j : colsS) {
+                    if (scoped && !NeedScope::Reaches(k, j)) continue;
+                    Detail::Step(m.strength[static_cast<std::size_t>(k) * J + j], c, vs[j], gs[j]);
+                    ++res.weightsMoved;
+                }
             }
         }
         for (std::size_t f = 0; f < m.recent.size() && f < t.r.size(); ++f) {
@@ -460,9 +469,13 @@ namespace Huginn::Core::Choice
     {
         if (k >= K || m.theta.size() != K * J) return false;
         double s = 0.0;
-        for (const auto& [j, a] : at.a) s += m.Th(k, j).mu * a;
+        for (const auto& [j, a] : at.a) {
+            if (NeedScope::Reaches(k, j)) s += m.Th(k, j).mu * a;
+        }
         if (m.HasStrength() && m.strength.size() == K * J) {
-            for (const auto& [j, x] : at.s) s += m.strength[k * J + j].mu * x;
+            for (const auto& [j, x] : at.s) {
+                if (NeedScope::Reaches(k, j)) s += m.strength[k * J + j].mu * x;
+            }
         }
         return s > 0.0;
     }
