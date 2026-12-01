@@ -18,7 +18,7 @@ schema of that log, field by field.
 | Code | `src/core/DecisionLog.h/.cpp` (records, encoder), `src/core/OldScore.h` (the old engine's score parts, 0.23.53), `src/core/NeedEpisodes.h` (episodes and their laps), `src/learning/SelectionLogV3*.cpp` (the game side), `src/pipeline/PipelineCoordinator.cpp` `CaptureEligible` (the eligible rows and their score parts) |
 | Reader | `tools/replay/replay.py`: `iter_v3` / `load_v3`, `--v3 FILE...` prints a summary |
 | Tests | `tests/core/DecisionLogTests.cpp` (encoder vs the golden file), `tests/core/NeedEpisodesTests.cpp`, `tests/core/CoverageTests.cpp` (covered(i), the filter reasons), `tools/replay/test_replay_v3.py` (CTest `replay_v3_roundtrip`) |
-| Golden file | `tests/core/fixtures/decisions/synthetic_v3.jsonl`; beside it the same session as older builds wrote it, which the readers must keep decoding: `synthetic_v3_0.23.45.jsonl` (before `fb`, `cr`, `covered`, `summon`) and `synthetic_v3_0.23.52.jsonl` (before the old engine's columns `est`..`hk`, the `favorite` flag, `ctx.old` and `dec.rid`), `synthetic_v3_0.23.55.jsonl` (before `mu`..`ex`), `synthetic_v3_0.24.8.jsonl` (243 columns: before 0.24.9's `alcohol`), `synthetic_v3_0.24.9.jsonl` (that column named `alcohol`, before 0.24.16 renamed it `narcotic`) and `synthetic_v3_0.24.16.jsonl` (before the D2 shadow's `amu`..`bk`, 0.24.17; builds 0.24.9-0.24.16 write the alcohol / narcotic column but no shadow columns) |
+| Golden file | `tests/core/fixtures/decisions/synthetic_v3.jsonl`; beside it the same session as older builds wrote it, which the readers must keep decoding: `synthetic_v3_0.23.45.jsonl` (before `fb`, `cr`, `covered`, `summon`) and `synthetic_v3_0.23.52.jsonl` (before the old engine's columns `est`..`hk`, the `favorite` flag, `ctx.old` and `dec.rid`), `synthetic_v3_0.23.55.jsonl` (before `mu`..`ex`), `synthetic_v3_0.24.8.jsonl` (243 columns: before 0.24.9's `alcohol`), `synthetic_v3_0.24.9.jsonl` (that column named `alcohol`, before 0.24.16 renamed it `narcotic`) and `synthetic_v3_0.24.16.jsonl` (before the D2 shadow's `amu`..`bk`, 0.24.17; builds 0.24.9-0.24.16 write the alcohol / narcotic column but no shadow columns) `synthetic_v3_0.24.28.jsonl` (19 filters: before 0.24.29's `lock_out_of_reach`, `resist_weaker`) and `synthetic_v3_0.24.42.jsonl` (22 filters: before 0.24.43's `unlock_overreach`; 250 columns since 0.24.34) |
 | Fit loader | `tools/fit/v3load.py` (row tuple indices in `tools/fit/common.py`), tested by `tools/fit/test_fit.py` |
 
 ## Files
@@ -103,14 +103,14 @@ contexts per segment and clears both at a head.
 | `launch` | string | UTC start of the game launch, `YYYYMMDD-HHMMSS` |
 | `list` | string | modlist folder (`LoreRim-5`, `simonrim-essentails`...) |
 | `build` | string | `"<version> (<git sha>)"` |
-| `cols` | string[244] | effect columns of `9-data/effects.csv`, in order (`cap.c` indexes it). 243 before 0.24.9 added `alcohol` after `kind_light`, which moved every later column's index: a reader maps a cap by the head's own `cols` (tools/fit/v3load.py, tools/replay). 0.24.16 renamed it `narcotic` at the same index; readers key by name, so a 0.24.9 log's `alcohol` reads as its own column, not as `narcotic` |
+| `cols` | string[250] | effect columns of `9-data/effects.csv`, in order (`cap.c` indexes it). 244 before 0.24.34 inserted `heal_slow`, `total_restore_health` / `_magicka` / `_stamina` / `_health_other` and `rate_per_magicka` at the end of the modifiers, before `kind_spell` (indices 181-186), moving every later column's index again. 243 before 0.24.9 added `alcohol` after `kind_light`, which moved every later column's index: a reader maps a cap by the head's own `cols` (tools/fit/v3load.py, tools/replay). 0.24.16 renamed it `narcotic` at the same index; readers key by name, so a 0.24.9 log's `alcohol` reads as its own column, not as `narcotic` |
 | `needs` | string[97] | needs of `9-data/needs.csv`, in order (`ctx.need`, `ctx.in`, `dec.open`, `dec.ep.i` index it) |
 | `cross` | string[8] | the runtime cross-features, in order (`row.x` indexes it). 7 before 0.23.46 (no `covered`) |
 | `kinds` | string[10] | catalog kinds: `Spell Scroll Potion Poison Food Weapon Ammo Armor SoulGem Light` (`row.kind`) |
 | `src` | string[10] | the old engine's candidate source types (`row.src`) |
 | `row` | string[32] | the row columns, in order (below). 27 before 0.24.17 (no `amu`..`bk`), 22 before 0.23.56 (no `mu`..`ex`), 12 before 0.23.53 (no `est`..`hk`), 10 before 0.23.46 (no `fb`, `cr`) |
 | `flags` | object | row flag bits by name (`favorite` since 0.23.53) |
-| `filters` | string[22] | (0.23.46) the candidate filters' reasons, in order (`row.fb` indexes it; `core/FilterReason.h`). 21 before 0.24.31 (no `no_ally_aimed`); 19 before 0.24.29 (no `lock_out_of_reach`, `resist_weaker`); 15 before 0.23.55 (no `no_follower` .. `favorite_suppressed`); absent before 0.23.46 |
+| `filters` | string[23] | (0.23.46) the candidate filters' reasons, in order (`row.fb` indexes it; `core/FilterReason.h`). 22 before 0.24.43 (no `unlock_overreach`); 21 before 0.24.31 (no `no_ally_aimed`); 19 before 0.24.29 (no `lock_out_of_reach`, `resist_weaker`); 15 before 0.23.55 (no `no_follower` .. `favorite_suppressed`); absent before 0.23.46 |
 | `floors` | string[5] | (0.23.53) how the old engine's floors treated an eligible row, in order: `pass`, `cold`, `ctx`, `util`, `suppressed` (`row.fl` indexes it; `core/OldScore.h`, [below](#the-old-engines-score-parts-02353)). `suppressed` is not written from 0.23.55 (a suppressed favourite is a filter drop, `favorite_suppressed`); the name stays so older rows read. Absent before 0.23.53 |
 | `episode` | object | the episode definition in force: `onset`, `expiry`, `minSec`, `graceSec`, `answerSlackSec`, and `deathDrops: 1` (0.23.16: a death drops the open episodes and those in their grace; absent = 0.23.15, where a death could leave `nothing` records), and `lapSec`, `lapMaxStepSec`, `lapIdleSec` (0.23.51: the lap grid and the idle hold of its clock, [Laps](#laps); absent = every episode judged whole, no lap records). `replay.head_lap_sec(head)` reads it. The lap clock's holds (a menu that blocks gameplay, the stick deadzone; engine-rewrite 0.23.55, #224) add no field: they change which seconds the clock counts, not the record; a reader tells them apart by `head.build`. Two builds carry 0.23.55: engine-rewrite's (the lap clock holds, the one played) and rewrite-r8's R8.1, which was never played; every 0.23.55 log on disk is the lap clock build, and rewrite-r8 has the holds from 0.24.7 |
 | `refreshPriorSec` | float | (0.23.55) `[Scoring] fRefreshPriorSec` in force: the centre of `covered`'s left(r) prior, and the active-buff filters' refresh window. The centre is read when a context is taken; a record whose context was taken under a different centre than the current head's starts a new segment naming that centre, so every record's `covered` values sit under the head that names their centre (a hot reload that changes it starts a new segment at the first record taken after it). Absent before 0.23.55: the centre was 5 s |
@@ -239,14 +239,16 @@ uncastable policy Disallow, or a count of 0), `equipped`, `full_health`,
 `full_magicka`, `full_stamina`; the active-buff filters `invisibility`,
 `muffle`, `armor` (any armour-rating buff up), `summon_limit` (the player's
 summon limit reached), `warming`, `waterbreathing`, `resist` (the element
-already resisted past the threshold); then `cooldown`, `duplicate` (a second
+already resisted past the threshold; since 0.24.29 a resist potion while a
+potion's resist to its element runs, or a resist spell while one of its own
+resist effects runs, whatever the total); then `cooldown`, `duplicate` (a second
 candidate of one key: the first stays eligible) and `truncated` (past
 `maxCandidatesAfterFilter`). The shadow fit of doc 11 groups the active-buff
 seven as "covered" drops; a shown row with `fb` is still a key alternative
 (choice sets come from `shown`, never from eligibility).
 
 0.23.55 (R8.1) appends the hard gates, the old engine's context zeros moved
-into the filters ([3-candidate-filtering.md §2.7](3-candidate-filtering.md#27-hard-gates-r81-02355)):
+into the filters ([candidate hard gates](3-candidate-filtering.md#hard-gates)):
 `no_follower` (a spell or scroll for someone else, no follower near),
 `no_workstation` (fortify apparel, no station up for a craft it fortifies),
 `not_dark` (a torch while darkness does not apply: daylight, or a light already
@@ -257,12 +259,16 @@ weaker than another of its element on hand, `[Candidates] sResistPotionPick = Gr
 `core/ResistPotions.h`).
 0.24.31 appends `no_ally_aimed` (a spell or scroll for someone else while no ally
 is in the crosshair; `core/HardGates.h` NotAtAlly).
+0.24.43 appends `unlock_overreach` (an unlock spell, scroll or staff that opens the
+lock but is not the least of its kind that does; `core/LockReach.h` OverreachingAmong).
+Like `resist_weaker` it is not a visitor check: it runs over the filters' survivors
+([filter order](3-candidate-filtering.md#2-filter-order)).
 In the visitor they run before the active-buff filters, so an item both gated
 and covered reads the gate. Appended, so the indices above do not move; a row's
 `fb` indexes its own head's list, so older files read unchanged. In the same
 build the active-buff seven let their item through in the buff's last
 `[Scoring] fRefreshPriorSec` seconds (default 5; the refresh pass,
-§2.8 there): a covered item can be eligible with `covered` > 0, and the
+[resists and refresh](3-candidate-filtering.md#resists-and-refresh)): a covered item can be eligible with `covered` > 0, and the
 `covered` prior's centre is that key. Segment by build before pooling
 eligibility across 0.23.55.
 
@@ -919,7 +925,7 @@ pipeline run; a held row never gathered costs one learner lookup and a
 20-entry recency scan per context.
 
 What bounds it:
-- **Caps once per segment**, content-addressed: the 244-column vectors (243 before 0.24.9) are
+- **Caps once per segment**, content-addressed: the 250-column vectors (244 before 0.24.34, 243 before 0.24.9) are
   written once and referenced by id (the first context of a segment carries
   them all).
 - **Sparse everything**: caps, needs, inputs and cross-features list their
@@ -928,15 +934,28 @@ What bounds it:
   tick, and the stretches one lap begins, write one context.
 - **Rotation** at 64 MiB; old files can be gzipped (the reader reads `.gz`).
 - **A background writer** (as the v2 log): the game thread builds the record
-  (copies) and queues it; formatting and the file run on their own thread,
+  and queues it; formatting and the file run on their own thread,
   1,024 records at most queued (it warns and drops past that).
+  These copies are not deep copies of every cap: see the ownership issue below.
 
 ## Known limits
+
+- **Live-cap ownership defect (since 0.24.30; open at 0.24.48):** ordinary rows can retain
+  raw pointers returned by `EffectCatalog::Find`, which now prefers live held
+  entries. Catalog retirement keeps at least two retired generations and an
+  age grace period of 60 seconds, not process lifetime. Menu/episode contexts
+  and the asynchronous queue have no matching lifetime bound. Only instance
+  rows currently set `capOwner`; the context must copy or pin ordinary live
+  caps too. This can become a use-after-free in learning or encoding.
+  See [audit A1](12-source-audit.md#a1-high-decision-contexts-can-outlive-live-catalog-entries).
 
 - The chosen row is matched by FormID: a key press carries no stack id, so of
   two stacks of one weapon the shown one (key, wheel) or the first eligible
   one (menu) is taken. Shown rows are matched by FormID and unique ID (the
   page's assignment carries it), then by FormID alone.
+  This affects the **online learner**, not just log fidelity: different
+  enchantments/tempers can teach the wrong cap. See
+  [audit A4](12-source-audit.md#a4-medium-selection-attribution-loses-stack-identity).
 - The `equipped` flags of the rows other than the chosen one come from the
   held read: for a press, the state just after its own equip; for a menu or an
   onset, the last read (re-done on any inventory or equipment change).
@@ -944,12 +963,12 @@ What bounds it:
   allocated, logged the same whether the widget was hidden or the wheel closed.
 - `ctx.need` is the latest update tick's vector (the monitor runs every tick,
   ~100 ms); the page is the last pipeline run's (`pipe.ageMs`).
-- Game data changed by scripts after the catalog was built is not seen (the
-  catalog's own limit, R2). Items the build never saw -- a player-made potion
-  or poison (a dynamic `FF` form) -- and spells the player knows that no tome
-  teaches are mapped the first time they are held, graded against the build's
-  populations (0.23.41, `EffectCatalog::FindOrMap`, `core/LateCatalog.h`);
-  before 0.23.41 their rows had `kind` null and `cap` -1.
+- The initial catalog is static; it is not a general observer of arbitrary
+  script edits. Late forms are mapped on first sight (`FindOrMap`,
+  `core/LateCatalog.h`). Since 0.24.30, live held entries override static caps
+  for supported effective-value reads, and held effects use held populations;
+  weapon damage and armour rating still use load-order populations. The older
+  claim that every cap remains the original load-order-graded value is false.
 - A press inside a menu opened before a game load (none in practice) falls back
   to the press-time context.
 - The old engine's score parts (0.23.53) are the pipeline run's, read with

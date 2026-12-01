@@ -40,10 +40,16 @@ $env:CompiledPluginsPath = "C:\path\to\Skyrim\Data"
 
 ```powershell
 cmake --preset vs2022-windows
+```
+
+Release builds: 
+
+```powershell
 cmake --build build --config Release
 ```
 
 Debug builds enable extra logging and unit tests:
+
 ```powershell
 cmake --build build --config Debug
 ```

@@ -1,5 +1,11 @@
 # Huginn UI/UX Architecture
 
+> **Current mode note (v0.24.32, 2026-11-18):** engine B is live by default,
+> engine A/D2 is shadowed, and legacy utility is the no-bootstrap fallback.
+> The R11 note below predates those defaults. The internal fixed
+> Wheeler/Intuition push backends are implemented; the public client API in
+> [10-client-api.md](10-client-api.md) remains a proposal.
+
 > **R11 (0.24.4):** since R8.3 the hand-tuned engine (context weights × the bandit's learning score × multipliers) no longer ranks: every candidate is ranked on the choice score μ (θ over need × effect columns, b per item; doc 9, [9-implementation-map.md](9-implementation-map.md)), and the old engine runs only for the D2 feature `ln learn mult` (`[Scoring] bLegacyLearnFeature`, confined by `tools/prune/r8_check.py`). On the widget: the Verbose mode shows μ and the explanation term, the label is the largest θ·n·cap term's need (or "Ally Support", from the TargetsOthers facet since R11), potion styling reads the restore facets; the wildcard has a key of its own (R10).
 
 How recommendations reach the player: the **display backend layer** that fans a
@@ -20,7 +26,7 @@ disagree, the code is right — see [../README.md](../README.md).
 | Scaleform HUD | `src/ui/IntuitionMenu.{h,cpp}`, `src/swf/Intuition.as`, `src/ui/IntuitionSettings.{h,cpp}` |
 | HUD visibility | `src/ui/HudVisibilityManager.{h,cpp}` |
 | Wheeler client | `src/wheeler/WheelerClient.cpp`, `WheelerConnection.cpp`, `WheelSync.cpp`, `WheelerSettings.cpp` |
-| ImGui overlay | `src/ui/D3D11Hook.cpp`, `ImGuiRenderer.cpp`, `DebugInputHook.cpp`, `DebugSettings.cpp`, `*DebugWidget.cpp`, `WelcomeBanner.cpp` |
+| ImGui overlay | `src/ui/D3D11Hook.cpp`, `ImGuiRenderer.cpp`, `DebugInputHook.cpp`, `DebugSettings.cpp`, `*DebugWidget.cpp`, `StateDebugCommon.h`, `ProbeOverlay.cpp`, `WelcomeBanner.cpp` |
 
 **INI sections and where they live** — this moved since the last revision of
 this doc, and it is the single easiest thing to get wrong:
@@ -57,8 +63,10 @@ graph TB
 
     Pipeline -.debug builds only.-> ImGui[ImGui Widgets]
     ImGui --> USDebug[UtilityScorerDebugWidget]
-    ImGui --> SMDebug[StateManagerDebugWidget]
+    ImGui --> CDebug[CharacterDebugWidget]
+    ImGui --> EDebug[EnvironmentDebugWidget]
     ImGui --> RDebug[RegistryDebugWidget]
+    ImGui --> Probe[ProbeOverlay]
 
     style IB fill:#e1f5e1
     style WB fill:#e1e5f5
@@ -1011,7 +1019,7 @@ against Wheeler's actual state and warns on mismatch; it is zero-cost in Release
 | `sWheelPosition` | string | `First` | Where Huginn wheels go: `First`, `Last`, or an index |
 | `bAutoFocusOnOpen` | bool | `true` | Snap to a Huginn wheel when Wheeler opens |
 | `bAutoFocusOnOverride` | bool | `true` | Snap when an override fires while open |
-| `iAutoFocusMinPriority` | int | `50` | Minimum override priority (50 = DROWNING, 70 = CRITICAL_MAGICKA, 100 = CRITICAL_HEALTH) |
+| `iAutoFocusMinPriority` | int | `50` | Minimum override priority (50 = DROWNING, 65 = CRITICAL_ALLY_HEALTH, 70 = CRITICAL_MAGICKA, 100 = CRITICAL_HEALTH) |
 | `sPostActivationPolicy` | string | `Backfill` | `Backfill` / `Sticky` / `Empty` |
 
 **`[Subtexts]`** (main `Huginn.ini`):
@@ -1041,7 +1049,7 @@ Rendering hangs off a Present hook: `D3D11Hook` writes a call trampoline at
 `RELOCATION_ID(75461, 77246)` (`BSGraphics::Renderer::End`) plus a variant
 offset, calls the original, then runs `ImGuiRenderer::BeginFrame()`, draws, and
 ends the frame. The `WelcomeBanner` (a centred fade-in/out banner) draws first,
-then the three debug widgets.
+then the probe overlay (under the windows) and the four debug widgets.
 
 Both code hooks (Present, and the Debug input hook) are installed in
 `SKSEPlugin_Load` (`InstallHooks` in `Main.cpp`), before the engine runs
@@ -1052,9 +1060,17 @@ the original. Installing them at kDataLoaded raced load-screen job threads
 
 | Widget | Shows |
 |---|---|
-| `StateManagerDebugWidget` | Player state, world state, target tracking |
+| `CharacterDebugWidget` | Vitals and their tracking, debuffs, buffs, resistances, equipment, survival, transformation (0.24.40: the player half of the old `StateManagerDebugWidget`) |
+| `EnvironmentDebugWidget` | World state, crosshair, combat awareness (target tracking), Movement Sensors (the drop / edge probe's reading and its rays checkbox) (0.24.40) |
 | `RegistryDebugWidget` | Spell, item and weapon registries |
 | `UtilityScorerDebugWidget` | Candidate scoring breakdown |
+
+`ProbeOverlay` (0.24.40) draws the drop / edge probe's last pass in the world,
+projected through the world camera onto ImGui's background list: red a fall,
+blue water, green fine, yellow a pick that hit something, grey out of recasts or
+never reached, with the drop or water depth at each down ray's end. On with
+`bDrawEnvProbe` or the Environment window's checkbox; hidden while paused or
+loading.
 
 **Input.** `DebugInputHook` replaces `BSInputDeviceManager::DispatchEvents`,
 translating DirectInput scan codes to Windows VK codes to `ImGuiKey`. **Home**
@@ -1067,7 +1083,9 @@ for hover detection but also pass through to the game.
 
 ```ini
 [Debug]
-bShowStateManager = false
+bShowCharacter = false       ; 0.24.40: bShowStateManager split in two
+bShowEnvironment = false
+bDrawEnvProbe = false        ; 0.24.40: dMenu "Draw Probe Rays"
 bShowRegistry = false
 bShowUtilityScorer = false
 iRecommendationLog = 1       ; 0=off, 1=compact top-5 on change, 2=full scoring detail
