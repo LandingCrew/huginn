@@ -4,9 +4,10 @@
 // HAND CHARGE -- the charge of the weapon in hand, settled after an equip (0.24.47)
 // =============================================================================
 // The hand's charge actor value (kRightItemCharge) is what the game's HUD
-// reads, and it is the right source while a weapon stays in hand: the stack's
-// ExtraCharge is written lazily and lags casts. But the actor value itself
-// lags an equip. 2026-12-01 08:14:21: a full Staff of Open Apprentice Lock
+// reads, and the readers use it while a weapon stays in hand. (0.24.45 chose
+// it believing the stack's ExtraCharge lags casts in hand; the logs of
+// 2026-12-01 did not bear that out -- below.) The actor value itself lags an
+// equip. 2026-12-01 08:14:21: a full Staff of Open Apprentice Lock
 // equipped into an empty hand read 0 at the first poll 50 ms later, so the
 // WeaponCharge override put a soul gem on key 6 with "Low Charge" and the
 // weapon_charge_deficit need started an episode; the override's latch held
@@ -18,13 +19,14 @@
 // never used is full, as WeaponRegistry and the selection log read it). An
 // actor value above 0 is always believed.
 //
-// ASSUMED, not yet seen: that the game writes the stack's ExtraCharge when a
-// weapon leaves a hand, so a weapon drained in hand and equipped again reads
-// its stack's (low) charge at once. The repo's own notes call ExtraCharge lazy
-// for a weapon IN hand. If the write does not happen, such a weapon reads its
-// stale stack (or full) until the actor value arrives -- at most
-// kSettleCapSec. StateManager_Equipment logs both numbers when the doubt
-// ends, so a session shows which it is.
+// The stand-in is right: the game keeps a used weapon's charge in its item
+// record (the stack's ExtraCharge), current both in hand and after it leaves
+// the hand. Seen 2026-12-01 in the selection log, which reads each stack's
+// ExtraCharge (SelectionLogV3 ReadCharge): a Staff of Open Novice Lock's
+// record read 0.007 while it was drained in hand (11:29:32), and another
+// copy's read 0.91 in hand (12:57:02) and 0.9097 a minute after it left the
+// hand (12:58:08). Before its first use a weapon has no ExtraCharge, and
+// full is right. StateManager_Equipment logs both numbers when a doubt ends.
 //
 // Two readers apply the same rule, each with its own state (0.24.48):
 // StateManager_Equipment (the Low Charge prompt and the need; 100 ms polls,

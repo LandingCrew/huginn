@@ -336,8 +336,8 @@ namespace Huginn::Util
     // or nullopt when it holds none or extra data must not be read now
     // (IsExtraListStable: a load in progress). Right after an equip it stands
     // in for the hand's charge actor value, which may still read 0
-    // (core/HandCharge.h, 0.24.47; that the game writes it when the weapon
-    // leaves a hand is assumed there and logged). No ExtraCharge: a weapon
+    // (core/HandCharge.h, 0.24.47; the record was seen current in hand and
+    // after the weapon leaves a hand, 2026-12-01). No ExtraCharge: a weapon
     // never used, full. The worn list is preferred, else the first,
     // as WornEnchantmentCapacity.
     inline std::optional<float> WornStackCharge(RE::PlayerCharacter* player, bool leftHand)

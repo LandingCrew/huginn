@@ -274,10 +274,10 @@ namespace Huginn::Weapon
       ScannedWeapon sw = ExtractWeaponMetadata(weapon, wornList, equipped, false);
       sw.isEquipped = true;  // it is in hand; nothing read below can argue
       // 0.24.45: the charge in hand is the hand's charge actor value, what the
-      // HUD's bar reads (as StateManager_Equipment does), not ExtraCharge, which
-      // is created lazily and lags for base-enchanted weapons. A staff emptied
-      // in hand read full, so it still set the lowest reach and dropped a
-      // charged one (core/LockReach.h StaffCanCast).
+      // HUD's bar reads (as StateManager_Equipment does). 0.24.45 moved off
+      // ExtraCharge believing it lags casts in hand (a second agent's risk, not
+      // a log); the logs of 2026-12-01 show it current in hand and after
+      // (core/HandCharge.h). ExtraCharge stays the stand-in below.
       //
       // 0.24.48: but the AV itself lags an equip (core/HandCharge.h): a staff
       // just equipped can read 0 for ~100 ms, and here that left it out of the
@@ -653,11 +653,10 @@ namespace Huginn::Weapon
         // only path that corrects an unequipped weapon's charge.
         //
         // 0.24.48: not the stack in hand. Its charge is the hand's actor value,
-        // which RefreshCharges reads at 2 Hz (above); ExtraCharge lags it. This
-        // pass runs right after RefreshCharges in the same tick, so writing
-        // ExtraCharge here put the lagging value back -- a staff emptied in hand
-        // read its stale stack charge for up to 500 ms every 30 s, and at once
-        // on any weapon departure. Either flag counts: the scan's ExtraWorn,
+        // which RefreshCharges reads at 2 Hz (above) and owns: one source for
+        // the hand, not two alternating every 30 s (the ExtraCharge written
+        // here was seen to agree with the actor value, 2026-12-01; this keeps
+        // a disagreement from flipping the record). Either flag counts: the scan's ExtraWorn,
         // and RefreshCharges' key match (the record it writes the hand's charge
         // into, which a uid-0 key collision can give a different scanned stack).
         const bool inHand = sw.isEquipped || inHandByRefresh;

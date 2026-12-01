@@ -163,8 +163,9 @@ namespace Huginn::State
 
       // Weapon charge via Actor Values (v0.12.x: replaces unreliable ExtraCharge traversal)
       // Skyrim tracks weapon charge as kRightItemCharge / kLeftItemCharge actor values,
-      // which is what the game's own HUD reads. ExtraCharge inventory data is lazily
-      // created and doesn't reliably reflect current charge for base-enchanted weapons.
+      // which is what the game's own HUD reads. ExtraCharge is created only on a
+      // weapon's first use (none = full); once it exists it was seen current, in
+      // hand and after (2026-12-01, core/HandCharge.h).
       float newWeaponChargePercent = DefaultState::FULL_CHARGE;
       RE::FormID chargedRightWeapon = 0;
       float maxCharge = 0.0f;
