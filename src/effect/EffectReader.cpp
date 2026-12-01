@@ -290,6 +290,7 @@ namespace Huginn::Effect
             if (ench) {
                 it.enchanted = true;
                 it.enchantCastingType = static_cast<int>(ench->GetCastingType());
+                it.chargeCost = ench->CalculateMagickaCost(nullptr);   // 0.24.45: one use's charge
                 AppendEffects(ench->effects, it, items, out);
             }
         }

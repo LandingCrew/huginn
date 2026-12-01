@@ -31,6 +31,7 @@ namespace Huginn::Effect
         Core::Effect::Kind kind = Core::Effect::Kind::Potion;
         Core::Facets::Set facets;
         int unlockReach = -1;   // 0.24.29: CatalogEntry::unlockReach (core/LockReach.h)
+        float chargeCost = 0.0f;   // 0.24.45: CatalogEntry::chargeCost (a staff's charge per use)
     };
 
     /// The catalog's answer for a form; known = false before the catalog is

@@ -16,6 +16,14 @@
 // reshuffled three or four keys at once (22:12:42, 22:13:05, 22:13:15; about
 // 36 changes a minute in a room full of locks).
 //
+// weapon_charge_deficit (0.24.46): only soulgem_charge, a filled soul gem.
+// weapon_enchanted was an obvious pair (bootstrap weight 1.51) and every
+// other column of the row could learn, so a drained weapon raised every
+// enchanted weapon carried: the Apprentice staff in hand at 23% put the full
+// Staff of Open Novice Lock at rank 2 with the label "Low Charge"
+// (2026-12-01 08:14:44). The drained weapon is enchanted too; the pair is
+// gone from effects.csv and the scope keeps the rest of the row unread.
+//
 // Which needs are scoped (0.24.44): needs.csv's `scope` column ("obvious"),
 // generated into NeedIds.h's `scoped` flag (tools/needs/make_need_ids.py).
 // The offline fit reads the same column (tools/fit/fitlib.py scoped_needs), so

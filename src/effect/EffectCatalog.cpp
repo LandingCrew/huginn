@@ -100,6 +100,7 @@ namespace Huginn::Effect
             e.school = PrimarySchool(m, pops);
             e.perkRows = GradePerkRows(m, pops);
             e.unlockReach = m.unlockReach;
+            e.chargeCost = m.chargeCost;   // 0.24.45
             return e;
         }
     }
