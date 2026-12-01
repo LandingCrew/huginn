@@ -549,7 +549,11 @@ namespace Huginn::Candidate
                         if (subject.facets.Has(F::Unlock))
                             u = Core::Lock::UnlockItem{ std::holds_alternative<SpellCandidate>(c) ? 0 : 1, subject.unlockReach };
                     } else if (const auto* w = std::get_if<WeaponCandidate>(&c); w && w->type == Weapon::WeaponType::Staff) {
-                        if (const auto staff = Effect::FacetsOfForm(w->formID); staff.known && staff.facets.Has(F::Unlock))
+                        // 0.24.45: a staff without the charge for one cast does
+                        // not count, or an empty Novice staff dropped a charged
+                        // Adept one (core/LockReach.h StaffCanCast).
+                        if (const auto staff = Effect::FacetsOfForm(w->formID); staff.known && staff.facets.Has(F::Unlock) &&
+                            Core::Lock::StaffCanCast(w->currentCharge, w->maxCharge, staff.chargeCost))
                             u = Core::Lock::UnlockItem{ 2, staff.unlockReach };
                     }
                     if (u) {

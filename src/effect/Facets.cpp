@@ -39,6 +39,7 @@ namespace Huginn::Effect
             out.kind = entry->kind;
             out.facets = Core::Facets::FromCap(entry->cap, entry->kind);
             out.unlockReach = entry->unlockReach;
+            out.chargeCost = entry->chargeCost;   // 0.24.45
         }
         return out;
     }

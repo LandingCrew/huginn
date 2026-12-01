@@ -91,6 +91,10 @@ namespace Huginn::Effect
         // 0.24.29: the highest lock level its unlock rows open
         // (core/LockReach.h; -1 unknown or none), for lock_out_of_reach.
         int unlockReach = -1;
+        // 0.24.45: an enchanted weapon's or staff's charge per use (its
+        // enchantment's base cost; 0 unknown), for the unlock pick's
+        // StaffCanCast (core/LockReach.h).
+        float chargeCost = 0.0f;
     };
 
     /// 0.24.30: one effect of a spell, potion or food as the player would
