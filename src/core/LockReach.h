@@ -127,6 +127,43 @@ namespace Huginn::Core::Lock
         return lock != kNoLock && lock < kRequiresKey;
     }
 
+    /// 0.24.43: how long the unlock filters keep a lock after the crosshair
+    /// leaves it.
+    inline constexpr double kLockHoldSec = 5.0;
+
+    /// The lock the unlock filters read (lock_out_of_reach, unlock_overreach):
+    /// the crosshair's, or the last pickable one for kLockHoldSec after the
+    /// crosshair left it. Without it a glance away let every unlock spell
+    /// back, the dearest took the key, and the next look at the lock dropped
+    /// it again: key 3 went Open Apprentice Lock -> Open Expert Lock -> Open
+    /// Apprentice Lock -> Open Expert Lock in 13 s (2026-11-30 22:12:45 to
+    /// 22:12:58). Another lock in the crosshair takes over at once; one that
+    /// needs a key is shown as it is and forgets the held one. The need
+    /// (lock_in_crosshair) is not held: it reads the crosshair.
+    class LockHold
+    {
+    public:
+        [[nodiscard]] int Update(int crosshairLock, double nowSec) noexcept
+        {
+            if (Pickable(crosshairLock)) {
+                m_level = crosshairLock;
+                m_seenSec = nowSec;
+                return crosshairLock;
+            }
+            if (crosshairLock != kNoLock) {
+                m_level = kNoLock;
+                return crosshairLock;
+            }
+            if (m_level != kNoLock && nowSec - m_seenSec <= kLockHoldSec) return m_level;
+            m_level = kNoLock;
+            return kNoLock;
+        }
+
+    private:
+        int m_level = kNoLock;
+        double m_seenSec = 0.0;
+    };
+
     /// One unlock item for unlock_overreach: its kind (any number the caller
     /// keeps apart: spell, scroll, staff) and its reach.
     struct UnlockItem

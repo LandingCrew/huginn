@@ -108,6 +108,7 @@ namespace Huginn::Core::Choice
             const double nk = t.n[k];
             const Weight* row = &m.theta[static_cast<std::size_t>(k) * J];
             for (const auto& [j, a] : at.a) {
+                if (!NeedScope::Reaches(k, j)) continue;   // 0.24.43
                 const double v = row[j].mu * nk * a;
                 if (!(v > 0.0)) continue;
                 // first position this term beats strictly (an equal term

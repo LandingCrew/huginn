@@ -241,7 +241,12 @@ void PipelineCoordinator::GatherState(PipelineContext& ctx)
 
     // R8.1: the refresh pass's bits, as the magic-effects poll left them.
     ctx.refreshDue = ctx.playerState.buffs.refreshDue;
-    ctx.lockLevel = Core::Lock::CrosshairLock(ctx.worldState.isLookingAtLock, ctx.worldState.lockLevel);
+    // 0.24.43: held 5 s after the crosshair leaves a pickable lock
+    // (Core::Lock::LockHold); the skip gate compares the held level, so its
+    // end is a run.
+    ctx.lockLevel = m_lockHold.Update(
+        Core::Lock::CrosshairLock(ctx.worldState.isLookingAtLock, ctx.worldState.lockLevel),
+        std::chrono::duration<double>(ctx.now.time_since_epoch()).count());
 
     // R8.1: the one combat clock (combat_onset's), for the discriminator.
     ctx.combatOnsetAgo = Core::Needs::CombatOnsetAgo(ctx.playerState.isInCombat,
@@ -487,8 +492,9 @@ void PipelineCoordinator::ScoreCandidates(PipelineContext& ctx)
     // R8.1 (0.23.55): the hard gates read the same state the legacy context
     // rules do (Context::HardGateInputs), and the favourites mode the scorer
     // used to skip Suppress favourites by.
-    const auto gates = Context::HardGateInputs(ctx.playerState, ctx.targets, ctx.worldState,
+    auto gates = Context::HardGateInputs(ctx.playerState, ctx.targets, ctx.worldState,
         g_utilityScorer->GetConfig().favoritesMode == Scoring::FavoritesMode::Suppress);
+    gates.lockLevel = ctx.lockLevel;   // 0.24.43: the held lock (Core::Lock::LockHold)
     // The filters' catalog lookups, one per survivor (index-aligned with
     // `candidates`), handed on to the ranked rows below.
     std::vector<Core::Facets::Subject> filterSubjects;

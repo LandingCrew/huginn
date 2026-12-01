@@ -12,6 +12,7 @@
 #include "core/ChoiceLive.h"                      // the ranking pass's rows (R8.3)
 #include "core/SlotAllocCore.h"                   // the live allocation's input, for the D2 shadow's pages (0.24.17)
 #include "core/LegacyShadowPass.h"                // the D2 shadow's run (0.24.17)
+#include "core/LockReach.h"                       // Core::Lock::LockHold (0.24.43)
 #include "candidate/CandidateTypes.h"
 #include "context/ContextReason.h"     // Context::ContextReason (per-tick display reason)
 #include "context/ReasonHold.h"        // Context::ReasonHold (label stability, #62)
@@ -451,6 +452,7 @@ namespace Huginn::Pipeline
         uint8_t m_lastOverrideSignature = 0xFF;   // never a real signature: first run always counts
         Core::Refresh::DueBits m_lastRefreshDue = 0;   // R8.1: refreshDue at the last run
         int m_lastLockLevel = -1;                        // 0.24.29: lockLevel at the last run
+        Core::Lock::LockHold m_lockHold;                 // 0.24.43: the unlock filters' lock, held 5 s
 
         // Holds the displayed reason so a momentary one stays readable.
         // Label-only (R8.3: fed by the page's explanations, UpdateContextReason);
