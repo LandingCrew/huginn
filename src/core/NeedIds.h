@@ -221,7 +221,7 @@ namespace Huginn::Core::Needs
         { "workstation_alchemy", "Environment", { CurveKind::Step, 0.5f, 0.0f }, 1, false, false },
         { "ore_vein_in_crosshair", "Environment", { CurveKind::Step, 0.5f, 0.0f }, 3, false, false },
         { "merchant_in_crosshair", "Environment", { CurveKind::Step, 0.5f, 0.0f }, 2, false, false },
-        { "weapon_charge_deficit", "Equipment", { CurveKind::Logistic, 0.75f, 12.0f }, 1, false, false },
+        { "weapon_charge_deficit", "Equipment", { CurveKind::Logistic, 0.75f, 12.0f }, 1, false, true },
         { "ammo_low", "Equipment", { CurveKind::Logistic, 0.6f, 10.0f }, 1, false, false },
         { "hands_empty", "Equipment", { CurveKind::Step, 0.5f, 0.0f }, 2, false, false },
         { "loadout_one_handed", "Loadout", { CurveKind::Step, 0.5f, 0.0f }, 1, false, false },

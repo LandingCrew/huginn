@@ -265,7 +265,7 @@ writes (deterministic text) and validates the document.
   bootstrap holds `loadout_two_handed`, which every log before 0.23.51 turned on
   for the quarterstaff (below); the file names it in `source.held_needs`.
 - The need scope (0.24.44) is not a flag: a need whose `scope` reads `obvious`
-  in `needs.csv` (today `lock_in_crosshair`) has its θ weights off its obvious
+  in `needs.csv` (today `lock_in_crosshair` and, since 0.24.46, `weapon_charge_deficit`) has its θ weights off its obvious
   pairs left out of the score, the gradient and the information, held at 0 and
   written 0 (`fitlib.scope_reach`), as the game leaves them out
   (`core/NeedScope.h`, which reads the same column through `NeedIds.h`).

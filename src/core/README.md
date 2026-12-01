@@ -191,7 +191,8 @@ The new model (R8.2, 0.23.56, in shadow then; it ranks since R8.3, 0.24.0):
 - `NeedScope.h` (0.24.43): the scoped needs, whose weights reach only their
   obvious pairs' columns: the score, the explanation and the update skip the
   rest of the row (`lock_in_crosshair`: `utility_unlock` and
-  `fortify_skill_lockpicking`).
+  `fortify_skill_lockpicking`; 0.24.46 `weapon_charge_deficit`:
+  `soulgem_charge`).
 - `ChoiceScore.h`: the score -- v = theta^T n once per tick, mu_i over a(i)
   (graded, presence, presence+strength), b, the features, theta_covered,
   kappa off the page, sigma_i^2 under the diagonal approximation, the
