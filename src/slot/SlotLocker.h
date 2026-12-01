@@ -467,6 +467,13 @@ namespace Huginn::Slot
         // (fCombatWantedSec, core::CombatWantedClock). Cleared when combat
         // ends. Guarded by m_mutex.
         Core::CombatWantedClock m_wantedClock;
+        // 0.24.42: when this fight's first refill check ran (NaN: none yet;
+        // reset at each onset), so a young fight asks a refill to have been
+        // wanted only as long as the fight has lasted.
+        double m_fightStartMs = std::numeric_limits<double>::quiet_NaN();
+        // 0.24.42: per key, the last "stays" line the refill wrote (item,
+        // answer, the other key), so a repeat checked every run logs once.
+        std::array<std::string, MAX_SLOTS> m_oneAnswerStaysLogged{};
         /// RunContext::suspendedMs as the last combat run saw it.
         double m_lastSuspendedMs = 0.0;
 
@@ -526,6 +533,17 @@ namespace Huginn::Slot
         /// later (2026-10-11 08:56:21.327, 09:20:33.462).
         void DedupePreferLocked(SlotAssignments& result, const SlotAssignments& wanted);
 
+        /// 0.24.42: in a fight, a key that changes this run (not by an upsert)
+        /// to an item whose answer another key shows, or that repeats one
+        /// unchanged (core/CombatUpsert.h OneAnswerChecks), takes the best one that
+        /// does not (core/CombatUpsert.h PickOneAnswerRefill). Before the
+        /// upsert. Caller holds m_mutex.
+        void ApplyOneAnswerRefills(SlotAssignments& result, const SlotAssignments& wanted, const RunContext& run,
+            std::chrono::steady_clock::time_point now);
+
+        /// The config line's skip clause: "spacing skipped at X" or "spacing skip off".
+        static std::string SkipSpacingText(const SlotLockConfig& config);
+
         /// Combat upsert (core/CombatUpsert.h), after dedup: a combat-locked
         /// key open to it takes a challenger whose score beats the key's own
         /// item by fCombatChallengerMargin -- any challenger, on a key whose
@@ -536,13 +554,6 @@ namespace Huginn::Slot
         /// whose class they fit. At most one per run,
         /// kCombatUpsertPageSpacingMs apart. The new item is locked like any
         /// other. Caller holds m_mutex.
-        // 0.24.42: in a fight, a key that changes this run (not by an upsert)
-        // to an item whose answer another key shows takes the best one that
-        // does not (core/CombatUpsert.h PickOneAnswerRefill).
-        void ApplyOneAnswerRefills(SlotAssignments& result, const SlotAssignments& wanted, const RunContext& run,
-            std::chrono::steady_clock::time_point now);
-        // The config line's skip clause: "spacing skipped at X" or "spacing skip off".
-        static std::string SkipSpacingText(const SlotLockConfig& config);
         void ApplyCombatUpserts(SlotAssignments& result, const SlotAssignments& wanted, const RunContext& run,
             std::chrono::steady_clock::time_point now);
 

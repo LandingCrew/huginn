@@ -210,6 +210,8 @@ namespace Huginn::Slot
         }
         m_inCombat = inCombat;
         m_wantedClock.Clear();   // 0.24.29: the wanted clock is per fight
+        m_fightStartMs = std::numeric_limits<double>::quiet_NaN();   // 0.24.42: and the refill's fight age
+        for (auto& s : m_oneAnswerStaysLogged) s.clear();
         m_upsertWakeMs.store(std::numeric_limits<double>::infinity(), std::memory_order_relaxed);   // and its wake
         if (inCombat) {
             // Every key on a normal lock becomes combat-locked on the item it
@@ -975,20 +977,37 @@ namespace Huginn::Slot
     namespace
     {
         // 0.24.42: what the item on a key is for (core/CombatUpsert.h AnswerOf).
-        // An override whose item this run did not rank has no terms: its
-        // largest specific effect in cap(i) instead (AnswerOfCap). Two
-        // repeats got past an override key on 2026-11-29: Healing Touch
+        // Gear -- a weapon or staff, ammo, apparel, a torch -- says how, not
+        // what, enchanted or not: a fire blade's damage_health_fire would
+        // block every fire spell. A pinned item this run did not rank (a
+        // Remembrance-only row; an override the allocator gave no terms) has
+        // none: its largest specific effect in cap(i) instead (AnswerOfCap).
+        // Two repeats got past an override key on 2026-11-29: Healing Touch
         // beside the follower-heal override's Healing Hands, and a second
         // magicka potion beside Critical Magicka's.
         int AnswerOfAssignment(const SlotAssignment& a)
         {
             if (a.IsEmpty() || !a.candidate) return Core::kNoAnswer;
-            const int answer = Core::AnswerOf(a.candidate->choice.top);
-            if (answer != Core::kNoAnswer || !a.IsOverride()) return answer;
-            auto& catalog = Effect::EffectCatalog::GetSingleton();
-            if (!catalog.Ready() || a.formID == 0) return Core::kNoAnswer;
-            const auto* entry = catalog.FindOrMapId(a.formID);
-            return entry ? Core::AnswerOfCap(entry->cap) : Core::kNoAnswer;
+            const auto& item = a.candidate->candidate;
+            if (std::holds_alternative<Candidate::WeaponCandidate>(item) ||
+                std::holds_alternative<Candidate::AmmoCandidate>(item) ||
+                std::holds_alternative<Candidate::ApparelCandidate>(item) ||
+                std::holds_alternative<Candidate::TorchCandidate>(item)) {
+                return Core::kNoAnswer;
+            }
+            int answer = Core::AnswerOf(a.candidate->choice.top);
+            if (answer == Core::kNoAnswer && (a.IsPinned() || a.candidate->isRememberedOnly)) {
+                auto& catalog = Effect::EffectCatalog::GetSingleton();
+                if (catalog.Ready() && a.formID != 0) {
+                    if (const auto* entry = catalog.FindOrMapId(a.formID)) answer = Core::AnswerOfCap(entry->cap);
+                }
+            }
+            // Cast at someone else: another answer (Core::AnswerAtOthers).
+            if (answer != Core::kNoAnswer &&
+                SlotClassifier::SubjectOf(*a.candidate).facets.Has(Core::Facets::F::TargetsOthers)) {
+                answer = Core::AnswerAtOthers(answer);
+            }
+            return answer;
         }
     }
 
@@ -996,54 +1015,123 @@ namespace Huginn::Slot
         const RunContext& run, std::chrono::steady_clock::time_point now)
     {
         const size_t n = std::min(result.size(), MAX_SLOTS);
+        // Nothing shown yet (the first run after a load): no key changes its item.
+        bool anyShown = false;
+        for (size_t i = 0; i < n && !anyShown; ++i) anyShown = !m_lockedSlots[i].shownEmpty;
+        if (!anyShown) return;
+        const double nowMs = SteadyMs(now);
+        // The fight's first run here (SetInCombat clears it): its age starts.
+        if (std::isnan(m_fightStartMs)) m_fightStartMs = nowMs;
         std::vector<int> keyAnswers(n, Core::kNoAnswer);
         for (size_t k = 0; k < n; ++k) keyAnswers[k] = AnswerOfAssignment(result[k]);
-        // The keys that change this run to an ordinary item with an answer
-        // (an override or Remembrance item was placed on purpose); the lower
-        // score first, so of two new keys with one answer the better stays.
-        std::vector<size_t> changing;
+        // The keys checked: ordinary ones with an answer that change this run
+        // or repeat another key's answer (an override's, or one carried into
+        // the fight), every run while they do; the ones already shown settle
+        // first (Core::OneAnswerChecks). Not: an override or Remembrance item
+        // (placed on purpose); a page the player just switched to
+        // (UnlockAll); a key an override or a Remembrance hold is waiting for
+        // (it takes the key soon).
+        std::vector<bool> eligible(n, false), changed(n, false);
+        std::vector<double> scores(n, 0.0);
         for (size_t i = 0; i < n; ++i) {
             const auto& a = result[i];
             const auto& slot = m_lockedSlots[i];
-            if (a.type != AssignmentType::Normal || keyAnswers[i] == Core::kNoAnswer) continue;
-            if (!slot.shownEmpty && slot.shownFormID == a.formID && slot.shownUniqueID == a.uniqueID) continue;
-            changing.push_back(i);
+            scores[i] = a.score;
+            changed[i] = slot.shownEmpty || slot.shownFormID != a.formID || slot.shownUniqueID != a.uniqueID;
+            eligible[i] = a.type == AssignmentType::Normal &&
+                slot.releaseCause != Telemetry::SlotChange::Page &&
+                !(i < wanted.size() && wanted[i].IsPinned()) &&
+                !(i < run.remembranceHoldOnKey.size() && run.remembranceHoldOnKey[i]);
         }
+        const auto changing = Core::OneAnswerChecks(keyAnswers, eligible, changed, scores);
         if (changing.empty()) return;
-        std::stable_sort(changing.begin(), changing.end(),
-            [&result](size_t a, size_t b) { return result[a].score < result[b].score; });
+        // A checked key counts against the others only once it is settled, in
+        // that order: of two keys with one answer the first keeps its item, and
+        // the other takes something else or, when nothing fits, keeps its own
+        // beside it.
+        for (const size_t i : changing) keyAnswers[i] = Core::kNoAnswer;
 
         const SlotAssignments& source = run.haveMemorylessPage ? run.memorylessPage : wanted;
-        const double nowMs = SteadyMs(now);
         const double recentMs = UpsertRecentMs();
+        // Wanted for fCombatWantedSec, or for the whole fight while it is
+        // younger: the clock starts over at each onset, and on 2026-11-29 three
+        // refills right at a fight's start found nothing old enough.
+        const double wantMs = std::clamp(nowMs - m_fightStartMs, 0.0,
+            static_cast<double>(m_config.combatWantedSec) * 1000.0);
         for (const size_t i : changing) {
+            keyAnswers[i] = AnswerOfAssignment(result[i]);
             if (!Core::AnsweredOnAnotherKey(keyAnswers, i, keyAnswers[i])) continue;
             size_t other = 0;
             while (other < n && (other == i || keyAnswers[other] != keyAnswers[i])) ++other;
+            // The floor: the page's weakest ordinary item on another key.
+            Core::SlotScore floor = std::numeric_limits<Core::SlotScore>::infinity();
+            for (size_t k = 0; k < n; ++k) {
+                if (k != i && result[k].type == AssignmentType::Normal && std::isfinite(result[k].score)) {
+                    floor = std::min(floor, result[k].score);
+                }
+            }
+            if (!std::isfinite(floor)) floor = -std::numeric_limits<Core::SlotScore>::infinity();
             // The options: the source page's ordinary picks on no key, not
             // equipped (the locker cannot see bSkipEquipped), not just off a
-            // key, and fitting this key's class.
+            // key, wanted for fCombatWantedSec as a challenger is (not a
+            // flicker), and fitting this key's class.
             std::vector<const SlotAssignment*> pool;
             std::vector<Core::RefillOption> options;
+            // Why nothing fit, for the line below.
+            size_t seen = 0, taken = 0, tooNew = 0, wrongClass = 0;
             for (size_t j = 0; j < std::min(source.size(), MAX_SLOTS); ++j) {
                 const auto& c = source[j];
                 if (c.type != AssignmentType::Normal || !c.candidate || !std::isfinite(c.score)) continue;
                 if (Candidate::GetBase(c.candidate->candidate).isEquipped) continue;
+                ++seen;
                 const Core::UpsertItem item{ c.formID, c.uniqueID, c.name };
+                // On a key now, or on one going into this run: an item an
+                // override, a hold's end or dedup took off a key this run is
+                // noted in m_upsertMemory only later in the run, and must not
+                // jump to another key in the same run.
                 bool onAKey = false;
                 for (size_t k = 0; k < n && !onAKey; ++k) {
-                    onAKey = !result[k].IsEmpty() && item.Same(result[k].formID, result[k].uniqueID, result[k].name);
+                    onAKey = (!result[k].IsEmpty() && item.Same(result[k].formID, result[k].uniqueID, result[k].name)) ||
+                             (!m_lockedSlots[k].shownEmpty &&
+                              item.Same(m_lockedSlots[k].shownFormID, m_lockedSlots[k].shownUniqueID, m_lockedSlots[k].shownName));
                 }
-                if (onAKey || m_upsertMemory.Excluded(c.formID, c.uniqueID, c.name, nowMs, recentMs)) continue;
-                if (!SlotClassifier::Matches(*c.candidate, result[i].classification)) continue;
+                if (onAKey || m_upsertMemory.Excluded(c.formID, c.uniqueID, c.name, nowMs, recentMs)) {
+                    ++taken;
+                    continue;
+                }
+                // Not on the clock (it reads -1): wanted for 0 ms. The fight's
+                // first run finds the clock empty (cleared at onset, noted
+                // only after this), and every option failed a 0 s wait
+                // (2026-11-30 16:02:34, 16:06:07).
+                if (std::max(0.0, m_wantedClock.ForMs(c.formID, c.uniqueID, c.name, nowMs)) < wantMs) {
+                    ++tooNew;
+                    continue;
+                }
+                if (!SlotClassifier::Matches(*c.candidate, result[i].classification)) {
+                    ++wrongClass;
+                    continue;
+                }
                 pool.push_back(&c);
                 options.push_back({ c.score, AnswerOfAssignment(c) });
             }
-            const auto pick = Core::PickOneAnswerRefill(keyAnswers, i, options);
-            const auto answerName = Core::Effect::Name(static_cast<Core::Effect::Col>(keyAnswers[i]));
+            const auto pick = Core::PickOneAnswerRefill(keyAnswers, i, options, floor);
+            const auto answerName = Core::AnswerName(keyAnswers[i]);
             if (!pick) {
-                spdlog::debug("[SlotLocker] Slot {} one answer per page: '{}' stays ({} is on slot {} too; nothing else fits)",
-                    i, result[i].name, answerName, other);
+                // Once per item, answer and other key: a repeat of an
+                // override is checked every run.
+                auto sig = std::format("{:08X}:{}:{}:{}", result[i].formID, result[i].uniqueID, keyAnswers[i], other);
+                if (sig == m_oneAnswerStaysLogged[i]) continue;
+                m_oneAnswerStaysLogged[i] = std::move(sig);
+                size_t underFloor = 0, repeats = 0;
+                for (const auto& o : options) {
+                    if (o.score < floor) ++underFloor;
+                    else if (Core::AnsweredOnAnotherKey(keyAnswers, i, o.answer)) ++repeats;
+                }
+                spdlog::debug("[SlotLocker] Slot {} one answer per page: '{}' stays ({} is on slot {} too; of {} on the page "
+                              "{} on a key or just off one, {} wanted < {:.1f}s, {} another class, {} under the floor {:+.3f}, "
+                              "{} repeat an answer)",
+                    i, result[i].name, answerName, other, seen, taken, tooNew, wantMs / 1000.0, wrongClass,
+                    underFloor, floor, repeats);
                 continue;
             }
             SlotAssignment next = *pool[*pick];
@@ -1053,6 +1141,7 @@ namespace Huginn::Slot
             spdlog::info("[SlotLocker] Slot {} one answer per page: '{}' -> '{}' (s={:+.3f} vs {:+.3f}; {} is on slot {})",
                 i, result[i].name, next.name, next.score, result[i].score, answerName, other);
             result[i] = next;
+            m_oneAnswerStaysLogged[i].clear();
             keyAnswers[i] = AnswerOfAssignment(result[i]);
             auto& slot = m_lockedSlots[i];
             if (slot.isLocked) {

@@ -1104,27 +1104,56 @@ the page's spacing: lead >= 3.00`.
 answer is the first specific effect among its explanation terms, the largest
 first, that adds to its score (`AnswerOf`: `resist_fire`, `restore_magicka`,
 `restore_health_other`, `damage_health_frost`); a family, modifier, item
-feature or weapon / armour stat column says how, not what, so a weapon or an
-item explained only by `kind_spell` has none and is never held back. An
-override's key counts too: its item's terms from this run's ranking, else its
-largest specific effect in cap(i) (`AnswerOfCap`). No
+feature or weapon / armour stat column says how, not what, so an item
+explained only by `kind_spell` has none and is never held back. Gear -- a
+weapon or staff, ammo, apparel, a torch -- has none either, enchanted or not:
+a fire blade would otherwise block every fire spell. An override's key
+counts: the effect its condition asks for (Critical Magicka `restore_magicka`,
+a badly hurt follower `restore_health_other`, drowning, poison), else its
+item's terms from this run's ranking; a pinned item this run did not rank (a
+Remembrance-only row), its largest specific effect in cap(i) (`AnswerOfCap`;
+columns do not share a scale, so the last resort). No
 upsert, inside the spacing or not, puts an item on a key while another key
 shows its answer; the key it replaces does not count, so a stronger resist
 can replace a weaker one, and a blocked challenger lets the key ask its next
-fitting one. And a key that changes in a fight for any other reason -- an
+fitting one; in a plan of several picks, a pick's answer counts for the next.
+And a key that changes in a fight for any other reason -- an
 override or a Remembrance hold ending, an override's expiry handing back the
 old item, a dedup refill, a pre-combat lock running out -- to an ordinary item
 whose answer another key shows takes the best item that does not repeat one
 instead: from the same source page as the upsert, on no key, not equipped, not
-just off a key, fitting the key's class (`SlotLocker::ApplyOneAnswerRefills`,
-`PickOneAnswerRefill`; before the upsert, so the swap is that run's one
-change). Lower-scored changing keys go first, so of two new keys with one
-answer the better stays. Nothing else fits: the key keeps what it was given.
-Overrides and Remembrance items are placed on purpose and never swapped; keys
-that held their item into the fight are not reshuffled. One info line,
+just off a key, wanted for `fCombatWantedSec` as a challenger is (in a fight
+younger than that, for the whole fight: the wanted clock starts over at each
+onset), fitting the key's class, and scoring no lower than the page's weakest
+ordinary item on another key (`SlotLocker::ApplyOneAnswerRefills`, `PickOneAnswerRefill`; before
+the upsert, so the swap is that run's one change). The better changing key
+goes first, and a changing key counts against the others only once settled,
+so of two new keys with one answer the better keeps its item. Nothing else
+fits: the key keeps what it was given. Overrides and Remembrance items are
+placed on purpose and never swapped; keys that held their item into the fight
+are not reshuffled unless they repeat an answer (below), nor is a page the player just switched to, the first run
+after a load, or a key an override or Remembrance hold is waiting for. The
+change keeps its own cause in `[SlotChurn]` (expired, remembrance, ...): the
+refill chooses the item, not whether the key changes. One info line,
 `[SlotLocker] Slot N one answer per page: 'Old' -> 'New' (s=... vs ...;
-restore_magicka is on slot M)`. Against a fire mage (2026-11-29) the page held
-three or four fire resists and two or three magicka potions, none pressed. None in a run where any key of the page
+restore_magicka is on slot M)`. When nothing fits, a debug line says why: of the
+source page's items, how many are on a key or just off one, wanted too
+briefly, of another class, under the floor, or repeat an answer. A refill is
+never an item a key showed going into the run (one an override or a hold's end
+displaced this run does not jump keys). The same effect cast at someone else
+is another answer (`AnswerAtOthers`): a Resist Fire potion for the player and
+Fire Shell on Target for the follower may share a page; two attack spells of
+one element are one answer. A key that did not change is refilled too while
+it repeats another key's answer, an override's or one carried into the fight,
+checked every run (`OneAnswerChecks`; its "stays" line is written once per
+item); of two keys with one answer the one already shown keeps it over a
+newcomer, then the better. Checked only against an override, and at first only
+on its arrival, Critical Magicka's potion took key 2 on 2026-11-30 while key 8
+showed another magicka potion all fight, a repeat with no option old enough yet
+stayed 12 to 22 s, and a page carried into a fight kept its repeats. Against a fire mage (2026-11-29) the page held
+three or four fire resists and two or three magicka potions, none pressed.
+
+The upsert: none in a run where any key of the page
 changes (one visible change per run; checked for the whole page before the
 per-key gates); since an item only leaves a key that changes, that also stops
 an item an override displaced this run from upserting another key in the same
@@ -1135,7 +1164,7 @@ paired greedy, covered keys first, then (0.24.41) the higher challenger score,
 the item the ranking wants most, and only then the widest lead
 (`PlanCombatUpserts`): by lead alone two Fortify Jump potions replacing weak
 items went ahead of Featherfall at a cliff (2026-11-28). A challenger whose
-answer another key shows is passed over (0.24.42, below).
+answer another key shows is passed over (0.24.42, above).
 Never on a key showing
 an override, a Remembrance item or a wildcard, that the allocator wants for an
 override or Remembrance item this run (a non-urgent override waiting out

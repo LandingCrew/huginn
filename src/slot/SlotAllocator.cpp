@@ -6,12 +6,34 @@
 #include "telemetry/SoakMetrics.h"
 #include "core/SlotAllocStateless.h"   // 0.24.29: the memoryless page for the combat upsert
 #include "core/StackIdentity.h"
+#include "core/EffectColumns.h"
 #include <algorithm>
 #include <format>
 #include <set>
 
 namespace Huginn::Slot
 {
+    namespace
+    {
+        // 0.24.42: the effect an override's condition asks for (its key's
+        // answer for one answer per page in a fight); -1 for one that asks
+        // for gear (ammo, a soul gem).
+        int OverrideAnswerColumn(Override::OverrideCondition condition) noexcept
+        {
+            using Core::Effect::Col;
+            using C = Override::OverrideCondition;
+            switch (condition) {
+                case C::CriticalHealth:     return static_cast<int>(Col::restore_health);
+                case C::CriticalMagicka:    return static_cast<int>(Col::restore_magicka);
+                case C::CriticalStamina:    return static_cast<int>(Col::restore_stamina);
+                case C::CriticalAllyHealth: return static_cast<int>(Col::restore_health_other);
+                case C::Drowning:           return static_cast<int>(Col::utility_water_breathing);
+                case C::Poisoned:           return static_cast<int>(Col::cure_poison);
+                default:                    return -1;
+            }
+        }
+    }
+
     // File-local helper: Should this override's log lines skip dedup entirely?
     // Unstamped (Unknown) conditions log un-deduped in DEBUG builds so the
     // missing stamp is loud right next to its tripwire warn; in RELEASE they
@@ -529,16 +551,23 @@ namespace Huginn::Slot
                 case SA::Kind::Override: {
                     // Told apart by its type, never by its score: the score is the
                     // +inf sentinel (the old 1000.0 utility would overflow exp()).
+                    const auto& ov = overrides.activeOverrides[overrideIndex[s.src]];
                     Scoring::ScoredCandidate sc;
-                    sc.candidate = *overrides.activeOverrides[overrideIndex[s.src]].candidate;
-                    // 0.24.42: the item's explanation terms when this run ranked
-                    // it, so the key counts for one answer per page in a fight
-                    // (SlotLocker AnswerOfAssignment). Only the terms: the label
-                    // shows no score for an override.
-                    for (const auto& c : candidates) {
-                        if (!c.isRememberedOnly && c.GetFormID() == sc.GetFormID() && c.GetUniqueID() == sc.GetUniqueID()) {
-                            sc.choice.top = c.choice.top;
-                            break;
+                    sc.candidate = *ov.candidate;
+                    // 0.24.42: what the override is for, so its key counts for
+                    // one answer per page in a fight (SlotLocker
+                    // AnswerOfAssignment): the effect its condition asks for,
+                    // else the item's explanation terms when this run ranked
+                    // it. Only the terms: the label shows no score for an
+                    // override.
+                    if (const int col = OverrideAnswerColumn(ov.condition); col >= 0) {
+                        sc.choice.top[0] = { -1, static_cast<int16_t>(col), 1.0 };
+                    } else {
+                        for (const auto& c : candidates) {
+                            if (!c.isRememberedOnly && c.GetFormID() == sc.GetFormID() && c.GetUniqueID() == sc.GetUniqueID()) {
+                                sc.choice.top = c.choice.top;
+                                break;
+                            }
                         }
                     }
                     auto a = SlotAssignment::FromCandidate(i, cls, sc, AssignmentType::Override);
