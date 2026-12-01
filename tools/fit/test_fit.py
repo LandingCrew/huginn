@@ -135,6 +135,60 @@ class ObviousPairs(unittest.TestCase):
         self.assertEqual(obv[(N['target_element_fire'], C['resist_fire'])], 2.5)
 
 
+class NeedScope(unittest.TestCase):
+    """0.24.44: a scoped need's weights off its obvious pairs are neither scored nor learned,
+    as the game leaves them out (core/NeedScope.h). Without this a refit learns
+    lock_in_crosshair x timing_instant / delivery_self / school_alteration again."""
+
+    def test_the_list_is_needs_csv(self):
+        self.assertEqual(fitlib.scoped_needs(), ['lock_in_crosshair'])
+
+    def test_reach(self):
+        needs = ['in_combat', 'lock_in_crosshair', 'lock_in_crosshair@0.23.51', 'recent_kind_spell@5s']
+        cols = ['timing_instant', 'utility_unlock', 'fortify_skill_lockpicking', 'school_alteration',
+                'utility_unlock~strength', 'timing_instant~strength']
+        R = fitlib.scope_reach(needs, cols, K=len(needs) + 1)          # + the bias need
+        self.assertEqual(R.shape, (5, 6))
+        want = [False, True, True, False, True, False]
+        self.assertEqual(R[1].tolist(), want)
+        self.assertEqual(R[2].tolist(), want)                          # a split copy is its need
+        self.assertTrue(R[[0, 3, 4]].all())                            # others, recent, the bias need
+        self.assertIsNone(fitlib.scope_reach(['in_combat'], cols))
+        self.assertIsNone(fitlib.scope_reach(needs, cols, scoped=()))
+
+    def lock_S(self):
+        # synth_S with encumbrance read as the lock and its carry column as timing_instant: the
+        # data's strongest term is lock x timing_instant, the weight the game never reads
+        S = synth_S(800, seed=3)
+        S['needs'] = ['lock_in_crosshair', 'hunger', 'health_deficit']
+        S['cols'] = ['timing_instant', 'utility_unlock', 'restore_health']
+        return S
+
+    def test_not_learned_and_not_scored(self):
+        S = self.lock_S()
+        M = fitlib.Model(S, obvious=SYN_OBV, nitems=6, outside=False)
+        self.assertEqual(M.reach[0].tolist(), [False, True, False])
+        self.assertTrue(M.reach[1:].all())
+        self.assertEqual(M.theta0[0, 0], 0.0)                         # not the SYN_OBV pair's 1.0
+        p = fitlib.fit(M, S, maxiter=150)
+        th = M.unpack(p)['theta']
+        self.assertEqual(th[0, 0], 0.0)
+        self.assertEqual(th[0, 2], 0.0)
+        # the same data unscoped learns the weight
+        U = dict(S, needs=['lock_unscoped', 'hunger', 'health_deficit'])
+        MU = fitlib.Model(U, obvious=SYN_OBV, nitems=6, outside=False)
+        self.assertIsNone(MU.reach)
+        self.assertGreater(MU.unpack(fitlib.fit(MU, U, maxiter=150))['theta'][0, 0], 1.0)
+        # a p that carries the weight (a bootstrap's) scores as one without it, and gets no gradient
+        q = p.copy()
+        a, _ = M.off['theta']
+        q[a + 0] = 5.0                                               # theta[0, 0]
+        np.testing.assert_array_equal(M.scores(S, q)[0], M.scores(S, p)[0])
+        self.assertEqual(M.loss(S, q)[1][a + 0], 0.0)
+        self.assertEqual(M.theta_read(M.unpack(q)['theta'])[0, 0], 0.0)
+        self.assertEqual(M.info(S, p)[0, 0], 0.0)
+
+
 class Loader(TempWork):
     def files(self):
         """A rotated file (launch 1 of A, launch 2 of B, the first segment of launch 3 of A
@@ -512,6 +566,11 @@ class ReplayEquivalence(unittest.TestCase):
         self.assertTrue(any(r[4] != 0 for d in decs for r in d['rows']))   # ln learn mult
         self.assertTrue(any(r[3] in rows[0]['items'] for d in decs for r in d['rows']))   # b
         self.assertTrue(any(r[2] == 1 for d in decs for r in d['rows']))   # kappa
+        # 0.24.44, the need scope: a lock in the crosshair beside a timing_instant row, whose
+        # lock x timing_instant weight (in the shipped file) neither side may read
+        ti = rows[0]['cols'].index('timing_instant')
+        self.assertTrue(any(n == 'lock_in_crosshair' and v > 0 for d in decs for n, v in d['n']
+                            if any(j == ti for r in d['rows'] for j, _ in r[0])))
 
 
 class HardGateDrops(TempWork):
