@@ -29,7 +29,7 @@ namespace
 TEST_CASE("need scope: lock_in_crosshair reaches only the unlock effects (0.24.43)")
 {
     // 0.24.44: the list comes from needs.csv's scope column (NeedIds.h `scoped`).
-    REQUIRE(NeedScope::kScoped.size() == 1);
+    REQUIRE(NeedScope::kScoped.size() == 2);   // + weapon_charge_deficit, 0.24.46
     CHECK(NeedScope::kScoped[0] == Needs::NeedId::lock_in_crosshair);
     CHECK(NeedScope::Scoped(kLock));
     CHECK(NeedScope::Reaches(kLock, kUnlock));
@@ -108,4 +108,32 @@ TEST_CASE("lock hold: the unlock filters keep the last lock 5 s after the crossh
     // A lock that needs a key is shown as it is and forgets the held one.
     CHECK(h.Update(kRequiresKey, 23.0) == kRequiresKey);
     CHECK(h.Update(kNoLock, 23.5) == kNoLock);
+}
+
+TEST_CASE("need scope: weapon_charge_deficit raises only a filled soul gem (0.24.46)")
+{
+    // 2026-12-01 08:14:44: the Apprentice staff in hand at 23% raised the full
+    // Staff of Open Novice Lock in the pack to rank 2 with the label "Low
+    // Charge" (weapon_charge_deficit x weapon_enchanted +1.28, bootstrap
+    // weight 1.51 from the obvious pair's prior). The drained weapon is
+    // enchanted too; the answer is a soul gem.
+    constexpr std::size_t kCharge = static_cast<std::size_t>(Needs::NeedId::weapon_charge_deficit);
+    constexpr std::size_t kGem = static_cast<std::size_t>(Effect::Col::soulgem_charge);
+    constexpr std::size_t kEnchanted = static_cast<std::size_t>(Effect::Col::weapon_enchanted);
+    constexpr std::size_t kCurrent = static_cast<std::size_t>(Effect::Col::weapon_charge);
+    CHECK(NeedScope::kScoped[1] == Needs::NeedId::weapon_charge_deficit);
+    CHECK(NeedScope::Scoped(kCharge));
+    CHECK(NeedScope::Reaches(kCharge, kGem));
+    CHECK_FALSE(NeedScope::Reaches(kCharge, kEnchanted));
+    CHECK_FALSE(NeedScope::Reaches(kCharge, kCurrent));
+
+    C::Model m;
+    m.theta.assign(C::K * C::J, C::Weight{ 0.0, 0.09 });
+    m.Th(kCharge, kEnchanted).mu = 1.51;
+    m.Th(kCharge, kGem).mu = 1.40;
+    std::array<double, C::K> n{};
+    n[kCharge] = 0.85;
+    const C::Tick t = C::MakeTick(m, n, {});
+    CHECK(t.v[kGem] == doctest::Approx(1.40 * 0.85));
+    CHECK(t.v[kEnchanted] == 0.0);
 }

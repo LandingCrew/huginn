@@ -228,8 +228,8 @@ weapon_damage,weapon_stat,,percentile of GetAttackDamage() within weapon type in
 weapon_speed,weapon_stat,,"speed / median speed of its type, clipped 0.5-2.",V:0.5-2 / S:0.5-2 / L:0.37-2,no,,
 weapon_reach,weapon_stat,,reach / median reach of its type.,V:0.7-1.5 / S:0.7-1.5 / L:0.49-1.4,no,,
 weapon_crit,weapon_stat,,percentile of critDamage within type.,all weapons,no,,
-weapon_enchanted,weapon_stat,,has formEnchanting (or a player enchantment on the stack). P; its effects fill the effect columns.,V:2951 / S:6459 / L:11423,no,weapon_charge_deficit,Generated enchanted variants dominate weapon counts.
-weapon_charge,weapon_stat,,runtime: current charge / max charge for enchanted weapons and staves.,enchanted weapons,no,,Pairs with weapon_charge_deficit.
+weapon_enchanted,weapon_stat,,has formEnchanting (or a player enchantment on the stack). P; its effects fill the effect columns.,V:2951 / S:6459 / L:11423,no,,Generated enchanted variants dominate weapon counts. Not an answer to weapon_charge_deficit (0.24.46): the drained weapon is enchanted too; the need is scoped to the soul gem.
+weapon_charge,weapon_stat,,runtime: current charge / max charge for enchanted weapons and staves.,enchanted weapons,no,,"Not read under weapon_charge_deficit since 0.24.46 (the need is scoped to soulgem_charge); a ""swap to a charged copy"" answer would need its own column."
 weapon_silver,weapon_stat,,keyword WeapMaterialSilver (or DBWR_Silver*); LoreRim also uses it widely. P.,V:3 / S:3 / L:159,no,target_undead; target_daedra; target_werebeast,Pairs with target_undead / target_daedra (replaces silverUndeadBonus x3). Vanilla+Simonrim: 3 forms only.
 weapon_pickaxe,weapon_stat,,"keyword VendorItemTool and (name ""pickaxe"" or keyword OCF_CanMineOre / WeapTypePickaxe). P.",V:4 / S:4 / L:7,no,ore_vein_in_crosshair,Name rule is English-only; OCF keyword is portable where present.
 ammo_arrow,weapon_stat,,"Ammo without the bolt flag. Engine: TESAmmo data flag NonBolt; dump fallback keyword OCF_AmmoTypeArrow or name without ""bolt"". P.",V:24 / S:25 / L:111,no,,Dump lacks the NonBolt flag: add it.

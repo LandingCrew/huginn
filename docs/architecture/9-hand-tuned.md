@@ -17,14 +17,18 @@ Each entry says what it is, its value, where it lives, when and why it was set, 
 
 ## Obvious pairs
 
-- **Source:** `docs/architecture/9-data/effects.csv`, column `obvious_needs`. 273 pairs since 0.24.34.
+- **Source:** `docs/architecture/9-data/effects.csv`, column `obvious_needs`. 272 pairs since 0.24.46 (273 from 0.24.34).
 - **Sign:** +1. A need written `-need` gets −1 (0.24.33): `in_combat × heal_slow`, and since 0.24.39 `combat_regen_ok × kind_food` (no eating in combat, which before was a special case written twice in code). Every `overshoot_*` column gets 0.
 - **Generated:** `tools/effects/make_obvious_pairs.py` writes `src/core/ObviousPairs.h` and the table at the end of this page. `--check` fails when either is stale.
 - **Checked:**
   - `tests/core/ObviousPairsTests.cpp` checks the header against the csv on every build, and pins the count.
   - `--check` is this page's only guard; no test reads the doc.
 - **The fit:** `tools/fit/fitlib.py` `obvious_pairs()` reads the same column, so a refit starts from the same pairs.
-- **What retires a pair:** the fit and the learner both move it. A pair is a starting point, not a constraint. A pair the user's picks contradict should be dropped from `effects.csv`, as `rate_per_magicka × magicka_deficit` was (below), rather than left to be unlearned every new save.
+- **What retires a pair:** the fit and the learner both move it. A pair is a starting point, not a constraint, except for a scoped need (below). A pair the user's picks contradict should be dropped from `effects.csv`, as `rate_per_magicka × magicka_deficit` was (below), rather than left to be unlearned every new save.
+
+- **Scoped needs** (`needs.csv` column `scope` = `obvious`; `core/NeedScope.h`, `fitlib.scoped_needs`): the need's θ is read, scored and learned only on its obvious pairs' columns (sign ≠ 0). For these the pairs ARE the constraint: no other answer can be learned from the row.
+  - `lock_in_crosshair` (0.24.43): `utility_unlock`, `fortify_skill_lockpicking`. Its learned weights on `timing_instant`, `delivery_self` and `school_alteration` raised a sword and two self spells at every glance at a lock.
+  - `weapon_charge_deficit` (0.24.46): `soulgem_charge`. A filled soul gem only. A reusable gem filled at runtime (Azura's Star, the Black Star) holds its soul in ExtraSoul, which the catalog does not read yet, so it is not raised; the 25% override still offers it.
 
 ## Other hand-set strengths
 
@@ -36,6 +40,7 @@ Each entry says what it is, its value, where it lives, when and why it was set, 
 | Owned rows: a pick's evidence about a heal for someone else (`restore_health_other`) moves only `ally_injured`'s weights, unless the row also carries `restore_health` | one entry: `restore_health_other` → `ally_injured`, unless `restore_health` | `src/core/ChoiceUpdate.h:213` `kOwnedColumns` | 0.24.33 (2026-11-14), unless clause 0.24.34; #258 | Passing over a follower heal mid-fight blamed the ten-odd fight needs active at once. "Not now" was learned as "never in a fight": −2 to −4 on Healing Aura on Target mid-fight. | A general rule that splits a pick's evidence across needs by each need's share of the row's score (review of #258) |
 | `heal_slow`: a restore or regen-health row of 60 s or more makes the item a slow heal, judged on its fastest heal row | 60 s; its pairs (fight start +1, downtime +1, in combat −1) are in the table | `src/core/EffectMapper.h:222` `kSlowHealSec` | 0.24.33; fastest-row rule 0.24.34; #258 | LoreRim's Restore Health potions run 20 s and its healing auras 300 s. A heal over a minute saves nobody mid-fight. | The learner moves the pair weights. The 60 s cut is fixed; a cut derived from the population of heal durations would retire it |
 | `overshoot_*` pairs | 0 (wide prior, no sign) | `make_obvious_pairs.py`, `fitlib.py` (`overshoot_` prefix) | R6 | The logged overshoot is signed and has no response curve, so no sign is obvious | The learner |
+| **Removed:** `weapon_enchanted × weapon_charge_deficit` | was +1 (bootstrap 1.51, mostly that prior) | was `effects.csv` `obvious_needs` | dropped in 0.24.46 (2026-12-01) | The drained weapon is enchanted too, so every enchanted weapon carried rose when the one in hand ran low: a full Staff of Open Novice Lock at rank 2, labelled "Low Charge", beside a drained Apprentice staff. The need is scoped to the soul gem (above). | Dropped |
 | **Removed:** `rate_per_magicka × magicka_deficit` | was +1 | was `effects.csv` `obvious_needs` | added and dropped in 0.24.34, #258 (2026-11-15 and 2026-11-18) | It lifted every heal spell by about +1 exactly when magicka was too low to cast it, above the Restore Health potion the user drank. The user: potions are for the player character. | Dropped: the column starts at 0 and learns its sign |
 
 ## Thresholds that put an item on a key
@@ -56,7 +61,7 @@ These aren't θ, but they encode a need → item rule that bypasses the ranking.
 
 <!-- BEGIN obvious-pairs: generated by tools/effects/make_obvious_pairs.py from effects.csv; do not edit by hand -->
 
-273 pairs on 102 effect columns. +1 starts the weight at +1, -1 at -1 (written `-need` in effects.csv), 0 at 0 with the obvious pair's wider prior (sigma 1).
+272 pairs on 101 effect columns. +1 starts the weight at +1, -1 at -1 (written `-need` in effects.csv), 0 at 0 with the obvious pair's wider prior (sigma 1).
 
 **restore** (family)
 
@@ -258,7 +263,6 @@ These aren't θ, but they encode a need → item rule that bypasses the ranking.
 | `weapon_ranged` | `enemy_far`, `target_health_low`, `target_dragon`, `target_animal`, `mounted`, `target_giant` |  |  |
 | `weapon_two_handed` | `target_stamina_low` |  |  |
 | `weapon_damage` | `in_combat` |  |  |
-| `weapon_enchanted` | `weapon_charge_deficit` |  |  |
 | `weapon_silver` | `target_undead`, `target_daedra`, `target_werebeast` |  |  |
 | `weapon_pickaxe` | `ore_vein_in_crosshair` |  |  |
 
