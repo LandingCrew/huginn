@@ -652,8 +652,9 @@ TEST_CASE("combat upsert: a big lead whose answer another key shows waits out th
     // Key 1 (not open) shows Fire Shell on Self: the potion waits.
     const std::vector<int> page{ melee, resistFire, kNoAnswer };
     CHECK(PlanCombatUpserts(keys, challengers, fits, 1.0, 1, 3.0, page, { resistFire }).empty());
-    // With the page open it upserts as ever.
-    CHECK(PlanCombatUpserts(keys, challengers, fits, 1.0, 1, 0.0, page, { resistFire }).size() == 1);
+    // 0.24.42: with the page open, too.
+    CHECK(PlanCombatUpserts(keys, challengers, fits, 1.0, 1, 0.0, page, { resistFire }).empty());
+    CHECK(PlanCombatUpserts(keys, challengers, fits, 1.0, 1, 0.0, page, { kNoAnswer }).size() == 1);
     // Another answer skips.
     auto picks = PlanCombatUpserts(keys, challengers, fits, 1.0, 1, 3.0, page, { melee + 1 });
     REQUIRE(picks.size() == 1);
@@ -683,6 +684,170 @@ TEST_CASE("combat upsert: a big lead whose answer another key shows waits out th
     CHECK_FALSE(AnsweredOnAnotherKey({ kNoAnswer, kNoAnswer }, 0, kNoAnswer));
     CHECK(AnsweredOnAnotherKey({ 3, 5 }, 0, 5));
     CHECK_FALSE(AnsweredOnAnotherKey({ 3, 5 }, 1, 5));
+}
+
+TEST_CASE("combat upsert: an item's answer is its first specific effect (0.24.42)")
+{
+    using Effect::Col;
+    const auto col = [](Col c) { return static_cast<int>(c); };
+    // Fire Shell on Self: target_element_fire x resist_fire leads.
+    CHECK(AnswerOf(std::vector<AnswerTerm>{ { col(Col::resist_fire), 3.09 }, { col(Col::kind_spell), 0.25 } }) ==
+          col(Col::resist_fire));
+    // A descriptor first: the first specific after it.
+    CHECK(AnswerOf(std::vector<AnswerTerm>{ { col(Col::kind_spell), 1.0 }, { col(Col::restore_magicka), 0.8 } }) ==
+          col(Col::restore_magicka));
+    // A weapon: no answer (weapon_melee, a family).
+    CHECK(AnswerOf(std::vector<AnswerTerm>{ { col(Col::weapon_melee), 1.0 }, { col(Col::damage), 0.5 } }) == kNoAnswer);
+    // A term that takes from the score, an empty one, a cross-feature past the columns: none.
+    CHECK(AnswerOf(std::vector<AnswerTerm>{ { col(Col::resist_fire), -0.5 }, { -1, 0.0 },
+              { static_cast<int>(Effect::kColumnCount) + 3, 2.0 } }) == kNoAnswer);
+    CHECK(AnswerOf(std::vector<AnswerTerm>{}) == kNoAnswer);
+}
+
+TEST_CASE("combat upsert: the one-answer refill checks changed keys and repeats (0.24.42)")
+{
+    // Key 1: an override (not eligible); 7 repeats it unchanged; 4 and 5
+    // with one answer, unchanged; 6 changed to an answer no other key shows;
+    // 3 no answer; 0 and 2 unique and unchanged.
+    const std::vector<int> answers{ 5, 2, 9, kNoAnswer, 4, 4, 1, 2 };
+    std::vector<bool> eligible(8, true);
+    eligible[1] = false;
+    std::vector<bool> changed(8, false);
+    changed[6] = true;
+    std::vector<bool> isOverride(8, false);
+    isOverride[1] = true;
+    const std::vector<double> scores{ 1.0, 9.0, 2.0, 3.0, 4.0, 6.0, 5.0, 8.0 };
+
+    // The fight's first run: every repeat, the shown by score, then the changed.
+    const auto start = OneAnswerChecks(answers, eligible, changed, scores, isOverride, true);
+    const std::vector<std::size_t> atStart{ 7, 5, 4, 6 };
+    CHECK(start == atStart);
+
+    // Later: 4 and 5 are not looked at again (an answer read from the top
+    // terms moves: two frost spells read as one for a moment, 2026-11-30
+    // 20:44:42); the repeat of the override still is.
+    const auto later = OneAnswerChecks(answers, eligible, changed, scores, isOverride, false);
+    const std::vector<std::size_t> afterStart{ 7, 6 };
+    CHECK(later == afterStart);
+
+    // A newcomer gives way to the key already showing its answer, whatever
+    // the scores: at the start that key settles first; later it is not
+    // checked at all and keeps its answer, so only the newcomer is.
+    const auto newcomer = OneAnswerChecks({ 3, 3 }, { true, true }, { true, false }, { 9.0, 1.0 }, { false, false }, true);
+    const std::vector<std::size_t> shownFirst{ 1, 0 };
+    CHECK(newcomer == shownFirst);
+    const auto newcomerLater = OneAnswerChecks({ 3, 3 }, { true, true }, { true, false }, { 9.0, 1.0 }, { false, false }, false);
+    const std::vector<std::size_t> onlyNewcomer{ 0 };
+    CHECK(newcomerLater == onlyNewcomer);
+
+    // Nothing changed, nothing repeats: nothing is checked.
+    CHECK(OneAnswerChecks({ 1, 2, 3 }, std::vector<bool>(3, true), std::vector<bool>(3, false), { 1.0, 2.0, 3.0 },
+        std::vector<bool>(3, false), true).empty());
+    // A changed key with no answer, or a repeat that may not be refilled: not checked.
+    CHECK(OneAnswerChecks({ kNoAnswer, 2 }, { true, true }, { true, false }, { 1.0, 2.0 }, { false, false }, true).empty());
+    const auto pinned = OneAnswerChecks({ 2, 2 }, { false, true }, { false, false }, { 1.0, 2.0 }, { false, false }, true);
+    const std::vector<std::size_t> onlyKey1{ 1 };
+    CHECK(pinned == onlyKey1);
+}
+
+TEST_CASE("combat upsert: an effect cast at someone else is another answer (0.24.42)")
+{
+    using Effect::Col;
+    const int fire = static_cast<int>(Col::resist_fire);
+    const int fireOthers = AnswerAtOthers(fire);
+    CHECK(fireOthers != fire);
+    CHECK(AnswerAtOthers(kNoAnswer) == kNoAnswer);
+    CHECK(AnswerAtOthers(fireOthers) == fireOthers);   // once only
+    CHECK(AnswerName(fire) == "resist_fire");
+    CHECK(AnswerName(fireOthers) == "resist_fire at others");
+    CHECK(AnswerName(kNoAnswer) == "none");
+    // A Resist Fire potion for the player on key 1: Fire Shell on Target (for
+    // the follower) may still take key 0; a second potion may not.
+    const std::vector<std::optional<UpsertKey>> keys{ Held(1.0), std::nullopt };
+    const std::vector<std::vector<bool>> fits{ { true, true }, { false, false } };
+    auto picks = PlanCombatUpserts(keys, { 3.0, 2.8 }, fits, 1.0, 1, 0.0, { kNoAnswer, fire }, { fire, fireOthers });
+    REQUIRE(picks.size() == 1);
+    CHECK(picks[0].challenger == 1);
+}
+
+TEST_CASE("combat upsert: an override's item it did not rank answers from cap(i) (0.24.42)")
+{
+    // 2026-11-29 16:16: the follower-heal override's Healing Hands and
+    // Critical Magicka's potion had no terms, so their keys blocked nothing.
+    using Effect::Col;
+    struct CapValue { Col col; float v; };
+    const auto col = [](Col c) { return static_cast<int>(c); };
+    CHECK(AnswerOfCap(std::vector<CapValue>{ { Col::restore_magicka, 1.0f } }) == col(Col::restore_magicka));
+    // The largest specific column, descriptors and families skipped.
+    CHECK(AnswerOfCap(std::vector<CapValue>{ { Col::kind_spell, 5.0f }, { Col::resist_fire, 0.4f },
+              { Col::restore_health_other, 0.9f } }) == col(Col::restore_health_other));
+    // A tie: the first.
+    CHECK(AnswerOfCap(std::vector<CapValue>{ { Col::resist_fire, 0.5f }, { Col::resist_frost, 0.5f } }) ==
+          col(Col::resist_fire));
+    // Only descriptors, a weapon, nothing positive, nothing: none.
+    CHECK(AnswerOfCap(std::vector<CapValue>{ { Col::weapon_melee, 1.0f }, { Col::kind_spell, 1.0f } }) == kNoAnswer);
+    CHECK(AnswerOfCap(std::vector<CapValue>{ { Col::restore_magicka, -1.0f } }) == kNoAnswer);
+    CHECK(AnswerOfCap(std::vector<CapValue>{}) == kNoAnswer);
+}
+
+TEST_CASE("combat upsert: no challenger repeats another key's answer, the page open or not (0.24.42)")
+{
+    // 2026-11-29 14:17:34: Restore Magicka (Faint) took key 2 while keys 1
+    // and 7 showed magicka potions.
+    const int magicka = 54;
+    const int frost = 61;
+    const std::vector<std::optional<UpsertKey>> keys{ Held(1.9), std::nullopt };
+    const std::vector<int> page{ kNoAnswer, magicka };
+    const std::vector<std::vector<bool>> fits{ { true, true }, { false, false } };
+    // The potion is blocked; Ice Spike (2.95, +1.05) takes the key.
+    auto picks = PlanCombatUpserts(keys, { 3.04, 2.95 }, fits, 1.0, 1, 0.0, page, { magicka, frost });
+    REQUIRE(picks.size() == 1);
+    CHECK(picks[0].challenger == 1);
+    // Nothing else clears the margin: nothing.
+    CHECK(PlanCombatUpserts(keys, { 3.04, 2.5 }, fits, 1.0, 1, 0.0, page, { magicka, frost }).empty());
+    // A covered key asks no lead, but still no repeat.
+    const std::vector<std::optional<UpsertKey>> covered{ Covered(3.0), std::nullopt };
+    picks = PlanCombatUpserts(covered, { 3.04, 0.2 }, fits, 1.0, 1, 0.0, page, { magicka, frost });
+    REQUIRE(picks.size() == 1);
+    CHECK(picks[0].challenger == 1);
+    // One plan of several picks: a pick's answer counts for the next. Two
+    // magicka potions, two open keys: one potion lands, then Ice Spike.
+    const std::vector<std::optional<UpsertKey>> two{ Held(1.0), Held(0.9) };
+    const std::vector<std::vector<bool>> all{ { true, true, true }, { true, true, true } };
+    picks = PlanCombatUpserts(two, { 3.0, 2.9, 2.5 }, all, 1.0, 2, 0.0, { kNoAnswer, kNoAnswer },
+        { magicka, magicka, frost });
+    REQUIRE(picks.size() == 2);
+    CHECK(picks[0].challenger == 0);
+    CHECK(picks[1].challenger == 2);
+}
+
+TEST_CASE("combat upsert: a key that changes in a fight takes the best item that repeats no answer (0.24.42)")
+{
+    // 2026-11-29 14:17:19: a Remembrance hold ended on key 7 and the key took
+    // a Restore Magicka potion while key 1 showed Restore Magicka (Good).
+    const int magicka = 54;
+    const int fire = 82;
+    const std::vector<int> page{ kNoAnswer, magicka, fire, magicka };   // key 3 is the changing key
+    // Options: another magicka potion, a fire resist (on key 2), Ice Spike.
+    std::vector<RefillOption> options{ { 3.6, magicka }, { 3.4, fire }, { 2.1, kNoAnswer }, { 2.9, 61 } };
+    auto pick = PickOneAnswerRefill(page, 3, options);
+    REQUIRE(pick.has_value());
+    CHECK(*pick == 3);
+    // Its own answer on its own key does not count: a key alone with an answer may take it.
+    const std::vector<int> alone{ kNoAnswer, kNoAnswer, kNoAnswer, magicka };
+    pick = PickOneAnswerRefill(alone, 3, options);
+    REQUIRE(pick.has_value());
+    CHECK(*pick == 0);
+    // Nothing that fits: nullopt (the key keeps what it was given).
+    const std::vector<RefillOption> none{ { 3.6, magicka }, { kInf * -1.0, kNoAnswer } };
+    CHECK_FALSE(PickOneAnswerRefill(page, 3, none).has_value());
+    CHECK_FALSE(PickOneAnswerRefill(page, 3, {}).has_value());
+    // The floor (the page's weakest ordinary item): Ice Spike at 2.9 clears
+    // 2.5; at 3.0 nothing does and the key keeps what it was given.
+    pick = PickOneAnswerRefill(page, 3, options, 2.5);
+    REQUIRE(pick.has_value());
+    CHECK(*pick == 3);
+    CHECK_FALSE(PickOneAnswerRefill(page, 3, options, 3.0).has_value());
 }
 
 TEST_CASE("combat upsert: a skip comes at least the floor after the page's last change (0.24.41)")

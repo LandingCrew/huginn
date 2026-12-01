@@ -1911,8 +1911,9 @@ start before R8 unless it blocks play.
   charges of the same are fine. Needs a poison playtest.
 - **Food buff captions** (display only).
 - **One potion in several slots** (Waterbreathing Good, Fair and Faint
-  together). Undecided whether only one should show; the slot class cap and P1
-  inheritance may settle it.
+  together). In a fight settled in 0.24.42: one answer per page (no upsert or
+  refill repeats a specific effect another key shows; docs 5-slots.md). Out of
+  a fight still undecided; the slot class cap and P1 inheritance may settle it.
 - **Remembrance follow-ups:** a pair pseudo-item, external equips, instance
   tracking, Wheeler `Empty` policy, a dMenu toggle. Design in
   [architecture/5-slots.md](architecture/5-slots.md).
