@@ -1143,14 +1143,18 @@ never an item a key showed going into the run (one an override or a hold's end
 displaced this run does not jump keys). The same effect cast at someone else
 is another answer (`AnswerAtOthers`): a Resist Fire potion for the player and
 Fire Shell on Target for the follower may share a page; two attack spells of
-one element are one answer. A key that did not change is refilled too while
-it repeats another key's answer, an override's or one carried into the fight,
-checked every run (`OneAnswerChecks`; its "stays" line is written once per
-item); of two keys with one answer the one already shown keeps it over a
-newcomer, then the better. Checked only against an override, and at first only
-on its arrival, Critical Magicka's potion took key 2 on 2026-11-30 while key 8
-showed another magicka potion all fight, a repeat with no option old enough yet
-stayed 12 to 22 s, and a page carried into a fight kept its repeats. Against a fire mage (2026-11-29) the page held
+one element are one answer. A key that did not change is refilled too when it
+repeats an override's answer, checked every run while it does, or any key's on
+the fight's first run, a page carried into the fight (`OneAnswerChecks`; its
+"stays" line is written once per item); of two keys with one answer the one
+already shown keeps it over a newcomer, then the better. Not every run against
+any key: an answer is read from the run's top terms, which move, and Fracture
+and Ice Spike read as one answer for a moment, so a key neither had changed was
+refilled with a worse item and upserted back seconds later (2026-11-30
+20:44:42, 21:00:15). Checked only against an override, and at first only on its
+arrival, Critical Magicka's potion took key 2 on 2026-11-30 while key 8 showed
+another magicka potion all fight, a repeat with no option old enough yet stayed
+12 to 22 s, and a page carried into a fight kept its repeats. Against a fire mage (2026-11-29) the page held
 three or four fire resists and two or three magicka potions, none pressed.
 
 The upsert: none in a run where any key of the page

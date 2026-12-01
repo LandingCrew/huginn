@@ -704,31 +704,48 @@ TEST_CASE("combat upsert: an item's answer is its first specific effect (0.24.42
     CHECK(AnswerOf(std::vector<AnswerTerm>{}) == kNoAnswer);
 }
 
-TEST_CASE("combat upsert: the one-answer refill checks changed keys and every repeat (0.24.42)")
+TEST_CASE("combat upsert: the one-answer refill checks changed keys and repeats (0.24.42)")
 {
     // Key 1: an override (not eligible); 7 repeats it unchanged; 4 and 5
-    // carried into the fight with one answer; 6 changed to an answer no other
-    // key shows; 3 no answer; 0 and 2 unique and unchanged.
+    // with one answer, unchanged; 6 changed to an answer no other key shows;
+    // 3 no answer; 0 and 2 unique and unchanged.
     const std::vector<int> answers{ 5, 2, 9, kNoAnswer, 4, 4, 1, 2 };
     std::vector<bool> eligible(8, true);
     eligible[1] = false;
     std::vector<bool> changed(8, false);
     changed[6] = true;
+    std::vector<bool> isOverride(8, false);
+    isOverride[1] = true;
     const std::vector<double> scores{ 1.0, 9.0, 2.0, 3.0, 4.0, 6.0, 5.0, 8.0 };
-    const auto r = OneAnswerChecks(answers, eligible, changed, scores);
-    const std::vector<std::size_t> want{ 7, 5, 4, 6 };   // the shown by score, then the changed
-    CHECK(r == want);
 
-    // A newcomer settles after the key already showing its answer, whatever the scores.
-    const auto newcomer = OneAnswerChecks({ 3, 3 }, { true, true }, { true, false }, { 9.0, 1.0 });
+    // The fight's first run: every repeat, the shown by score, then the changed.
+    const auto start = OneAnswerChecks(answers, eligible, changed, scores, isOverride, true);
+    const std::vector<std::size_t> atStart{ 7, 5, 4, 6 };
+    CHECK(start == atStart);
+
+    // Later: 4 and 5 are not looked at again (an answer read from the top
+    // terms moves: two frost spells read as one for a moment, 2026-11-30
+    // 20:44:42); the repeat of the override still is.
+    const auto later = OneAnswerChecks(answers, eligible, changed, scores, isOverride, false);
+    const std::vector<std::size_t> afterStart{ 7, 6 };
+    CHECK(later == afterStart);
+
+    // A newcomer gives way to the key already showing its answer, whatever
+    // the scores: at the start that key settles first; later it is not
+    // checked at all and keeps its answer, so only the newcomer is.
+    const auto newcomer = OneAnswerChecks({ 3, 3 }, { true, true }, { true, false }, { 9.0, 1.0 }, { false, false }, true);
     const std::vector<std::size_t> shownFirst{ 1, 0 };
     CHECK(newcomer == shownFirst);
+    const auto newcomerLater = OneAnswerChecks({ 3, 3 }, { true, true }, { true, false }, { 9.0, 1.0 }, { false, false }, false);
+    const std::vector<std::size_t> onlyNewcomer{ 0 };
+    CHECK(newcomerLater == onlyNewcomer);
 
     // Nothing changed, nothing repeats: nothing is checked.
-    CHECK(OneAnswerChecks({ 1, 2, 3 }, std::vector<bool>(3, true), std::vector<bool>(3, false), { 1.0, 2.0, 3.0 }).empty());
+    CHECK(OneAnswerChecks({ 1, 2, 3 }, std::vector<bool>(3, true), std::vector<bool>(3, false), { 1.0, 2.0, 3.0 },
+        std::vector<bool>(3, false), true).empty());
     // A changed key with no answer, or a repeat that may not be refilled: not checked.
-    CHECK(OneAnswerChecks({ kNoAnswer, 2 }, { true, true }, { true, false }, { 1.0, 2.0 }).empty());
-    const auto pinned = OneAnswerChecks({ 2, 2 }, { false, true }, { false, false }, { 1.0, 2.0 });
+    CHECK(OneAnswerChecks({ kNoAnswer, 2 }, { true, true }, { true, false }, { 1.0, 2.0 }, { false, false }, true).empty());
+    const auto pinned = OneAnswerChecks({ 2, 2 }, { false, true }, { false, false }, { 1.0, 2.0 }, { false, false }, true);
     const std::vector<std::size_t> onlyKey1{ 1 };
     CHECK(pinned == onlyKey1);
 }

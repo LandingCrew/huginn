@@ -534,8 +534,9 @@ namespace Huginn::Slot
         void DedupePreferLocked(SlotAssignments& result, const SlotAssignments& wanted);
 
         /// 0.24.42: in a fight, a key that changes this run (not by an upsert)
-        /// to an item whose answer another key shows, or that repeats one
-        /// unchanged (core/CombatUpsert.h OneAnswerChecks), takes the best one that
+        /// to an item whose answer another key shows, or that repeats an
+        /// override's or, at the fight's start, any key's unchanged
+        /// (core/CombatUpsert.h OneAnswerChecks), takes the best one that
         /// does not (core/CombatUpsert.h PickOneAnswerRefill). Before the
         /// upsert. Caller holds m_mutex.
         void ApplyOneAnswerRefills(SlotAssignments& result, const SlotAssignments& wanted, const RunContext& run,

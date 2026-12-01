@@ -85,8 +85,9 @@
 // that does not repeat another key's answer (PickOneAnswerRefill), wanted
 // for fCombatWantedSec and scoring no lower than the page's weakest ordinary
 // item; of two keys changing to one answer the better keeps its item, and a
-// key that did not change is refilled too while it repeats one (OneAnswerChecks;
-// the key already shown keeps it over a newcomer). Gear (a
+// key that did not change is refilled too when it repeats one at the fight's
+// start, or an override's at any time (OneAnswerChecks; the key already shown
+// keeps it over a newcomer). Gear (a
 // weapon, staff, ammo, apparel, a torch) has no answer, enchanted or not. An
 // override's key counts: the effect its condition asks for, else its item's
 // terms from this run's ranking; a Remembrance item this run did not rank,
@@ -372,20 +373,31 @@ namespace Huginn::Core
     /// 0.24.42: the keys the one-answer refill checks this run, in the order
     /// they settle. A key is checked when it may be refilled (`eligible`: an
     /// ordinary item, not one a page switch or a hold placed) and has an
-    /// answer, and it changed this run or repeats an answer another key shows
-    /// (an override's, or a key's carried into the fight): every run while it
-    /// does, so an option too new at first may do a second later. The keys
-    /// already shown settle first, then the changed ones, the higher score
-    /// first in each: of two keys with one answer the one the player has seen
-    /// keeps its item over a newcomer, and of two carried into the fight the
-    /// better stays. Before it, a key that did not change was checked only
-    /// against an override, and at first only on its arrival: on 2026-11-30
-    /// (12:12:31) Critical Magicka's potion took key 2 while key 8 showed
-    /// another magicka potion all fight, two repeats with nothing old enough
-    /// stayed 12 to 22 s (16:40:24, 16:40:35), and a page carried into a fight
-    /// kept its repeats.
+    /// answer, and it changed this run, or it repeats the answer of an
+    /// override (`isOverride`; every run while it does, so an option too new
+    /// at first may do a second later), or, on the fight's first run
+    /// (`fightStart`), of any other key: a page carried into the fight. The
+    /// keys already shown settle first, then the changed ones, the higher
+    /// score first in each: of two keys with one answer the one the player has
+    /// seen keeps its item over a newcomer, and of two carried into the fight
+    /// the better stays.
+    ///
+    /// Not every run against any key: an item's answer is read from this
+    /// run's top terms, which move. Fracture's third term came and went
+    /// (combat_regen_ok x damage_health_frost), so it and Ice Spike read as one
+    /// answer for a moment, and a key neither had changed was refilled with a
+    /// worse item and upserted back 2 to 10 s later (2026-11-30 20:44:42,
+    /// 21:00:15). An override's answer comes from its condition and holds; at
+    /// the fight's start the wanted clock is empty, so every option is old
+    /// enough and one look is enough. Before it, a key that did not change was
+    /// checked only against an override, at first only on its arrival: on
+    /// 2026-11-30 (12:12:31) Critical Magicka's potion took key 2 while key 8
+    /// showed another magicka potion all fight, two repeats with nothing old
+    /// enough stayed 12 to 22 s (16:40:24, 16:40:35), and a page carried into
+    /// a fight kept its repeats.
     [[nodiscard]] inline std::vector<std::size_t> OneAnswerChecks(const std::vector<int>& keyAnswers,
-        const std::vector<bool>& eligible, const std::vector<bool>& changed, const std::vector<double>& scores)
+        const std::vector<bool>& eligible, const std::vector<bool>& changed, const std::vector<double>& scores,
+        const std::vector<bool>& isOverride, bool fightStart)
     {
         const std::size_t n = keyAnswers.size();
         const auto at = [](const std::vector<bool>& v, std::size_t i) { return i < v.size() && v[i]; };
@@ -393,7 +405,9 @@ namespace Huginn::Core
         for (std::size_t i = 0; i < n; ++i) {
             if (keyAnswers[i] == kNoAnswer || !at(eligible, i)) continue;
             bool repeats = false;
-            for (std::size_t k = 0; k < n && !repeats; ++k) repeats = k != i && keyAnswers[k] == keyAnswers[i];
+            for (std::size_t k = 0; k < n && !repeats; ++k) {
+                repeats = k != i && keyAnswers[k] == keyAnswers[i] && (fightStart || at(isOverride, k));
+            }
             if (at(changed, i) || repeats) out.push_back(i);
         }
         const auto score = [&scores](std::size_t i) {

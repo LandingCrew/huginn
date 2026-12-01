@@ -1021,29 +1021,33 @@ namespace Huginn::Slot
         if (!anyShown) return;
         const double nowMs = SteadyMs(now);
         // The fight's first run here (SetInCombat clears it): its age starts.
-        if (std::isnan(m_fightStartMs)) m_fightStartMs = nowMs;
+        const bool fightStart = std::isnan(m_fightStartMs);
+        if (fightStart) m_fightStartMs = nowMs;
         std::vector<int> keyAnswers(n, Core::kNoAnswer);
         for (size_t k = 0; k < n; ++k) keyAnswers[k] = AnswerOfAssignment(result[k]);
-        // The keys checked: ordinary ones with an answer that change this run
-        // or repeat another key's answer (an override's, or one carried into
-        // the fight), every run while they do; the ones already shown settle
-        // first (Core::OneAnswerChecks). Not: an override or Remembrance item
+        // The keys checked: ordinary ones with an answer that change this run,
+        // repeat an override's answer (every run while they do), or, on the
+        // fight's first run, repeat any key's (carried into the fight); the
+        // ones already shown settle first (Core::OneAnswerChecks). Not every
+        // run against any key: answers read from the top terms move, and two
+        // frost spells read as one for a moment. Not: an override or Remembrance item
         // (placed on purpose); a page the player just switched to
         // (UnlockAll); a key an override or a Remembrance hold is waiting for
         // (it takes the key soon).
-        std::vector<bool> eligible(n, false), changed(n, false);
+        std::vector<bool> eligible(n, false), changed(n, false), isOverride(n, false);
         std::vector<double> scores(n, 0.0);
         for (size_t i = 0; i < n; ++i) {
             const auto& a = result[i];
             const auto& slot = m_lockedSlots[i];
             scores[i] = a.score;
+            isOverride[i] = a.IsOverride();
             changed[i] = slot.shownEmpty || slot.shownFormID != a.formID || slot.shownUniqueID != a.uniqueID;
             eligible[i] = a.type == AssignmentType::Normal &&
                 slot.releaseCause != Telemetry::SlotChange::Page &&
                 !(i < wanted.size() && wanted[i].IsPinned()) &&
                 !(i < run.remembranceHoldOnKey.size() && run.remembranceHoldOnKey[i]);
         }
-        const auto changing = Core::OneAnswerChecks(keyAnswers, eligible, changed, scores);
+        const auto changing = Core::OneAnswerChecks(keyAnswers, eligible, changed, scores, isOverride, fightStart);
         if (changing.empty()) return;
         // A checked key counts against the others only once it is settled, in
         // that order: of two keys with one answer the first keeps its item, and
