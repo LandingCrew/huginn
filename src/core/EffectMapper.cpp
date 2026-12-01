@@ -1053,6 +1053,7 @@ namespace Huginn::Core::Effect
         if (m.consumable) fix(Col::consumable, 1.0f);
         m.value = it.value;
         if (it.kind == Kind::Spell) m.magickaCost = it.magickaCost;
+        if (it.kind == Kind::Weapon) m.chargeCost = it.chargeCost;   // 0.24.45
         if ((it.kind == Kind::Spell || it.kind == Kind::Scroll) && it.castingType == kCastConcentration) {
             fix(Col::concentration, 1.0f);
         }
