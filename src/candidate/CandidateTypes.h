@@ -143,8 +143,8 @@ namespace Huginn::Candidate
         // ranking tie-break can talk about DPS rather than raw damage; nothing
         // else reads it. See ScoredCandidate::TieBreakDps().
         float speed = 1.0f;
-        float currentCharge = 0.0f;  // 0.0-1.0 for enchanted weapons (charge/maxCharge)
-        float maxCharge = 0.0f;
+        float currentCharge = 0.0f;  // fraction 0-1: charge / capacity (WeaponRegistry divides)
+        float maxCharge = 0.0f;      // capacity, in charge points
         bool hasEnchantment = false;
         bool isFavorited = false;
 
@@ -156,9 +156,16 @@ namespace Huginn::Candidate
         // Factory: Create WeaponCandidate from InventoryWeapon
         [[nodiscard]] static WeaponCandidate FromInventoryWeapon(const Weapon::InventoryWeapon& invWeapon);
 
-        // Helper: Get charge percentage (0.0-1.0)
+        // Helper: the charge as a fraction (0.0-1.0); 1 without a capacity.
+        // currentCharge is already charge / capacity: dividing by maxCharge
+        // again read a charged weapon as ~0% (the widget showed 0% on a full
+        // staff; D2's prior read every enchanted weapon as low; 0.24.54).
+        // A NaN charge reads 0: the range is tested positively, so NaN fails
+        // it (the widget casts the result to int).
         [[nodiscard]] float GetChargePercent() const noexcept {
-            return maxCharge > 0.0f ? currentCharge / maxCharge : 1.0f;
+            if (!(maxCharge > 0.0f)) return 1.0f;
+            if (!(currentCharge >= 0.0f)) return 0.0f;
+            return currentCharge > 1.0f ? 1.0f : currentCharge;
         }
     };
 

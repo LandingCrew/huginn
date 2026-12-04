@@ -2187,12 +2187,12 @@ void RunUnitTests()
     // Test 6: Weapon charge SHOULD reduce prior (intrinsic weapon state)
     WeaponCandidate fullCharge;
     fullCharge.hasEnchantment = true;
-    fullCharge.currentCharge = 100.0f;
-    fullCharge.maxCharge = 100.0f;
+    fullCharge.currentCharge = 1.0f;     // a fraction, as WeaponRegistry stores it
+    fullCharge.maxCharge = 100.0f;       // capacity in points
 
     WeaponCandidate lowCharge;
     lowCharge.hasEnchantment = true;
-    lowCharge.currentCharge = 5.0f;
+    lowCharge.currentCharge = 0.05f;
     lowCharge.maxCharge = 100.0f;
 
     float fullPrior = priorCalc.CalculatePrior(neutralPlayer, fullCharge);

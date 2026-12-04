@@ -234,8 +234,8 @@ namespace Huginn::Weapon
 
       // Enchantment info
       bool hasEnchantment = false;
-      float currentCharge = 0.0f;  // Current enchantment charge (0-100%)
-      float maxCharge = 0.0f;      // Maximum charge capacity
+      float currentCharge = 0.0f;  // Current enchantment charge, a fraction 0-1 (charge / capacity)
+      float maxCharge = 0.0f;      // Maximum charge capacity, in charge points
 
       // String representation for logging
       [[nodiscard]] std::string ToString() const
