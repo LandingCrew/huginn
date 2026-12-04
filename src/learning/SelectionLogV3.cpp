@@ -450,9 +450,13 @@ namespace Huginn::Learning::SelectionLogV3
             // parameters, state features and hash, the drops' score parts).
             PipelineStateCache::OldScoreRun old;
             // The catalog entry of each eligible row, looked up once per run
-            // (nullptr: not in the catalog); redone once the catalog is ready.
+            // (nullptr: not in the catalog); redone once the catalog is ready,
+            // and when a held grading is published or cleared (0.24.52): a
+            // held entry is freed two gradings and 60 s later, and a regrade
+            // forces a run only while the pipeline is free to run.
             std::vector<const Effect::CatalogEntry*> entries;
             bool entriesFromReadyCatalog = false;
+            std::uint64_t entriesEpoch = 0;   // EffectCatalog::GradingEpoch at the lookup
             std::vector<Row> rows;
             Core::Needs::NeedArray need{};
             Core::Needs::NeedArray input{};
@@ -1506,7 +1510,11 @@ namespace Huginn::Learning::SelectionLogV3
                 g_tick.old = {};
             }
             auto& catalog = Effect::EffectCatalog::GetSingleton();
-            if (newRun || (!g_tick.entriesFromReadyCatalog && catalog.Ready())) {
+            // The epoch is read before the lookups: a grading published during
+            // them is caught on the next tick.
+            const auto epoch = catalog.GradingEpoch();
+            if (newRun || (!g_tick.entriesFromReadyCatalog && catalog.Ready()) || epoch != g_tick.entriesEpoch) {
+                g_tick.entriesEpoch = epoch;
                 g_tick.entries.clear();
                 g_tick.entries.reserve(g_tick.eligible.size());
                 for (const auto& e : g_tick.eligible) g_tick.entries.push_back(catalog.FindOrMapId(e.formID));

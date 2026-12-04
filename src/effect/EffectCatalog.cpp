@@ -397,7 +397,13 @@ namespace Huginn::Effect
     bool EffectCatalog::LivesForProcess(RE::FormID formID, const Core::Effect::Cap* cap) const
     {
         if (!cap) return true;
-        if (const auto* record = FindRecord(formID); record && &record->cap == cap) return true;
+        if (const auto* record = FindRecord(formID)) {
+            // A form with a record entry is never mapped late (FindOrMap asks
+            // Find first, and the record's entries never change), so any other
+            // cap for it is a held one. No lock: a context's rows are nearly
+            // all held items, and FindOrMap holds lateMutex_ while it maps.
+            return &record->cap == cap;
+        }
         // A late entry's memory is kept when it is forgotten (LateEntries::
         // Forget), so the one Peek finds now is the only one to compare.
         std::lock_guard lock(lateMutex_);
@@ -481,9 +487,12 @@ namespace Huginn::Effect
         if (gen) retired_.push_back(Retired{ now, std::move(gen) });
         // Kept two generations back and kRetireAfter: an entry handed out
         // before a swap is read within the run (or the log tick) it was
-        // handed to, and a swap always forces a run. Anything kept longer
-        // keeps a copy: the v3 log's contexts are written minutes later
-        // (LivesForProcess; 0.24.52, after a crash on a freed cap).
+        // handed to, and a swap forces a run while the pipeline may run.
+        // Nothing enforces that for a holder: one that keeps an entry across
+        // gradings must follow GradingEpoch() or keep a copy. The v3 log
+        // (0.24.52, after a crash on a freed cap): its contexts copy
+        // (LivesForProcess), its tick's entries and instance caps follow the
+        // epoch, and its held set lives 5 s at most.
         while (retired_.size() > 2 && now - retired_.front().at >= kRetireAfter) retired_.pop_front();
     }
 
