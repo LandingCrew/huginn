@@ -16,6 +16,8 @@ namespace Huginn::Apparel
       std::unique_lock lock(m_mutex);
       m_apparel.clear();
       m_index.clear();
+      // The first reconcile after a load prints its result again, changed or not.
+      m_hasReconcileSummary = false;
       // A rebuild is the one point where a verdict could legitimately differ
       // -- an override file edited, a mod updated -- so let each rejection
       // speak once more. NOT cleared in the 30 s reconcile below, which is the
@@ -153,18 +155,28 @@ namespace Huginn::Apparel
       const size_t after = m_apparel.size();
       const size_t churn = (after > before) ? (after - before) : (before - after);
 
-      // Log UNCONDITIONALLY, not just on churn. The first version only spoke when
-      // the count changed, which made "scanned and found nothing" look exactly
-      // like "never ran" — and that cost a debugging session, because the only
-      // apparel line in a whole log was "Rebuilding apparel registry".
-      // An empty result is a finding, so it gets a line.
+      // Log when the COUNTS change, not on churn and not every reconcile. The first
+      // version only spoke when the registry's size changed, which made "scanned
+      // and found nothing" look exactly like "never ran" -- that cost a debugging
+      // session, because the only apparel line in a whole log was "Rebuilding
+      // apparel registry". So the first result after each load always prints (an
+      // empty result is a finding), and after that any change to the counts,
+      // including the scanned and rejected ones that leave the size alone. The
+      // same counts again every 30 s say nothing. Only the counts: one
+      // craft-relevant piece swapped for another between two reconciles, the
+      // counts unchanged, prints no line -- this line says how many, not which.
       size_t equipped = 0;
       for (const auto& a : m_apparel) {
          if (a.isEquipped) ++equipped;
       }
-      logger::info("[ApparelRegistry] Reconciled: {} armor scanned, {} enchanted rejected, "
-                   "{} craft-relevant ({} of them currently worn, so not offered)"sv,
-         scanned.size(), enchantedSeen, after, equipped);
+      const std::array<size_t, 4> summary{ scanned.size(), enchantedSeen, after, equipped };
+      if (!m_hasReconcileSummary || summary != m_lastReconcileSummary) {
+         m_lastReconcileSummary = summary;
+         m_hasReconcileSummary = true;
+         logger::info("[ApparelRegistry] Reconciled: {} armor scanned, {} enchanted rejected, "
+                      "{} craft-relevant ({} of them currently worn, so not offered)"sv,
+            scanned.size(), enchantedSeen, after, equipped);
+      }
 
       return churn;
    }

@@ -3,6 +3,7 @@
 #include "ApparelClassifier.h"
 #include "ApparelData.h"
 
+#include <array>
 #include <atomic>
 #include <shared_mutex>
 #include <string>
@@ -146,6 +147,15 @@ namespace Huginn::Apparel
       /// startup path is documented to tolerate.
       mutable std::mutex m_rejectionMutex;
       std::unordered_set<RE::FormID> m_reportedRejections;
+
+      /// The counts the last "Reconciled:" line printed (scanned, enchanted
+      /// rejected, craft-relevant, worn). The 30 s reconcile prints only when
+      /// they change: the same line every 30 s was 128 of a 70-minute Release
+      /// session's 4,568 lines for 4 distinct results (2026-12-02; 0.24.53). Cleared by
+      /// RebuildRegistry so each load still prints its first result, the line
+      /// that tells "scanned, found nothing" from "never ran". Under m_mutex.
+      std::array<size_t, 4> m_lastReconcileSummary{};
+      bool m_hasReconcileSummary = false;
 
       /// One inventory STACK, resolved far enough to classify.
       ///
