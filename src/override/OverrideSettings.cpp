@@ -1,5 +1,6 @@
 #include "OverrideConfig.h"
 #include "IniLoad.h"
+#include "core/HardGates.h"   // 0.24.56: AllyHealReach
 
 namespace Huginn::Override
 {
@@ -75,6 +76,16 @@ namespace Huginn::Override
         criticalAllyHealthThreshold = readFloat(section, "fCriticalAllyHealthThreshold", Defaults::CRITICAL_ALLY_HEALTH_THRESHOLD);
         criticalAllyHealthHysteresis = readFloat(section, "fCriticalAllyHealthHysteresis", Defaults::CRITICAL_ALLY_HEALTH_HYSTERESIS);
         criticalAllyHealthMaxDistance = readFloat(section, "fCriticalAllyHealthMaxDistance", Defaults::CRITICAL_ALLY_HEALTH_MAX_DISTANCE);
+        // 0.24.56: the heal gate reads this reach too (no_ally_aimed's pass), so
+        // 0 or below -- which would shut the override and the gate for good --
+        // reads the default. bEnableCriticalAllyHealth turns the override off.
+        if (const float reach = Core::Gate::AllyHealReach(criticalAllyHealthMaxDistance,
+                Defaults::CRITICAL_ALLY_HEALTH_MAX_DISTANCE);
+            reach != criticalAllyHealthMaxDistance) {
+            logger::warn("[OverrideSettings] fCriticalAllyHealthMaxDistance={} is not a positive distance: {:.0f} used"sv,
+                criticalAllyHealthMaxDistance, reach);
+            criticalAllyHealthMaxDistance = reach;
+        }
         logger::info("[OverrideSettings] Critical Ally Health: threshold={:.0f}%, hysteresis={:.0f}%, max distance={:.0f}, enabled={}"sv,
             criticalAllyHealthThreshold * 100.0f, criticalAllyHealthHysteresis * 100.0f, criticalAllyHealthMaxDistance,
             enableCriticalAllyHealth);

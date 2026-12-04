@@ -10,6 +10,7 @@
 #include <doctest/doctest.h>
 
 #include <array>
+#include <limits>
 #include <ostream>
 #include <vector>
 
@@ -374,26 +375,35 @@ TEST_CASE("hard gates: a heal goes to a downed or badly hurt teammate without th
 
 TEST_CASE("hard gates: the heal's pass without the look needs the teammate in heal reach (0.24.56)")
 {
-    using AllyHeal::Teammate;
     constexpr float kReach = 1500.0f;
     // 2026-11-30 19:00:52: down, but out of reach -- the override had ended.
-    const std::array<Teammate, 1> farDown{ Teammate{ 0.99f, true, 2400.0f } };
-    CHECK_FALSE(Gate::AllyDownInReach(farDown, kReach));
+    CHECK_FALSE(Gate::AllyNeedsHealInReach(true, 0.99f, 2400.0f, kReach, false));
     // The same teammate in reach, and one badly hurt standing.
-    const std::array<Teammate, 1> nearDown{ Teammate{ 0.99f, true, 600.0f } };
-    CHECK(Gate::AllyDownInReach(nearDown, kReach));
-    const std::array<Teammate, 1> nearHurt{ Teammate{ 0.70f, false, 600.0f } };
-    CHECK(Gate::AllyDownInReach(nearHurt, kReach));
-    CHECK(Gate::AllyDownInReach(std::array<Teammate, 1>{ Teammate{ 0.70f, false, kReach } }, kReach));   // the edge counts
+    CHECK(Gate::AllyNeedsHealInReach(true, 0.99f, 600.0f, kReach, false));
+    CHECK(Gate::AllyNeedsHealInReach(false, 0.70f, 600.0f, kReach, false));
+    CHECK(Gate::AllyNeedsHealInReach(false, 0.70f, kReach, kReach, false));   // the edge counts
     // In reach but only half hurt: waits for the look.
-    CHECK_FALSE(Gate::AllyDownInReach(std::array<Teammate, 1>{ Teammate{ 0.50f, false, 300.0f } }, kReach));
-    // Two teammates: the far one is down, the near one is fine -> no pass.
-    const std::array<Teammate, 2> mixed{ Teammate{ 1.0f, true, 3000.0f }, Teammate{ 0.10f, false, 200.0f } };
-    CHECK_FALSE(Gate::AllyDownInReach(mixed, kReach));
-    // ... and the near one badly hurt -> pass.
-    const std::array<Teammate, 2> mixed2{ Teammate{ 1.0f, true, 3000.0f }, Teammate{ 0.80f, false, 200.0f } };
-    CHECK(Gate::AllyDownInReach(mixed2, kReach));
-    CHECK_FALSE(Gate::AllyDownInReach({}, kReach));
+    CHECK_FALSE(Gate::AllyNeedsHealInReach(false, 0.50f, 300.0f, kReach, false));
+}
+
+TEST_CASE("hard gates: the heal's pass holds a margin past the reach once open (0.24.56, /code-review #278)")
+{
+    constexpr float kReach = 1500.0f;
+    // Strafing at the edge: closed, 1520 is out; open, it stays open.
+    CHECK_FALSE(Gate::AllyNeedsHealInReach(false, 0.70f, 1520.0f, kReach, false));
+    CHECK(Gate::AllyNeedsHealInReach(false, 0.70f, 1520.0f, kReach, true));
+    CHECK(Gate::AllyNeedsHealInReach(false, 0.70f, kReach * Gate::kAllyHealReachRelease, kReach, true));
+    // Past the margin it closes; the margin holds the distance, not the wound.
+    CHECK_FALSE(Gate::AllyNeedsHealInReach(false, 0.70f, 1700.0f, kReach, true));
+    CHECK_FALSE(Gate::AllyNeedsHealInReach(false, 0.50f, 600.0f, kReach, true));
+}
+
+TEST_CASE("hard gates: a reach of 0 or below reads the default (0.24.56, /code-review #278)")
+{
+    CHECK(Gate::AllyHealReach(1200.0f, 1500.0f) == 1200.0f);
+    CHECK(Gate::AllyHealReach(0.0f, 1500.0f) == 1500.0f);
+    CHECK(Gate::AllyHealReach(-50.0f, 1500.0f) == 1500.0f);
+    CHECK(Gate::AllyHealReach(std::numeric_limits<float>::quiet_NaN(), 1500.0f) == 1500.0f);
 }
 
 TEST_CASE("lock reach: the least unlock item of each kind that opens the lock (0.24.43)")

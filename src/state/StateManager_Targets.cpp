@@ -355,6 +355,13 @@ namespace Huginn::State
       // 0.24.37: the follower-heal override's teammates (core/AllyHeal.h)
       std::array<Core::AllyHeal::Teammate, Core::AllyHeal::kMaxTeammates> healableAllies{};
       std::size_t healableAllyCount = 0;
+      // 0.24.56: no_ally_aimed's pass for heals, from every teammate this
+      // poll walks (not the capped list above), with the last poll's answer
+      // for the reach's release margin (core/HardGates.h AllyNeedsHealInReach).
+      bool allyDownInReach = false;
+      const bool allyDownWasOpen = m_targets.allyDown;
+      const float allyHealReach = Core::Gate::AllyHealReach(Override::Config::CRITICAL_ALLY_HEALTH_MAX_DISTANCE(),
+         Override::Defaults::CRITICAL_ALLY_HEALTH_MAX_DISTANCE);
       bool playerSummonNear = false;    // R3: the player's own summon or thrall in range (0.23.41)
       bool scoringArcher = false;
       float soleTtk = -1.0f;
@@ -815,9 +822,16 @@ namespace Huginn::State
               // Healing Hands do nothing on an undead target -- a vampire
               // follower, a thrall (/code-review #259). Classified only when
               // hurt, so a healthy party costs no keyword lookups.
-              if ((bleedout || missing > 0.0f) && healableAllyCount < healableAllies.size() &&
-                  StateEvaluator{}.ClassifyActor(ally) != TargetType::Undead) {
-                healableAllies[healableAllyCount++] = { missing, bleedout, std::sqrt(distSq) };
+              if ((bleedout || missing > 0.0f) && StateEvaluator{}.ClassifyActor(ally) != TargetType::Undead) {
+                const float distance = std::sqrt(distSq);
+                if (healableAllyCount < healableAllies.size()) {
+                  healableAllies[healableAllyCount++] = { missing, bleedout, distance };
+                }
+                // Every one, past the list's cap too: a downed teammate at
+                // your side, walked fifth, is still who the heal is for.
+                if (Core::Gate::AllyNeedsHealInReach(bleedout, missing, distance, allyHealReach, allyDownWasOpen)) {
+                  allyDownInReach = true;
+                }
               }
             }
 
@@ -1014,12 +1028,11 @@ namespace Huginn::State
 
       // 0.24.31: no_ally_aimed's pass for heals; 0.24.32: a badly hurt
       // standing teammate opens it too; 0.24.56: only one a heal can reach
-      // (and work on), as the follower-heal override reads them
-      // (core/HardGates.h AllyDownInReach). ally_injured, above, still reads
-      // every teammate.
-      m_targets.allyDown = Core::Gate::AllyDownInReach(
-         std::span<const Core::AllyHeal::Teammate>(healableAllies.data(), healableAllyCount),
-         Override::Config::CRITICAL_ALLY_HEALTH_MAX_DISTANCE());
+      // (and work on), as the follower-heal override reads them, held a
+      // margin past the reach once open (core/HardGates.h
+      // AllyNeedsHealInReach). ally_injured, above, still reads every
+      // teammate at any distance.
+      m_targets.allyDown = allyDownInReach;
       m_targets.healableAllies = healableAllies;   // 0.24.37: the follower-heal override
       m_targets.healableAllyCount = healableAllyCount;
 
