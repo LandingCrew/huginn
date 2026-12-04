@@ -160,9 +160,12 @@ namespace Huginn::Candidate
         // currentCharge is already charge / capacity: dividing by maxCharge
         // again read a charged weapon as ~0% (the widget showed 0% on a full
         // staff; D2's prior read every enchanted weapon as low; 0.24.54).
+        // A NaN charge reads 0: the range is tested positively, so NaN fails
+        // it (the widget casts the result to int).
         [[nodiscard]] float GetChargePercent() const noexcept {
             if (!(maxCharge > 0.0f)) return 1.0f;
-            return currentCharge < 0.0f ? 0.0f : (currentCharge > 1.0f ? 1.0f : currentCharge);
+            if (!(currentCharge >= 0.0f)) return 0.0f;
+            return currentCharge > 1.0f ? 1.0f : currentCharge;
         }
     };
 
