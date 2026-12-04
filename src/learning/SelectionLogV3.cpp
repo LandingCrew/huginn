@@ -92,6 +92,23 @@ namespace Huginn::Learning::SelectionLogV3
             r.cross[static_cast<size_t>(Cross::school_fortified)] = f.schoolFortified;
         }
 
+        /// A row a context or decision keeps owns a copy of any cap(i) that
+        /// does not live for the process. A held entry (the held grading,
+        /// 0.24.30) is freed a while after a later grading replaces it
+        /// (EffectCatalog::RetireLocked: two gradings and 60 s), but a context
+        /// is written when its decision is -- a menu's at the pick, an
+        /// episode's at its end, minutes later -- and the encoder takes a cap
+        /// without an owner for the catalog's, keyed by its address. 0.24.52:
+        /// a context kept past two gradings read a freed cap on the writer
+        /// thread and took the game down (2026-12-03, DecisionLog CapId).
+        void OwnTransientCap(Row& r, const Effect::EffectCatalog& catalog)
+        {
+            if (!r.cap || r.capOwner || catalog.LivesForProcess(r.form, r.cap)) return;
+            auto owned = std::make_shared<const Core::Effect::Cap>(*r.cap);
+            r.cap = owned.get();
+            r.capOwner = std::move(owned);
+        }
+
         // 0.23.46: the two per-row annotations doc 11 step 3 asks for, set
         // when a context is taken (never per tick):
         //   fb       the filter that dropped a row that is not eligible
@@ -433,9 +450,13 @@ namespace Huginn::Learning::SelectionLogV3
             // parameters, state features and hash, the drops' score parts).
             PipelineStateCache::OldScoreRun old;
             // The catalog entry of each eligible row, looked up once per run
-            // (nullptr: not in the catalog); redone once the catalog is ready.
+            // (nullptr: not in the catalog); redone once the catalog is ready,
+            // and when a held grading is published or cleared (0.24.52): a
+            // held entry is freed two gradings and 60 s later, and a regrade
+            // forces a run only while the pipeline is free to run.
             std::vector<const Effect::CatalogEntry*> entries;
             bool entriesFromReadyCatalog = false;
+            std::uint64_t entriesEpoch = 0;   // EffectCatalog::GradingEpoch at the lookup
             std::vector<Row> rows;
             Core::Needs::NeedArray need{};
             Core::Needs::NeedArray input{};
@@ -814,6 +835,8 @@ namespace Huginn::Learning::SelectionLogV3
                     if ((r.flags & Flag::Held) && !std::isfinite(r.mu)) ScoreLoggedRow(*old.shadow, r);
                 }
             }
+            // Kept until the decision is written: no held entry's cap by address.
+            for (auto& r : ctx->rows) OwnTransientCap(r, catalog);
 
             const double ms = std::chrono::duration<double, std::milli>(Clock::now() - now).count();
             {
@@ -874,6 +897,7 @@ namespace Huginn::Learning::SelectionLogV3
                 Annotate(r, coverage.valid ? &coverage.active : nullptr, filtered, old.dropped,
                     d.ctx->refreshPriorSec);
                 if (old.shadow) ScoreLoggedRow(*old.shadow, r);   // R8.2
+                OwnTransientCap(r, Effect::EffectCatalog::GetSingleton());
                 d.added.push_back(std::move(r));
                 if (d.ctx->old.valid) {
                     // The state features the context's rows were read against
@@ -1486,7 +1510,11 @@ namespace Huginn::Learning::SelectionLogV3
                 g_tick.old = {};
             }
             auto& catalog = Effect::EffectCatalog::GetSingleton();
-            if (newRun || (!g_tick.entriesFromReadyCatalog && catalog.Ready())) {
+            // The epoch is read before the lookups: a grading published during
+            // them is caught on the next tick.
+            const auto epoch = catalog.GradingEpoch();
+            if (newRun || (!g_tick.entriesFromReadyCatalog && catalog.Ready()) || epoch != g_tick.entriesEpoch) {
+                g_tick.entriesEpoch = epoch;
                 g_tick.entries.clear();
                 g_tick.entries.reserve(g_tick.eligible.size());
                 for (const auto& e : g_tick.eligible) g_tick.entries.push_back(catalog.FindOrMapId(e.formID));
