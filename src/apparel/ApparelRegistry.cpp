@@ -155,14 +155,16 @@ namespace Huginn::Apparel
       const size_t after = m_apparel.size();
       const size_t churn = (after > before) ? (after - before) : (before - after);
 
-      // Log on a CHANGED RESULT, not on churn and not every reconcile. The first
+      // Log when the COUNTS change, not on churn and not every reconcile. The first
       // version only spoke when the registry's size changed, which made "scanned
       // and found nothing" look exactly like "never ran" -- that cost a debugging
       // session, because the only apparel line in a whole log was "Rebuilding
       // apparel registry". So the first result after each load always prints (an
       // empty result is a finding), and after that any change to the counts,
       // including the scanned and rejected ones that leave the size alone. The
-      // same result again every 30 s says nothing.
+      // same counts again every 30 s say nothing. Only the counts: one
+      // craft-relevant piece swapped for another between two reconciles, the
+      // counts unchanged, prints no line -- this line says how many, not which.
       size_t equipped = 0;
       for (const auto& a : m_apparel) {
          if (a.isEquipped) ++equipped;
