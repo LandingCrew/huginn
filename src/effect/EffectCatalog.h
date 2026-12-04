@@ -189,6 +189,12 @@ namespace Huginn::Effect
         /// The held entry only (nullptr before the held grading is published,
         /// or for an item the player does not have).
         [[nodiscard]] const CatalogEntry* FindHeld(RE::FormID formID) const;
+        /// Whether `cap`, handed out for `formID`, lives for the process: the
+        /// record's entry's or a late entry's. A held entry's does not (see
+        /// RegradeHeld): whoever keeps one past the run it was handed to
+        /// keeps a copy (0.24.52). False for anything unrecognised, so a
+        /// wrong answer only costs a copy.
+        [[nodiscard]] bool LivesForProcess(RE::FormID formID, const Core::Effect::Cap* cap) const;
 
         // 0.24.30: the held grading. Every spell the player knows and item
         // they carry is mapped from its numbers as the player has them

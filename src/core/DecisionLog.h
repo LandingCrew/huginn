@@ -175,8 +175,12 @@ namespace Huginn::Core::DecisionLog
         std::int16_t legacyShadowRankB = 0;
         std::int8_t legacyShadowKeyA = kNoShadowKey;
         std::int8_t legacyShadowKeyB0 = kNoShadowKey;
-        /// cap(i): the catalog's static entry (immutable, process lifetime) or
-        /// a per-instance entry owned by capOwner. nullptr = not in the catalog.
+        /// cap(i): without capOwner, an entry that lives for the process (the
+        /// record's, or a late one: immutable, so the encoder keys it by
+        /// address); with it, a copy or per-instance entry capOwner keeps
+        /// alive. A held entry is neither: the v3 log copies it into capOwner
+        /// (SelectionLogV3 OwnTransientCap, 0.24.52). nullptr = not in the
+        /// catalog.
         const Effect::Cap* cap = nullptr;
         std::shared_ptr<const Effect::Cap> capOwner;
     };

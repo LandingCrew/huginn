@@ -394,6 +394,17 @@ namespace Huginn::Effect
         return it == entries_.end() ? nullptr : &it->second;
     }
 
+    bool EffectCatalog::LivesForProcess(RE::FormID formID, const Core::Effect::Cap* cap) const
+    {
+        if (!cap) return true;
+        if (const auto* record = FindRecord(formID); record && &record->cap == cap) return true;
+        // A late entry's memory is kept when it is forgotten (LateEntries::
+        // Forget), so the one Peek finds now is the only one to compare.
+        std::lock_guard lock(lateMutex_);
+        const auto* late = late_.Peek(formID);
+        return late && &late->cap == cap;
+    }
+
     namespace
     {
         /// The states an item keeps mapped (a conditional perk's flip, a
@@ -470,7 +481,9 @@ namespace Huginn::Effect
         if (gen) retired_.push_back(Retired{ now, std::move(gen) });
         // Kept two generations back and kRetireAfter: an entry handed out
         // before a swap is read within the run (or the log tick) it was
-        // handed to, and a swap always forces a run.
+        // handed to, and a swap always forces a run. Anything kept longer
+        // keeps a copy: the v3 log's contexts are written minutes later
+        // (LivesForProcess; 0.24.52, after a crash on a freed cap).
         while (retired_.size() > 2 && now - retired_.front().at >= kRetireAfter) retired_.pop_front();
     }
 
