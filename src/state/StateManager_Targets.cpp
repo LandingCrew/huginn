@@ -25,6 +25,7 @@
 #include "core/HardGates.h"     // 0.24.31: AllyAimHeld (no_ally_aimed)
 #include "core/NeedSensorMath.h"   // 0.24.32: WoundFraction (ally_injured)
 #include "core/AllyHeal.h"         // 0.24.37: the follower-heal override's teammates
+#include "override/OverrideConfig.h"   // 0.24.56: the heal's reach (fCriticalAllyHealthMaxDistance)
 
 namespace Huginn::State
 {
@@ -1012,8 +1013,13 @@ namespace Huginn::State
       }
 
       // 0.24.31: no_ally_aimed's pass for heals; 0.24.32: a badly hurt
-      // standing teammate opens it too.
-      m_targets.allyDown = Core::Gate::AllyNeedsHeal(followerBleedout, followerHealthMissing);
+      // standing teammate opens it too; 0.24.56: only one a heal can reach
+      // (and work on), as the follower-heal override reads them
+      // (core/HardGates.h AllyDownInReach). ally_injured, above, still reads
+      // every teammate.
+      m_targets.allyDown = Core::Gate::AllyDownInReach(
+         std::span<const Core::AllyHeal::Teammate>(healableAllies.data(), healableAllyCount),
+         Override::Config::CRITICAL_ALLY_HEALTH_MAX_DISTANCE());
       m_targets.healableAllies = healableAllies;   // 0.24.37: the follower-heal override
       m_targets.healableAllyCount = healableAllyCount;
 

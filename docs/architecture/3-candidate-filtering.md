@@ -91,7 +91,7 @@ from [`context/ContextFacts.h`](../../src/context/ContextFacts.h).
 | Reason | Condition |
 |---|---|
 | `no_follower` | A spell/scroll targets others, with neither a nearby follower nor an ally in the crosshair |
-| `no_ally_aimed` | A spell/scroll targets others without held ally aim; restore-health spells also pass for `allyDown` |
+| `no_ally_aimed` | A spell/scroll targets others without held ally aim; restore-health spells also pass for `allyDown` (a teammate a heal can work on, within `fCriticalAllyHealthMaxDistance`, down or missing 65%+ of their health; 0.24.56) |
 | `no_workstation` | Apparel fortifies no craft matching the workstation in the crosshair |
 | `not_dark` | A torch is unnecessary under the darkness/light-buff facts |
 | `favorite_suppressed` | A favourite spell or weapon under Suppress mode |

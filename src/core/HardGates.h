@@ -30,10 +30,12 @@
 // Pure: standard library only (src/core/README.md).
 // =============================================================================
 
+#include "core/AllyHeal.h"
 #include "core/BenchKind.h"
 #include "core/LockReach.h"
 
 #include <cstdint>
+#include <span>
 
 namespace Huginn::Core::Gate
 {
@@ -136,10 +138,10 @@ namespace Huginn::Core::Gate
     /// wants its challenger for 1.5 s without a break):
     ///  - an ally stays "looked at" for kAllyAimHoldSec after the crosshair
     ///    leaves them (AllyAimHeld);
-    ///  - a heal (restore health) for someone else passes while a teammate is
-    ///    down or badly hurt (`allyDown`, AllyNeedsHeal), crosshair or not:
-    ///    that ally is who it is for. A resist or another buff for someone
-    ///    else still waits for the look.
+    ///  - a heal (restore health) for someone else passes while a teammate in
+    ///    heal reach is down or badly hurt (`allyDown`, AllyDownInReach),
+    ///    crosshair or not: that ally is who it is for. A resist or another
+    ///    buff for someone else still waits for the look.
     [[nodiscard]] constexpr bool NotAtAlly(bool targetsOthers, bool allyInCrosshair, bool healsHealth = false,
                                            bool allyDown = false) noexcept
     {
@@ -158,6 +160,25 @@ namespace Huginn::Core::Gate
     [[nodiscard]] constexpr bool AllyNeedsHeal(bool bleedout, float healthMissing) noexcept
     {
         return bleedout || healthMissing >= kAllyBadlyHurtMissing;
+    }
+
+    /// 0.24.56: `allyDown` -- a teammate a heal can work on (not undead)
+    /// within `maxDistance` needs one (AllyNeedsHeal). The reach is
+    /// the follower-heal override's (fCriticalAllyHealthMaxDistance), so the
+    /// gate and the override agree on who can be healed. Before, the gate
+    /// read every teammate the target poll keeps, at any distance: on
+    /// 2026-11-30 19:00:52 the override ended with the follower out of reach
+    /// (value 1.00) while the gate still passed Healing Hands for them, and a
+    /// combat upsert put it on a key labelled "Ally Hurt" for 4 s.
+    /// ally_injured still reads every teammate: how hurt they are is a need
+    /// whatever the distance; whether a heal can reach them is the gate's.
+    [[nodiscard]] constexpr bool AllyDownInReach(std::span<const AllyHeal::Teammate> teammates,
+                                                 float maxDistance) noexcept
+    {
+        for (const auto& t : teammates) {
+            if (t.distance <= maxDistance && AllyNeedsHeal(t.bleedout, t.healthMissing)) return true;
+        }
+        return false;
     }
 
     /// How long an ally stays "looked at" after the crosshair (with its 0.3 s
