@@ -400,6 +400,23 @@ namespace Huginn::Candidate
         std::vector<Core::ResistPotions::Strengths> keptResist;
         std::vector<Core::Lock::UnlockItem> keptUnlock;
         if (deferred) kept.reserve(gatherBuffer.size());
+        // A candidate as an unlock item for the least-unlock pick: an unlock
+        // spell or scroll, or an Open Lock staff with the charge for one cast
+        // (0.24.45: an empty Novice staff dropped a charged Adept one,
+        // core/LockReach.h StaffCanCast). Nothing for anything else.
+        const auto unlockItemOf = [](const CandidateVariant& c,
+                                     const Core::Facets::Subject& subject) -> std::optional<Core::Lock::UnlockItem> {
+            using F = Core::Facets::F;
+            if (std::holds_alternative<SpellCandidate>(c) || std::holds_alternative<ScrollCandidate>(c)) {
+                if (subject.facets.Has(F::Unlock))
+                    return Core::Lock::UnlockItem{ std::holds_alternative<SpellCandidate>(c) ? 0 : 1, subject.unlockReach };
+            } else if (const auto* w = std::get_if<WeaponCandidate>(&c); w && w->type == Weapon::WeaponType::Staff) {
+                if (const auto staff = Effect::FacetsOfForm(w->formID); staff.known && staff.facets.Has(F::Unlock) &&
+                    Core::Lock::StaffCanCast(w->currentCharge, w->maxCharge, staff.chargeCost))
+                    return Core::Lock::UnlockItem{ 2, staff.unlockReach };
+            }
+            return std::nullopt;
+        };
 
         // Single forward pass: filter + dedup, moving survivors into output
         // (under the greedy pick, after it). Each candidate is moved at most
@@ -448,10 +465,20 @@ namespace Huginn::Candidate
                             if (isWeapon) ++weaponsFilteredByAffordability;
                             setAsideForHold();
                             break;
+                        case R::favorite_suppressed:
+                            // 0.24.55: a favourite under Suppress counts for the
+                            // least that opens the lock, as an unlock spell in
+                            // hand does (below): the player reaches it through
+                            // the favourites, so a Suppressed favourite Open
+                            // Novice Lock let Open Apprentice Lock take a key at
+                            // a Novice lock. Only an entry that sets the lowest.
+                            if (leastUnlock) {
+                                if (const auto u = unlockItemOf(c, subject)) keptUnlock.push_back(*u);
+                            }
+                            [[fallthrough]];
                         case R::no_follower:
                         case R::no_workstation:
                         case R::not_dark:
-                        case R::favorite_suppressed:
                             ++stats.filteredByHardGate;
                             if (isWeapon) ++weaponsFilteredByHardGate;
                             // Not while on cooldown: 0.23.54 dropped such an
@@ -482,10 +509,9 @@ namespace Huginn::Candidate
                             // equipped (2026-11-29 20:32:40: Open Novice Lock
                             // pressed at a Novice lock, Open Apprentice Lock in).
                             // A staff is never dropped as equipped, so it counts
-                            // as a survivor.
-                            if (leastUnlock && std::holds_alternative<SpellCandidate>(c) &&
-                                subject.facets.Has(Core::Facets::F::Unlock)) {
-                                keptUnlock.push_back({ 0, subject.unlockReach });
+                            // as a survivor (or at the cooldown drop below).
+                            if (leastUnlock) {
+                                if (const auto u = unlockItemOf(c, subject)) keptUnlock.push_back(*u);
                             }
                             break;
                         case R::full_health:
@@ -511,6 +537,17 @@ namespace Huginn::Candidate
                     recordDrop(c, Core::Filter::Reason::cooldown);
                     ++stats.filteredByCooldown;
                     if (isWeapon) ++weaponsFilteredByCooldown;
+                    // 0.24.55 (/code-review #277): an unlock item on cooldown
+                    // counts for the least that opens the lock, as one in hand
+                    // or a Suppressed favourite does. Dropped here, the next one
+                    // up took a key for the cooldown: one of several Open Novice
+                    // Lock scrolls read at a Novice lock let Open Apprentice Lock
+                    // in, and so did an Open Lock staff equipped through Wheeler
+                    // (a staff is never dropped as equipped, but its equip starts
+                    // a cooldown).
+                    if (leastUnlock) {
+                        if (const auto u = unlockItemOf(c, subject)) keptUnlock.push_back(*u);
+                    }
                     continue;
                 }
             }
@@ -543,20 +580,7 @@ namespace Huginn::Candidate
                     }
                 }
                 if (leastUnlock) {
-                    using F = Core::Facets::F;
-                    std::optional<Core::Lock::UnlockItem> u;
-                    if (std::holds_alternative<SpellCandidate>(c) || std::holds_alternative<ScrollCandidate>(c)) {
-                        if (subject.facets.Has(F::Unlock))
-                            u = Core::Lock::UnlockItem{ std::holds_alternative<SpellCandidate>(c) ? 0 : 1, subject.unlockReach };
-                    } else if (const auto* w = std::get_if<WeaponCandidate>(&c); w && w->type == Weapon::WeaponType::Staff) {
-                        // 0.24.45: a staff without the charge for one cast does
-                        // not count, or an empty Novice staff dropped a charged
-                        // Adept one (core/LockReach.h StaffCanCast).
-                        if (const auto staff = Effect::FacetsOfForm(w->formID); staff.known && staff.facets.Has(F::Unlock) &&
-                            Core::Lock::StaffCanCast(w->currentCharge, w->maxCharge, staff.chargeCost))
-                            u = Core::Lock::UnlockItem{ 2, staff.unlockReach };
-                    }
-                    if (u) {
+                    if (const auto u = unlockItemOf(c, subject)) {
                         k.unlock = keptUnlock.size();
                         keptUnlock.push_back(*u);
                     }
