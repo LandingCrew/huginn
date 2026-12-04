@@ -509,10 +509,9 @@ namespace Huginn::Candidate
                             // equipped (2026-11-29 20:32:40: Open Novice Lock
                             // pressed at a Novice lock, Open Apprentice Lock in).
                             // A staff is never dropped as equipped, so it counts
-                            // as a survivor.
-                            if (leastUnlock && std::holds_alternative<SpellCandidate>(c) &&
-                                subject.facets.Has(Core::Facets::F::Unlock)) {
-                                keptUnlock.push_back({ 0, subject.unlockReach });
+                            // as a survivor (or at the cooldown drop below).
+                            if (leastUnlock) {
+                                if (const auto u = unlockItemOf(c, subject)) keptUnlock.push_back(*u);
                             }
                             break;
                         case R::full_health:
@@ -538,6 +537,17 @@ namespace Huginn::Candidate
                     recordDrop(c, Core::Filter::Reason::cooldown);
                     ++stats.filteredByCooldown;
                     if (isWeapon) ++weaponsFilteredByCooldown;
+                    // 0.24.55 (/code-review #277): an unlock item on cooldown
+                    // counts for the least that opens the lock, as one in hand
+                    // or a Suppressed favourite does. Dropped here, the next one
+                    // up took a key for the cooldown: one of several Open Novice
+                    // Lock scrolls read at a Novice lock let Open Apprentice Lock
+                    // in, and so did an Open Lock staff equipped through Wheeler
+                    // (a staff is never dropped as equipped, but its equip starts
+                    // a cooldown).
+                    if (leastUnlock) {
+                        if (const auto u = unlockItemOf(c, subject)) keptUnlock.push_back(*u);
+                    }
                     continue;
                 }
             }
