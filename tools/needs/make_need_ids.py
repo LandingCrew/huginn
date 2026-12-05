@@ -168,7 +168,7 @@ def make_ini(rows):
     w(";   the csv's defaults (curve_kind, curve_p1, curve_p2); a key left out reads")
     w(";   the line shipped here, an unreadable one keeps the csv's default.")
     w(";   Hot-reloadable (hg reload / dMenu).")
-    w(";   darkness's centre mirrors 1 - [ContextWeights] fDarkLightLevel.")
+    w(";   darkness's centre mirrors 1 - [Candidates] fDarkLightLevel.")
     w(";   time_to_edge and edge_approach read drop_ahead's csv curve (466), not")
     w(";   a drop_ahead line here: overriding drop_ahead leaves them as they are.")
     group = None
