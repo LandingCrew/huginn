@@ -1,5 +1,7 @@
 # Future Work — Learning System
 
+> **0.24.57: the old engine (D2) retired.** Where the R11 note below says the old engine runs for the D2 feature, it no longer runs at all.
+>
 > **R11 (0.24.4):** several ideas here were written for the old engine (urgency multipliers, more context weights). Since R8.3 the hand-tuned engine (context weights × the bandit's learning score × multipliers) no longer ranks: every candidate is ranked on the choice score μ (θ over need × effect columns, b per item; doc 9, [9-implementation-map.md](9-implementation-map.md)), and the old engine runs only for the D2 feature `ln learn mult` (`[Scoring] bLegacyLearnFeature`, confined by `tools/prune/r8_check.py`); a new situation is a need (a sensor and a curve) and the learner sets its weights. Read these as problems to solve, not designs.
 
 Deferred and speculative work on the learning and prediction systems, plus

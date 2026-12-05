@@ -1,5 +1,7 @@
 # Classifier Coverage by Load Order
 
+> **ARCHIVED (0.24.57).** The tags and types this page measured retired with the old engine (D2); see [the archived classifier page](../architecture/archive/2-classifiers.md).
+>
 > **R11 (0.24.4):** historical. The per-type `hg dump` commands this page was built from are gone; the classifiers it measures feed only the D2 feature. The effect catalog's coverage is in `hg dump all`'s summary line and `huginn_effect_report`.
 
 How much of each load order Huginn's classifiers can type, measured from the

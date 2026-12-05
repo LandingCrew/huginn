@@ -1,8 +1,9 @@
 # Huginn UI/UX Architecture
 
-> **Current mode note (v0.24.32, 2026-11-18):** engine B is live by default,
-> engine A/D2 is shadowed, and legacy utility is the no-bootstrap fallback.
-> The R11 note below predates those defaults. The internal fixed
+> **Current mode note (v0.24.57):** engine B is the engine; the old engine
+> (D2), its shadow and the no-bootstrap fallback retired in 0.24.57 (a
+> missing bootstrap file reads the copy built into the DLL). The R11 note
+> below predates that. The internal fixed
 > Wheeler/Intuition push backends are implemented; the public client API in
 > [10-client-api.md](10-client-api.md) remains a proposal.
 

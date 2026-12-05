@@ -4,6 +4,27 @@
 candidates, allocates slots, trains the frozen learner or counts the soak
 telemetry reads it. The v2 log (`Huginn_Selections.jsonl`) is written as before.
 
+> **Version 4 (0.24.57): the old engine (D2) retired.** Every `head` and `dec`
+> line carries `"v": 4`; the readers (`tools/replay`, `tools/fit/v3load.py`)
+> read v3 and v4 alike, by the head's column names. v4 removes what only the
+> old engine wrote, which is why it is a new version (see Versioning below):
+>
+> - the row columns `util`, `est`, `a`, `n`, `ucb`, `rec`, `prior`, `cw`,
+>   `fl`, `wu` (the old engine's score parts), `lm`, `um` (the D2 feature as
+>   the live score read it: 0 / 1 on every row under engine B) and `amu`,
+>   `ar`, `br`, `ak`, `bk` (the D2 shadow). The head's `row` list is now
+>   `form uid kind src cap flags slot x wp fb cr hk mu sd ex` (15);
+> - the `scored` flag bit (2; the bit is not reused) and the head's `floors`
+>   list;
+> - the context's `old` object (the old engine's run) and the decision's
+>   `rid` (the v2 record's id: the v2 log, `Huginn_Selections.jsonl`, is
+>   no longer written).
+>
+> Everything else reads as below. The golden file `synthetic_v3.jsonl` is a
+> v4 session since 0.24.57; `synthetic_v3_0.24.56.jsonl` keeps the last v3
+> one. The sections below on the old engine's columns, the D2 shadow and the
+> v2 record id describe v3 files only.
+
 The offline fit (R6, [implementation map Phase 4](9-implementation-map.md#phase-4-fit-offline-toolsreplay))
 and later the new learner (R8) need, for every decision the player made: the
 situation (the need vector), every item they could have chosen with what it

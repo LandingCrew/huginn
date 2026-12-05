@@ -257,9 +257,9 @@ Open the console ([font=Courier New]~[/font]) and type [font=Courier New]hg[/fon
 
 [size=3][b]Configuration[/b][/size]
 
-Everything is configurable via [font=Courier New]Data/SKSE/Plugins/Huginn.ini[/font] — scoring parameters, context weights, override thresholds, slot layouts, widget appearance, keybindings, learning behavior, Wheeler settings, and more.
+Everything is configurable via [font=Courier New]Data/SKSE/Plugins/Huginn.ini[/font] — override thresholds, slot layouts, widget appearance, keybindings, learning behavior, Wheeler settings, and more.
 
-Modded spells and items that aren't auto-classified correctly can be manually overridden in [font=Courier New]Huginn_Overrides.ini[/font] by name or FormID.
+Modded effects that Huginn reads wrongly can be corrected in [font=Courier New]Huginn_EffectOverrides.ini[/font] by plugin and FormID.
 
 All settings hot-reloadable with [font=Courier New]hg reload[/font]. No game restart required.
 

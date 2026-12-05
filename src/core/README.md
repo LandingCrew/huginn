@@ -161,7 +161,8 @@ The effect catalog's late entries (0.23.41): `LateCatalog.h` (which held forms
 the catalog maps after its build -- player-made potions, spells no tome
 teaches -- and the per-load entry table).
 
-The selection log v3 (R4): `DecisionLog` (the records -- context, rows,
+The selection log (R4; v3, v4 since 0.24.57 without the old engine's
+columns): `DecisionLog` (the records -- context, rows,
 decision -- and the encoder that turns them into JSON Lines, defining each cap
 and context once per file segment) and `NeedEpisodes.h` (when a need episode
 starts, ends and is answered: the "nothing pressed" outcome; since 0.23.51 an
@@ -190,7 +191,12 @@ The new model (R8.2, 0.23.56, in shadow then; it ranks since R8.3, 0.24.0):
   `ObviousPairs.h`, the same for recent rows, u0 and curves); items resolved
   through the caller's resolver with the kind and name cross-check;
   `[Learning] sBootstrapBias` (`UseFileBias`); the stable keys the learner's
-  entries carry (`StableKey`: a hash of names, never a position).
+  entries carry (`StableKey`: a hash of names, never a position). Since
+  0.24.57 the old engine's row features are read as retired: `util missing`'s
+  weight is the row constant every mu carries (`Model::rowConst`), the rest's
+  weights are dropped (`featuresRetired`). The plugin reads the file on disk
+  or, when that is missing or invalid, the copy compiled into the DLL
+  (`cmake/EmbedBootstrap.cmake`).
 - `ObviousPairs.h`: GENERATED (`tools/effects/make_obvious_pairs.py`) from
   effects.csv's `obvious_needs`, with fitlib's signs.
 - `NeedScope.h` (0.24.43): the scoped needs, whose weights reach only their
@@ -200,15 +206,15 @@ The new model (R8.2, 0.23.56, in shadow then; it ranks since R8.3, 0.24.0):
   `soulgem_charge`).
 - `ChoiceScore.h`: the score -- v = theta^T n once per tick, mu_i over a(i)
   (graded, presence, presence+strength), b, the features, theta_covered,
-  kappa off the page, sigma_i^2 under the diagonal approximation, the
+  kappa off the page, the row constant (0.24.57), sigma_i^2 under the diagonal approximation, the
   explanation (the largest theta n cap term), doc 11's greedy upgrade gate,
   and the live recent_<family> tracker.
 - `ChoiceUpdate.h`: the update in fitlib.Model.info's form (precision +=
   n_k^2 Var_p, step = variance), fitlib.build's choice set with Plackett-Luce
   removal, the per-item b moves, the b battery, the onset counter.
-- `Battery.h`: the useful-life curve, moved here from FeatureBanditLearner
-  (which calls it with the same arithmetic) and shared with b.
-- `Sha256.h`: the bootstrap's digest for the v3 head.
+- `Battery.h`: the useful-life curve, moved here from the old learner (retired
+  in 0.24.57) with the same arithmetic; b's battery.
+- `Sha256.h`: the bootstrap's digest for the log's head.
 - `ChoiceCosave.*`: the cosave records THTA (theta by stable key), BIAS (b
   per item) and DISC (the discovery boost's sets, 0.24.14) as byte blobs, and
   the load's merge of THTA onto the bootstrap.
@@ -216,8 +222,9 @@ The new model (R8.2, 0.23.56, in shadow then; it ranks since R8.3, 0.24.0):
   variance x m(age) in the wildcard draw only (m decays by a half-life of
   play, ends at the first pick); the tracker of what the character has held
   (present at a load: never boosted) and what it gained since.
-- `LearningClock.h` (0.24.22): the one learning clock both learners and the
-  resets tick (saved in HCID), the table of which learning events tick it
+- `LearningClock.h` (0.24.22): the one learning clock the learner and the
+  resets tick (saved in HCID; the old learner's events retired with it,
+  0.24.57), the table of which learning events tick it
   (what play taught and the resets; not the forget sweep, whose erasures
   re-occur on their own), and the load's keep-or-replace decision
   (`DecideLoad`).
@@ -234,9 +241,10 @@ sweep adding none, a reset holding over an older save),
 `ChoiceReplayTests.cpp` (fitlib's per-row logits under the shipped bootstrap
 to 1e-5, from `tools/fit/export_scores.py`'s fixture; the real log through
 `HUGINN_REPLAY_FIXTURE`), `ChoiceCostTests.cpp` (the parse and one 500-row
-pass, reported), and `LegacyFloorPassTests.cpp` (the old floor loop moved to
-`learning/legacy/LegacyLearnFeature.h` builds R8.1's list bit for bit; that
-header is not core, but it is a template over plain types and compiles here).
+pass, reported), and `EngineBPinTests.cpp` (0.24.57: mu, the outside option
+u0 and the update pinned to values the code gave before the old engine
+retired, rows built as engine B built them; the retirement moved none by a
+bit).
 
 The classifiers retired from the live engine (R11, 0.24.4):
 

@@ -19,8 +19,9 @@ It is a just-in-time affordance surface.
 
 > **Architecture version:** source-audited against **v0.24.32** on 2026-11-18;
 > brought up to **v0.24.48** on 2026-12-01.
-> Engine B ranks by default; engine A/D2 runs in shadow. The hand-tuned engine
-> remains for the D2 feature and no-bootstrap fallback. See the
+> 0.24.57: the old engine (D2, and with it the hand-tuned engine's last parts,
+> the shadow and the no-bootstrap fallback) retired; engine B is the engine.
+> See the
 > [current pipeline](architecture/0-pipeline.md) and
 > [source audit](architecture/12-source-audit.md) for implementation defects and
 > design gaps. The old learner's page is
@@ -63,9 +64,7 @@ Candidates --> CandidateFilters: hard gates (follower/ally aim, workstation, dar
   |            the least unlock item that opens the lock (unlock_overreach, 0.24.43)
   |            -- each read off the candidate's FACETS (core/CapFacets.h over cap(i))
   v
-D2 legacy pass (bLegacyLearnFeature, or bShadowLegacy for the shadow): the old learner's ln learn mult on the rows the old floors keep
-  |
-RankOnChoice: every candidate ranked on mu = sum_j (sum_k n_k theta[k][j] + recent) a_j + b + theta_cov covered + w lm
+RankOnChoice: every candidate ranked on mu = c + sum_j (sum_k n_k theta[k][j] + recent) a_j + b + theta_cov covered
   |            a = cap(i) (EffectCatalog) + runtime cross-features (overshoot, charge, stack, ...)
   v
 SlotAllocator: pages and slots; slot classes and the class cap from facets; one wildcard key per page
@@ -75,7 +74,7 @@ SlotLocker: the hold -- a challenger replaces a key only past Delta / sigma_Delt
   v
 Display: Intuition widget (Scaleform) + Wheeler wheels; the explanation label (the largest theta n cap term)
   |
-Logs: [Recs], [Soak], the selection log v3 (one row per candidate per decision: the fit's data)
+Logs: [Recs], [Soak], the selection log v4 (one row per candidate per decision: the fit's data)
 ```
 
 Confirmed picks come back through the equip event bus. `ChoiceLearner::OnPick`
@@ -118,21 +117,21 @@ Each need is a curve (`linear`, `logistic`, `gaussian`, ...) over a sensor readi
 - θ[k][j]: one Gaussian belief {μ, σ²} per need × effect column (and per `recent_<family>` × column), shared by every item that carries the column; a scoped need (`lock_in_crosshair`, `weapon_charge_deficit`; `core/NeedScope.h`, 0.24.43) reads only its obvious pairs' columns;
 - b(i): one belief per item, prior N(0, 0.25), with a battery: it fades with play time since the item was last chosen;
 - the discovery boost (0.24.14, `src/core/DiscoveryBoost.h`): a spell learned or an item gained for the first time on this character reads b's variance × m(age) = 1 + (M − 1)·2^(−age/H) in the wildcard draw only (`[Learning] bDiscoveryBoost`, `fDiscoveryBoostVarMult` M = 4, `fDiscoveryBoostHalfLifeSec` H = 1 h of play), until it decays or the item's first pick ends it. What a load finds is never boosted. The mean, the challenger rule and the summon gate read the unboosted posterior (a larger σ would make a challenger take a key later, and would move μ at the summon limit);
-- κ, the feature weights and the outside option u0 (θ[need, out] and an intercept): fixed by the file (format v1 gives them no precision).
+- κ, the feature weights, the row constant c (format v1's `util missing` weight, the same on every row since the old engine retired) and the outside option u0 (θ[need, out] and an intercept): fixed by the file (format v1 gives them no precision).
 
-It starts from `Huginn_Bootstrap.json`, R6's offline fit on the logged decisions ([9-bootstrap-format.md](architecture/9-bootstrap-format.md)), and is saved in the cosave as THTA (θ by stable key, only the weights that moved), BIAS (b per form) and DISC (the forms this character has held, and the boosted ones). `hg reset weights` returns it to the bootstrap. `hg theta` shows it: the drift from the bootstrap, and one item's terms.
+It starts from `Huginn_Bootstrap.json`, R6's offline fit on the logged decisions ([9-bootstrap-format.md](architecture/9-bootstrap-format.md)); the same file is compiled into the DLL, so a missing or broken copy on disk costs an error line, not the ranking (0.24.57). It is saved in the cosave as THTA (θ by stable key, only the weights that moved), BIAS (b per form) and DISC (the forms this character has held, and the boosted ones). `hg reset weights` returns it to the bootstrap. `hg theta` shows it: the drift from the bootstrap, and one item's terms.
 
-### D2: the one part of the old engine kept
+### D2: retired in 0.24.57
 
-R6 (the offline fit, [roadmap](roadmap.md) R6) found that no variant without the old learner passed its gate, and chose **D2**: θ + b + recent **plus the old learner's learning score**, `ln learn mult = ln(1 + λ(α)·learningScore)`, on the rows the old floors keep, weight 1.36. R6 could not separate D2 ("engine A") from the model without it ("engine B") offline, because every logged pick was made on a page the old engine built; so since 0.24.17 B is live (`[Scoring] bLegacyLearnFeature = 0`, the default) and A runs in shadow beside it (`[Scoring] bShadowLegacy = 1`): its score, ranks and memoryless page are computed on every run, logged ([9-selection-log-v3.md](architecture/9-selection-log-v3.md#the-d2-engine-in-shadow-02417)) and never shown. Behind either switch the old engine still runs, in `src/learning/legacy/`, for that one feature: the FeatureBanditLearner (an 18-float contextual bandit, [archived page](architecture/archive/4-contextual-bandits.md)), UsageMemory, the prior, correlations and potion multiplier, the old context rules as a binary gate, the floors and the cold start, and -- because the context rules read their tags -- the old spell, item and scroll classifiers ([2-classifiers.md](architecture/2-classifiers.md)). None of it ranks or places anything by itself; `tools/prune/r8_check.py` confines it to its files (LEGACY, and CLASSIFIER since R11) and its mutation probes prove the check bites. It retires when a refit on newer logs passes the gate without it. Without a usable bootstrap the pipeline falls back to ranking on the old utility, and says so.
+R6 (the offline fit, [roadmap](roadmap.md) R6) found that no variant without the old learner passed its gate, and chose **D2**: θ + b + recent **plus the old learner's learning score** (`ln learn mult`) on the rows the old floors kept. R6 could not separate D2 ("engine A") from the model without it ("engine B") offline, because every logged pick was made on a page the old engine built; so from 0.24.17 B was live and A ran in shadow. 0.24.57 retired D2 at the user's call (Release 3, option C), and with it the last of the old engine: the FeatureBanditLearner ([archived page](architecture/archive/4-contextual-bandits.md)), UsageMemory, the prior, correlations and potion multiplier, the context rules and `[ContextWeights]`, the floors and the cold start, the shadow, the BNDW cosave record, the no-bootstrap fallback ranking, and the classifiers' tags ([archived page](architecture/archive/2-classifiers.md)). Engine B is unchanged to the bit: every row B ranked read `util missing` 1 and `ln learn mult` 0, so `util missing`'s weight is now a constant every μ carries, and host tests pin μ, the outside option and the update to values taken before the change (`tests/core/EngineBPinTests.cpp`). `tools/prune/r8_check.py` keeps the removed names out of the code (PRUNED) and the removed keys out of the shipped INI; its mutation probes prove the check bites.
 
 ---
 
 ## Feedback and telemetry
 
-- **The selection log v3** ([9-selection-log-v3.md](architecture/9-selection-log-v3.md)): one decision per pick or need episode, every eligible candidate a row (its cap, cross-features, covered, μ, sd, b, the D2 feature, the filter that dropped it), the need vector, the page as shown. The offline fit (`tools/fit`) and the replay (`tools/replay`) read it.
+- **The selection log** ([9-selection-log-v3.md](architecture/9-selection-log-v3.md); v4 since 0.24.57, v3 before): one decision per pick or need episode, every eligible candidate a row (its cap, cross-features, covered, μ, sd, the filter that dropped it), the need vector, the page as shown. The offline fit (`tools/fit`) and the replay (`tools/replay`) read it.
 - **`[Soak]`** every 5 minutes ([playtest/LongPlaySoak.md](playtest/LongPlaySoak.md)): equips and accepts, slot churn and its causes, the goals (reach-ins, presses), the reach split, the choice learner's counts, rates (pipeline runs, wildcard share, Wheeler pushes, wildcards rolled / relevant / picked), churn per press, and since R11 **θ drift**: weights whose mean moved, the mean and largest |μ - μ_boot| and where, the mean ln(σ² / σ²_boot), b's spread, θ_covered.
-- **`[Recs]`** (`hg recs`): the top of the ranking, each with μ, sd, its three largest terms, b and the D2 feature (and, when the old floors ran, what they did to the row: the live lm under engine A, shadow A's under engine B); the header carries the engine and the outside option u0.
+- **`[Recs]`** (`hg recs`): the top of the ranking, each with μ, sd, its three largest terms and b; the header carries the outside option u0.
 
 ## Settings management
 
@@ -148,11 +147,11 @@ R6 (the offline fit, [roadmap](roadmap.md) R6) found that no variant without the
 | [9-implementation-map.md](architecture/9-implementation-map.md) | What was built, phase by phase (Phases 0-10, with "as built" notes) |
 | [9-bootstrap-format.md](architecture/9-bootstrap-format.md) | The bootstrap file (format version 1): θ, u0, κ, recent, b, curves; the score and the reader's rules |
 | [9-hand-tuned.md](architecture/9-hand-tuned.md) | Hand-tuned correlations: the obvious pairs (full table, generated) and every other hand-set strength, where it lives and what would retire it |
-| [9-selection-log-v3.md](architecture/9-selection-log-v3.md) | The selection log v3 format |
+| [9-selection-log-v3.md](architecture/9-selection-log-v3.md) | The selection log format (v4 since 0.24.57; v3 before) |
 | [11-sequences-and-redundancy.md](architecture/11-sequences-and-redundancy.md) | covered(i), the refresh prior, the summon limit, anticipatory resists |
 | [0-pipeline.md](architecture/0-pipeline.md) | Current tick: invalidation, choice ranking, allocation, feedback and ownership limits |
 | [1-states.md](architecture/1-states.md) | State models and StateManager polling |
-| [2-classifiers.md](architecture/2-classifiers.md) | The old spell / item / scroll / weapon classifiers: since R11 an input to D2 only |
+| [archive/2-classifiers.md](architecture/archive/2-classifiers.md) | ARCHIVED: the old spell / item / scroll / weapon classifiers' tags and types (retired with D2, 0.24.57) |
 | [3-candidate-filtering.md](architecture/3-candidate-filtering.md) | Candidate generation and filtering |
 | [5-slots.md](architecture/5-slots.md) | Slots, classes (re-derived from cap(i) in R11), overrides, wildcards, multi-page, the hold |
 | [6-ui-ux.md](architecture/6-ui-ux.md) | Intuition widget and Wheeler integration |
@@ -160,7 +159,7 @@ R6 (the offline fit, [roadmap](roadmap.md) R6) found that no variant without the
 | [8-future-work.md](architecture/8-future-work.md) | Deferred ideas |
 | [10-client-api.md](architecture/10-client-api.md) | Proposal: Huginn as a recommendation server |
 | [12-source-audit.md](architecture/12-source-audit.md) | v0.24.32 source audit: defects, design gaps, evidence and verification |
-| [archive/4-contextual-bandits.md](architecture/archive/4-contextual-bandits.md) | ARCHIVED: the old learner (FeatureBanditLearner), kept for D2's arithmetic |
+| [archive/4-contextual-bandits.md](architecture/archive/4-contextual-bandits.md) | ARCHIVED: the old learner (FeatureBanditLearner), retired with D2 (0.24.57) |
 
 ### Reference
 

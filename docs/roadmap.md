@@ -1252,6 +1252,16 @@ changed in the same PR, and the shipped INI loses the dead keys.
         utility (with `detail`, lm's inputs), and the v3 head's `favMin` now
         equals `favMax` (the multiplier is uniform). `[Soak]`, the cosave and
         the v2 log are unchanged.
+      - **Met 0.24.57, by the user's call (Release 3, option C): D2 is retired.**
+        The LEGACY list became PRUNED (what LEGACY still allows is the R7
+        bridge in the slot harness), BNDW is no longer written (an old save's
+        is skipped), the clock's save/load callbacks moved to
+        `persist/CosaveCallbacks`, the reset sites tick the clock themselves,
+        the classifiers' tags went (CLASSIFIER keeps the survivors in their
+        files), the v3 log became v4 without the old columns, and the
+        fallback ranking gave way to the bootstrap compiled into the DLL.
+        μ, u0 and the update are unchanged to the bit
+        (`tests/core/EngineBPinTests.cpp`). The condition as it stood:
       - **Retirement condition for the allowlist:** a refit on 0.23.53+ logs
         (the v3 rows log the old learner on every row) where a variant without
         the old scorer passes R6's gate -- L1 / L7 with fresh per-row learner
@@ -1692,7 +1702,9 @@ which rows carry the feature, so D2 would no longer be R6's D2. **So R11
 retires the classifiers from the live engine and confines them to D2**, the
 way R8.4 confined the old learner; they go when D2 goes (R8's retirement
 condition: a refit on 0.23.53+ logs where a variant without the old scorer
-passes R6's gate, or the user's call).
+passes R6's gate, or the user's call). **0.24.57: they went** (the user's
+call): the tags, types and elements and `Huginn_Overrides.ini` are gone; the
+classifiers read only live fields.
 - [x] **Re-derived from cap(i):** one pure module, `core/CapFacets.h` (facets:
       the yes/no questions, each from named effects.csv columns; the 24 slot
       classes' `Matches` and the `Classify` order), read through

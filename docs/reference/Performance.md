@@ -1,5 +1,7 @@
 # Performance and Timing
 
+> **0.24.57: the old engine (D2) retired.** No legacy pass runs any more (neither switch exists); the scoring zone is `Pipeline::RankOnChoice` alone.
+>
 > **R11 (0.24.4):** the budgets below were measured on the old engine. Since R8.3 the hand-tuned engine (context weights × the bandit's learning score × multipliers) no longer ranks: every candidate is ranked on the choice score μ (θ over need × effect columns, b per item; doc 9, [9-implementation-map.md](../architecture/9-implementation-map.md)), and the old engine runs only for the D2 feature `ln learn mult` (`[Scoring] bLegacyLearnFeature`, or since 0.24.17 `bShadowLegacy`, which computes D2 in shadow beside the live engine B; confined by `tools/prune/r8_check.py`); the scoring zone is `Pipeline::RankOnChoice` (plus `Pipeline::LogChoiceRows`, named `ScoreShadow` before R8.3, for the v3 rows), and the legacy pass runs behind `bLegacyLearnFeature`.
 
 **Applies to v0.19.x.** Code claims verified against `src/` on 2026-08-29; the
