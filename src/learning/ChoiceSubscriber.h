@@ -10,20 +10,17 @@
 namespace Huginn::Learning
 {
     // =========================================================================
-    // CHOICE SUBSCRIBER - the new learner (R8.2, shadow; ChoiceLearner)
+    // CHOICE SUBSCRIBER - the learner (R8.2; ChoiceLearner)
     // =========================================================================
-    // Beside the old learner's two subscribers (EquipSubscribers.h), which
-    // stay: the old learner feeds the D2 legacy feature
-    // (learning/legacy/LegacyLearnFeature.h). This file is the live learner's
-    // and names no old-engine code (tools/prune/r8_check.py checks it).
+    // The bus's one subscriber since the old learner's two (its weights and
+    // its recency) retired with it (0.24.57).
     // Its input is the decision the selection log v3 recorded for the pick
     // (EquipEvent::v3Decision, set at confirmation just before the dispatch):
     // the context, its rows (the page -- everything visible, wildcard,
     // override and Remembrance slots included -- and the held items off it)
     // and the chosen row, so the choice set is the fit's row for row. That
-    // reverses the old learner subscriber's exclusion of wildcard, override and
-    // Remembrance slots, for this subscriber only (doc 9 decision, the map's
-    // Phase 6). A pick the frozen learner skips (armour, a stale cache, the
+    // reversed the old learner subscriber's exclusion of wildcard, override
+    // and Remembrance slots (doc 9 decision, the map's Phase 6). A pick the frozen learner skips (armour, a stale cache, the
     // learning toggle off) never reaches the bus; the v3 log hands it to
     // Ingest directly. Repeats (REPEAT_PICK_WINDOW_SEC) do not update.
     // =========================================================================

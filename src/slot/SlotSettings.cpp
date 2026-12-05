@@ -220,7 +220,7 @@ namespace Huginn::Slot
         const bool testAll = ini.GetBoolValue("SlotLocker", "bTestAllChallengers", false);
         m_testAllChallengers.store(testAll, std::memory_order_release);
         SKSE::log::info("[SlotSettings] Hold seated items: {} (challenger rule: P(better) > {:.3f}, z {:.3f}, ln m {:.3f}, "
-                        "asks {}; fallback ranking: margin {:.0f}%)"sv,
+                        "asks {}; rows without a belief: margin {:.0f}%)"sv,
             hold ? "on" : "off", confidence, Core::Challenger::ZForConfidence(confidence), minGap,
             testAll ? "every challenger in rank order" : "the best challenger", margin * 100.0f);
 

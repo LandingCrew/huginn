@@ -12,8 +12,10 @@
 // synthetic_v3_0.24.8.jsonl: 243 columns, before 0.24.9's alcohol moved every
 // column after kind_light; synthetic_v3_0.24.9.jsonl: that column still named
 // alcohol, before 0.24.16 renamed it narcotic; synthetic_v3_0.24.42.jsonl: 22
-// filters, before 0.24.43 appended unlock_overreach), so the readers keep
-// reading it.
+// filters, before 0.24.43 appended unlock_overreach; synthetic_v3_0.24.56.jsonl:
+// version 3, before 0.24.57 dropped the old engine's columns -- util, est..wu,
+// lm, um, the D2 shadow's amu..bk, a context's "old", a pick's "rid" -- and
+// wrote version 4), so the readers keep reading it.
 
 #include "core/DecisionLog.h"
 #include "core/NeedIds.h"
@@ -118,61 +120,22 @@ namespace
             p->env.hour = 13.5f;
             p->env.openDaylight = false;
             p->env.light = 0.3f;
-            // 0.23.53: the old engine's run behind the eligible rows.
-            p->old.valid = true;
-            p->old.minCtx = 0.05f;
-            p->old.minUtil = 0.1f;
-            p->old.topN = 10;
-            p->old.coldBoost = 0.2f;
-            p->old.beta = 0.2f;
-            p->old.lambdaMin = 0.5f;
-            p->old.lambdaMax = 3.0f;
-            p->old.n0 = 2.0f;
-            p->old.favMode = "boost";
-            p->old.favMin = 1.3f;
-            p->old.favMax = 2.5f;
-            p->old.scored = 2;
-            p->old.totalTrains = 37.5f;
-            p->old.phi.assign(18, 0.0f);
-            p->old.phi[0] = 1.0f;     // bias
-            p->old.phi[1] = 0.3f;     // health
-            p->old.phi[17] = 0.25f;
             {
                 Row r;   // 0: a potion on key 3
                 r.form = 0x0003EADE;
                 r.kind = static_cast<std::uint8_t>(Effect::Kind::Potion);
                 r.src = 1;
-                r.flags = Flag::Eligible | Flag::Scored | Flag::Held | Flag::Shown;
+                r.flags = Flag::Eligible | Flag::Held | Flag::Shown;
                 r.slot = 2;
-                r.util = 1.234f;
                 r.cross[static_cast<std::size_t>(Cross::overshoot_health)] = -0.25f;
                 r.cross[static_cast<std::size_t>(Cross::stack_count)] = 0.4553f;
                 r.cap = &potion;
-                // 0.23.53: scored by the main loop.
-                r.old.est = 0.42f;
-                r.old.alpha = 0.6667f;
-                r.old.trains = 4.0f;
-                r.old.ucb = 0.3105f;
-                r.old.rec = 0.1875f;
-                r.old.prior = 0.55f;
-                r.old.ctx = 0.8f;
-                r.old.floor = static_cast<std::uint8_t>(Floor::pass);
-                // 0.23.56 (R8.2): the shadow score; explained by
-                // health_deficit x restore_health; four nulls (wu, hk) between.
+                // 0.23.56 (R8.2): the score; explained by health_deficit x
+                // restore_health; a null (hk) between.
                 r.mu = 1.25f;
                 r.sd = 0.4f;
-                r.lm = 0.3125f;
-                r.um = 0;
                 r.exNeed = static_cast<std::int16_t>(N(Needs::NeedId::health_deficit));
                 r.exCol = static_cast<std::int16_t>(C("restore_health"));
-                // 0.24.17: the D2 engine in shadow: A ranks it first and
-                // shows it on key 0 of its stateless page; the live ranking
-                // second, on key 2 of its own.
-                r.legacyShadowMu = 1.75f;
-                r.legacyShadowRankA = 1;
-                r.legacyShadowRankB = 2;
-                r.legacyShadowKeyA = 0;
-                r.legacyShadowKeyB0 = 2;
                 p->rows.push_back(r);
             }
             {
@@ -180,35 +143,18 @@ namespace
                 r.form = 0x00012FCD;
                 r.kind = static_cast<std::uint8_t>(Effect::Kind::Spell);
                 r.src = 0;
-                r.flags = Flag::Eligible | Flag::Scored | Flag::Held | Flag::Shown | Flag::Wildcard;
+                r.flags = Flag::Eligible | Flag::Held | Flag::Shown | Flag::Wildcard;
                 r.slot = 5;
-                r.util = 0.31f;
                 r.cross[static_cast<std::size_t>(Cross::school_fortified)] = 1.0f;
                 r.wildcardP = 0.0825f;
                 r.cap = &fireSpell;
-                // 0.23.53: a favourite on vanilla hotkey 3 (index 2), rescued
-                // by the cold start (context 0.02 under the 0.05 floor).
+                // 0.23.53: a favourite on vanilla hotkey 3 (index 2).
                 r.flags |= Flag::Favorite;
                 r.hotkey = 2;
-                r.old.est = 0.0f;
-                r.old.alpha = 0.0f;
-                r.old.trains = 0.0f;
-                r.old.ucb = 1.0f;
-                r.old.rec = 0.0f;
-                r.old.prior = 0.3f;
-                r.old.ctx = 0.02f;
-                r.old.floor = static_cast<std::uint8_t>(Floor::cold);
-                // 0.24.17: off A's stateless page (rank 7), on the live
-                // ranking's (rank 4, key 5); no mu..ex in between (nulls).
-                r.legacyShadowMu = 0.2f;
-                r.legacyShadowRankA = 7;
-                r.legacyShadowRankB = 4;
-                r.legacyShadowKeyA = -1;
-                r.legacyShadowKeyB0 = 5;
                 p->rows.push_back(r);
             }
             {
-                Row r;   // 2: a tempered sword stack below the floor (no util)
+                Row r;   // 2: a tempered sword stack
                 r.form = 0x00012EB7;
                 r.uid = 3;
                 r.kind = static_cast<std::uint8_t>(Effect::Kind::Weapon);
@@ -217,16 +163,6 @@ namespace
                 r.cross[static_cast<std::size_t>(Cross::weapon_charge)] = 0.5f;
                 r.cap = sword.get();
                 r.capOwner = sword;
-                // 0.23.53: under the utility floor, with what it would have scored.
-                r.old.est = -0.05f;
-                r.old.alpha = 0.5f;
-                r.old.trains = 2.5f;
-                r.old.ucb = 0.8f;
-                r.old.rec = 0.0f;
-                r.old.prior = 0.7f;
-                r.old.ctx = 0.06f;
-                r.old.floor = static_cast<std::uint8_t>(Floor::util);
-                r.old.wouldUtil = 0.0812f;
                 p->rows.push_back(r);
             }
             {
@@ -235,18 +171,10 @@ namespace
                 r.kind = static_cast<std::uint8_t>(Effect::Kind::Armour);
                 r.flags = Flag::Held | Flag::Equipped;
                 r.cap = &boots;
-                // 0.23.53: held, never gathered: the learner's metrics only.
-                r.old.est = 0.0f;
-                r.old.alpha = 0.0f;
-                r.old.trains = 0.0f;
-                r.old.ucb = 1.0f;
-                r.old.rec = 0.0f;
-                // 0.23.56 (R8.2): scored by the shadow model at the context
-                // (ln learn mult 0, util missing 1), no positive need term.
+                // 0.23.56 (R8.2): held, never gathered: scored by the model at
+                // the context, no positive need term.
                 r.mu = -0.5f;
                 r.sd = 0.35f;
-                r.lm = 0.0f;
-                r.um = 1;
                 r.exNeed = kExLearned;
                 p->rows.push_back(r);
             }
@@ -254,7 +182,7 @@ namespace
                 Row r;   // 4: an item outside the catalog
                 r.form = 0xFF000801;
                 r.flags = Flag::Held | Flag::Favorite;   // 0.23.53: favourited on key 8,
-                r.hotkey = 7;                            // nothing else: nine nulls before hk
+                r.hotkey = 7;                            // nothing else
                 p->rows.push_back(r);
             }
             {
@@ -269,15 +197,6 @@ namespace
                 r.cross[static_cast<std::size_t>(Cross::covered)] = 0.8176f;
                 r.coveredSec = 8.0f;
                 r.cap = &familiar;
-                // 0.23.53: a filter drop: the run's parts, no floor.
-                r.old.est = 0.12f;
-                r.old.alpha = 0.8f;
-                r.old.trains = 8.0f;
-                r.old.ucb = 0.2f;
-                r.old.rec = 0.0f;
-                r.old.prior = 0.6f;
-                r.old.ctx = 0.4f;
-                r.old.wouldUtil = 0.9f;
                 p->rows.push_back(r);
             }
             // 0.23.46: the player's summons: a familiar (8 s left, cast 52 s
@@ -296,7 +215,7 @@ namespace
             m->why = "menu";
             m->menu = "InventoryMenu";
             m->rows.resize(2);   // potion and spell only
-            m->rows[1].flags = Flag::Eligible | Flag::Scored | Flag::Held | Flag::Favorite;   // the wildcard ...
+            m->rows[1].flags = Flag::Eligible | Flag::Held | Flag::Favorite;   // the wildcard ...
             m->rows[1].slot = -1;                                             // ... no longer shown
             m->rows[1].wildcardP = kNone;
             menu = m;
@@ -319,7 +238,6 @@ namespace
                 r.src = 6;
                 r.flags = Flag::Eligible | Flag::Held | Flag::Shown;
                 r.slot = 0;
-                r.util = 0.2f;
                 r.cross[static_cast<std::size_t>(Cross::stack_count)] = 0.2277f;
                 r.cap = &soup;
                 o->rows.push_back(r);
@@ -340,7 +258,6 @@ namespace
             d1.ctx = press;
             d1.ctxAgeMs = 12.0f;
             d1.open = { static_cast<std::uint8_t>(N(Needs::NeedId::health_deficit)), static_cast<std::uint8_t>(N(Needs::NeedId::in_combat)) };
-            d1.rid = 41;   // 0.23.53: its v2 record's id
             decisions.push_back(d1);
 
             // 2. A menu pick of armour the context does not hold (the frozen learner skips armour).
@@ -384,7 +301,6 @@ namespace
             d3.ctx = menu;
             d3.ctxAgeMs = 5300.0f;
             d3.repeat = true;
-            d3.rid = 42;
             decisions.push_back(d3);
 
             // 4. Nothing pressed while hungry.
@@ -413,7 +329,6 @@ namespace
             d5.ctx = press;
             d5.ctxAgeMs = 79000.0f;
             d5.preEquipped = true;   // the spell was already in the other hand
-            d5.rid = 43;
             decisions.push_back(d5);
 
             // 6. (0.23.51) A lap: diseased since 12:02:00, its second stretch
@@ -524,7 +439,7 @@ TEST_CASE("decision log: caps and contexts are defined once per segment")
     CHECK(menu.find(R"("t":"cap")") == std::string::npos);
 }
 
-TEST_CASE("decision log: the old engine's columns end at the last one set (0.23.53)")
+TEST_CASE("decision log: version 4's row ends at the last column set, and the head names its columns (0.24.57)")
 {
     const auto encodeRow = [](const Row& r) {
         Encoder e;
@@ -543,59 +458,35 @@ TEST_CASE("decision log: the old engine's columns end at the last one set (0.23.
     Row r;
     r.form = 0x12;
     r.flags = Flag::Held;
-    // No old-engine part: the row ends after cr, as before 0.23.53.
-    CHECK(encodeRow(r) == R"(["00000012",0,null,null,-1,4,-1,null,[],null,null,null])");
-    r.old.est = 0.0f;
-    r.old.alpha = 0.0f;
-    r.old.trains = 0.0f;
-    r.old.ucb = 1.0f;
-    r.old.rec = 0.0f;
-    CHECK(encodeRow(r) == R"(["00000012",0,null,null,-1,4,-1,null,[],null,null,null,0,0,0,1,0])");
-    r.old.floor = static_cast<std::uint8_t>(Floor::ctx);   // a floor with no prior/cw: nulls before it
-    CHECK(encodeRow(r) == R"(["00000012",0,null,null,-1,4,-1,null,[],null,null,null,0,0,0,1,0,null,null,2])");
-    r.old.floor = kNoFloor;
+    // Nothing after cr: the row ends there.
+    CHECK(encodeRow(r) == R"(["00000012",0,null,null,-1,4,-1,[],null,null,null])");
     r.hotkey = 0;
-    CHECK(encodeRow(r) == R"(["00000012",0,null,null,-1,4,-1,null,[],null,null,null,0,0,0,1,0,null,null,null,null,0])");
-    // The head names the columns and the floors.
+    CHECK(encodeRow(r) == R"(["00000012",0,null,null,-1,4,-1,[],null,null,null,0])");
+    // The head names the columns: no util, no old engine's, no D2 shadow's.
     const std::string head = Encoder().BeginSegment(Synthetic::MakeHead());
-    CHECK(head.find(R"("fb","cr","est","a","n","ucb","rec","prior","cw","fl","wu","hk","mu","sd","lm","um","ex",)"
-                    R"("amu","ar","br","ak","bk"])") != std::string::npos);
-    // 0.23.56 (R8.2): the bootstrap the shadow model was seeded from
+    CHECK(head.find(R"("row":["form","uid","kind","src","cap","flags","slot","x","wp","fb","cr","hk","mu","sd","ex"])") !=
+          std::string::npos);
+    CHECK(head.find(R"({"t":"head","v":4,)") != std::string::npos);
+    CHECK(head.find("floors") == std::string::npos);
+    CHECK(head.find("scored") == std::string::npos);
+    // 0.23.56 (R8.2): the bootstrap the model was seeded from
     CHECK(head.find(R"(,"bootstrap":{"created_utc":"2026-10-29 12:29:59","sha256":"0011)") != std::string::npos);
     {
         Head none = Synthetic::MakeHead();
         none.bootstrapSha256.clear();
         CHECK(Encoder().BeginSegment(none).find("bootstrap") == std::string::npos);
     }
-    // 0.23.56: the shadow columns end at the last one set, and the hotkey
+    // 0.23.56: the score columns end at the last one set, and the hotkey
     // column reads null (not -1) when a later column is written.
     r.hotkey = kNoHotkey;
     r.mu = 0.5f;
-    CHECK(encodeRow(r) == R"(["00000012",0,null,null,-1,4,-1,null,[],null,null,null,0,0,0,1,0,null,null,null,null,null,0.5])");
-    r.um = 1;
+    CHECK(encodeRow(r) == R"(["00000012",0,null,null,-1,4,-1,[],null,null,null,null,0.5])");
     r.exNeed = kExLearned;
-    CHECK(encodeRow(r) == R"(["00000012",0,null,null,-1,4,-1,null,[],null,null,null,0,0,0,1,0,null,null,null,null,null,0.5,null,null,1,"learned"])");
+    CHECK(encodeRow(r) == R"(["00000012",0,null,null,-1,4,-1,[],null,null,null,null,0.5,null,"learned"])");
     r.exNeed = 3;
     r.exCol = 26;
-    CHECK(encodeRow(r).ends_with(R"(1,[3,26]])"));
-    r.mu = kNone;
-    r.um = -1;
-    r.exNeed = kExNone;
-    // 0.24.17: the D2 shadow's columns: a rank of 0 and a key of
-    // kNoShadowKey read null, a key of -1 (off that page) is written.
-    r.legacyShadowKeyA = -1;
-    CHECK(encodeRow(r) == R"(["00000012",0,null,null,-1,4,-1,null,[],null,null,null,0,0,0,1,0,null,null,null,null,null,)"
-                          R"(null,null,null,null,null,null,null,null,-1])");
-    r.legacyShadowMu = -0.25f;
-    r.legacyShadowRankB = 12;
-    r.legacyShadowKeyB0 = 3;
-    CHECK(encodeRow(r).ends_with(R"(null,null,null,null,null,-0.25,null,12,-1,3])"));
-    r.legacyShadowMu = kNone;
-    r.legacyShadowRankB = 0;
-    r.legacyShadowKeyA = kNoShadowKey;
-    r.legacyShadowKeyB0 = kNoShadowKey;
+    CHECK(encodeRow(r).ends_with(R"(0.5,null,[3,26]])"));
     CHECK(head.find(R"("addedAtPick":256,"favorite":512})") != std::string::npos);
-    CHECK(head.find(R"("floors":["pass","cold","ctx","util","suppressed"])") != std::string::npos);
     // 0.23.55: covered(i)'s left(r) centre, [Scoring] fRefreshPriorSec.
     CHECK(head.find(R"(,"refreshPriorSec":5.000)") != std::string::npos);
     Head h = Synthetic::MakeHead();
@@ -603,14 +494,14 @@ TEST_CASE("decision log: the old engine's columns end at the last one set (0.23.
     CHECK(Encoder().BeginSegment(h).find(R"(,"refreshPriorSec":3.000)") != std::string::npos);
 }
 
-TEST_CASE("decision log: a pick carries the v2 record id; nothing carries none (0.23.53)")
+TEST_CASE("decision log: a pick carries no v2 record id any more (0.24.57)")
 {
     const Synthetic syn;
     Encoder e;
     (void)e.BeginSegment(Synthetic::MakeHead());
-    CHECK(e.Encode(syn.decisions[0]).find(R"("seq":1,"rid":41,)") != std::string::npos);
-    CHECK(e.Encode(syn.decisions[1]).find(R"("seq":2,"rid":null,)") != std::string::npos);   // the learner skipped it
-    CHECK(e.Encode(syn.decisions[3]).find(R"("seq":4,"rid":null,)") != std::string::npos);   // nothing
+    CHECK(e.Encode(syn.decisions[0]).find(R"("rid")") == std::string::npos);
+    CHECK(e.Encode(syn.decisions[0]).find(R"("seq":1,"utc":)") != std::string::npos);
+    CHECK(e.Encode(syn.decisions[0]).find(R"("old")") == std::string::npos);
 }
 
 TEST_CASE("decision log: the synthetic session matches the golden file")

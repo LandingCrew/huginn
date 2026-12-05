@@ -189,7 +189,7 @@
           "type": "slider",
           "text": {
             "name": "Recommendation Log",
-            "desc": "0=off, 1=compact top-5 on change, 2=full scoring detail (works in all builds)"
+            "desc": "0=off, 1=top-5 with their score terms on change (2 is the same since 0.24.57; works in all builds)"
           },
           "default": 1.0,
           "style": {

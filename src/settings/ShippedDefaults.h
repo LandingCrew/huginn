@@ -17,7 +17,7 @@
 //     ALONE, and RestoreShippedFiles writes them back to disk, so the next
 //     game load reads them too: the game runs as a fresh install would.
 //
-// Learned data (the cosave's THTA/BIAS/BNDW) is not a setting and is not
+// Learned data (the cosave's THTA/BIAS/DISC) is not a setting and is not
 // touched here: that is Reset Learned Weights.
 // =============================================================================
 

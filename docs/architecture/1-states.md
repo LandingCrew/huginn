@@ -3,9 +3,10 @@
 > **Status:** versioned state-layer reference, with light sampling and pipeline
 > invalidation corrected against v0.24.32 on 2026-11-18. The states feed the need
 > vector (`NeedMonitor`, `core/NeedEvaluator.h`) and hard gates
-> (`context/ContextFacts.h`). The old context rules feed D2/legacy fallback;
-> engine B ranks by default with A shadowed. Older examples below that calculate
-> context weights illustrate the legacy consumer, not the live choice score.
+> (`context/ContextFacts.h`). The old context rules, their weights and the
+> old learner's 18-float features retired with the old engine (D2) in 0.24.57;
+> engine B, the choice score, is the engine. The examples below that calculate
+> context weights or feature vectors are history, not the live choice score.
 > See [0-pipeline.md](0-pipeline.md) for current orchestration and
 > [12-source-audit.md](12-source-audit.md) for invalidation gaps.
 
@@ -1459,7 +1460,7 @@ therefore be skipped despite changing `no_ally_aimed`. See
 ## See Also
 
 - [0-pipeline.md](0-pipeline.md) - Recommendation pipeline using state models
-- [2-classifiers.md](2-classifiers.md) - How candidates are typed and classified
+- [archive/2-classifiers.md](archive/2-classifiers.md) - How candidates were typed and classified (archived, 0.24.57)
 - [archive/4-contextual-bandits.md](archive/4-contextual-bandits.md) - `StateFeatures` and the learning update rule
 - [5-slots.md](5-slots.md) - Slot allocation and locking
 - [../README.md](../README.md) - Overall system design

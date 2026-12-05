@@ -1,47 +1,22 @@
-"""Offline replay of Huginn's selection log -- the Phase 3 harness.
+"""Reader of Huginn's selection log, v3 and v4 (Huginn_Selections_v3.jsonl).
 
-Re-ranks every logged selection under a scoring policy and reports how often
-the item the player actually chose would have been near the top. It was the
-Phase 3 harness for learning changes (roadmap, "Learning swamps context",
-review note "Replay needs randomness Huginn lacks"); since R8.4 it keeps only
-the two context policies below, as R5's cheap yardstick on the v2 log.
-
-Input: Huginn_Selections.jsonl (SKSE log folder). Each record carries the
-press-time state vector `phi`, the page that was `shown`, and every scored
-candidate with its full breakdown (`cols`): ctx, prior, the learner's estimate
-`est`, ucb, alpha (confidence), lambda, the recency term `rec`, and the corr /
-potion / fav multipliers. Since R8.3 (0.24.0) the choice score ranks; the old
-engine runs for the D2 feature (from 0.24.17 also for the D2 shadow) and, with
-no bootstrap, for the fallback ranking, so `util` is mostly not what the page
-was built from. Builds 0.24.0 to 0.24.18 also wrote the candidates its floors
-dropped, with an all-zero breakdown; load() skips them (v2_unscored), so a
-record holds only the rows that engine scored, as every other build writes it.
-
-What is replayed, and what is not:
-- The CONTEXT side is taken from the log as it was: ctx, prior, corr, potion,
-  fav. Two policies rank it: the logged utility (A*) and the context alone (B).
-- R8.4 (0.24.1): the simulated old learner and its variants (the Phase 3
-  policies) are gone (map Phase 4): the R6 fit reads v3 (tools/fit), and the
-  choice model's replay is tests/core/ChoiceReplayTests.cpp.
-- Ranking is plain utility order over the scored candidates. Overrides,
-  Remembrance holds, wildcards, seating and slot classes are not modelled;
-  "top 8" approximates the eight-key page.
-- Selection bias: picks made FROM Huginn's page favour whatever ranked them
-  there. Menu picks ("outside") are the cleaner signal and are reported
-  separately.
-
-Usage:
-    python tools/replay/replay.py [path/to/Huginn_Selections.jsonl]
-        [--char 3F3E2A8817962D59] [--from-launch 20261003-013602]
-
-Selection log v3 (R4, Huginn_Selections_v3.jsonl; schema in
-docs/architecture/9-selection-log-v3.md): `iter_v3(paths)` / `load_v3(paths)`
-decode it -- every decision with its context, the need vector by name, every
-row with cap(i) by column name and the cross-features -- and
+Selection log v3 (R4; schema in docs/architecture/9-selection-log-v3.md):
+`iter_v3(paths)` / `load_v3(paths)` decode it -- every decision with its
+context, the need vector by name, every row with cap(i) by column name and
+the cross-features -- and
     python -I tools/replay/replay.py --v3 [FILE ...] [--char ID]
-prints counts, sizes and the old ranking's hit rate on it (one character's
-decisions with --char; every character's without). The R6 fit reads
-v3; the two policies above stay on the v2 log (R5's cheap test).
+prints counts, sizes and the logged ranking's hit rate on it (one character's
+decisions with --char; every character's without). The R6 fit reads it
+(tools/fit).
+
+Version 4 (0.24.57) is version 3 without the old engine's columns (util,
+est..wu, lm, um, the D2 shadow's amu..bk, a context's "old", a decision's
+"rid"): every row column is read by its name in the head's `row` list, so
+both read alike, and a column a segment does not have reads None.
+
+0.24.57 also retired the v2 log (Huginn_Selections.jsonl) and this tool's v2
+replay (the logged-utility and context-only policies, R5's yardstick on it);
+the R6 fit's own v2 reader (tools/fit) still reads old v2 files.
 """
 
 from __future__ import annotations
@@ -51,152 +26,7 @@ import json
 import os
 from collections import defaultdict
 
-DEFAULT_LOG = os.path.expanduser(r"~/Documents/My Games/Skyrim.INI/SKSE/Huginn_Selections.jsonl")
-V2_CHAR = "3F3E2A8817962D59"   # the soak run's character: the v2 replay's default --char
-
 PAGE = 8
-
-
-# --------------------------------------------------------------------------
-# Policies
-# --------------------------------------------------------------------------
-
-class Policy:
-    name = "?"
-
-    def utility(self, c) -> float:
-        raise NotImplementedError
-
-    @staticmethod
-    def multipliers(c):
-        return c["corr"] * c["potion"] * c["fav"]
-
-
-class Logged(Policy):
-    """The old engine's logged utility, ranked plainly (A*). It was the live ranking until R8.3
-    (0.24.0); since then the choice score ranks, and util is the legacy pass's."""
-    name = "logged (A*)"
-
-    def utility(self, c):
-        return c["util"]
-
-
-class ContextOnly(Policy):
-    """No learning at all (B in Huginn_AB.log)."""
-    name = "context only (B)"
-
-    def utility(self, c):
-        return c["ctx"] * self.multipliers(c)
-
-
-# --------------------------------------------------------------------------
-# Replay
-# --------------------------------------------------------------------------
-
-def v2_unscored(c):
-    """A v2 candidate row the old engine did not score: from R8.3 (0.24.0) until 0.24.19 the
-    record held every ranked candidate, the ones the old floors dropped with the default
-    breakdown (util, ctx and corr 0). The record names no build, so the row is told by its
-    values: corr is a multiplier the old scorer starts at 1, so no row it scored reads 0.
-    (tools/fit/fitlib.v2_unscored is the same rule.)"""
-    return c.get("util") == 0 and c.get("ctx") == 0 and c.get("corr") == 0
-
-
-def load(path, char, from_launch, to_launch=None):
-    recs = []
-    with open(path, encoding="utf-8", errors="replace") as f:
-        for line in f:
-            try:
-                r = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if char and r.get("char") != char:
-                continue
-            if from_launch and r.get("launch", "") < from_launch:
-                continue
-            if to_launch and r.get("launch", "") > to_launch:
-                continue
-            if "phi" not in r or "cands" not in r:
-                continue
-            cols = r["cols"]
-            r["_cands"] = [c for c in (dict(zip(cols, c)) for c in r["cands"]) if not v2_unscored(c)]
-            recs.append(r)
-    recs.sort(key=lambda r: r["utc"])
-    return recs
-
-
-def replay(recs, policy):
-    stats = defaultdict(lambda: [0, 0, 0.0])   # group -> [selections, hits@8, sum reciprocal rank]
-    for r in recs:
-        cands = r["_cands"]
-        chosen = next((c for c in cands if c["form"] == r["form"]), None)
-        if chosen is not None:
-            ranked = sorted(cands, key=policy.utility, reverse=True)
-            rank = next(i for i, c in enumerate(ranked) if c["form"] == r["form"])
-            groups = ["all", "outside" if r["src"] == "External" else "huginn", "type:" + chosen["type"]]
-            for g in groups:
-                s = stats[g]
-                s[0] += 1
-                s[1] += rank < PAGE
-                s[2] += 1.0 / (rank + 1)
-    return stats
-
-
-def class_of(c):
-    """The class cap's grouping (src/slot/SlotClassCap.cpp): the slot class, all food one.
-    The log's "need" column IS the slot class (the name predates 0.23.8)."""
-    return "FoodAny" if c["type"] == "Food" else c["need"]
-
-
-def capped_page(cands, util, free, discount, page=PAGE):
-    """The eight a Regular page would show under the class cap: greedy, each pick
-    weighed by discount ** (items of its class already shown - free + 1)."""
-    best = {}
-    for c in cands:
-        u = util(c)
-        if c["form"] not in best or u > best[c["form"]][1]:
-            best[c["form"]] = (c, u)
-    pool, shown, count = list(best.values()), [], defaultdict(int)
-    while pool and len(shown) < page:
-        i = max(range(len(pool)),
-                key=lambda j: pool[j][1] * discount ** max(0, count[class_of(pool[j][0])] - free + 1))
-        c, _ = pool.pop(i)
-        shown.append(c)
-        count[class_of(c)] += 1
-    return shown
-
-
-def replay_class_cap(recs, make_policy, free, discount):
-    """hit@8 when the page is filled under the class cap, and how many pages held
-    five or more of one class."""
-    stats = defaultdict(lambda: [0, 0, 0.0])
-    crowded = 0
-    policy = make_policy()
-    for r in recs:
-        cands = r["_cands"]
-        chosen = next((c for c in cands if c["form"] == r["form"]), None)
-        if chosen is not None:
-            shown = capped_page(cands, policy.utility, free, discount)
-            hit = any(c["form"] == r["form"] for c in shown)
-            for g in ["all", "outside" if r["src"] == "External" else "huginn", "type:" + chosen["type"]]:
-                stats[g][0] += 1
-                stats[g][1] += hit
-            per_class = defaultdict(int)
-            for c in shown:
-                per_class[class_of(c)] += 1
-            crowded += max(per_class.values(), default=0) >= 5
-    return stats, crowded
-
-
-def validate(recs):
-    """The logged utility must match its own formula before the policies' answers mean anything."""
-    util_err, n_util = 0.0, 0
-    for r in recs:
-        for c in r["_cands"]:
-            calc = c["ctx"] * (1 + c["lambda"] * c["learn"]) * c["corr"] * c["potion"] * c["fav"]
-            util_err += abs(calc - c["util"]) / max(1e-6, abs(c["util"]))
-            n_util += 1
-    print(f"validation: utility formula off by {100 * util_err / max(1, n_util):.2f}% on average")
 
 
 # --------------------------------------------------------------------------
@@ -206,6 +36,11 @@ def validate(recs):
 DEFAULT_LOG_V3 = os.path.expanduser(r"~/Documents/My Games/Skyrim.INI/SKSE/Huginn_Selections_v3.jsonl")
 V3_FLAGS = {"eligible": 1, "scored": 2, "held": 4, "equipped": 8, "shown": 16, "wildcard": 32,
             "override": 64, "remembered": 128, "addedAtPick": 256, "favorite": 512}
+# The versions this reader knows: 3, and 4 (0.24.57: the old engine's
+# columns and the "scored" flag gone; read by name, as 3's appended ones).
+V3_VERSIONS = (3, 4)
+# v3's first ten row columns, for a head that names no `row` list.
+V3_FIRST_TEN = ("form", "uid", "kind", "src", "cap", "flags", "slot", "util", "x", "wp")
 # Row columns appended within v3 after the first ten, by name (the head's `row`
 # list says which a segment has, and where): 0.23.46 fb, cr; 0.23.53 the old
 # engine's score parts est..wu and fl, and the favourites hotkey hk; 0.23.56
@@ -281,16 +116,22 @@ def _sparse(pairs, names):
 
 
 def _row_extras(head):
-    """Where the row columns added after the first ten sit, by the head's
-    `row` list (a column may only be appended within v3): {name: index} for
-    the V3_APPENDED columns this head has. 0.23.46 added fb and cr; 0.23.53
-    est, a, n, ucb, rec, prior, cw, fl, wu and hk."""
-    names = head.get("row") or []
-    return {n: names.index(n) for n in V3_APPENDED if n in names}
+    """Where each row column sits, by the head's `row` list: {name: index}.
+    Within v3 a column was only appended (0.23.46 fb and cr; 0.23.53 est, a,
+    n, ucb, rec, prior, cw, fl, wu and hk; ...); v4 (0.24.57) dropped util
+    and the old engine's columns, so every column, the first ten too, is
+    read by name."""
+    names = head.get("row") or list(V3_FIRST_TEN)
+    return {n: i for i, n in enumerate(names)}
 
 
 def _v3_row(raw, head, caps, extras=None):
-    form, uid, kind, src, cap, flags, slot, util, x, wp = raw[:10]
+    extras = extras if extras is not None else _row_extras(head)
+    col = {n: (raw[i] if i < len(raw) else None) for n, i in extras.items()}
+    form, uid, kind, src, cap = col.get("form"), col.get("uid"), col.get("kind"), col.get("src"), col.get("cap")
+    flags, slot, util, x, wp = col.get("flags"), col.get("slot"), col.get("util"), col.get("x") or [], col.get("wp")
+    if cap is None:
+        cap = -1
     if cap != -1 and cap not in caps:
         raise V3FormatError(f"cap {cap} used before it is defined")
     # 0.23.46: fb (the candidate filter that dropped a row that is not
@@ -299,9 +140,8 @@ def _v3_row(raw, head, caps, extras=None):
     # have neither: both read None, and x has no "covered".
     # 0.23.53: the old engine's score parts (est, a, n, ucb, rec, prior, cw,
     # wu; fl the floor by name from the head's "floors") and hk. None when the
-    # head has no such column or the row ends before it.
-    extras = extras or {}
-    col = {n: (raw[i] if i < len(raw) else None) for n, i in extras.items()}
+    # head has no such column (v4: util and the old engine's parts) or the
+    # row ends before it.
     fb = col.get("fb")
     fl = col.get("fl")
     return {
@@ -452,8 +292,8 @@ def iter_v3(paths, stats=None):
                     continue
                 t = rec.get("t")
                 if t == "head":
-                    if rec.get("v") != 3:
-                        raise V3FormatError(f"{path}:{lineno}: version {rec.get('v')} is not 3")
+                    if rec.get("v") not in V3_VERSIONS:
+                        raise V3FormatError(f"{path}:{lineno}: version {rec.get('v')} is not 3 or 4")
                     if not all(k in rec for k in ("cols", "needs", "cross", "kinds", "src")):
                         stats["bad_lines"] += 1   # a head that parses but lacks its lists
                         damaged = True
@@ -479,7 +319,7 @@ def iter_v3(paths, stats=None):
                         ctx["rows"] = [_v3_row(r, head, caps, extras) for r in rec["rows"]]
                         ctxs[rec["id"]] = ctx
                     elif t == "dec":
-                        if rec.get("v") != 3:
+                        if rec.get("v") != head.get("v"):
                             raise V3FormatError(f"{path}:{lineno}: decision version {rec.get('v')}")
                         if damaged and rec.get("launch") != head.get("launch"):
                             stats["skipped"] += 1   # decoded against another launch's head
@@ -557,9 +397,11 @@ def summarize_v3(paths, char=None):
         c = d["chosen"]
         if c is None:
             continue
-        # The old engine's ranking (logged util) over the eligible rows: is
-        # the chosen item in the top 8? A smoke number, not the fit.
-        ranked = sorted((r for r in d["rows"] if r["util"] is not None), key=lambda r: -r["util"])
+        # The logged ranking over the eligible rows: is the chosen item in the
+        # top 8? mu (the live ranking from R8.3) where the rows carry it, the
+        # old engine's util before. A smoke number, not the fit.
+        key = "mu" if any(r["mu"] is not None for r in d["rows"]) else "util"
+        ranked = sorted((r for r in d["rows"] if r[key] is not None), key=lambda r: -r[key])
         top = {(r["form"], r["uid"]) for r in ranked[:PAGE]}
         h = hits[out]
         h[0] += 1
@@ -581,59 +423,19 @@ def summarize_v3(paths, char=None):
     if decs:
         print(f"  bytes per decision (all lines): {total_bytes / len(decs):.0f}")
     for out, (n, h) in sorted(hits.items()):
-        print(f"  {out}: chosen in the logged-util top {PAGE}: {h} of {n}")
+        print(f"  {out}: chosen in the logged top {PAGE} (mu, or util before R8.3): {h} of {n}")
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("log", nargs="?", default=None)
     ap.add_argument("--v3", nargs="*", metavar="FILE",
-                    help="read selection log v3 file(s) (.jsonl or .jsonl.gz; default "
-                         "Huginn_Selections_v3.jsonl) and print a summary")
-    ap.add_argument("--char", default=None,
-                    help="keep one character (dec.char): --v3 reads every character without it; "
-                         f"the v2 replay defaults to the soak run's {V2_CHAR}")
-    ap.add_argument("--from-launch", default="20261003-013602", help="first launch of the run (UTC stamp)")
-    ap.add_argument("--to-launch", default="20261004-235959",
-                    help="last launch to include (UTC stamp); the default ends the soak run, before 0.23.0")
+                    help="read selection log v3 / v4 file(s) (.jsonl or .jsonl.gz; default "
+                         "Huginn_Selections_v3.jsonl) and print a summary (the default)")
+    ap.add_argument("--char", default=None, help="keep one character (dec.char); every character without it")
     args = ap.parse_args()
-
-    if args.v3 is not None:
-        summarize_v3(args.v3 or [args.log or DEFAULT_LOG_V3], args.char)
-        return
-    args.log = args.log or DEFAULT_LOG
-    recs = load(args.log, args.char or V2_CHAR, args.from_launch, args.to_launch)
-    print(f"{len(recs)} selections from {args.log}")
-    validate(recs)
-
-    policies = [Logged(), ContextOnly()]
-    groups = ["all", "huginn", "outside", "type:Weapon", "type:Spell", "type:Potion", "type:Food", "type:Scroll"]
-    results = {p.name: replay(recs, p) for p in policies}
-
-    width = max(len(p.name) for p in policies)
-    head = " ".join(f"{g.replace('type:', ''):>14}" for g in groups)
-    print(f"\nhit@{PAGE} (chosen item in the top {PAGE}) -- n per group in brackets")
-    print(f"{'policy':<{width}} {head}")
-    for p in policies:
-        cells = []
-        for g in groups:
-            n, hits, _ = results[p.name][g]
-            cells.append(f"{(100 * hits / n if n else 0):5.1f}% ({n:4d})")
-        print(f"{p.name:<{width}} " + " ".join(f"{c:>14}" for c in cells))
-
-    # The class cap (src/slot/SlotClassCap.h): placement on Regular keys, under the
-    # logged utility. discount 1.0 = no cap.
-    shipped = Logged
-    print(f"\nclass cap, logged utility: hit@{PAGE}, and pages with 5+ of one class")
-    print(f"{'cap':<26} {head} {'crowded':>9}")
-    for free, discount in [(3, 1.0), (1, 0.5), (3, 0.75), (3, 0.5)]:
-        stats, crowded = replay_class_cap(recs, shipped, free, discount)
-        label = "off" if discount >= 1.0 else f"first {free} free, x{discount}"
-        cells = []
-        for g in groups:
-            n, hits, _ = stats[g]
-            cells.append(f"{(100 * hits / n if n else 0):5.1f}% ({n:4d})")
-        print(f"{label:<26} " + " ".join(f"{c:>14}" for c in cells) + f" {crowded:>9}")
+    paths = args.v3 or ([args.log] if args.log else [DEFAULT_LOG_V3])
+    summarize_v3(paths, args.char)
 
 
 if __name__ == "__main__":

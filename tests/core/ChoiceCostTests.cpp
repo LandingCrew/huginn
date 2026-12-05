@@ -65,7 +65,7 @@ TEST_CASE("choice cost: bootstrap parse and one shadow pass over 500 rows (repor
             x.bMu = 0.1;
             x.bVar = 0.25;
             x.offPage = (i % 3) != 0;
-            x.feat[static_cast<std::size_t>(C::Feature::ln_learn_mult)] = 0.3;
+            x.feat[static_cast<std::size_t>(C::Feature::eligible)] = 1.0;
             const auto s = C::Score(m, tick, at, x);
             sink += s.mu + s.var + s.exNeed;
         }

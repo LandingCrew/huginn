@@ -6,6 +6,7 @@
 #include "core/Bootstrap.h"
 #include "core/ObviousPairs.h"
 #include "core/Sha256.h"
+#include "huginn/ShippedBootstrap.h"   // 0.24.57: the copy compiled into the DLL
 
 #include <doctest/doctest.h>
 
@@ -116,11 +117,12 @@ TEST_CASE("bootstrap: the golden fixtures read and map")
         CHECK(m.model.strength[hd * C::J + Col(Effect::Col::restore_health)].mu == 0.5);
         CHECK(m.model.strength[hd * C::J + Col(Effect::Col::restore_health)].var == doctest::Approx(1.0 / 15.0));
         CHECK(m.model.Th(hd, Col(Effect::Col::summon)).mu == -0.125);
-        // R8.4: the file weighs `ln util` 0.875; the build refuses it (read 0)
-        CHECK(m.model.w[static_cast<std::size_t>(C::Feature::ln_util)] == 0.0);
-        CHECK(m.report.featuresRefused == 1);
-        CHECK(m.model.w[static_cast<std::size_t>(C::Feature::util_missing)] == -2.25);
-        CHECK(m.model.w[static_cast<std::size_t>(C::Feature::ln_learn_mult)] == 0.0);
+        // 0.24.57: the file weighs `ln util` 0.875, an old-engine feature no
+        // row carries: dropped and counted. `util missing`, which every row
+        // is, is the row constant.
+        CHECK(m.report.featuresRetired == 1);
+        CHECK(m.model.rowConst == -2.25);
+        for (const double w : m.model.w) CHECK(w == 0.0);
         // recent: the file's two rows, then every build family at both taus at the prior
         const auto fams = Bootstrap::RecentFamilyColumns();
         CHECK(m.report.recentMapped == 2);
@@ -208,9 +210,12 @@ TEST_CASE("bootstrap: the shipped file reads and maps by name")
         CHECK(rr.theta[alc].mu == 0.0);
         CHECK(rr.theta[alc].var == doctest::Approx(0.09));
     }
-    CHECK(m.report.featuresWeighted == 2);
-    CHECK(m.model.w[static_cast<std::size_t>(C::Feature::ln_learn_mult)] == 1.36013);
-    CHECK(m.model.w[static_cast<std::size_t>(C::Feature::util_missing)] == 0.107469);
+    // 0.24.57: `util missing` is the row constant; `ln learn mult` (the
+    // retired D2 feature, no row carries it) is dropped and counted.
+    CHECK(m.report.featuresWeighted == 1);
+    CHECK(m.report.featuresRetired == 1);
+    CHECK(m.model.rowConst == 0.107469);
+    for (const double w : m.model.w) CHECK(w == 0.0);
     CHECK(m.model.kappa == 2.69351);
     // the file's columns are not in the build's order: mapped by name
     // (the file's col 25 is restore_health, the build's 25 is self_harm)
@@ -229,6 +234,21 @@ TEST_CASE("bootstrap: the shipped file reads and maps by name")
     CHECK(m.curves[0].need == Need(Needs::NeedId::encumbrance));
     CHECK(m.model.covered.mu == -1.0);
     CHECK(m.model.covered.var == 1.0);
+}
+
+TEST_CASE("bootstrap: the copy compiled into the DLL is the shipped file, byte for byte, and reads OK (0.24.57)")
+{
+    // ChoiceLearner::LoadBootstrap reads it when Data/SKSE/Plugins'
+    // Huginn_Bootstrap.json is missing or invalid (cmake/EmbedBootstrap.cmake).
+    const auto text = ReadFile("configs/Huginn_Bootstrap.json");
+    const std::string_view built = Huginn::Shipped::BootstrapText();
+    REQUIRE(built.size() == text.size());
+    CHECK(built == std::string_view(text));
+    const auto r = Bootstrap::Read(built);
+    REQUIRE_MESSAGE(r.Ok(), (r.errors.empty() ? "" : r.errors[0]));
+    const auto m = Bootstrap::MapToBuild(*r.doc);
+    CHECK(m.model.rowConst == 0.107469);
+    CHECK(Sha256Hex(built) == Sha256Hex(text));
 }
 
 TEST_CASE("bootstrap: name mapping -- unknown names skipped, missing pairs at the effects.csv prior")

@@ -12,10 +12,8 @@
 // place that answer is written, so the slot classes, the filters and the
 // override finders cannot disagree about what an item is.
 //
-// The old classifiers stay, but only as inputs to the D2 legacy feature
-// (learning/legacy/, [Scoring] bLegacyLearnFeature): the old context rules,
-// correlations, potion multiplier and floors that compute `ln learn mult`
-// read their tags, and R6 chose D2. tools/prune/r8_check.py confines them.
+// The old classifiers' tags, which fed only the D2 legacy feature, retired
+// with it (0.24.57); tools/prune/r8_check.py keeps them out.
 //
 // Without a catalog entry (an out-of-scope form, or the catalog not built
 // yet) an item has no facets: it matches the classes its source alone decides

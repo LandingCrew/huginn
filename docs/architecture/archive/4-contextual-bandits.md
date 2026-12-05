@@ -1,5 +1,7 @@
 # Huginn Learning System
 
+> **0.24.57: the old engine (D2) retired.** The old learner described here no longer runs: D2, the one feature it fed, retired at the user's call (Release 3, option C), and with it the BNDW cosave record (an old save's is skipped), `hg weights` and `hg dump weights`. Read this for history only.
+>
 > **ARCHIVED (R11, 0.24.4).** This describes the OLD learner, the
 > FeatureBanditLearner (an 18-float contextual bandit), which ranked the pages
 > until R8.3 (0.24.0). The pages are ranked by the choice model now: θ over

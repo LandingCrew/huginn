@@ -13,26 +13,16 @@
 #include "apparel/ApparelClassifier.h"   // #65: test 6k
 #include "learning/UtilityScorer.h"
 #include "learning/ScoredCandidate.h"
-#include "learning/ScorerSettings.h"   // MINIMUM_UTILITY — the floor test 6i is about
 #include "candidate/CandidateGenerator.h"
 #include "update/UpdateHandler.h"   // RunExclusive: test 3a runs the generator under the tick mutex
-#include "persist/BanditSerializer.h"
-#include "learning/StateFeatures.h"
-#include "learning/FeatureBanditLearner.h"
 #include "learning/PipelineStateCache.h"
-#include "learning/EquipSubscribers.h"
 #include "learning/EquipSourceTracker.h"
-#include "learning/UsageMemory.h"
-#include "learning/PriorCalculator.h"      // the legacy score parts (R8.4: no longer via UtilityScorer.h)
-#include "learning/CorrelationBooster.h"
 #include "util/ScopedTimer.h"
 #include "util/NameMatch.h"
-#include "context/ContextRuleEngine.h"
+#include "context/ContextFacts.h"     // HardGateInputs: the hard gates the pipeline reads
 #include "context/ReasonHold.h"
-#include "context/ContextWeightForCandidate.h"
 #include "display/ExplanationLabel.h"
 #include "effect/Facets.h"             // R11: the synthetic candidates' facets (InstallSyntheticFacetResolver)
-#include "IniLoad.h"                   // MatchOverrideSection (override namespacing tests)
 #include "slot/SlotLocker.h"          // THROWAWAY: RunSlotLockerResetTest (0.19.21)
 #include "slot/SlotAllocator.h"       // THROWAWAY: RunSlotSeatingTest (0.20.30)
 #include "slot/SlotClassCap.h"
@@ -49,24 +39,38 @@
 #include <cstring>
 #include <set>
 #include <thread>
+#include <mutex>
+#include <unordered_map>
 
 using namespace Huginn;
 
 // =============================================================================
-// SYNTHETIC CANDIDATES' FACETS (R11)
+// SYNTHETIC CANDIDATES' FACETS (R11; 0.24.57)
 // =============================================================================
-// The suites below build candidates with made-up FormIDs (0x0BAD....) and
-// state what they are in the old classifiers' vocabulary (a spell typed
-// Healing, a potion tagged RestoreHealth). Since R11 the slot classes, the
-// filters, the override finders and the label read the effect catalog's
-// facets (core/CapFacets.h), which has no entry for a made-up form. This
-// resolver answers for such a candidate from its legacy fields, the way the
-// catalog would read the real item, so each suite keeps testing what it was
-// written for. Tests only: the plugin never reads the legacy fields for this
-// (tools/prune/r8_check.py). Installed around the suite runs (Main.cpp).
+// The suites below build candidates with made-up FormIDs (0x0BAD....). Since
+// R11 the slot classes, the filters, the override finders and the label read
+// the effect catalog's facets (core/CapFacets.h), which has no entry for a
+// made-up form. This resolver answers for such a candidate the way the
+// catalog would read the real item: a potion, food or soul gem by its game
+// type (ItemType), and anything else by what the suite stated with
+// SynthesizeSpell / SynthesizeFacets, by FormID. Until 0.24.57 the suites
+// stated it in the old classifiers' vocabulary (a spell typed Healing, a
+// potion tagged RestoreHealth), which retired with the old engine; SynSpell
+// keeps the spell types' names so each suite still reads as it was written.
+// Installed around the suite runs (Main.cpp).
 namespace
 {
 #ifndef NDEBUG
+    std::mutex g_synthMutex;
+    std::unordered_map<RE::FormID, std::vector<Core::Facets::F>> g_synthFacets;
+
+    std::vector<Core::Facets::F> StatedFacets(RE::FormID id)
+    {
+        std::lock_guard lock(g_synthMutex);
+        const auto it = g_synthFacets.find(id);
+        return it == g_synthFacets.end() ? std::vector<Core::Facets::F>{} : it->second;
+    }
+
     std::optional<Effect::FormFacets> SyntheticFacets(const Candidate::CandidateVariant& v)
     {
         using F = Core::Facets::F;
@@ -74,54 +78,16 @@ namespace
         Effect::FormFacets ff;
         ff.known = true;
         auto& f = ff.facets;
-        const auto spellLike = [&f](Spell::SpellType type, Spell::SpellTag tags, Spell::SpellTagExt ext) {
-            using ST = Spell::SpellType;
-            using T = Spell::SpellTag;
-            using X = Spell::SpellTagExt;
-            const auto has = [tags](T t) { return Spell::HasTag(tags, t); };
-            const auto hasX = [ext](X t) { return Spell::HasTagExt(ext, t); };
-            if (type == ST::Damage) { f.Add(F::Damage); f.Add(F::Hostile); }
-            if (type == ST::Healing || has(T::RestoreHealth)) f.Add(F::RestoreHealth);
-            if (has(T::RestoreMagicka)) f.Add(F::RestoreMagicka);
-            if (has(T::RestoreStamina)) f.Add(F::RestoreStamina);
-            if (type == ST::Buff) f.Add(F::Fortify);
-            if (type == ST::Defensive) f.Add(F::Defense);
-            if (type == ST::Debuff) f.Add(F::Hostile);
-            if (type == ST::Summon || has(T::SummonDaedra) || has(T::SummonUndead) || has(T::SummonCreature) ||
-                has(T::BoundWeapon)) {
-                f.Add(F::Summon);
-            }
-            if (type == ST::Utility || has(T::Telekinesis) || hasX(X::Unlock)) f.Add(F::Utility);
-            if (hasX(X::Unlock)) f.Add(F::Unlock);
-            if (has(T::Light) || has(T::DetectLife) || hasX(X::DarkVision)) f.Add(F::Vision);
-            if (has(T::Ward)) { f.Add(F::Ward); f.Add(F::Defense); }
-            if (has(T::Armor)) { f.Add(F::ArmorBuff); f.Add(F::Defense); }
-            if (has(T::Invisibility)) { f.Add(F::Invisibility); f.Add(F::Stealth); }
-            if (has(T::Muffle)) { f.Add(F::Muffle); f.Add(F::Stealth); }
-            if (hasX(X::Waterbreathing)) { f.Add(F::Waterbreathing); f.Add(F::Utility); }
-            if (hasX(X::SlowFall)) f.Add(F::Movement);
-            if (hasX(X::Warming)) f.Add(F::Warming);
-            if (hasX(X::TargetsOthers)) f.Add(F::TargetsOthers);
-            if (hasX(X::HealsOverTime)) f.Add(F::HealsOverTime);
-        };
         bool handled = std::visit([&](const auto& c) -> bool {
             using T = std::decay_t<decltype(c)>;
-            if constexpr (std::is_same_v<T, Candidate::SpellCandidate>) {
-                ff.kind = K::Spell;
-                spellLike(c.type, c.tags, c.tagsExt);
-                if (f.Has(F::Unlock)) ff.unlockReach = Core::Lock::ReachFromText(c.name);   // 0.24.29
-                return true;
-            }
-            else if constexpr (std::is_same_v<T, Candidate::ScrollCandidate>) {
-                ff.kind = K::Scroll;
-                spellLike(c.type, c.tags, c.tagsExt);
+            if constexpr (std::is_same_v<T, Candidate::SpellCandidate> || std::is_same_v<T, Candidate::ScrollCandidate>) {
+                ff.kind = std::is_same_v<T, Candidate::SpellCandidate> ? K::Spell : K::Scroll;
+                for (const auto facet : StatedFacets(c.formID)) f.Add(facet);
                 if (f.Has(F::Unlock)) ff.unlockReach = Core::Lock::ReachFromText(c.name);   // 0.24.29
                 return true;
             }
             else if constexpr (std::is_same_v<T, Candidate::ItemCandidate>) {
                 using IT = Item::ItemType;
-                using G = Item::ItemTag;
-                const auto has = [&c](G t) { return Item::HasTag(c.tags, t); };
                 switch (c.type) {
                     case IT::Poison: ff.kind = K::Poison; f.Add(F::Damage); f.Add(F::Hostile); break;
                     case IT::Food: ff.kind = K::Food; break;
@@ -129,30 +95,13 @@ namespace
                     case IT::SoulGem: ff.kind = K::SoulGem; break;
                     default: ff.kind = c.sourceType == Candidate::SourceType::Food ? K::Food : K::Potion; break;
                 }
-                if (c.type == IT::HealthPotion || has(G::RestoreHealth)) f.Add(F::RestoreHealth);
-                if (c.type == IT::MagickaPotion || has(G::RestoreMagicka)) f.Add(F::RestoreMagicka);
-                if (c.type == IT::StaminaPotion || has(G::RestoreStamina)) f.Add(F::RestoreStamina);
+                if (c.type == IT::HealthPotion) f.Add(F::RestoreHealth);
+                if (c.type == IT::MagickaPotion) f.Add(F::RestoreMagicka);
+                if (c.type == IT::StaminaPotion) f.Add(F::RestoreStamina);
                 if (c.type == IT::ResistPotion) f.Add(F::Resist);
-                if (c.type == IT::BuffPotion || has(G::FortifyHealth) || has(G::FortifyMagicka) || has(G::FortifyStamina) ||
-                    has(G::FortifyMagicSchool) || has(G::FortifyCombatSkill) || has(G::FortifyUtilitySkill)) {
-                    f.Add(F::Fortify);
-                }
+                if (c.type == IT::BuffPotion) f.Add(F::Fortify);
                 if (c.type == IT::CurePotion) f.Add(F::Cure);
-                const std::pair<G, F> resists[] = { { G::ResistFire, F::ResistFire }, { G::ResistFrost, F::ResistFrost },
-                    { G::ResistShock, F::ResistShock }, { G::ResistPoison, F::ResistPoison }, { G::ResistMagic, F::ResistMagic } };
-                for (const auto& [tag, facet] : resists) {
-                    if (has(tag)) { f.Add(F::Resist); f.Add(facet); }
-                }
-                if (has(G::ResistDisease)) f.Add(F::Resist);
-                if (has(G::RegenHealth)) { f.Add(F::Regen); f.Add(F::RegenHealth); }
-                if (has(G::RegenMagicka) || has(G::RegenStamina)) f.Add(F::Regen);
-                if (has(G::CureDisease)) { f.Add(F::Cure); f.Add(F::CureDisease); }
-                if (has(G::CurePoison)) { f.Add(F::Cure); f.Add(F::CurePoison); }
-                if (has(G::Invisibility)) { f.Add(F::Invisibility); f.Add(F::Stealth); }
-                if (has(G::Waterbreathing)) { f.Add(F::Waterbreathing); f.Add(F::Utility); }
-                if (has(G::FortifyCarryWeight)) f.Add(F::Utility);
-                if (has(G::SatisfiesCold)) f.Add(F::Warming);
-                if (has(G::DamageHealth) || has(G::DamageMagicka) || has(G::DamageStamina)) f.Add(F::Damage);
+                for (const auto facet : StatedFacets(c.formID)) f.Add(facet);
                 return true;
             }
             else {
@@ -164,6 +113,33 @@ namespace
     }
 #endif
 }
+
+#ifndef NDEBUG
+// What a synthetic candidate does, in the catalog's facets (by FormID).
+static void SynthesizeFacets(RE::FormID id, std::initializer_list<Core::Facets::F> facets)
+{
+    std::lock_guard lock(g_synthMutex);
+    g_synthFacets[id] = facets;
+}
+
+// The old spell types the suites were written in, as the facets they meant.
+enum class SynSpell : uint8_t { Unknown, Healing, Damage, Defensive, Utility, Summon, Buff, Debuff };
+
+static void SynthesizeSpell(RE::FormID id, SynSpell type)
+{
+    using F = Core::Facets::F;
+    switch (type) {
+        case SynSpell::Damage:    SynthesizeFacets(id, { F::Damage, F::Hostile }); break;
+        case SynSpell::Healing:   SynthesizeFacets(id, { F::RestoreHealth }); break;
+        case SynSpell::Buff:      SynthesizeFacets(id, { F::Fortify }); break;
+        case SynSpell::Defensive: SynthesizeFacets(id, { F::Defense }); break;
+        case SynSpell::Debuff:    SynthesizeFacets(id, { F::Hostile }); break;
+        case SynSpell::Summon:    SynthesizeFacets(id, { F::Summon }); break;
+        case SynSpell::Utility:   SynthesizeFacets(id, { F::Utility }); break;
+        default:                  SynthesizeFacets(id, {}); break;
+    }
+}
+#endif
 
 void InstallSyntheticFacetResolver()
 {
@@ -201,72 +177,6 @@ namespace
         if (dropped.empty()) return std::nullopt;
         return dropped.front().reason;
     }
-}
-
-// =============================================================================
-// MULTIPLICATIVE SCORING FORMULA TESTS (Stage 2d)
-// =============================================================================
-
-void RunMultiplicativeScoringTests()
-{
-#ifndef NDEBUG
-    logger::info("Running Multiplicative Scoring Formula tests..."sv);
-
-    using namespace Huginn::State;
-    using namespace Huginn::Scoring;
-    using namespace Huginn::Context;
-
-    auto& settings = ContextWeightSettings::GetSingleton();
-    ContextRuleEngine engine(settings.BuildConfig());
-
-    // =========================================================================
-    // Test 1: Zero context gives zero utility (gate test)
-    // =========================================================================
-    {
-        logger::info("  Test 1: Zero context → zero utility (multiplicative gate)..."sv);
-
-        WorldState world{};
-        PlayerActorState player{};
-        player.vitals.health = 1.0f;  // Full health
-
-        TargetCollection targets{};
-
-        auto weights = engine.EvaluateRules(player, targets, world);
-
-        // Extract weight - should be low (~0.05 base relevance)
-        float contextWeight = weights.healingWeight;  // Should be very low at full health
-
-        // Create config with multiplicative formula
-        ScorerConfig config;
-
-        config.lambdaMin = 0.5f;
-        config.lambdaMax = 3.0f;
-
-        // Mock learning score (high reward estimate to test that context gates it)
-        float learningScore = 0.8f;
-        float confidence = 1.0f;
-        float lambda = config.lambdaMin + confidence * (config.lambdaMax - config.lambdaMin);  // 3.0
-
-        // Multiplicative formula: utility = ctx × (1 + λ×learn) × corr
-        float utility = contextWeight * (1.0f + lambda * learningScore) * 1.0f;
-
-        // With low context (e.g., 0.05), utility should be very low even with high learning
-        // utility = 0.05 × (1 + 3.0×0.8) = 0.05 × 3.4 = 0.17
-        // This is much lower than additive: 0.05 + 0.5×0.8 = 0.45
-
-        if (utility > 0.5f) {
-            logger::error("TEST FAIL: Healing at full health should have low utility with multiplicative formula"sv);
-            return;
-        }
-        logger::info("  ✓ Context gate works: healing at full health = {:.3f} (contextWeight={:.3f})"sv,
-            utility, contextWeight);
-    }
-
-    // Tests 2-5 checked arithmetic on their own constants and called no
-    // Huginn code (0.24.5: deleted); Test 6 went with the rank scaling (R8.4).
-
-    logger::info("TEST PASS: All multiplicative scoring formula tests passed!"sv);
-#endif
 }
 
 // =============================================================================
@@ -334,15 +244,16 @@ void RunSpellRegistryTests()
         logger::info("TEST PASS: ReconcileSpells maintains spell count when no player changes"sv);
     }
 
-    // Test 5: Verify spell classification
+    // Test 5: Verify the spell reader (0.24.57: the spell type retired; the
+    // school is what it still judges)
     if (initialCount > 0) {
         const auto& allSpells = g_spellRegistry->GetAllSpells();
         bool hasClassifiedSpell = false;
         for (const auto& spell : allSpells) {
-            if (spell.type != Huginn::Spell::SpellType::Unknown) {
+            if (spell.school != Huginn::Spell::MagicSchool::Unknown) {
                 hasClassifiedSpell = true;
-                logger::info("TEST INFO: Found classified spell: {} (type: {})"sv,
-                    spell.name, SpellTypeToString(spell.type));
+                logger::info("TEST INFO: Found a spell with a school: {} ({})"sv,
+                    spell.name, Huginn::Spell::MagicSchoolToString(spell.school));
                 break;
             }
         }
@@ -422,10 +333,9 @@ void RunItemClassifierTests()
         auto itemData = classifier.ClassifyItem(alchemyItem);
 
         // Log classification result
-        logger::info("  {} | Type: {} | Tags: {:08X} | Mag: {:.1f} | Qty: {}",
+        logger::info("  {} | Type: {} | Mag: {:.1f} | Qty: {}",
             itemData.name,
             Item::ItemTypeToString(itemData.type),
-            std::to_underlying(itemData.tags),
             itemData.magnitude,
             count);
 
@@ -496,10 +406,8 @@ namespace
     // one even if something later throws.
     //
     // The magnitude dedupe uses a default ItemClassifier, not the registry's
-    // own (that one is private and carries Huginn_Overrides.ini). An override
-    // that reclassifies a supplied potion only means the registry may still
-    // see fewer than two, and the check then skips honestly; it cannot make it
-    // pass falsely.
+    // own (that one is private); both read the same game data (0.24.57: the
+    // old classifiers' corrections file retired with the old engine).
     void SupplyHealthPotionsForTest(RE::PlayerCharacter* player, std::vector<float> magnitudes,
         size_t needed, std::vector<RE::AlchemyItem*>& supplied)
     {
@@ -580,19 +488,16 @@ void RunItemRegistryTests()
     }
     logger::info("TEST PASS: GetItem returns nullptr for invalid FormID"sv);
 
-    // Test 4: Verify GetItemsByType works
-    auto healthPotions = g_itemRegistry->GetItemsByType(Item::ItemType::HealthPotion);
-    logger::info("TEST INFO: Found {} health potions"sv, healthPotions.size());
+    // The healing potions, largest first: FormRegistry's top-K query by the
+    // game's type (0.24.57: ItemRegistry's potion views by the old
+    // classifier's type and tags retired with the old engine).
+    const auto healthPotionsByMagnitude = [] {
+        return g_itemRegistry->QueryTopK(
+            [](const Item::InventoryItem& i) { return i.data.type == Item::ItemType::HealthPotion && i.count > 0; },
+            [](const Item::InventoryItem& i) { return i.data.magnitude; }, 3);
+    };
 
-    auto magickaPotions = g_itemRegistry->GetItemsByType(Item::ItemType::MagickaPotion);
-    logger::info("TEST INFO: Found {} magicka potions"sv, magickaPotions.size());
-
-    auto staminaPotions = g_itemRegistry->GetItemsByType(Item::ItemType::StaminaPotion);
-    logger::info("TEST INFO: Found {} stamina potions"sv, staminaPotions.size());
-
-    logger::info("TEST PASS: GetItemsByType works"sv);
-
-    // Test 5: Verify GetHealthPotionsByMagnitude returns sorted results.
+    // Test 5: Verify the top-K query returns sorted results.
     // In test mode a save short of healing potions gets two (see
     // SupplyHealthPotionsForTest); in a normal session the check is skipped.
     // The supplied potions are taken back when this function returns (the
@@ -626,7 +531,7 @@ void RunItemRegistryTests()
         }
     } takeBack{ suppliedPotions, testPlayer };
     if (TestHarness::Active()) {
-        const auto held = g_itemRegistry->GetHealthPotionsByMagnitude();
+        const auto held = healthPotionsByMagnitude();
         if (held.size() < 2) {
             std::vector<float> heldMagnitudes;
             for (const auto* h : held) heldMagnitudes.push_back(h->data.magnitude);
@@ -634,7 +539,7 @@ void RunItemRegistryTests()
             g_itemRegistry->ReconcileItems();
         }
     }
-    auto sortedHealthPotions = g_itemRegistry->GetHealthPotionsByMagnitude();
+    auto sortedHealthPotions = healthPotionsByMagnitude();
     if (sortedHealthPotions.size() >= 2) {
         bool isSorted = true;
         for (size_t i = 1; i < sortedHealthPotions.size(); ++i) {
@@ -644,9 +549,9 @@ void RunItemRegistryTests()
             }
         }
         if (isSorted) {
-            logger::info("TEST PASS: GetHealthPotionsByMagnitude returns sorted results"sv);
+            logger::info("TEST PASS: the health potion top-K returns sorted results"sv);
         } else {
-            logger::error("TEST FAIL: GetHealthPotionsByMagnitude not sorted by magnitude"sv);
+            logger::error("TEST FAIL: the health potion top-K not sorted by magnitude"sv);
         }
     } else {
         logger::info("TEST SKIP: Not enough health potions to test sorting ({} found)"sv,
@@ -658,76 +563,6 @@ void RunItemRegistryTests()
     auto changes = g_itemRegistry->RefreshCounts();
     logger::info("TEST INFO: RefreshCounts returned {} changes (expected 0 on immediate retest)"sv,
         changes.size());
-
-    // ==========================================================================
-    // PotionScanner Tests (v0.7.5)
-    // ==========================================================================
-
-    logger::info("--- PotionScanner Tests ---"sv);
-
-    // Test 7: Verify magicka/stamina potion accessors
-    auto sortedMagickaPotions = g_itemRegistry->GetMagickaPotionsByMagnitude();
-    auto sortedStaminaPotions = g_itemRegistry->GetStaminaPotionsByMagnitude();
-    logger::info("TEST INFO: Found {} magicka potions, {} stamina potions (sorted)"sv,
-        sortedMagickaPotions.size(), sortedStaminaPotions.size());
-
-    // Test 8: Verify resist potion accessors
-    auto resistFire = g_itemRegistry->GetResistFirePotions();
-    auto resistFrost = g_itemRegistry->GetResistFrostPotions();
-    auto resistShock = g_itemRegistry->GetResistShockPotions();
-    auto resistPoison = g_itemRegistry->GetResistPoisonPotions();
-    auto resistMagic = g_itemRegistry->GetResistMagicPotions();
-    logger::info("TEST INFO: Resist potions - Fire:{} Frost:{} Shock:{} Poison:{} Magic:{}"sv,
-        resistFire.size(), resistFrost.size(), resistShock.size(),
-        resistPoison.size(), resistMagic.size());
-
-    // Test 9: Verify cure potion accessors
-    auto cureDisease = g_itemRegistry->GetCureDiseasePotions();
-    auto curePoison = g_itemRegistry->GetCurePoisonPotions();
-    logger::info("TEST INFO: Cure potions - Disease:{} Poison:{}"sv,
-        cureDisease.size(), curePoison.size());
-
-    // Test 10: Verify buff potion accessors (v0.8: Split fortify into 3 categories)
-    auto fortifySchool = g_itemRegistry->GetFortifySchoolPotions();
-    auto fortifyCombat = g_itemRegistry->GetFortifyCombatPotions();
-    auto fortifyUtility = g_itemRegistry->GetFortifyUtilityPotions();
-    auto invisibility = g_itemRegistry->GetInvisibilityPotions();
-    auto waterbreathing = g_itemRegistry->GetWaterbreathingPotions();
-    logger::info("TEST INFO: Buff potions - FortifySchool:{} FortifyCombat:{} FortifyUtility:{} Invis:{} Waterbreath:{}"sv,
-        fortifySchool.size(), fortifyCombat.size(), fortifyUtility.size(),
-        invisibility.size(), waterbreathing.size());
-
-    // Test 10b: Log specific fortify potions with their skill/school
-    for (const auto* potion : fortifySchool) {
-        logger::info("  FortifySchool: {} (school={}, mag={:.0f})"sv,
-            potion->data.name, Item::MagicSchoolToString(potion->data.school), potion->data.magnitude);
-    }
-    for (const auto* potion : fortifyCombat) {
-        logger::info("  FortifyCombat: {} (skill={}, mag={:.0f})"sv,
-            potion->data.name, Item::CombatSkillToString(potion->data.combatSkill), potion->data.magnitude);
-    }
-    for (const auto* potion : fortifyUtility) {
-        logger::info("  FortifyUtility: {} (skill={}, mag={:.0f})"sv,
-            potion->data.name, Item::UtilitySkillToString(potion->data.utilitySkill), potion->data.magnitude);
-    }
-
-    // Test 11: Verify GetBest* accessors return correct results
-    auto* bestHP = g_itemRegistry->GetBestHealthPotion();
-    auto* bestMP = g_itemRegistry->GetBestMagickaPotion();
-    auto* bestSP = g_itemRegistry->GetBestStaminaPotion();
-
-    if (bestHP) {
-        logger::info("TEST INFO: Best HP potion: {} (mag={:.0f})"sv,
-            bestHP->data.name, bestHP->data.magnitude);
-    }
-    if (bestMP) {
-        logger::info("TEST INFO: Best MP potion: {} (mag={:.0f})"sv,
-            bestMP->data.name, bestMP->data.magnitude);
-    }
-    if (bestSP) {
-        logger::info("TEST INFO: Best SP potion: {} (mag={:.0f})"sv,
-            bestSP->data.name, bestSP->data.magnitude);
-    }
 
     // Test 11b: RestoredWithin compares instant and heal-over-time potions.
     // Numbers are the real ones from 2026-09-25: LoreRim Restore Health
@@ -744,33 +579,6 @@ void RunItemRegistryTests()
         check("zero window", Item::RestoredWithin(8.0f, 20.0f, 0.0f), 8.0f);
         logger::info("TEST PASS: RestoredWithin (instant vs heal-over-time) ran"sv);
     }
-
-    // Test 12: Verify GetBest returns same as sorted[0]
-    if (!sortedHealthPotions.empty() && bestHP) {
-        if (sortedHealthPotions.front()->data.formID == bestHP->data.formID) {
-            logger::info("TEST PASS: GetBestHealthPotion matches sorted[0]"sv);
-        } else {
-            logger::error("TEST FAIL: GetBestHealthPotion doesn't match sorted[0]"sv);
-        }
-    }
-
-    // Test 13: Verify resist potion sorting (if we have multiple)
-    if (resistFire.size() >= 2) {
-        bool isSorted = true;
-        for (size_t i = 1; i < resistFire.size(); ++i) {
-            if (resistFire[i-1]->data.magnitude < resistFire[i]->data.magnitude) {
-                isSorted = false;
-                break;
-            }
-        }
-        if (isSorted) {
-            logger::info("TEST PASS: GetResistFirePotions returns sorted results"sv);
-        } else {
-            logger::error("TEST FAIL: GetResistFirePotions not sorted by magnitude"sv);
-        }
-    }
-
-    logger::info("TEST PASS: PotionScanner accessors work correctly"sv);
 
     // Test 14: Log all items for manual verification
     g_itemRegistry->LogAllItems();
@@ -830,64 +638,20 @@ void RunWeaponRegistryTests()
     }
     logger::info("TEST PASS: GetWeapon returns nullptr for invalid FormID"sv);
 
-    // Test 4: Verify melee/ranged weapon accessors
-    auto meleeWeapons = g_weaponRegistry->GetMeleeWeapons();
-    auto rangedWeapons = g_weaponRegistry->GetRangedWeapons();
-    logger::info("TEST INFO: Found {} melee weapons, {} ranged weapons"sv,
-        meleeWeapons.size(), rangedWeapons.size());
-
-    // Test 5: Verify one-handed/two-handed weapon accessors
-    auto oneHandedWeapons = g_weaponRegistry->GetOneHandedWeapons();
-    auto twoHandedWeapons = g_weaponRegistry->GetTwoHandedWeapons();
-    logger::info("TEST INFO: Found {} one-handed weapons, {} two-handed weapons"sv,
-        oneHandedWeapons.size(), twoHandedWeapons.size());
-
-    // Test 6: Verify silver weapon detection
-    auto silverWeapons = g_weaponRegistry->GetSilveredWeapons();
-    logger::info("TEST INFO: Found {} silver weapons"sv, silverWeapons.size());
-
-    for (const auto* weapon : silverWeapons) {
-        logger::debug("  Silver weapon: {} (dmg={:.1f})"sv,
-            weapon->data.name, weapon->data.damage);
-    }
+    // Tests 4-6 retired (0.24.57): the melee / ranged / one- and two-handed /
+    // silver views read the old classifier's weapon tags.
 
     // Test 7: Verify enchanted weapon detection
     auto enchantedWeapons = g_weaponRegistry->GetEnchantedWeapons();
     logger::info("TEST INFO: Found {} enchanted weapons"sv, enchantedWeapons.size());
 
     for (const auto* weapon : enchantedWeapons) {
-        logger::debug("  Enchanted weapon: {} (charge={:.0f}%, tags={:08X})"sv,
+        logger::debug("  Enchanted weapon: {} (charge={:.0f}%)"sv,
             weapon->data.name,
-            weapon->data.currentCharge * 100.0f,
-            std::to_underlying(weapon->data.tags));
+            weapon->data.currentCharge * 100.0f);
     }
 
-    // Test 8: Verify GetBestMeleeWeapon returns highest damage
-    auto* bestMelee = g_weaponRegistry->GetBestMeleeWeapon();
-    if (bestMelee) {
-        logger::info("TEST INFO: Best melee weapon: {} (dmg={:.1f})"sv,
-            bestMelee->data.name, bestMelee->data.damage);
-
-        // Verify it's actually the highest
-        bool isHighest = true;
-        for (const auto* weapon : meleeWeapons) {
-            if (weapon->data.damage > bestMelee->data.damage) {
-                isHighest = false;
-                logger::error("TEST FAIL: Found melee weapon with higher damage than GetBestMeleeWeapon"sv);
-                break;
-            }
-        }
-        if (isHighest) {
-            logger::info("TEST PASS: GetBestMeleeWeapon returns highest damage weapon"sv);
-        }
-    }
-
-    // Test 9: Verify GetBestRangedWeapon
-    auto* bestRanged = g_weaponRegistry->GetBestRangedWeapon();
-    if (bestRanged) {
-        logger::info("TEST INFO: Best ranged weapon: {} (dmg={:.1f})"sv,
-            bestRanged->data.name, bestRanged->data.damage);
-    }
+    // Tests 8-9 retired with the tags (the best melee / ranged pick).
 
     // Test 10: Verify ammo accessors
     auto arrows = g_weaponRegistry->GetArrows();
@@ -926,12 +690,11 @@ void RunWeaponRegistryTests()
 
     // Test 13: Verify weapon type classification
     for (const auto& weapon : g_weaponRegistry->GetAllWeapons()) {
-        logger::debug("  Weapon: {} ({:08X}/uid{}) type={} tags={:08X} dmg={:.1f}"sv,
+        logger::debug("  Weapon: {} ({:08X}/uid{}) type={} dmg={:.1f}"sv,
             weapon.data.name,
             weapon.data.formID,
             weapon.data.uniqueID,
             Weapon::WeaponTypeToString(weapon.data.type),
-            std::to_underlying(weapon.data.tags),
             weapon.data.damage);
     }
 
@@ -990,723 +753,6 @@ void RunWeaponRegistryTests()
     g_weaponRegistry->LogAllWeapons();
 
     logger::info("WeaponRegistry integration tests completed!"sv);
-#endif
-}
-
-// =============================================================================
-// STATE FEATURES TESTS (Phase 3.5a)
-// =============================================================================
-
-void RunStateFeaturesTests()
-{
-#ifndef NDEBUG
-    using namespace Huginn::State;
-    using namespace Huginn::Learning;
-
-    logger::info("Running StateFeatures unit tests..."sv);
-
-    // Helper lambda for float comparison
-    constexpr float EPS = 0.001f;
-    auto feq = [EPS](float a, float b) { return std::abs(a - b) < EPS; };
-
-    // ── Test 1: Default state ────────────────────────────────────────────
-    {
-        PlayerActorState player;  // Default: full vitals, no combat, no equipment
-        TargetCollection targets; // Default: empty, no primary
-
-        auto f = StateFeatures::FromState(player, targets);
-
-        if (!feq(f.healthPct, 1.0f) || !feq(f.magickaPct, 1.0f) || !feq(f.staminaPct, 1.0f)) {
-            logger::error("TEST FAIL: Default vitals should be 1.0 (got H={:.2f} M={:.2f} S={:.2f})"sv,
-                f.healthPct, f.magickaPct, f.staminaPct);
-            return;
-        }
-        if (!feq(f.inCombat, 0.0f) || !feq(f.isSneaking, 0.0f)) {
-            logger::error("TEST FAIL: Default combat/sneak should be 0.0"sv);
-            return;
-        }
-        if (!feq(f.targetNone, 1.0f)) {
-            logger::error("TEST FAIL: Default target type should be None (1.0)"sv);
-            return;
-        }
-        if (!feq(f.hasMeleeEquipped, 0.0f) || !feq(f.hasBowEquipped, 0.0f) ||
-            !feq(f.hasSpellEquipped, 0.0f) || !feq(f.hasShieldEquipped, 0.0f)) {
-            logger::error("TEST FAIL: Default equipment should all be 0.0"sv);
-            return;
-        }
-        if (!feq(f.distanceNorm, 1.0f)) {
-            logger::error("TEST FAIL: Default distanceNorm should be 1.0 (no enemies)"sv);
-            return;
-        }
-        if (!feq(f.bias, 1.0f)) {
-            logger::error("TEST FAIL: Bias should always be 1.0"sv);
-            return;
-        }
-        logger::info("  Test 1 PASS: Default state"sv);
-    }
-
-    // ── Test 2: Low health combat with melee ─────────────────────────────
-    {
-        PlayerActorState player;
-        player.vitals.health = 0.30f;
-        player.isInCombat = true;
-        player.hasMeleeEquipped = true;
-
-        TargetCollection targets;
-        auto f = StateFeatures::FromState(player, targets);
-
-        if (!feq(f.healthPct, 0.30f)) {
-            logger::error("TEST FAIL: healthPct should be 0.30, got {:.2f}"sv, f.healthPct);
-            return;
-        }
-        if (!feq(f.inCombat, 1.0f)) {
-            logger::error("TEST FAIL: inCombat should be 1.0"sv);
-            return;
-        }
-        if (!feq(f.hasMeleeEquipped, 1.0f)) {
-            logger::error("TEST FAIL: hasMeleeEquipped should be 1.0"sv);
-            return;
-        }
-        logger::info("  Test 2 PASS: Low health combat"sv);
-    }
-
-    // ── Test 3: One-hot correctness (all 7 target types) ─────────────────
-    {
-        PlayerActorState player;
-
-        // Test each target type individually
-        struct OneHotCase {
-            TargetType type;
-            const char* name;
-            size_t expectedIndex;  // Index in [targetNone..targetDaedra] = [6..12]
-        };
-        constexpr std::array<OneHotCase, 7> cases = {{
-            {TargetType::None,      "None",      6},
-            {TargetType::Humanoid,  "Humanoid",  7},
-            {TargetType::Undead,    "Undead",     8},
-            {TargetType::Beast,     "Beast",      9},
-            {TargetType::Construct, "Construct", 10},
-            {TargetType::Dragon,    "Dragon",    11},
-            {TargetType::Daedra,    "Daedra",    12},
-        }};
-
-        for (const auto& tc : cases) {
-            TargetCollection targets;
-            TargetActorState primary;
-            primary.targetType = tc.type;
-            primary.isHostile = true;
-            primary.distanceToPlayerSq = 512.0f * 512.0f;
-            primary.actorFormID = 1;
-            targets.primary = primary;
-            targets.InsertOrUpdate(1, primary);
-
-            auto f = StateFeatures::FromState(player, targets);
-            auto arr = f.ToArray();
-
-            // Verify exactly one target float is 1.0 at the expected index
-            for (size_t i = 6; i <= 12; ++i) {
-                float expected = (i == tc.expectedIndex) ? 1.0f : 0.0f;
-                if (!feq(arr[i], expected)) {
-                    logger::error("TEST FAIL: One-hot for {} — arr[{}] should be {:.0f}, got {:.2f}"sv,
-                        tc.name, i, expected, arr[i]);
-                    return;
-                }
-            }
-        }
-        logger::info("  Test 3 PASS: One-hot correctness (all 7 types)"sv);
-    }
-
-    // ── Test 4: Distance normalization ───────────────────────────────────
-    {
-        PlayerActorState player;
-        TargetCollection targets;
-
-        // 4a: Enemy at melee range: 256 units → 256/4096 = 0.0625
-        TargetActorState enemy;
-        enemy.isHostile = true;
-        enemy.distanceToPlayerSq = 256.0f * 256.0f;
-        enemy.actorFormID = 1;
-        targets.InsertOrUpdate(1, enemy);
-
-        auto f = StateFeatures::FromState(player, targets);
-        float expected = 256.0f / StateFeatures::MAX_DISTANCE;  // 0.0625
-        if (!feq(f.distanceNorm, expected)) {
-            logger::error("TEST FAIL: distanceNorm at 256u should be {:.4f}, got {:.4f}"sv,
-                expected, f.distanceNorm);
-            return;
-        }
-
-        // 4b: Enemy at max range: 4096 units → 4096/4096 = 1.0
-        targets.targets.clear();
-        enemy.distanceToPlayerSq = 4096.0f * 4096.0f;
-        targets.InsertOrUpdate(1, enemy);
-
-        f = StateFeatures::FromState(player, targets);
-        if (!feq(f.distanceNorm, 1.0f)) {
-            logger::error("TEST FAIL: distanceNorm at 4096u should be 1.0, got {:.4f}"sv, f.distanceNorm);
-            return;
-        }
-
-        // 4c: Enemy beyond MAX_DISTANCE: 8192 units → clamped to 1.0
-        targets.targets.clear();
-        enemy.distanceToPlayerSq = 8192.0f * 8192.0f;
-        targets.InsertOrUpdate(1, enemy);
-
-        f = StateFeatures::FromState(player, targets);
-        if (!feq(f.distanceNorm, 1.0f)) {
-            logger::error("TEST FAIL: distanceNorm beyond MAX_DISTANCE should clamp to 1.0, got {:.4f}"sv,
-                f.distanceNorm);
-            return;
-        }
-
-        // 4d: Only a sentinel entry (distanceToPlayerSq = 0.0) → treated as no enemy
-        targets.targets.clear();
-        TargetActorState sentinel;
-        sentinel.isHostile = true;
-        sentinel.distanceToPlayerSq = 0.0f;  // NO_TARGET sentinel
-        sentinel.actorFormID = 2;
-        targets.InsertOrUpdate(2, sentinel);
-
-        f = StateFeatures::FromState(player, targets);
-        if (!feq(f.distanceNorm, 1.0f)) {
-            logger::error("TEST FAIL: distanceNorm with NO_TARGET sentinel should be 1.0, got {:.4f}"sv,
-                f.distanceNorm);
-            return;
-        }
-
-        // 4e: Sentinel + real enemy coexistence — real enemy should win
-        // GetClosestEnemy() must skip sentinel entries so the real enemy is found
-        targets.targets.clear();
-        targets.InsertOrUpdate(2, sentinel);  // sentinel at distSq=0.0
-        TargetActorState realEnemy;
-        realEnemy.isHostile = true;
-        realEnemy.distanceToPlayerSq = 256.0f * 256.0f;
-        realEnemy.actorFormID = 3;
-        targets.InsertOrUpdate(3, realEnemy);
-
-        f = StateFeatures::FromState(player, targets);
-        float expectedReal = 256.0f / StateFeatures::MAX_DISTANCE;
-        if (!feq(f.distanceNorm, expectedReal)) {
-            logger::error("TEST FAIL: Sentinel+real enemy — distanceNorm should be {:.4f} (real enemy), got {:.4f}"sv,
-                expectedReal, f.distanceNorm);
-            return;
-        }
-
-        logger::info("  Test 4 PASS: Distance normalization"sv);
-    }
-
-    // ── Test 5: ToArray round-trip ───────────────────────────────────────
-    {
-        PlayerActorState player;
-        player.vitals.health = 0.5f;
-        player.vitals.magicka = 0.7f;
-        player.vitals.stamina = 0.3f;
-        player.isInCombat = true;
-        player.isSneaking = true;
-        player.hasBowEquipped = true;
-        player.hasShieldEquipped = true;
-
-        TargetCollection targets;
-        TargetActorState primary;
-        primary.targetType = TargetType::Dragon;
-        primary.isHostile = true;
-        primary.distanceToPlayerSq = 2048.0f * 2048.0f;
-        primary.actorFormID = 2;
-        targets.primary = primary;
-        targets.InsertOrUpdate(2, primary);
-
-        auto f = StateFeatures::FromState(player, targets);
-        auto arr = f.ToArray();
-
-        if (!feq(arr[0], f.healthPct) || !feq(arr[1], f.magickaPct) || !feq(arr[2], f.staminaPct) ||
-            !feq(arr[3], f.inCombat) || !feq(arr[4], f.isSneaking) || !feq(arr[5], f.distanceNorm) ||
-            !feq(arr[6], f.targetNone) || !feq(arr[7], f.targetHumanoid) || !feq(arr[8], f.targetUndead) ||
-            !feq(arr[9], f.targetBeast) || !feq(arr[10], f.targetConstruct) || !feq(arr[11], f.targetDragon) ||
-            !feq(arr[12], f.targetDaedra) || !feq(arr[13], f.hasMeleeEquipped) || !feq(arr[14], f.hasBowEquipped) ||
-            !feq(arr[15], f.hasSpellEquipped) || !feq(arr[16], f.hasShieldEquipped) || !feq(arr[17], f.bias)) {
-            logger::error("TEST FAIL: ToArray() values don't match named fields"sv);
-            return;
-        }
-        logger::info("  Test 5 PASS: ToArray round-trip"sv);
-    }
-
-    // ── Test 6: Normalization bounds ─────────────────────────────────────
-    {
-        // Extreme state: all vitals at 0, all flags set
-        PlayerActorState player;
-        player.vitals.health = 0.0f;
-        player.vitals.magicka = 0.0f;
-        player.vitals.stamina = 0.0f;
-        player.isInCombat = true;
-        player.isSneaking = true;
-        player.hasMeleeEquipped = true;
-        player.hasBowEquipped = true;
-        player.hasSpellEquipped = true;
-        player.hasShieldEquipped = true;
-
-        TargetCollection targets;
-        TargetActorState enemy;
-        enemy.targetType = TargetType::Daedra;
-        enemy.isHostile = true;
-        enemy.distanceToPlayerSq = 100.0f;  // Very close (~10 units)
-        enemy.actorFormID = 3;
-        targets.primary = enemy;
-        targets.InsertOrUpdate(3, enemy);
-
-        auto f = StateFeatures::FromState(player, targets);
-        auto arr = f.ToArray();
-
-        for (size_t i = 0; i < StateFeatures::NUM_FEATURES; ++i) {
-            if (arr[i] < 0.0f || arr[i] > 1.0f) {
-                logger::error("TEST FAIL: Feature[{}] = {:.6f} out of [0, 1] bounds"sv, i, arr[i]);
-                return;
-            }
-        }
-        logger::info("  Test 6 PASS: Normalization bounds"sv);
-    }
-
-    // ── Test 7: No enemy fallback ────────────────────────────────────────
-    {
-        PlayerActorState player;
-        TargetCollection targets;
-
-        // Add non-hostile targets only (allies)
-        TargetActorState ally;
-        ally.isHostile = false;
-        ally.isDead = false;
-        ally.distanceToPlayerSq = 100.0f;
-        ally.actorFormID = 4;
-        targets.InsertOrUpdate(4, ally);
-
-        auto f = StateFeatures::FromState(player, targets);
-
-        if (!feq(f.distanceNorm, 1.0f)) {
-            logger::error("TEST FAIL: distanceNorm with no enemies should be 1.0, got {:.4f}"sv, f.distanceNorm);
-            return;
-        }
-        if (!feq(f.targetNone, 1.0f)) {
-            logger::error("TEST FAIL: targetNone should be 1.0 with no primary target"sv);
-            return;
-        }
-        logger::info("  Test 7 PASS: No enemy fallback"sv);
-    }
-
-    // ── Test 8: Vital clamping (out-of-range SKSE values) ────────────────
-    {
-        PlayerActorState player;
-        player.vitals.health = 1.5f;    // Fortify Health overflow
-        player.vitals.magicka = -0.1f;  // Negative from drain edge case
-        player.vitals.stamina = 2.0f;
-
-        TargetCollection targets;
-        auto f = StateFeatures::FromState(player, targets);
-
-        if (!feq(f.healthPct, 1.0f)) {
-            logger::error("TEST FAIL: healthPct > 1.0 should clamp to 1.0, got {:.2f}"sv, f.healthPct);
-            return;
-        }
-        if (!feq(f.magickaPct, 0.0f)) {
-            logger::error("TEST FAIL: magickaPct < 0.0 should clamp to 0.0, got {:.2f}"sv, f.magickaPct);
-            return;
-        }
-        if (!feq(f.staminaPct, 1.0f)) {
-            logger::error("TEST FAIL: staminaPct > 1.0 should clamp to 1.0, got {:.2f}"sv, f.staminaPct);
-            return;
-        }
-        logger::info("  Test 8 PASS: Vital clamping"sv);
-    }
-
-    logger::info("TEST PASS: All StateFeatures tests passed! (8 tests)"sv);
-#endif
-}
-
-// =============================================================================
-// FEATURE BANDIT LEARNER TESTS (Phase 3.5b)
-// =============================================================================
-
-void RunFeatureBanditLearnerTests()
-{
-#ifndef NDEBUG
-    using namespace Huginn::Learning;
-
-    logger::info("Running FeatureBanditLearner unit tests..."sv);
-
-    constexpr float EPS = 0.001f;
-    auto feq = [EPS](float a, float b) { return std::abs(a - b) < EPS; };
-
-    // ── Test 1: Cold start ────────────────────────────────────────────────
-    {
-        FeatureBanditLearner learner;
-        StateFeatures defaultState;  // Full health, no combat, no targets
-
-        RE::FormID unknownItem = 0xDEAD0001;
-        float q = learner.GetRewardEstimate(unknownItem, defaultState);
-        float conf = learner.GetConfidence(unknownItem);
-        float ucb = learner.GetUCB(unknownItem);
-
-        if (!feq(q, 0.0f)) {
-            logger::error("TEST FAIL: Cold-start reward estimate should be 0.0, got {:.4f}"sv, q);
-            return;
-        }
-        // Confidence at 0 trains: n / (n + n0) = 0 -- an untrained item scores
-        // at its prior (pseudo-observations, 0.23.0; the sigmoid gave ~0.182).
-        if (!feq(conf, 0.0f)) {
-            logger::error("TEST FAIL: Cold start confidence should be 0, got {:.4f}"sv, conf);
-            return;
-        }
-        if (!feq(ucb, 1.0f)) {
-            logger::error("TEST FAIL: Cold start UCB should be 1.0, got {:.4f}"sv, ucb);
-            return;
-        }
-        logger::info("  Test 1 PASS: Cold start"sv);
-    }
-
-    // ── Test 2: Learning convergence ──────────────────────────────────────
-    {
-        FeatureBanditLearner learner;
-        RE::FormID healSpell = 0xDEAD0002;
-
-        // Low health state
-        StateFeatures lowHealth;
-        lowHealth.healthPct = 0.3f;
-        lowHealth.inCombat = 1.0f;
-
-        // Train 20 times with reward=1.0
-        for (int i = 0; i < 20; ++i) {
-            learner.Update(healSpell, lowHealth, 1.0f);
-        }
-
-        float q = learner.GetRewardEstimate(healSpell, lowHealth);
-        float conf = learner.GetConfidence(healSpell);
-
-        if (q < 0.5f) {
-            logger::error("TEST FAIL: After 20 trains with reward=1.0, reward estimate should be >0.5, got {:.4f}"sv, q);
-            return;
-        }
-        const float expectConf = 20.0f / (20.0f + FeatureBanditLearner::PriorPseudoObservations());
-        if (!feq(conf, expectConf)) {
-            logger::error("TEST FAIL: After 20 trains, confidence should be 20/(20+n0) = {:.4f}, got {:.4f}"sv,
-                expectConf, conf);
-            return;
-        }
-        logger::info("  Test 2 PASS: Learning convergence (est={:.3f}, conf={:.3f})"sv, q, conf);
-    }
-
-    // ── Test 3: Weight interpretability ───────────────────────────────────
-    {
-        FeatureBanditLearner learner;
-        RE::FormID healSpell = 0xDEAD0003;
-
-        // Contrastive training: healing rewarded at LOW health, not rewarded at
-        // FULL health. Without the high-health/zero-reward examples the learner
-        // has no gradient toward a negative healthPct weight — it would just fit
-        // Q≈1 with small positive weights on whatever features are active.
-        StateFeatures lowHealthCombat;
-        lowHealthCombat.healthPct = 0.2f;
-        lowHealthCombat.inCombat = 1.0f;
-
-        StateFeatures fullHealthCombat;
-        fullHealthCombat.healthPct = 1.0f;
-        fullHealthCombat.inCombat = 1.0f;
-
-        for (int i = 0; i < 30; ++i) {
-            learner.Update(healSpell, lowHealthCombat, 1.0f);
-            learner.Update(healSpell, fullHealthCombat, 0.0f);
-        }
-
-        auto weights = learner.GetWeights(healSpell);
-
-        // To fit Q(low)=1 and Q(full)=0 simultaneously, the model must assign
-        // healthPct a negative weight (lower health = higher Q) and offset it
-        // with a positive inCombat weight.
-        if (weights[0] >= 0.0f) {
-            logger::error("TEST FAIL: healthPct weight should be negative (low health = high Q), got {:.4f}"sv, weights[0]);
-            return;
-        }
-        if (weights[3] <= 0.0f) {
-            logger::error("TEST FAIL: inCombat weight should be positive, got {:.4f}"sv, weights[3]);
-            return;
-        }
-
-        // Reward estimate at low health should be much higher than at full health
-        StateFeatures fullHealth;
-        fullHealth.healthPct = 1.0f;
-        fullHealth.inCombat = 1.0f;
-
-        float qLow = learner.GetRewardEstimate(healSpell, lowHealthCombat);
-        float qHigh = learner.GetRewardEstimate(healSpell, fullHealth);
-
-        if (qLow <= qHigh) {
-            logger::error("TEST FAIL: Q(low health) should > Q(full health), got {:.4f} vs {:.4f}"sv, qLow, qHigh);
-            return;
-        }
-        logger::info("  Test 3 PASS: Weight interpretability (w_health={:.3f}, w_combat={:.3f}, Q_low={:.3f} > Q_high={:.3f})"sv,
-            weights[0], weights[3], qLow, qHigh);
-    }
-
-    // ── Test 4: Regularization prevents explosion ─────────────────────────
-    {
-        FeatureBanditLearner learner;
-        RE::FormID item = 0xDEAD0004;
-
-        StateFeatures state;
-        state.healthPct = 0.5f;
-        state.inCombat = 1.0f;
-
-        // Train with extreme reward 200 times
-        for (int i = 0; i < 200; ++i) {
-            learner.Update(item, state, 100.0f);
-        }
-
-        float q = learner.GetRewardEstimate(item, state);
-        if (!std::isfinite(q)) {
-            logger::error("TEST FAIL: reward estimate should be finite after extreme training, got {:.4f}"sv, q);
-            return;
-        }
-
-        auto weights = learner.GetWeights(item);
-        for (size_t i = 0; i < StateFeatures::NUM_FEATURES; ++i) {
-            if (weights[i] > 10.0f || weights[i] < -10.0f) {
-                logger::error("TEST FAIL: Weight[{}] = {:.4f} exceeds clamp bounds"sv, i, weights[i]);
-                return;
-            }
-        }
-        logger::info("  Test 4 PASS: Regularization prevents explosion (est={:.3f})"sv, q);
-    }
-
-    // ── Test 5: Weight clamping ───────────────────────────────────────────
-    {
-        FeatureBanditLearner learner;
-        RE::FormID item = 0xDEAD0005;
-
-        // Force weights toward extremes with alternating high rewards on different states
-        for (int i = 0; i < 500; ++i) {
-            StateFeatures s;
-            s.healthPct = (i % 2 == 0) ? 0.0f : 1.0f;
-            s.inCombat = 1.0f;
-            learner.Update(item, s, (i % 2 == 0) ? 50.0f : -50.0f);
-        }
-
-        auto weights = learner.GetWeights(item);
-        bool allClamped = true;
-        for (size_t i = 0; i < StateFeatures::NUM_FEATURES; ++i) {
-            if (weights[i] > 10.0f + EPS || weights[i] < -10.0f - EPS) {
-                logger::error("TEST FAIL: Weight[{}] = {:.6f} outside [-10, 10]"sv, i, weights[i]);
-                allClamped = false;
-            }
-        }
-        if (!allClamped) return;
-        logger::info("  Test 5 PASS: Weight clamping"sv);
-    }
-
-    // ── Test 6: Generalization ────────────────────────────────────────────
-    {
-        FeatureBanditLearner learner;
-        RE::FormID bow = 0xDEAD0006;
-
-        // State A: combat + sneaking + low health
-        StateFeatures stateA;
-        stateA.healthPct = 0.3f;
-        stateA.inCombat = 1.0f;
-        stateA.isSneaking = 1.0f;
-
-        for (int i = 0; i < 20; ++i) {
-            learner.Update(bow, stateA, 1.0f);
-        }
-
-        // State B: combat + standing + low health (NOT trained)
-        StateFeatures stateB;
-        stateB.healthPct = 0.3f;
-        stateB.inCombat = 1.0f;
-        stateB.isSneaking = 0.0f;  // Different from A
-
-        float qA = learner.GetRewardEstimate(bow, stateA);
-        float qB = learner.GetRewardEstimate(bow, stateB);
-
-        // B shares combat + low health features → should generalize (estimate > 0)
-        if (qB <= 0.0f) {
-            logger::error("TEST FAIL: Generalization — Q(B) should be >0 from shared features, got {:.4f}"sv, qB);
-            return;
-        }
-        // But A was trained directly, so Q(A) > Q(B) since sneaking weight contributes
-        if (qB >= qA) {
-            logger::error("TEST FAIL: Generalization — Q(B) should be < Q(A), got B={:.4f} >= A={:.4f}"sv, qB, qA);
-            return;
-        }
-        logger::info("  Test 6 PASS: Generalization (Q_A={:.3f}, Q_B={:.3f})"sv, qA, qB);
-    }
-
-    // ── Test 7: Independent items ─────────────────────────────────────────
-    {
-        FeatureBanditLearner learner;
-        RE::FormID item1 = 0xDEAD0007;
-        RE::FormID item2 = 0xDEAD0008;
-
-        StateFeatures state;
-        state.inCombat = 1.0f;
-
-        // Train item1 with positive reward, item2 with negative
-        for (int i = 0; i < 15; ++i) {
-            learner.Update(item1, state, 1.0f);
-            learner.Update(item2, state, -1.0f);
-        }
-
-        float q1 = learner.GetRewardEstimate(item1, state);
-        float q2 = learner.GetRewardEstimate(item2, state);
-
-        if (q1 <= 0.0f) {
-            logger::error("TEST FAIL: Item1 reward estimate should be positive, got {:.4f}"sv, q1);
-            return;
-        }
-        if (q2 >= 0.0f) {
-            logger::error("TEST FAIL: Item2 reward estimate should be negative, got {:.4f}"sv, q2);
-            return;
-        }
-        if (learner.GetItemCount() != 2) {
-            logger::error("TEST FAIL: Item count should be 2, got {}"sv, learner.GetItemCount());
-            return;
-        }
-        logger::info("  Test 7 PASS: Independent items (Q1={:.3f}, Q2={:.3f}, count={})"sv,
-            q1, q2, learner.GetItemCount());
-    }
-
-    // ── Test 8: Clear ─────────────────────────────────────────────────────
-    {
-        FeatureBanditLearner learner;
-        RE::FormID item = 0xDEAD0009;
-        StateFeatures state;
-        state.inCombat = 1.0f;
-
-        learner.Update(item, state, 1.0f);
-        learner.Update(item, state, 1.0f);
-
-        if (learner.GetItemCount() == 0 || learner.GetTotalTrainCount() == 0) {
-            logger::error("TEST FAIL: Should have data before Clear()"sv);
-            return;
-        }
-
-        learner.Clear();
-
-        if (learner.GetItemCount() != 0) {
-            logger::error("TEST FAIL: After Clear(), itemCount should be 0, got {}"sv, learner.GetItemCount());
-            return;
-        }
-        if (learner.GetTotalTrainCount() != 0) {
-            logger::error("TEST FAIL: After Clear(), totalTrains should be 0, got {}"sv, learner.GetTotalTrainCount());
-            return;
-        }
-        float q = learner.GetRewardEstimate(item, state);
-        if (!feq(q, 0.0f)) {
-            logger::error("TEST FAIL: After Clear(), reward estimate should be 0.0, got {:.4f}"sv, q);
-            return;
-        }
-        logger::info("  Test 8 PASS: Clear"sv);
-    }
-
-    // ── Test 9: the choice target (0.23.0) ────────────────────────────────
-    // A confirmed choice teaches the chosen item 1 at once. Each item shown
-    // for the same slot class and passed over gets 0 (a quarter step, not a train)
-    // PASSED_OVER_DELAY_SEC later -- unless it is picked next (a companion),
-    // or the learner has never seen it. An item for another class is
-    // untouched; an event flagged repeatPick teaches nothing.
-    {
-        FeatureBanditLearner learner;
-        BanditSubscriber subscriber(learner);
-        constexpr RE::FormID chosenID = 0xC0000001, rivalID = 0xC0000002, otherClassID = 0xC0000003,
-                             companionID = 0xC0000004, unseenID = 0xC0000005;
-        StateFeatures state;
-        state.inCombat = 1.0f;
-        state.healthPct = 0.4f;
-
-        for (int i = 0; i < 10; ++i) {
-            learner.Update(rivalID, state, 1.0f);       // a well-trained rival
-            learner.Update(companionID, state, 1.0f);   // and a well-trained companion
-        }
-        const float rivalBefore = learner.GetRewardEstimate(rivalID, state);
-        const float rivalTrains = learner.GetTrainCount(rivalID);
-        const float companionBefore = learner.GetRewardEstimate(companionID, state);
-
-        EquipEvent event;
-        event.formID = chosenID;
-        event.kind = SelectionKind::Equip;
-        event.features = state;
-        auto& snap = event.shown;
-        snap.valid = true;
-        auto row = [](RE::FormID id, Slot::SlotClassification slotClass) {
-            PipelineStateCache::ScoreRow r;
-            r.formID = id;
-            r.slotClass = slotClass;
-            return r;
-        };
-        snap.scores = { row(chosenID, Slot::SlotClassification::HealingAny),
-                        row(rivalID, Slot::SlotClassification::HealingAny),
-                        row(otherClassID, Slot::SlotClassification::DamageAny),
-                        row(companionID, Slot::SlotClassification::HealingAny),
-                        row(unseenID, Slot::SlotClassification::HealingAny) };
-        snap.shown = { { 0, chosenID, "chosen", Slot::AssignmentType::Normal },
-                       { 1, rivalID, "rival", Slot::AssignmentType::Normal },
-                       { 2, otherClassID, "other class", Slot::AssignmentType::Normal },
-                       { 3, companionID, "companion", Slot::AssignmentType::Normal },
-                       { 4, unseenID, "never seen", Slot::AssignmentType::Normal } };
-
-        subscriber.OnEquipEvent(event);
-
-        const float chosenAfter = learner.GetRewardEstimate(chosenID, state);
-        if (chosenAfter <= 0.0f || learner.GetTrainCount(chosenID) != 1) {
-            logger::error("TEST FAIL (9): the chosen item should rise and count one train, got est {:.3f} trains {}"sv,
-                chosenAfter, learner.GetTrainCount(chosenID));
-            return;
-        }
-        if (!feq(learner.GetRewardEstimate(rivalID, state), rivalBefore)) {
-            logger::error("TEST FAIL (9): the passed-over update should wait for its delay"sv);
-            return;
-        }
-
-        // The companion is picked next: its own passed-over update is cancelled.
-        EquipEvent companionPick = event;
-        companionPick.formID = companionID;
-        subscriber.OnEquipEvent(companionPick);
-
-        subscriber.OnTick(std::chrono::steady_clock::now() +
-                          std::chrono::seconds(static_cast<int>(Config::PASSED_OVER_DELAY_SEC) + 1));
-
-        if (learner.GetRewardEstimate(rivalID, state) >= rivalBefore ||
-            learner.GetTrainCount(rivalID) != rivalTrains) {
-            logger::error("TEST FAIL (9): the passed-over rival should drop and keep its train count, got est "
-                "{:.3f} (was {:.3f}) trains {} (was {})"sv, learner.GetRewardEstimate(rivalID, state), rivalBefore,
-                learner.GetTrainCount(rivalID), rivalTrains);
-            return;
-        }
-        if (learner.GetRewardEstimate(companionID, state) <= companionBefore) {
-            logger::error("TEST FAIL (9): a companion picked next must not be passed over, got est {:.3f} (was {:.3f})"sv,
-                learner.GetRewardEstimate(companionID, state), companionBefore);
-            return;
-        }
-        if (learner.HasItem(unseenID)) {
-            logger::error("TEST FAIL (9): a passed-over item the learner never saw must not get an entry"sv);
-            return;
-        }
-        if (learner.HasItem(otherClassID)) {
-            logger::error("TEST FAIL (9): an item for another class must be untouched"sv);
-            return;
-        }
-
-        const float chosenNow = learner.GetRewardEstimate(chosenID, state);
-        const float chosenTrains = learner.GetTrainCount(chosenID);
-        EquipEvent repeat = event;
-        repeat.repeatPick = true;
-        subscriber.OnEquipEvent(repeat);
-        if (!feq(learner.GetRewardEstimate(chosenID, state), chosenNow) ||
-            learner.GetTrainCount(chosenID) != chosenTrains) {
-            logger::error("TEST FAIL (9): a repeat pick should teach nothing"sv);
-            return;
-        }
-        logger::info("  Test 9 PASS: choice target -- chosen {:.2f}, rival {:.2f} -> {:.2f}, companion kept, "
-            "unseen skipped, repeat ignored"sv,
-            chosenAfter, rivalBefore, learner.GetRewardEstimate(rivalID, state));
-    }
-
-    logger::info("TEST PASS: All FeatureBanditLearner tests passed! (9 tests)"sv);
 #endif
 }
 
@@ -2056,249 +1102,6 @@ void RunUnitTests()
     logger::info("  - Registry starts empty"sv);
     logger::info("  - Note: Integration tests will run after game load when data is available"sv);
 
-    // === PriorCalculator Context Independence Tests ===
-    logger::info("Running PriorCalculator context independence tests..."sv);
-
-    using namespace Huginn::Scoring;
-    using namespace Huginn::Candidate;
-
-    PriorCalculator priorCalc;
-
-    // Create extreme context: 0% HP, in combat, fighting undead, on fire
-    GameState extremeState{
-        .health = HealthBucket::Critical,
-        .magicka = MagickaBucket::Critical,
-        .stamina = StaminaBucket::Critical,
-        .distance = DistanceBucket::Melee,
-        .targetType = TargetType::Undead,
-        .enemyCount = EnemyCountBucket::Many,
-        .allyStatus = AllyStatus::None,
-        .inCombat = CombatStatus::InCombat,
-        .isSneaking = SneakStatus::NotSneaking
-    };
-
-    PlayerActorState extremePlayer;
-    extremePlayer.vitals.health = 0.01f;  // 1% HP
-    extremePlayer.vitals.magicka = 0.01f;
-    extremePlayer.vitals.stamina = 0.01f;
-    extremePlayer.isInCombat = true;
-    extremePlayer.effects.isOnFire = true;
-    extremePlayer.effects.isPoisoned = true;
-
-    // Create neutral context: 100% HP, no combat, no effects
-    GameState neutralState{
-        .health = HealthBucket::VeryHigh,
-        .magicka = MagickaBucket::VeryHigh,
-        .stamina = StaminaBucket::VeryHigh,
-        .distance = DistanceBucket::Ranged,
-        .targetType = TargetType::None,
-        .enemyCount = EnemyCountBucket::None,
-        .allyStatus = AllyStatus::None,
-        .inCombat = CombatStatus::NotInCombat,
-        .isSneaking = SneakStatus::NotSneaking
-    };
-
-    PlayerActorState neutralPlayer;
-    neutralPlayer.vitals.health = 1.0f;  // 100% HP
-    neutralPlayer.vitals.magicka = 1.0f;
-    neutralPlayer.vitals.stamina = 1.0f;
-    neutralPlayer.isInCombat = false;
-
-    // Test 1: Healing spell prior should be IDENTICAL in both contexts
-    SpellCandidate healingSpell;
-    healingSpell.baseCost = 100;  // Adept-level healing spell
-    healingSpell.type = Spell::SpellType::Healing;
-
-    float healPriorExtreme = priorCalc.CalculatePrior(extremePlayer, healingSpell);
-    float healPriorNeutral = priorCalc.CalculatePrior(neutralPlayer, healingSpell);
-
-    if (std::abs(healPriorExtreme - healPriorNeutral) > 0.001f) {
-        logger::error("TEST FAIL: Healing spell prior should be context-independent! Extreme={:.3f}, Neutral={:.3f}",
-            healPriorExtreme, healPriorNeutral);
-        return;
-    }
-
-    // Test 2: Damage spell prior should be IDENTICAL in combat vs out of combat
-    SpellCandidate damageSpell;
-    damageSpell.baseCost = 200;  // Expert-level damage spell
-    damageSpell.type = Spell::SpellType::Damage;
-
-    float dmgPriorExtreme = priorCalc.CalculatePrior(extremePlayer, damageSpell);
-    float dmgPriorNeutral = priorCalc.CalculatePrior(neutralPlayer, damageSpell);
-
-    if (std::abs(dmgPriorExtreme - dmgPriorNeutral) > 0.001f) {
-        logger::error("TEST FAIL: Damage spell prior should be context-independent! Extreme={:.3f}, Neutral={:.3f}",
-            dmgPriorExtreme, dmgPriorNeutral);
-        return;
-    }
-
-    // Test 3: Item magnitude SHOULD affect prior (intrinsic property)
-    ItemCandidate smallPotion;
-    smallPotion.magnitude = 25.0f;  // Minor healing potion
-    smallPotion.count = 10;
-
-    ItemCandidate largePotion;
-    largePotion.magnitude = 200.0f;  // Extreme healing potion
-    largePotion.count = 10;
-
-    float smallPrior = priorCalc.CalculatePrior(neutralPlayer, smallPotion);
-    float largePrior = priorCalc.CalculatePrior(neutralPlayer, largePotion);
-
-    if (largePrior <= smallPrior) {
-        logger::error("TEST FAIL: Larger magnitude should give higher prior! Small={:.3f}, Large={:.3f}",
-            smallPrior, largePrior);
-        return;
-    }
-
-    // Test 4: Low count SHOULD reduce prior slightly (scarcity penalty)
-    ItemCandidate plentifulPotion;
-    plentifulPotion.magnitude = 100.0f;
-    plentifulPotion.count = 50;
-
-    ItemCandidate scarcePotion;
-    scarcePotion.magnitude = 100.0f;
-    scarcePotion.count = 2;  // Below LOW_COUNT_THRESHOLD
-
-    float plentifulPrior = priorCalc.CalculatePrior(neutralPlayer, plentifulPotion);
-    float scarcePrior = priorCalc.CalculatePrior(neutralPlayer, scarcePotion);
-
-    if (scarcePrior >= plentifulPrior) {
-        logger::error("TEST FAIL: Low count should reduce prior! Plentiful={:.3f}, Scarce={:.3f}",
-            plentifulPrior, scarcePrior);
-        return;
-    }
-
-    // Test 5: Spell cost SHOULD affect prior (higher cost = more powerful)
-    SpellCandidate noviceSpell;
-    noviceSpell.baseCost = 20;  // Novice
-
-    SpellCandidate expertSpell;
-    expertSpell.baseCost = 200;  // Expert
-
-    float novicePrior = priorCalc.CalculatePrior(neutralPlayer, noviceSpell);
-    float expertPrior = priorCalc.CalculatePrior(neutralPlayer, expertSpell);
-
-    if (expertPrior <= novicePrior) {
-        logger::error("TEST FAIL: Higher cost spell should have higher prior! Novice={:.3f}, Expert={:.3f}",
-            novicePrior, expertPrior);
-        return;
-    }
-
-    // Test 6: Weapon charge SHOULD reduce prior (intrinsic weapon state)
-    WeaponCandidate fullCharge;
-    fullCharge.hasEnchantment = true;
-    fullCharge.currentCharge = 1.0f;     // a fraction, as WeaponRegistry stores it
-    fullCharge.maxCharge = 100.0f;       // capacity in points
-
-    WeaponCandidate lowCharge;
-    lowCharge.hasEnchantment = true;
-    lowCharge.currentCharge = 0.05f;
-    lowCharge.maxCharge = 100.0f;
-
-    float fullPrior = priorCalc.CalculatePrior(neutralPlayer, fullCharge);
-    float lowPrior = priorCalc.CalculatePrior(neutralPlayer, lowCharge);
-
-    if (lowPrior >= fullPrior) {
-        logger::error("TEST FAIL: Low charge should reduce prior! Full={:.3f}, Low={:.3f}",
-            fullPrior, lowPrior);
-        return;
-    }
-
-    // Test 7: Ammo type matching SHOULD affect prior (intrinsic compatibility)
-    AmmoCandidate arrows;
-    arrows.type = Weapon::AmmoType::Arrow;
-    arrows.count = 50;  // Plenty, so scarcity doesn't interfere
-
-    // Player with bow equipped
-    PlayerActorState bowPlayer;
-    bowPlayer.hasBowEquipped = true;
-    bowPlayer.hasCrossbowEquipped = false;
-
-    // Player without bow (melee build)
-    PlayerActorState meleePlayer;
-    meleePlayer.hasBowEquipped = false;
-    meleePlayer.hasCrossbowEquipped = false;
-
-    float arrowsWithBow = priorCalc.CalculatePrior(bowPlayer, arrows);
-    float arrowsWithoutBow = priorCalc.CalculatePrior(meleePlayer, arrows);
-
-    if (arrowsWithBow <= arrowsWithoutBow) {
-        logger::error("TEST FAIL: Compatible ammo should have higher prior! WithBow={:.3f}, WithoutBow={:.3f}",
-            arrowsWithBow, arrowsWithoutBow);
-        return;
-    }
-
-    // Test 8: Scroll type alone does NOT affect prior, but magnitude/scarcity DO
-    //         (scroll prior now mirrors item prior — intrinsic quality)
-    ScrollCandidate healScroll;
-    healScroll.type = Spell::SpellType::Healing;
-
-    ScrollCandidate damageScroll;
-    damageScroll.type = Spell::SpellType::Damage;
-
-    float healScrollPrior = priorCalc.CalculatePrior(neutralPlayer, healScroll);
-    float dmgScrollPrior = priorCalc.CalculatePrior(neutralPlayer, damageScroll);
-
-    // Type alone (with equal zero magnitude/count) must not change the prior
-    if (std::abs(healScrollPrior - dmgScrollPrior) > 0.001f) {
-        logger::error("TEST FAIL: Scroll type alone should not affect prior! Heal={:.3f}, Damage={:.3f}",
-            healScrollPrior, dmgScrollPrior);
-        return;
-    }
-
-    // Zero-magnitude, zero-count scroll should be exactly BASE_PRIOR (0.3f)
-    if (std::abs(healScrollPrior - 0.3f) > 0.001f) {
-        logger::error("TEST FAIL: Plain scroll prior should be BASE_PRIOR (0.3)! Got={:.3f}",
-            healScrollPrior);
-        return;
-    }
-
-    // Higher magnitude SHOULD raise scroll prior (intrinsic potency)
-    ScrollCandidate weakScroll;
-    weakScroll.magnitude = 8.0f;     // e.g. Scroll of Flames
-    weakScroll.count = 10;
-
-    ScrollCandidate strongScroll;
-    strongScroll.magnitude = 75.0f;  // e.g. Scroll of Fireball
-    strongScroll.count = 10;
-
-    float weakScrollPrior = priorCalc.CalculatePrior(neutralPlayer, weakScroll);
-    float strongScrollPrior = priorCalc.CalculatePrior(neutralPlayer, strongScroll);
-
-    if (strongScrollPrior <= weakScrollPrior) {
-        logger::error("TEST FAIL: Higher-magnitude scroll should have higher prior! Weak={:.3f}, Strong={:.3f}",
-            weakScrollPrior, strongScrollPrior);
-        return;
-    }
-
-    // Low count SHOULD reduce scroll prior (scarcity penalty)
-    ScrollCandidate plentifulScroll;
-    plentifulScroll.magnitude = 50.0f;
-    plentifulScroll.count = 50;
-
-    ScrollCandidate scarceScroll;
-    scarceScroll.magnitude = 50.0f;
-    scarceScroll.count = 2;  // Below LOW_COUNT_THRESHOLD
-
-    float plentifulScrollPrior = priorCalc.CalculatePrior(neutralPlayer, plentifulScroll);
-    float scarceScrollPrior = priorCalc.CalculatePrior(neutralPlayer, scarceScroll);
-
-    if (scarceScrollPrior >= plentifulScrollPrior) {
-        logger::error("TEST FAIL: Low scroll count should reduce prior! Plentiful={:.3f}, Scarce={:.3f}",
-            plentifulScrollPrior, scarceScrollPrior);
-        return;
-    }
-
-    logger::info("TEST PASS: PriorCalculator context independence verified!"sv);
-    logger::info("  - Healing spell prior identical at 1% HP vs 100% HP"sv);
-    logger::info("  - Damage spell prior identical in combat vs peaceful"sv);
-    logger::info("  - Magnitude affects prior (intrinsic quality)"sv);
-    logger::info("  - Low count reduces prior (scarcity penalty)"sv);
-    logger::info("  - Spell cost affects prior (power scaling)"sv);
-    logger::info("  - Weapon charge affects prior (depletion penalty)"sv);
-    logger::info("  - Ammo type matching affects prior (compatibility)"sv);
-    logger::info("  - Scroll prior mirrors item prior (magnitude + scarcity, type-independent)"sv);
-
     // === Optimization Unit Tests ===
     logger::info("Running optimization unit tests..."sv);
 
@@ -2325,9 +1128,9 @@ void RunUnitTests()
         }
 
         // Verify top 3 are correct (highest utility)
-        if (testCandidates[0].utility != 10.0f || testCandidates[1].utility != 9.0f || testCandidates[2].utility != 8.0f) {
+        if (testCandidates[0].score != 10.0f || testCandidates[1].score != 9.0f || testCandidates[2].score != 8.0f) {
             logger::error("TEST FAIL: Partial sort produced incorrect top 3: {:.1f}, {:.1f}, {:.1f}"sv,
-                testCandidates[0].utility, testCandidates[1].utility, testCandidates[2].utility);
+                testCandidates[0].score, testCandidates[1].score, testCandidates[2].score);
             return;
         }
 
@@ -2349,353 +1152,10 @@ void RunUnitTests()
         logger::info("TEST PASS: ScopedTimer executed (check trace logs for timing)"sv);
     }
 
-    // Test 4: ContextRuleEngine vital rules (Stage 1c - Pure Continuous)
+    // Tests 4-10 (the old context rules, 1c-1h) retired with the old engine
+    // (0.24.57); what of them was live stays: ReasonHold.
     {
-        logger::info("TEST: ContextRuleEngine vital rules (pure continuous)..."sv);
-
-        // Create engine with default settings
-        auto& settings = State::ContextWeightSettings::GetSingleton();
-        Context::ContextRuleEngine engine(settings.BuildConfig());
-
-        State::GameState testState{};
-        State::TargetCollection testTargets{};
-        State::WorldState testWorld{};
-
-        // Test 4a: Very low health should give high weight (quadratic curve)
-        {
-            State::PlayerActorState testPlayer{};
-            testPlayer.vitals.health = 0.10f;  // 10% HP
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            // deficit=0.9, curve=(0.9)^2 = 0.81
-            const float expected = 0.81f;
-            const float tolerance = 0.01f;
-
-            if (std::abs(weights.healingWeight - expected) > tolerance) {
-                logger::error("TEST FAIL: 10%% HP should give healingWeight≈{:.2f}, got {:.3f}",
-                    expected, weights.healingWeight);
-                return;
-            }
-        }
-
-        // Test 4b: NO CLIFF at 50% threshold (continuous curve)
-        {
-            State::PlayerActorState testPlayer49{};
-            testPlayer49.vitals.health = 0.49f;  // 49% HP
-
-            State::PlayerActorState testPlayer51{};
-            testPlayer51.vitals.health = 0.51f;  // 51% HP
-
-            auto weights49 = engine.EvaluateRules(testPlayer49, testTargets, testWorld);
-            auto weights51 = engine.EvaluateRules(testPlayer51, testTargets, testWorld);
-
-            // Pure continuous: 49%: deficit=0.51, curve=(0.51)^2 ≈ 0.26
-            //                  51%: deficit=0.49, curve=(0.49)^2 ≈ 0.24
-            // Difference should be ~0.02 (smooth!), NOT 4.5 (old cliff!)
-
-            const float expected49 = 0.26f;
-            const float expected51 = 0.24f;
-            const float tolerance = 0.01f;
-
-            if (std::abs(weights49.healingWeight - expected49) > tolerance) {
-                logger::error("TEST FAIL: 49%% HP should give ≈{:.2f}, got {:.3f}",
-                    expected49, weights49.healingWeight);
-                return;
-            }
-
-            if (std::abs(weights51.healingWeight - expected51) > tolerance) {
-                logger::error("TEST FAIL: 51%% HP should give ≈{:.2f}, got {:.3f}",
-                    expected51, weights51.healingWeight);
-                return;
-            }
-
-            // Verify smooth difference (no cliff!)
-            float diff = std::abs(weights49.healingWeight - weights51.healingWeight);
-            if (diff > 0.05f) {
-                logger::error("TEST FAIL: 49%% vs 51%% should be smooth (diff<0.05), got diff={:.3f}",
-                    diff);
-                return;
-            }
-        }
-
-        // Test 4c: Full health (100%) should give zero weight
-        {
-            State::PlayerActorState testPlayer{};
-            testPlayer.vitals.health = 1.0f;  // 100% HP
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (weights.healingWeight != 0.0f) {
-                logger::error("TEST FAIL: Full health should give healingWeight=0.0, got {:.3f}",
-                    weights.healingWeight);
-                return;
-            }
-        }
-
-        // Test 4d: Magicka follows continuous curve
-        {
-            State::PlayerActorState testPlayer{};
-            testPlayer.vitals.magicka = 0.25f;  // 25% magicka
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            // deficit=0.75, curve=(0.75)^2 = 0.56
-            const float expected = 0.56f;
-            const float tolerance = 0.01f;
-
-            if (std::abs(weights.magickaRestoreWeight - expected) > tolerance) {
-                logger::error("TEST FAIL: 25%% MP should give ≈{:.2f}, got {:.3f}",
-                    expected, weights.magickaRestoreWeight);
-                return;
-            }
-        }
-
-        // Test 4e: Stamina uses gentler curve (exponent=1.5)
-        {
-            State::PlayerActorState testPlayer{};
-            testPlayer.vitals.stamina = 0.50f;  // 50% stamina
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            // deficit=0.5, curve=(0.5)^1.5 ≈ 0.35
-            const float expected = 0.35f;
-            const float tolerance = 0.01f;
-
-            if (std::abs(weights.staminaRestoreWeight - expected) > tolerance) {
-                logger::error("TEST FAIL: 50%% SP should give ≈{:.2f}, got {:.3f}",
-                    expected, weights.staminaRestoreWeight);
-                return;
-            }
-        }
-
-        logger::info("TEST PASS: ContextRuleEngine vital rules are truly continuous (no cliffs!)"sv);
-    }
-
-    // Test 5: ContextRuleEngine elemental rules (Stage 1d - Binary Weights)
-    {
-        logger::info("TEST: ContextRuleEngine elemental rules..."sv);
-
-        auto& settings = State::ContextWeightSettings::GetSingleton();
-        Context::ContextRuleEngine engine(settings.BuildConfig());
-
-        State::GameState testState{};
-        State::TargetCollection testTargets{};
-        State::WorldState testWorld{};
-
-        // Test 5a: Fire damage → resistFireWeight = 0.8
-        {
-            State::PlayerActorState testPlayer{};
-            testPlayer.effects.isOnFire = true;
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (std::abs(weights.resistFireWeight - 0.8f) > 0.01f) {
-                logger::error("TEST FAIL: OnFire should give resistFireWeight=0.8, got {:.3f}",
-                    weights.resistFireWeight);
-                return;
-            }
-        }
-
-        // Test 5b: Frost + Shock damage → both resist weights active
-        {
-            State::PlayerActorState testPlayer{};
-            testPlayer.effects.isFrozen = true;
-            testPlayer.effects.isShocked = true;
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (std::abs(weights.resistFrostWeight - 0.8f) > 0.01f ||
-                std::abs(weights.resistShockWeight - 0.8f) > 0.01f) {
-                logger::error("TEST FAIL: Frost+Shock should give both=0.8, got frost={:.3f} shock={:.3f}",
-                    weights.resistFrostWeight, weights.resistShockWeight);
-                return;
-            }
-        }
-
-        // Test 5c: Poison → resistPoisonWeight = 0.6 (moderate priority)
-        {
-            State::PlayerActorState testPlayer{};
-            testPlayer.effects.isPoisoned = true;
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (std::abs(weights.resistPoisonWeight - 0.6f) > 0.01f) {
-                logger::error("TEST FAIL: Poisoned should give resistPoisonWeight=0.6, got {:.3f}",
-                    weights.resistPoisonWeight);
-                return;
-            }
-        }
-
-        // Test 5d: Disease → resistDiseaseWeight = 0.3 (low priority)
-        {
-            State::PlayerActorState testPlayer{};
-            testPlayer.effects.isDiseased = true;
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (std::abs(weights.resistDiseaseWeight - 0.3f) > 0.01f) {
-                logger::error("TEST FAIL: Diseased should give resistDiseaseWeight=0.3, got {:.3f}",
-                    weights.resistDiseaseWeight);
-                return;
-            }
-        }
-
-        // Test 5e: No elemental effects → all weights zero
-        {
-            State::PlayerActorState testPlayer{};  // All effects false by default
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (weights.resistFireWeight != 0.0f || weights.resistFrostWeight != 0.0f ||
-                weights.resistShockWeight != 0.0f || weights.resistPoisonWeight != 0.0f ||
-                weights.resistDiseaseWeight != 0.0f) {
-                logger::error("TEST FAIL: No effects should give all resist weights=0.0");
-                return;
-            }
-        }
-
-        // Test 5f: Resistance scales weight (capped fire resist → near-zero weight)
-        {
-            State::PlayerActorState testPlayer{};
-            testPlayer.effects.isOnFire = true;
-            testPlayer.resistances.fire = 80.0f;  // 80% resist → 0.2x scale
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            const float expected = 0.8f * 0.2f;  // baseWeight × (1 - 0.8)
-            if (std::abs(weights.resistFireWeight - expected) > 0.01f) {
-                logger::error("TEST FAIL: 80%% fire resist should scale weight to {:.3f}, got {:.3f}",
-                    expected, weights.resistFireWeight);
-                return;
-            }
-        }
-
-        // Test 5g: Resistance weakness (negative resist) clamps at 1.0x — no over-amplification
-        {
-            State::PlayerActorState testPlayer{};
-            testPlayer.effects.isOnFire = true;
-            testPlayer.resistances.fire = -50.0f;  // Weakness → clamped to 1.0x
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (std::abs(weights.resistFireWeight - 0.8f) > 0.01f) {
-                logger::error("TEST FAIL: Negative fire resist should clamp to full weight 0.8, got {:.3f}",
-                    weights.resistFireWeight);
-                return;
-            }
-        }
-
-        logger::info("TEST PASS: ContextRuleEngine elemental rules work correctly"sv);
-    }
-
-    // Test 6: ContextRuleEngine environmental rules (Stage 1d - Binary Weights)
-    {
-        logger::info("TEST: ContextRuleEngine environmental rules..."sv);
-
-        auto& settings = State::ContextWeightSettings::GetSingleton();
-        Context::ContextRuleEngine engine(settings.BuildConfig());
-
-        State::GameState testState{};
-        State::TargetCollection testTargets{};
-
-        // Test 6a: Underwater → waterbreathingWeight = 1.0 (critical)
-        {
-            State::PlayerActorState testPlayer{};
-            State::WorldState testWorld{};
-
-            testPlayer.isUnderwater = true;
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (std::abs(weights.waterbreathingWeight - 1.0f) > 0.01f) {
-                logger::error("TEST FAIL: Underwater should give waterbreathingWeight=1.0, got {:.3f}",
-                    weights.waterbreathingWeight);
-                return;
-            }
-        }
-
-        // Test 6b: Looking at lock → unlockWeight = 1.0 (critical)
-        {
-            State::PlayerActorState testPlayer{};
-            State::WorldState testWorld{};
-
-            testWorld.isLookingAtLock = true;
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (std::abs(weights.unlockWeight - 1.0f) > 0.01f) {
-                logger::error("TEST FAIL: Looking at lock should give unlockWeight=1.0, got {:.3f}",
-                    weights.unlockWeight);
-                return;
-            }
-        }
-
-        // Test 6c: Falling ramps with depth, and a jump never reaches it (#60)
-        {
-            State::WorldState testWorld{};
-
-            // A deep fall still reaches full weight.
-            State::PlayerActorState deepFall{};
-            deepFall.isFalling = true;
-            deepFall.fallDepth = State::PhysicsConstants::FALL_DEPTH_HIGH;
-
-            auto weights = engine.EvaluateRules(deepFall, testTargets, testWorld);
-            if (std::abs(weights.slowFallWeight - 0.8f) > 0.01f) {
-                logger::error("TEST FAIL: deep fall should give slowFallWeight=0.8, got {:.3f}",
-                    weights.slowFallWeight);
-                return;
-            }
-
-            // Beyond the far end it clamps rather than running away.
-            State::PlayerActorState chasm{};
-            chasm.isFalling = true;
-            chasm.fallDepth = State::PhysicsConstants::FALL_DEPTH_HIGH * 10.0f;
-            if (std::abs(engine.EvaluateRules(chasm, testTargets, testWorld).slowFallWeight - 0.8f)
-                > 0.01f) {
-                logger::error("TEST FAIL: slowFallWeight must clamp at weightFallingHigh");
-                return;
-            }
-
-            // Halfway up the ramp reads half.
-            State::PlayerActorState midFall{};
-            midFall.isFalling = true;
-            midFall.fallDepth = (State::PhysicsConstants::FALL_DEPTH_MIN +
-                                 State::PhysicsConstants::FALL_DEPTH_HIGH) * 0.5f;
-            const float midWeight =
-                engine.EvaluateRules(midFall, testTargets, testWorld).slowFallWeight;
-            if (std::abs(midWeight - 0.4f) > 0.01f) {
-                logger::error("TEST FAIL: mid-depth fall should be half weight, got {:.3f}",
-                    midWeight);
-                return;
-            }
-
-            // The reported bug: a jump. StateManager leaves isFalling false below
-            // FALL_DEPTH_MIN, so this is what the rule actually sees on every hop.
-            State::PlayerActorState jump{};
-            jump.isFalling = false;
-            jump.fallDepth = 0.0f;
-            if (engine.EvaluateRules(jump, testTargets, testWorld).slowFallWeight != 0.0f) {
-                logger::error("TEST FAIL: a jump must not produce any slow-fall weight");
-                return;
-            }
-
-            // A shallow drop stays under half weight. (Before R8.4 this was
-            // "the Falling reason stays quiet", read off the weight at half
-            // the configured value; the reason derivation is gone, the ramp
-            // it relied on is what is left to test.)
-            State::PlayerActorState shallow{};
-            shallow.isFalling = true;
-            shallow.fallDepth = State::PhysicsConstants::FALL_DEPTH_MIN + 1.0f;
-            if (engine.EvaluateRules(shallow, testTargets, testWorld).slowFallWeight >= 0.4f) {
-                logger::error("TEST FAIL: a shallow drop must stay under half the fall weight");
-                return;
-            }
-        }
-
-        // Test 6c-2: FallTracker moved to the host tests in 0.23.29, with the
-        // tracker itself (core/FallTracker.h; tests/core/FallTrackerTests.cpp):
-        // jump, drop, relocation, unanchored, reset, and the slide rule.
+        logger::info("TEST: ReasonHold..."sv);
 
         // Test 6c-3: ReasonHold (#62). A reason true for one tick repainted all
         // eight subtexts and reverted before it could be read. Damps the label
@@ -2897,1308 +1357,6 @@ void RunUnitTests()
             logger::info("  ✓ PASS: ReasonHold (blink damped, urgency instant, downgrade delayed)"sv);
         }
 
-        // Test 6d: Workstation (Forge) → fortifySmithingWeight = 0.8
-        {
-            State::PlayerActorState testPlayer{};
-            State::WorldState testWorld{};
-
-            testWorld.isLookingAtWorkstation = true;
-            testWorld.workstationType = 1;  // Forge
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (std::abs(weights.fortifySmithingWeight - 0.8f) > 0.01f) {
-                logger::error("TEST FAIL: Forge should give fortifySmithingWeight=0.8, got {:.3f}",
-                    weights.fortifySmithingWeight);
-                return;
-            }
-        }
-
-        // Test 6d-armor: Workstation (SmithingArmor, type 7) → fortifySmithingWeight = 0.8
-        // Regression: type 7 was previously dropped (only types 1-2 mapped to smithing).
-        {
-            State::PlayerActorState testPlayer{};
-            State::WorldState testWorld{};
-
-            testWorld.isLookingAtWorkstation = true;
-            testWorld.workstationType = 7;  // SmithingArmor
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (std::abs(weights.fortifySmithingWeight - 0.8f) > 0.01f) {
-                logger::error("TEST FAIL: SmithingArmor should give fortifySmithingWeight=0.8, got {:.3f}",
-                    weights.fortifySmithingWeight);
-                return;
-            }
-        }
-
-        // Test 6e: Workstation (Enchanter) → fortifyEnchantingWeight = 0.8
-        {
-            State::PlayerActorState testPlayer{};
-            State::WorldState testWorld{};
-
-            testWorld.isLookingAtWorkstation = true;
-            testWorld.workstationType = 3;  // Enchanting
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (std::abs(weights.fortifyEnchantingWeight - 0.8f) > 0.01f) {
-                logger::error("TEST FAIL: Enchanter should give fortifyEnchantingWeight=0.8, got {:.3f}",
-                    weights.fortifyEnchantingWeight);
-                return;
-            }
-        }
-
-        // Test 6f: Workstation (Alchemy) → fortifyAlchemyWeight = 0.8
-        {
-            State::PlayerActorState testPlayer{};
-            State::WorldState testWorld{};
-
-            testWorld.isLookingAtWorkstation = true;
-            testWorld.workstationType = 5;  // Alchemy
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (std::abs(weights.fortifyAlchemyWeight - 0.8f) > 0.01f) {
-                logger::error("TEST FAIL: Alchemy Lab should give fortifyAlchemyWeight=0.8, got {:.3f}",
-                    weights.fortifyAlchemyWeight);
-                return;
-            }
-        }
-
-        // Test 6h: the workstation path end to end — weight → candidate → label (#63)
-        //
-        // 6d/6e/6f prove EvaluateRules RAISES these weights; 17k proves the label
-        // is gated on drawing them. Nothing joined the two, and the join is
-        // precisely what play-testing cannot check here: Requiem-based lists
-        // (LoreRim, what this is developed against) strip Fortify Smithing and
-        // Fortify Enchanting from alchemy outright, so no such potion exists
-        // in-game to rank. Every observed workstation session has therefore been
-        // the empty case. This test IS the vanilla coverage — if it goes, the
-        // path has none, and a regression would surface only for players on
-        // lists nobody here plays.
-        {
-            using WM = Context::ContextWeightMap;
-
-            struct Station {
-                std::string_view name;
-                uint8_t type;  // WorldState::workstationType (BenchType)
-                Context::ContextReason reason;
-                std::string_view label;
-                Candidate::ItemCandidate potion;
-                float WM::* field;
-            };
-
-            // The three fortify potions differ in WHICH discriminator field the
-            // item arm reads alongside the tag, so each needs its own build.
-            auto smithing = [] {
-                Candidate::ItemCandidate p{};
-                p.name = "Potion of Blacksmithing";
-                p.type = Item::ItemType::BuffPotion;
-                p.tags = Item::ItemTag::FortifyCombatSkill;
-                p.combatSkill = Item::CombatSkill::Smithing;
-                return p;
-            }();
-            auto enchanting = [] {
-                Candidate::ItemCandidate p{};
-                p.name = "Potion of Enchanting";
-                p.type = Item::ItemType::BuffPotion;
-                p.tags = Item::ItemTag::FortifyMagicSchool;
-                p.school = Item::MagicSchool::Enchanting;
-                return p;
-            }();
-            auto alchemy = [] {
-                Candidate::ItemCandidate p{};
-                p.name = "Potion of Alchemy";
-                p.type = Item::ItemType::BuffPotion;
-                p.tags = Item::ItemTag::FortifyUtilitySkill;
-                p.utilitySkill = Item::UtilitySkill::Alchemy;
-                return p;
-            }();
-
-            const Station kStations[] = {
-                {"Forge",       1, Context::ContextReason::AtForge,     "At Forge",
-                 smithing,   &WM::fortifySmithingWeight},
-                {"Enchanter",   3, Context::ContextReason::AtEnchanter, "At Enchanter",
-                 enchanting, &WM::fortifyEnchantingWeight},
-                {"Alchemy Lab", 5, Context::ContextReason::AtAlchemy,   "At Alchemy Lab",
-                 alchemy,    &WM::fortifyAlchemyWeight},
-            };
-
-            // Control: present in every real inventory, draws nothing from any
-            // workstation. Without it a blanket weight bump would pass 6h.
-            Candidate::WeaponCandidate control{};
-            control.name = "Iron Dagger";
-            control.tags = Weapon::WeaponTag::Melee | Weapon::WeaponTag::OneHanded;
-
-            for (const auto& st : kStations) {
-                State::PlayerActorState testPlayer{};
-                State::WorldState testWorld{};
-                testWorld.isLookingAtWorkstation = true;
-                testWorld.workstationType = st.type;
-
-                const auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-                const float stationWeight = weights.*(st.field);
-
-                // The potion draws the station's weight, not the 0.15 buff-potion
-                // baseline it would otherwise sit at.
-                const float potionWeight = Context::WeightForCandidate(st.potion, weights);
-                if (std::abs(potionWeight - stationWeight) > 0.01f) {
-                    logger::error("TEST FAIL (6h): at {} the fortify potion should draw {:.2f}, got {:.3f}",
-                        st.name, stationWeight, potionWeight);
-                    return;
-                }
-
-                // ...and an unrelated item does not, or the context is just a
-                // page-wide bump wearing a label.
-                if (Context::WeightForCandidate(control, weights) >= stationWeight - 0.01f) {
-                    logger::error("TEST FAIL (6h): at {} an unrelated weapon reached the station weight",
-                        st.name);
-                    return;
-                }
-
-                // R8.3: the label speaks for an item whose own explanation is
-                // the reason (ScoredCandidate::explainedReason, set by the
-                // ranking from the largest theta n cap term); here the potion's
-                // explanation is the station's need.
-                Slot::SlotAssignment assignment{};
-                Scoring::ScoredCandidate scored{};
-                scored.candidate = st.potion;
-                scored.explainedReason = st.reason;
-                assignment.candidate = scored;
-                if (const auto got = Display::DeriveExplanationLabel(assignment, st.reason);
-                    got != st.label) {
-                    logger::error("TEST FAIL (6h): at {} the potion should read '{}', got '{}'",
-                        st.name, st.label, got);
-                    return;
-                }
-            }
-
-            logger::info("  ✓ PASS: workstation potions rank and label at forge/enchanter/alchemy"sv);
-        }
-
-        // Test 6i: a filled soul gem surfaces without an enchanted weapon
-        //
-        // The gem arm read only weaponChargeWeight, which needs an enchanted
-        // weapon EQUIPPED and drained. Carry filled gems with an ordinary weapon
-        // out and every gem sat at baseRelevance (0.05), under fMinimumUtility
-        // (0.1) — never displayed, and so never learned from either. Confirmed
-        // in-game: six gems registered, three of them filled, and not one ever
-        // reached a slot because the player had no enchanted weapon equipped.
-        {
-            // Shipped default, not the player's INI. fWeightSoulGem is a
-            // supported, documented tuning knob with a legal value of 0 — read
-            // live, a player who had turned gems off would fail this test, and
-            // the early return would silently take every test after it with it.
-            // The mechanism under test (a gem draws its own baseline and that
-            // baseline clears the floor) is a property of the shipped defaults.
-            auto gemConfig = settings.BuildConfig();
-            gemConfig.weightSoulGem = State::ContextWeightDefaults::SOUL_GEM;
-            Context::ContextRuleEngine gemEngine(gemConfig);
-
-            State::PlayerActorState testPlayer{};   // no enchanted weapon
-            State::WorldState testWorld{};
-            const auto weights = gemEngine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (weights.weaponChargeWeight != 0.0f) {
-                logger::error("TEST FAIL (6i): premise wrong — no enchanted weapon should mean "
-                    "weaponChargeWeight=0, got {:.3f}", weights.weaponChargeWeight);
-                return;
-            }
-
-            Candidate::ItemCandidate gem{};
-            gem.name = "Soul Gem III - Common";
-            gem.type = Item::ItemType::SoulGem;
-            gem.sourceType = Candidate::SourceType::SoulGem;
-
-            const float gemWeight = Context::WeightForCandidate(gem, weights);
-            if (gemWeight <= weights.baseRelevanceWeight + 0.001f) {
-                logger::error("TEST FAIL (6i): a gem should draw its baseline, got {:.3f} "
-                    "(baseRelevance {:.3f})", gemWeight, weights.baseRelevanceWeight);
-                return;
-            }
-            // The point of the number is clearing the floor — assert that, not
-            // the value, so retuning fWeightSoulGem does not break the test.
-            // The real constant, not a copy: if the floor is ever raised above
-            // the gem baseline the lockout comes straight back, and this test
-            // exists to catch exactly that.
-            constexpr float kMinimumUtility = Scoring::ScorerDefaults::MINIMUM_UTILITY;
-            if (gemWeight <= kMinimumUtility) {
-                logger::error("TEST FAIL (6i): gem weight {:.3f} does not clear fMinimumUtility {:.3f} — "
-                    "it would be filtered out before reaching a slot",
-                    gemWeight, kMinimumUtility);
-                return;
-            }
-
-            // Urgency still comes from the charge rules: with a drained
-            // enchanted weapon the gem must outrank its own baseline, or the
-            // override has nothing to promote.
-            State::PlayerActorState drained{};
-            drained.hasEnchantedWeapon = true;
-            drained.weaponChargePercent = 0.10f;
-            const auto urgentWeights = gemEngine.EvaluateRules(drained, testTargets, testWorld);
-            if (Context::WeightForCandidate(gem, urgentWeights) <= gemWeight) {
-                logger::error("TEST FAIL (6i): a drained enchanted weapon should raise the gem above "
-                    "its baseline {:.3f}", gemWeight);
-                return;
-            }
-
-            logger::info("  ✓ PASS: soul gem baseline {:.2f} clears fMinimumUtility, charge still promotes"sv,
-                gemWeight);
-        }
-
-        // Test 6j: a cure answers its affliction. The CureDisease / CurePoison
-        // tags were set by the classifier and read by nothing, so a cure sat at
-        // the noise floor while the player was diseased or poisoned (Cure
-        // Poison taken from the menu mid-fight, 2026-10-04 12:04:30).
-        {
-            State::WorldState testWorld{};
-            State::PlayerActorState sick{};
-            sick.effects.isDiseased = true;
-            sick.effects.isPoisoned = true;
-            const auto weights = engine.EvaluateRules(sick, testTargets, testWorld);
-
-            Candidate::ItemCandidate cureDisease{};
-            cureDisease.name = "Potion of Cure Disease";
-            cureDisease.type = Item::ItemType::CurePotion;
-            cureDisease.tags = Item::ItemTag::CureDisease;
-            Candidate::ItemCandidate curePoison = cureDisease;
-            curePoison.name = "Potion of Cure Poison";
-            curePoison.tags = Item::ItemTag::CurePoison;
-
-            const float diseaseW = Context::WeightForCandidate(cureDisease, weights);
-            const float poisonW = Context::WeightForCandidate(curePoison, weights);
-            if (diseaseW < weights.resistDiseaseWeight - 0.001f || poisonW < weights.resistPoisonWeight - 0.001f) {
-                logger::error("TEST FAIL (6j): cures should draw the affliction weights, got disease {:.3f} "
-                    "(want {:.3f}) poison {:.3f} (want {:.3f})",
-                    diseaseW, weights.resistDiseaseWeight, poisonW, weights.resistPoisonWeight);
-                return;
-            }
-
-            const auto healthy = engine.EvaluateRules(State::PlayerActorState{}, testTargets, testWorld);
-            if (Context::WeightForCandidate(cureDisease, healthy) > healthy.baseRelevanceWeight + 0.001f) {
-                logger::error("TEST FAIL (6j): a cure should stay at the floor when nothing afflicts the player");
-                return;
-            }
-
-            logger::info("  ✓ PASS: cures draw disease {:.2f} / poison {:.2f} only while afflicted"sv,
-                diseaseW, poisonW);
-        }
-
-        // Test 6k: a spell for someone else answers that someone. With no
-        // follower near it has no one to land on; with a hurt follower a heal
-        // draws allyHealWeight -- never the caster's own health (Healing Touch
-        // and Oakflesh on Target, 2026-10-04).
-        {
-            State::WorldState testWorld{};
-            State::PlayerActorState hurtPlayer{};
-            hurtPlayer.vitals.health = 0.2f;   // the CASTER is hurt; that must not matter
-
-            Candidate::SpellCandidate healOther{};
-            healOther.name = "Healing Touch";
-            healOther.tags = Spell::SpellTag::RestoreHealth;
-            healOther.tagsExt = Spell::SpellTagExt::TargetsOthers;
-
-            const auto alone = engine.EvaluateRules(hurtPlayer, testTargets, testWorld);
-            if (Context::WeightForCandidate(healOther, alone) != 0.0f) {
-                logger::error("TEST FAIL (6k): a heal for others with no follower near should weigh 0");
-                return;
-            }
-            // R8.1: and the filters drop it before scoring (no_follower), so
-            // the cold-start rescue can no longer raise it from that 0.
-            if (FilterReasonFor(healOther, hurtPlayer, testTargets, testWorld) != Core::Filter::Reason::no_follower) {
-                logger::error("TEST FAIL (6k): a heal for others with no follower near should be filtered no_follower");
-                return;
-            }
-
-            State::TargetCollection withFollower;
-            State::TargetActorState follower;
-            follower.actorFormID = 0x50001;
-            follower.isFollower = true;
-            follower.distanceToPlayerSq = 400.0f * 400.0f;
-            follower.vitals.health = 0.2f;
-            withFollower.InsertOrUpdate(follower.actorFormID, follower);
-            const auto hurt = engine.EvaluateRules(State::PlayerActorState{}, withFollower, testWorld);
-            if (!hurt.followerPresent || hurt.allyHealWeight <= 0.0f) {
-                logger::error("TEST FAIL (6k): a hurt follower should set followerPresent and allyHealWeight");
-                return;
-            }
-            const float w = Context::WeightForCandidate(healOther, hurt);
-            if (std::abs(w - std::max(hurt.allyHealWeight, std::max(hurt.spellWeight, hurt.baseRelevanceWeight))) > 0.001f) {
-                logger::error("TEST FAIL (6k): a heal for others with a hurt follower should weigh allyHealWeight "
-                    "{:.3f}, got {:.3f}", hurt.allyHealWeight, w);
-                return;
-            }
-            // 0.24.31: a follower near but not in the crosshair -- no_ally_aimed;
-            // looking at them, it passes.
-            if (FilterReasonFor(healOther, State::PlayerActorState{}, withFollower, testWorld) !=
-                Core::Filter::Reason::no_ally_aimed) {
-                logger::error("TEST FAIL (6k): a heal for others with a follower near, not in the crosshair, "
-                    "should be filtered no_ally_aimed");
-                return;
-            }
-            withFollower.allyInCrosshair = true;
-            if (const auto r = FilterReasonFor(healOther, State::PlayerActorState{}, withFollower, testWorld)) {
-                logger::error("TEST FAIL (6k): a heal for others with the follower in the crosshair was filtered ({})",
-                    Core::Filter::ReasonName(*r));
-                return;
-            }
-
-            // R8.1: favourites mode Suppress is a filter too (favorite_suppressed),
-            // not a skip inside the scorer: a favourite weapon goes, a plain one stays.
-            {
-                Candidate::WeaponCandidate fav{};
-                fav.name = "Favourite Sword";
-                fav.formID = 0x0BADF00D;
-                fav.isFavorited = true;
-                Candidate::WeaponCandidate plain = fav;
-                plain.isFavorited = false;
-                const State::PlayerActorState anyone{};
-                if (FilterReasonFor(fav, anyone, testTargets, testWorld, true) != Core::Filter::Reason::favorite_suppressed ||
-                    FilterReasonFor(fav, anyone, testTargets, testWorld, false).has_value() ||
-                    FilterReasonFor(plain, anyone, testTargets, testWorld, true).has_value()) {
-                    logger::error("TEST FAIL (6k): Suppress should filter a favourite (favorite_suppressed) and nothing else");
-                    return;
-                }
-            }
-
-            // 0.24.29: an unlock spell short of the lock in the crosshair is
-            // dropped (lock_out_of_reach); one that reaches it stays, and with
-            // no lock in the crosshair none is dropped. A key-only lock drops all.
-            {
-                Candidate::SpellCandidate novice{};
-                novice.name = "Open Novice Lock";
-                novice.formID = 0x0BADF10C;
-                novice.tagsExt = Spell::SpellTagExt::Unlock;
-                Candidate::SpellCandidate master = novice;
-                master.name = "Open Master Lock";
-                master.formID = 0x0BADF10D;
-                Candidate::ScrollCandidate noviceScroll{};
-                noviceScroll.name = "Scroll of Open Novice Lock";
-                noviceScroll.formID = 0x0BADF10E;
-                noviceScroll.tagsExt = Spell::SpellTagExt::Unlock;
-                noviceScroll.count = 1;   // a scroll with none is dropped as unaffordable first
-                const State::PlayerActorState anyone{};
-                State::WorldState expertLock{};
-                expertLock.isLookingAtLock = true;
-                expertLock.lockLevel = State::LockLevel::EXPERT;
-                State::WorldState keyLock = expertLock;
-                keyLock.lockLevel = State::LockLevel::REQUIRES_KEY;
-                State::WorldState noLock{};
-                noLock.lockLevel = State::LockLevel::MASTER;   // stale level, no lock in the crosshair
-                const auto lockR = Core::Filter::Reason::lock_out_of_reach;
-                const auto name = [](std::optional<Core::Filter::Reason> r) {
-                    return r ? std::string(Core::Filter::ReasonName(*r)) : std::string("kept");
-                };
-                struct LockCase { const char* what; Candidate::CandidateVariant c; const State::WorldState* w; bool drop; };
-                const LockCase cases[] = {
-                    { "Open Novice Lock at an Expert lock", novice, &expertLock, true },
-                    { "Scroll of Open Novice Lock at an Expert lock", noviceScroll, &expertLock, true },
-                    { "Open Master Lock at an Expert lock", master, &expertLock, false },
-                    { "Open Master Lock at a key-only lock", master, &keyLock, true },
-                    { "Open Novice Lock with no lock in the crosshair", novice, &noLock, false },
-                };
-                for (const auto& lc : cases) {
-                    const auto r = FilterReasonFor(lc.c, anyone, testTargets, *lc.w);
-                    if (lc.drop ? r != lockR : r.has_value()) {
-                        logger::error("TEST FAIL (6k): {}: got {}, want {}", lc.what, name(r),
-                            lc.drop ? "lock_out_of_reach" : "kept");
-                        return;
-                    }
-                }
-            }
-
-            logger::info("  ✓ PASS: spells for others: 0 alone, {:.2f} with a hurt follower; unlocks by lock level"sv, w);
-        }
-
-        // Test 6g: No environmental conditions → all weights zero
-        {
-            State::PlayerActorState testPlayer{};
-            State::WorldState testWorld{};
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (weights.waterbreathingWeight != 0.0f || weights.unlockWeight != 0.0f ||
-                weights.slowFallWeight != 0.0f || weights.fortifySmithingWeight != 0.0f ||
-                weights.fortifyEnchantingWeight != 0.0f || weights.fortifyAlchemyWeight != 0.0f) {
-                logger::error("TEST FAIL: No conditions should give all environmental weights=0.0");
-                return;
-            }
-        }
-
-        // Test 6j: fortify APPAREL ranks at a workstation and nowhere else (#65)
-        //
-        // The sibling of 6h, and the half that actually runs on the modlists
-        // played here. 6h covers fortify POTIONS, which Requiem strips from
-        // alchemy outright (#63) — so on LoreRim that path is provably correct
-        // and permanently inert. Apparel is the live payload: a player-enchanted
-        // Fortify Alchemy ring exists in a Requiem inventory and is what the
-        // alchemy-lab context is supposed to surface.
-        //
-        // It also pins the property that makes apparel different from every
-        // other source: NO BASELINE. Each other arm floors at baseRelevanceWeight
-        // so it can appear on a typed slot without a matching context. Craft gear
-        // must not — a Fortify Smithing ring in the pool during a fight is noise.
-        // The away-from-workstation leg below is the real regression guard; if
-        // someone later "fixes" the apparel arm by giving it a floor like its
-        // neighbours, this is what catches it.
-        {
-            using WM = Context::ContextWeightMap;
-
-            struct Station {
-                std::string_view name;
-                uint8_t type;  // WorldState::workstationType (BenchType)
-                Apparel::CraftSkill skill;
-                float WM::* field;
-            };
-
-            const Station kStations[] = {
-                {"Forge",       1, Apparel::CraftSkill::Smithing,   &WM::fortifySmithingWeight},
-                {"Enchanter",   3, Apparel::CraftSkill::Enchanting, &WM::fortifyEnchantingWeight},
-                {"Alchemy Lab", 5, Apparel::CraftSkill::Alchemy,    &WM::fortifyAlchemyWeight},
-            };
-
-            for (const auto& st : kStations) {
-                Candidate::ApparelCandidate gear{};
-                gear.name = "Fortify Ring";
-                gear.craftSkill = st.skill;
-                gear.magnitude = 25.0f;
-                // magnitudes, not craftSkill, is what WeightForCandidate reads —
-                // a candidate built with only the primary set scores 0 everywhere.
-                gear.magnitudes.Set(st.skill, 25.0f);
-
-                State::PlayerActorState testPlayer{};
-                State::WorldState testWorld{};
-                testWorld.isLookingAtWorkstation = true;
-                testWorld.workstationType = st.type;
-
-                const auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-                const float stationWeight = weights.*(st.field);
-
-                if (std::abs(Context::WeightForCandidate(gear, weights) - stationWeight) > 0.01f) {
-                    logger::error("TEST FAIL (6j): at {} the fortify apparel should draw {:.2f}, got {:.3f}",
-                        st.name, stationWeight, Context::WeightForCandidate(gear, weights));
-                    return;
-                }
-                // R8.1: its own station keeps it past the filters.
-                if (const auto r = FilterReasonFor(gear, testPlayer, testTargets, testWorld)) {
-                    logger::error("TEST FAIL (6j): at {} the fortify apparel was filtered ({})",
-                        st.name, Core::Filter::ReasonName(*r));
-                    return;
-                }
-
-                // Gear for a DIFFERENT craft must not ride the same station. The
-                // three weights are separate fields; reading the wrong one would
-                // offer Fortify Alchemy gloves at a forge.
-                const auto otherSkill = (st.skill == Apparel::CraftSkill::Smithing)
-                    ? Apparel::CraftSkill::Alchemy
-                    : Apparel::CraftSkill::Smithing;
-
-                Candidate::ApparelCandidate wrongCraft{};
-                wrongCraft.name = "Unrelated Fortify Ring";
-                wrongCraft.craftSkill = otherSkill;
-                wrongCraft.magnitude = 25.0f;
-                wrongCraft.magnitudes.Set(otherSkill, 25.0f);
-
-                if (Context::WeightForCandidate(wrongCraft, weights) >= stationWeight - 0.01f) {
-                    logger::error("TEST FAIL (6j): at {} apparel for another craft reached the station weight",
-                        st.name);
-                    return;
-                }
-                // R8.1: another craft's station is no station for it (no_workstation).
-                if (FilterReasonFor(wrongCraft, testPlayer, testTargets, testWorld) != Core::Filter::Reason::no_workstation) {
-                    logger::error("TEST FAIL (6j): at {} apparel for another craft should be filtered no_workstation",
-                        st.name);
-                    return;
-                }
-
-                // A piece that fortifies TWO crafts must draw the full station
-                // weight at EITHER bench, including the one its weaker effect
-                // belongs to. Classifying by the single largest magnitude across
-                // unrelated skills made a "Fortify Alchemy 5 / Fortify Smithing
-                // 20" ring invisible at an alchemy lab: craftSkill said Smithing,
-                // the alchemy weight was never read, and the ring scored 0 at its
-                // own bench.
-                Candidate::ApparelCandidate dual{};
-                dual.name = "Dual Fortify Ring";
-                dual.magnitudes.Set(st.skill, 5.0f);        // the WEAK effect here
-                dual.magnitudes.Set(otherSkill, 20.0f);     // the strong one elsewhere
-                dual.craftSkill = dual.magnitudes.Primary();
-                dual.magnitude = dual.magnitudes.For(dual.craftSkill);
-
-                if (dual.craftSkill != otherSkill) {
-                    logger::error("TEST FAIL (6j): CraftMagnitudes::Primary() should pick the "
-                        "strongest craft, got {}", Apparel::CraftSkillToString(dual.craftSkill));
-                    return;
-                }
-
-                if (std::abs(Context::WeightForCandidate(dual, weights) - stationWeight) > 0.01f) {
-                    logger::error("TEST FAIL (6j): at {} a dual-fortify piece whose PRIMARY is "
-                        "another craft should still draw {:.2f}, got {:.3f}",
-                        st.name, stationWeight, Context::WeightForCandidate(dual, weights));
-                    return;
-                }
-                // R8.1: and passes the filters at either of its stations.
-                if (const auto r = FilterReasonFor(dual, testPlayer, testTargets, testWorld)) {
-                    logger::error("TEST FAIL (6j): at {} a dual-fortify piece was filtered ({})",
-                        st.name, Core::Filter::ReasonName(*r));
-                    return;
-                }
-            }
-
-            // Away from any workstation every craft skill scores exactly 0 — not
-            // a small number, zero. R8.1 (0.23.55): and the no_workstation
-            // filter drops it before scoring (until then minimumContextWeight
-            // did), which is the whole reason apparel costs nothing in the 99%
-            // of play that happens away from a bench.
-            {
-                State::PlayerActorState testPlayer{};
-                State::WorldState testWorld{};   // isLookingAtWorkstation stays false
-
-                const auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-                for (const auto skill : {Apparel::CraftSkill::Smithing,
-                                         Apparel::CraftSkill::Enchanting,
-                                         Apparel::CraftSkill::Alchemy}) {
-                    Candidate::ApparelCandidate gear{};
-                    gear.name = "Fortify Ring";
-                    gear.craftSkill = skill;
-                    gear.magnitude = 25.0f;
-                    gear.magnitudes.Set(skill, 25.0f);
-
-                    if (const float w = Context::WeightForCandidate(gear, weights); w != 0.0f) {
-                        logger::error("TEST FAIL (6j): {} apparel away from a workstation should "
-                            "score 0.0, got {:.3f}", Apparel::CraftSkillToString(skill), w);
-                        return;
-                    }
-                    if (FilterReasonFor(gear, testPlayer, testTargets, testWorld) != Core::Filter::Reason::no_workstation) {
-                        logger::error("TEST FAIL (6j): {} apparel away from a workstation should be "
-                            "filtered no_workstation", Apparel::CraftSkillToString(skill));
-                        return;
-                    }
-
-                    // ...and that 0.0 must be read as a CLOSED GATE, not as
-                    // "nothing is known about this yet". UtilityScorer's
-                    // cold-start pass re-admits skipped candidates at
-                    // max(contextWeight, coldStartUCBBoost * ucb), and an untried
-                    // ring has a high UCB by construction — so without this flag
-                    // the boost quietly undid the no-baseline rule and put
-                    // crafting gear in a dungeon slot.
-                    if (!Context::IsHardContextGated(Candidate::CandidateVariant{gear})) {
-                        logger::error("TEST FAIL (6j): apparel must be hard context-gated, "
-                            "or the cold-start UCB boost re-admits it away from a bench");
-                        return;
-                    }
-                }
-
-                // Nothing else may claim the gate: every other source floors at
-                // baseRelevanceWeight, so its 0 really does mean "untried".
-                Candidate::SpellCandidate spell{};
-                spell.name = "Firebolt";
-                if (Context::IsHardContextGated(Candidate::CandidateVariant{spell})) {
-                    logger::error("TEST FAIL (6j): spells have a baseline and must NOT be "
-                        "hard context-gated — cold start would be disabled for them");
-                    return;
-                }
-            }
-
-            // The bench-type case list has two readers now: EvaluateRules picks
-            // which fortify weight to raise, and PipelineCoordinator decides
-            // whether to defeat the hash skip. A bench that raises no weight must
-            // report None, or the pipeline runs the full gather/score/allocate
-            // path every 100 ms for as long as the crosshair rests on a cooking
-            // spit.
-            {
-                struct BenchCase { int32_t type; Apparel::CraftSkill expected; };
-                const BenchCase kBenches[] = {
-                    {1, Apparel::CraftSkill::Smithing},     // kCreateObject
-                    {2, Apparel::CraftSkill::Smithing},     // kSmithingWeapon
-                    {7, Apparel::CraftSkill::Smithing},     // kSmithingArmor
-                    {3, Apparel::CraftSkill::Enchanting},   // kEnchanting
-                    {4, Apparel::CraftSkill::Enchanting},   // kEnchantingExperiment
-                    {5, Apparel::CraftSkill::Alchemy},      // kAlchemy
-                    {6, Apparel::CraftSkill::Alchemy},      // kAlchemyExperiment
-                    {0, Apparel::CraftSkill::None},         // kNone
-                    {8, Apparel::CraftSkill::None},         // past the vanilla enum
-                    {99, Apparel::CraftSkill::None},        // a modded bench type
-                };
-
-                for (const auto& bench : kBenches) {
-                    const auto got = Context::CraftSkillForWorkstation(bench.type);
-                    if (got != bench.expected) {
-                        logger::error("TEST FAIL (6j): bench type {} should map to {}, got {}",
-                            bench.type, Apparel::CraftSkillToString(bench.expected),
-                            Apparel::CraftSkillToString(got));
-                        return;
-                    }
-                }
-            }
-
-            logger::info("  ✓ PASS: fortify apparel ranks at its own workstation only"sv);
-        }
-
-        logger::info("TEST PASS: ContextRuleEngine environmental rules work correctly"sv);
-    }
-
-    // Test 6k: ApparelClassifier ActorValue vocabulary and the #65 scope guard
-    //
-    // Pure mapping, no game objects — the half of classification that can be
-    // tested outside a running Skyrim. The guard matters more than the mapping:
-    // every AV that is NOT craft-relevant must return None, because None is what
-    // keeps the candidate pool from growing by the size of the player's wardrobe.
-    // A well-meaning "also recommend my resist-fire gear" change would show up
-    // here first.
-    {
-        logger::info("TEST: ApparelClassifier craft-skill mapping (#65)..."sv);
-
-        using Apparel::ApparelClassifier;
-        using Apparel::CraftSkill;
-
-        struct Case { RE::ActorValue av; CraftSkill expected; std::string_view what; };
-        const Case kCases[] = {
-            // The three craft skills, vanilla AVs...
-            {RE::ActorValue::kAlchemy,                CraftSkill::Alchemy,    "Alchemy"},
-            {RE::ActorValue::kSmithing,               CraftSkill::Smithing,   "Smithing"},
-            {RE::ActorValue::kEnchanting,             CraftSkill::Enchanting, "Enchanting"},
-            // ...and the LoreRim PowerModifier variants, which is how the list
-            // this is developed against actually expresses them. Miss these and
-            // the feature is silently dead on the only modlist play-tested here.
-            {RE::ActorValue::kAlchemyPowerModifier,   CraftSkill::Alchemy,    "Alchemy (LoreRim)"},
-            {RE::ActorValue::kSmithingPowerModifier,  CraftSkill::Smithing,   "Smithing (LoreRim)"},
-            {RE::ActorValue::kEnchantingPowerModifier, CraftSkill::Enchanting, "Enchanting (LoreRim)"},
-
-            // ...and the Modifier series, which is what APPAREL enchantments
-            // carry. Missing it made the whole feature inert on its first
-            // play-test: 21 armor pieces scanned, 13 enchanted, 0 recognised.
-            {RE::ActorValue::kSmithingModifier,   CraftSkill::Smithing,   "Fortify Smithing (apparel)"},
-            {RE::ActorValue::kAlchemyModifier,    CraftSkill::Alchemy,    "Fortify Alchemy (apparel)"},
-            {RE::ActorValue::kEnchantingModifier, CraftSkill::Enchanting, "Fortify Enchanting (apparel)"},
-
-            // Neighbours in the same series that must still be rejected — this is
-            // the guard against widening the match to the whole 96-113 block.
-            // Every one of these was observed on real gear in the same log.
-            {RE::ActorValue::kSpeechcraftModifier, CraftSkill::None, "Fortify Speechcraft (apparel)"},
-            {RE::ActorValue::kAlterationModifier,  CraftSkill::None, "Fortify Alteration (apparel)"},
-            {RE::ActorValue::kDestructionModifier, CraftSkill::None, "Fortify Destruction (apparel)"},
-            {RE::ActorValue::kIllusionModifier,    CraftSkill::None, "Fortify Illusion (apparel)"},
-            {RE::ActorValue::kRestorationModifier, CraftSkill::None, "Fortify Restoration (apparel)"},
-
-            // The scope guard. Each of these is a real fortify effect that a
-            // player owns gear for, and none may enter the pool.
-            {RE::ActorValue::kHealth,        CraftSkill::None, "Fortify Health"},
-            {RE::ActorValue::kMagicka,       CraftSkill::None, "Fortify Magicka"},
-            {RE::ActorValue::kStamina,       CraftSkill::None, "Fortify Stamina"},
-            {RE::ActorValue::kCarryWeight,   CraftSkill::None, "Fortify Carry Weight"},
-            {RE::ActorValue::kSneak,         CraftSkill::None, "Fortify Sneak"},
-            {RE::ActorValue::kDestruction,   CraftSkill::None, "Fortify Destruction"},
-            {RE::ActorValue::kOneHanded,     CraftSkill::None, "Fortify One-Handed"},
-            {RE::ActorValue::kHeavyArmor,    CraftSkill::None, "Fortify Heavy Armor"},
-        };
-
-        for (const auto& c : kCases) {
-            const auto got = ApparelClassifier::CraftSkillForActorValue(c.av);
-            if (got != c.expected) {
-                logger::error("TEST FAIL (6k): {} (AV {}) should map to {}, got {}",
-                    c.what, static_cast<int>(c.av),
-                    Apparel::CraftSkillToString(c.expected),
-                    Apparel::CraftSkillToString(got));
-                return;
-            }
-        }
-
-        // These cases now guard BOTH callers. The mapping moved to
-        // ApparelData.h and ItemClassifier::DetermineFortifySkillType consults
-        // it too, so a craft AV missing from this table is a potion that goes
-        // untagged as well as a ring that goes unrecognised.
-        //
-        // That is not hypothetical. The potion side kept its own copy until
-        // this was shared, and its copy never learned the Modifier series --
-        // the identical omission that made #65 inert on its first play-test,
-        // sitting live on potions the whole time.
-        //
-        // What the table does NOT assert is where each craft LANDS: Alchemy is
-        // a utility skill, Smithing a combat skill, Enchanting a magic school,
-        // and those three destinations are deliberately different. Asserting
-        // them means reaching DetermineFortifySkillType, which is private and
-        // should stay that way -- ItemClassifier exposes only ClassifyItem and
-        // ClassifySoulGem on purpose. Verified by inspection instead; if a
-        // refactor ever unifies the answer along with the question, that is
-        // where it will go wrong.
-
-        logger::info("TEST PASS: one craft-skill vocabulary maps for apparel and potions alike"sv);
-    }
-
-    // Test 7: ContextRuleEngine combat rules (Stage 1e - Binary Weights)
-    {
-        logger::info("TEST: ContextRuleEngine combat rules..."sv);
-
-        auto& settings = State::ContextWeightSettings::GetSingleton();
-        Context::ContextRuleEngine engine(settings.BuildConfig());
-
-        State::GameState testState{};
-        State::WorldState testWorld{};
-
-        // Test 7a: In combat → damageWeight = 0.3
-        {
-            State::PlayerActorState testPlayer{};
-            State::TargetCollection testTargets{};
-
-            testPlayer.isInCombat = true;
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (std::abs(weights.damageWeight - 0.3f) > 0.01f) {
-                logger::error("TEST FAIL: In combat should give damageWeight=0.3, got {:.3f}",
-                    weights.damageWeight);
-                return;
-            }
-        }
-
-        // Test 7b: Enemy casting → wardWeight = 0.7
-        {
-            State::PlayerActorState testPlayer{};
-            State::TargetCollection testTargets{};
-
-            // Add a casting enemy to the target collection
-            State::TargetActorState castingEnemy;
-            castingEnemy.actorFormID = 0x12345;
-            castingEnemy.isHostile = true;
-            castingEnemy.isDead = false;
-            castingEnemy.isCasting = true;
-
-            testTargets.InsertOrUpdate(castingEnemy.actorFormID, castingEnemy);
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (std::abs(weights.wardWeight - 0.7f) > 0.01f) {
-                logger::error("TEST FAIL: Enemy casting should give wardWeight=0.7, got {:.3f}",
-                    weights.wardWeight);
-                return;
-            }
-        }
-
-        // Test 7c: Multiple enemies (3+) → aoeWeight = 0.5
-        {
-            State::PlayerActorState testPlayer{};
-            State::TargetCollection testTargets{};
-
-            // Add 3 hostile enemies
-            for (int i = 0; i < 3; ++i) {
-                State::TargetActorState enemy;
-                enemy.actorFormID = 0x10000 + i;
-                enemy.isHostile = true;
-                enemy.isDead = false;
-                testTargets.InsertOrUpdate(enemy.actorFormID, enemy);
-            }
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (std::abs(weights.aoeWeight - 0.5f) > 0.01f) {
-                logger::error("TEST FAIL: 3+ enemies should give aoeWeight=0.5, got {:.3f}",
-                    weights.aoeWeight);
-                return;
-            }
-        }
-
-        // Test 7d: In combat + no active summon → summonWeight = 0.4
-        {
-            State::PlayerActorState testPlayer{};
-            State::TargetCollection testTargets{};
-
-            testPlayer.isInCombat = true;
-            testPlayer.buffs.hasActiveSummon = false;
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (std::abs(weights.summonWeight - 0.4f) > 0.01f) {
-                logger::error("TEST FAIL: Combat+NoSummon should give summonWeight=0.4, got {:.3f}",
-                    weights.summonWeight);
-                return;
-            }
-        }
-
-        // Test 7e: In combat + has active summon → summonWeight = 0.0
-        {
-            State::PlayerActorState testPlayer{};
-            State::TargetCollection testTargets{};
-
-            testPlayer.isInCombat = true;
-            testPlayer.buffs.hasActiveSummon = true;  // Already has summon
-            testPlayer.buffs.summonCount = 1;         // 0.23.46: the weight reads the count against the limit
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (weights.summonWeight != 0.0f) {
-                logger::error("TEST FAIL: Combat+HasSummon should give summonWeight=0.0, got {:.3f}",
-                    weights.summonWeight);
-                return;
-            }
-        }
-
-        // Test 7f (0.23.46): one summon up under Twin Souls (limit 2) -> the
-        // limit has room, summonWeight = 0.4
-        {
-            State::PlayerActorState testPlayer{};
-            State::TargetCollection testTargets{};
-
-            testPlayer.isInCombat = true;
-            testPlayer.buffs.hasActiveSummon = true;
-            testPlayer.buffs.summonCount = 1;
-            testPlayer.buffs.summonLimit = 2.0f;
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (std::abs(weights.summonWeight - 0.4f) > 0.01f) {
-                logger::error("TEST FAIL: Combat+1/2 summons should give summonWeight=0.4, got {:.3f}",
-                    weights.summonWeight);
-                return;
-            }
-        }
-
-        // Test 7f: Sneaking → stealthWeight = 0.4
-        {
-            State::PlayerActorState testPlayer{};
-            State::TargetCollection testTargets{};
-
-            testPlayer.isSneaking = true;
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (std::abs(weights.stealthWeight - 0.4f) > 0.01f) {
-                logger::error("TEST FAIL: Sneaking should give stealthWeight=0.4, got {:.3f}",
-                    weights.stealthWeight);
-                return;
-            }
-        }
-
-        logger::info("TEST PASS: ContextRuleEngine combat rules work correctly"sv);
-    }
-
-    // Test 8: ContextRuleEngine target rules (Stage 1e - Binary Weights)
-    {
-        logger::info("TEST: ContextRuleEngine target rules..."sv);
-
-        auto& settings = State::ContextWeightSettings::GetSingleton();
-        Context::ContextRuleEngine engine(settings.BuildConfig());
-
-        State::GameState testState{};
-        State::PlayerActorState testPlayer{};
-        State::WorldState testWorld{};
-
-        // Test 8a: Target Undead → antiUndeadWeight = 0.6
-        {
-            State::TargetCollection testTargets{};
-
-            State::TargetActorState undeadTarget;
-            undeadTarget.actorFormID = 0x20000;
-            undeadTarget.targetType = State::TargetType::Undead;
-            undeadTarget.isHostile = true;
-
-            testTargets.primary = undeadTarget;
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (std::abs(weights.antiUndeadWeight - 0.6f) > 0.01f) {
-                logger::error("TEST FAIL: Undead target should give antiUndeadWeight=0.6, got {:.3f}",
-                    weights.antiUndeadWeight);
-                return;
-            }
-        }
-
-        // Test 8b: Target Daedra → antiDaedraWeight = 0.6
-        {
-            State::TargetCollection testTargets{};
-
-            State::TargetActorState daedraTarget;
-            daedraTarget.actorFormID = 0x20001;
-            daedraTarget.targetType = State::TargetType::Daedra;
-            daedraTarget.isHostile = true;
-
-            testTargets.primary = daedraTarget;
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (std::abs(weights.antiDaedraWeight - 0.6f) > 0.01f) {
-                logger::error("TEST FAIL: Daedra target should give antiDaedraWeight=0.6, got {:.3f}",
-                    weights.antiDaedraWeight);
-                return;
-            }
-        }
-
-        // Test 8c: Target Dragon → antiDragonWeight = 0.5
-        {
-            State::TargetCollection testTargets{};
-
-            State::TargetActorState dragonTarget;
-            dragonTarget.actorFormID = 0x20002;
-            dragonTarget.targetType = State::TargetType::Dragon;
-            dragonTarget.isHostile = true;
-
-            testTargets.primary = dragonTarget;
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (std::abs(weights.antiDragonWeight - 0.5f) > 0.01f) {
-                logger::error("TEST FAIL: Dragon target should give antiDragonWeight=0.5, got {:.3f}",
-                    weights.antiDragonWeight);
-                return;
-            }
-        }
-
-        // Test 8d: No primary target → all weights zero
-        {
-            State::TargetCollection testTargets{};
-            // primary = std::nullopt (no target)
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (weights.antiUndeadWeight != 0.0f || weights.antiDaedraWeight != 0.0f ||
-                weights.antiDragonWeight != 0.0f) {
-                logger::error("TEST FAIL: No target should give all anti-target weights=0.0");
-                return;
-            }
-        }
-
-        logger::info("TEST PASS: ContextRuleEngine target rules work correctly"sv);
-    }
-
-    // Test 9: ContextRuleEngine equipment rules (Stage 1e - Mixed Weights)
-    {
-        logger::info("TEST: ContextRuleEngine equipment rules..."sv);
-
-        auto& settings = State::ContextWeightSettings::GetSingleton();
-        Context::ContextRuleEngine engine(settings.BuildConfig());
-
-        State::GameState testState{};
-        State::TargetCollection testTargets{};
-        State::WorldState testWorld{};
-
-        // Test 9a: Weapon charge low (10%) → weaponChargeWeight ≈ 0.81
-        {
-            State::PlayerActorState testPlayer{};
-
-            testPlayer.hasEnchantedWeapon = true;
-            testPlayer.weaponChargePercent = 0.10f;  // 10% charge
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            // deficit=0.9, curve=(0.9)^2 = 0.81
-            const float expected = 0.81f;
-            const float tolerance = 0.01f;
-
-            if (std::abs(weights.weaponChargeWeight - expected) > tolerance) {
-                logger::error("TEST FAIL: 10%% charge should give weaponChargeWeight≈{:.2f}, got {:.3f}",
-                    expected, weights.weaponChargeWeight);
-                return;
-            }
-        }
-
-        // Test 9b: Weapon charge moderate (25%) → weaponChargeWeight ≈ 0.56
-        {
-            State::PlayerActorState testPlayer{};
-
-            testPlayer.hasEnchantedWeapon = true;
-            testPlayer.weaponChargePercent = 0.25f;  // 25% charge (threshold)
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            // deficit=0.75, curve=(0.75)^2 = 0.56
-            const float expected = 0.56f;
-            const float tolerance = 0.01f;
-
-            if (std::abs(weights.weaponChargeWeight - expected) > tolerance) {
-                logger::error("TEST FAIL: 25%% charge should give weaponChargeWeight≈{:.2f}, got {:.3f}",
-                    expected, weights.weaponChargeWeight);
-                return;
-            }
-        }
-
-        // Test 9c: Weapon charge moderate (50%) → weaponChargeWeight ≈ 0.25
-        // Continuous curve: deficit=0.5, (0.5)^2 = 0.25
-        {
-            State::PlayerActorState testPlayer{};
-
-            testPlayer.hasEnchantedWeapon = true;
-            testPlayer.weaponChargePercent = 0.50f;  // 50% charge
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            const float expected = 0.25f;
-            const float tolerance = 0.01f;
-
-            if (std::abs(weights.weaponChargeWeight - expected) > tolerance) {
-                logger::error("TEST FAIL: 50%% charge should give weaponChargeWeight≈{:.2f}, got {:.3f}",
-                    expected, weights.weaponChargeWeight);
-                return;
-            }
-        }
-
-        // Test 9d: Out of arrows → ammoWeight = 0.5
-        {
-            State::PlayerActorState testPlayer{};
-
-            testPlayer.hasBowEquipped = true;
-            testPlayer.arrowCount = 0;  // Out of arrows
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (std::abs(weights.ammoWeight - 0.5f) > 0.01f) {
-                logger::error("TEST FAIL: Out of arrows should give ammoWeight=0.5, got {:.3f}",
-                    weights.ammoWeight);
-                return;
-            }
-        }
-
-        // Test 9e: No weapon equipped → boundWeaponWeight = 0.4
-        {
-            State::PlayerActorState testPlayer{};
-
-            testPlayer.hasMeleeEquipped = false;
-            testPlayer.hasBowEquipped = false;
-            testPlayer.hasSpellEquipped = false;
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (std::abs(weights.boundWeaponWeight - 0.4f) > 0.01f) {
-                logger::error("TEST FAIL: No weapon should give boundWeaponWeight=0.4, got {:.3f}",
-                    weights.boundWeaponWeight);
-                return;
-            }
-        }
-
-        // Test 9f: Has weapon equipped → boundWeaponWeight = 0.0
-        {
-            State::PlayerActorState testPlayer{};
-
-            testPlayer.hasMeleeEquipped = true;  // Has weapon
-
-            auto weights = engine.EvaluateRules(testPlayer, testTargets, testWorld);
-
-            if (weights.boundWeaponWeight != 0.0f) {
-                logger::error("TEST FAIL: Has weapon should give boundWeaponWeight=0.0, got {:.3f}",
-                    weights.boundWeaponWeight);
-                return;
-            }
-        }
-
-        logger::info("TEST PASS: ContextRuleEngine equipment rules work correctly"sv);
-    }
-
-    // Test 10: End-to-end integration - ContextRuleEngine + UtilityScorer (Stage 1h)
-    {
-        logger::info("TEST: End-to-end ContextRuleEngine → UtilityScorer integration..."sv);
-
-        auto& settings = State::ContextWeightSettings::GetSingleton();
-        Context::ContextRuleEngine engine(settings.BuildConfig());
-
-        // Test case 1: Workstation potions (CRITICAL - just fixed in Stage 1g review)
-        {
-            logger::info("  Subtest 1a: Fortify Smithing potion at forge..."sv);
-
-            // Setup: At forge
-            State::WorldState world{};
-            world.isLookingAtWorkstation = true;
-            world.workstationType = 1;  // Forge (type 1)
-
-            State::PlayerActorState player{};
-            State::TargetCollection targets{};
-            State::GameState gameState{};
-
-            // Evaluate rules
-            auto weights = engine.EvaluateRules(player, targets, world);
-
-            // Create Fortify Smithing potion candidate
-            Candidate::ItemCandidate smithingPotion{};
-            smithingPotion.tags = Item::ItemTag::FortifyCombatSkill;
-            smithingPotion.combatSkill = Item::CombatSkill::Smithing;
-            smithingPotion.name = "Fortify Smithing Potion";
-
-            // Extract the weight as Context::WeightForCandidate does
-            float weight = 0.0f;
-            if (Item::HasTag(smithingPotion.tags, Item::ItemTag::FortifyCombatSkill)) {
-                if (smithingPotion.combatSkill == Item::CombatSkill::Smithing) {
-                    weight = std::max(weight, weights.fortifySmithingWeight);
-                }
-            }
-
-            if (weight < 0.7f) {  // Should be ~0.8 default
-                logger::error("TEST FAIL: Fortify Smithing potion at forge should get high weight, got {:.2f}"sv, weight);
-                return;
-            }
-            logger::info("  ✓ Fortify Smithing potion at forge: weight={:.2f} (expected ~0.8)"sv, weight);
-        }
-
-        {
-            logger::info("  Subtest 1b: Fortify Enchanting potion at enchanter..."sv);
-
-            State::WorldState world{};
-            world.isLookingAtWorkstation = true;
-            world.workstationType = 3;  // Enchanter (type 3)
-
-            State::PlayerActorState player{};
-            State::TargetCollection targets{};
-            State::GameState gameState{};
-
-            auto weights = engine.EvaluateRules(player, targets, world);
-
-            Candidate::ItemCandidate enchantingPotion{};
-            enchantingPotion.tags = Item::ItemTag::FortifyMagicSchool;
-            enchantingPotion.school = Item::MagicSchool::Enchanting;
-            enchantingPotion.name = "Fortify Enchanting Potion";
-
-            float weight = 0.0f;
-            if (Item::HasTag(enchantingPotion.tags, Item::ItemTag::FortifyMagicSchool)) {
-                if (enchantingPotion.school == Item::MagicSchool::Enchanting) {
-                    weight = std::max(weight, weights.fortifyEnchantingWeight);
-                }
-            }
-
-            if (weight < 0.7f) {
-                logger::error("TEST FAIL: Fortify Enchanting potion at enchanter should get high weight, got {:.2f}"sv, weight);
-                return;
-            }
-            logger::info("  ✓ Fortify Enchanting potion at enchanter: weight={:.2f}"sv, weight);
-        }
-
-        // Test case 2: Elemental resistance under damage
-        {
-            logger::info("  Subtest 2: Resist Fire potion when taking fire damage..."sv);
-
-            State::WorldState world{};
-            State::PlayerActorState player{};
-            player.effects.isOnFire = true;
-
-            State::TargetCollection targets{};
-            State::GameState gameState{};
-
-            auto weights = engine.EvaluateRules(player, targets, world);
-
-            Candidate::ItemCandidate resistFirePotion{};
-            resistFirePotion.tags = Item::ItemTag::ResistFire;
-            resistFirePotion.name = "Resist Fire Potion";
-
-            float weight = weights.baseRelevanceWeight;  // Start with noise floor
-            if (Item::HasTag(resistFirePotion.tags, Item::ItemTag::ResistFire)) {
-                weight = std::max(weight, weights.resistFireWeight);
-            }
-
-            if (weight < 0.7f) {  // Should be ~0.8 when on fire
-                logger::error("TEST FAIL: Resist Fire potion when on fire should get high weight, got {:.2f}"sv, weight);
-                return;
-            }
-            logger::info("  ✓ Resist Fire potion when on fire: weight={:.2f}"sv, weight);
-        }
-
-        // Test case 3: Healing spell at low health (continuous weight)
-        {
-            logger::info("  Subtest 3: Healing spell at 30%% health..."sv);
-
-            State::WorldState world{};
-            State::PlayerActorState player{};
-            player.vitals.health = 0.30f;  // 30% health
-
-            State::TargetCollection targets{};
-            State::GameState gameState{};
-
-            auto weights = engine.EvaluateRules(player, targets, world);
-
-            Candidate::SpellCandidate healSelf{};
-            healSelf.tags = Spell::SpellTag::RestoreHealth;
-            healSelf.name = "Heal Self";
-
-            float weight = weights.baseRelevanceWeight;
-            if (Spell::HasTag(healSelf.tags, Spell::SpellTag::RestoreHealth)) {
-                weight = std::max(weight, weights.healingWeight);
-            }
-
-            // Pure quadratic curve: deficit=0.7, weight=(0.7)^2 = 0.49
-            const float expected = 0.49f;
-            if (std::abs(weight - expected) > 0.01f) {
-                logger::error("TEST FAIL: Healing spell at 30%% health should get weight={:.2f}, got {:.2f}"sv,
-                    expected, weight);
-                return;
-            }
-            logger::info("  ✓ Healing spell at 30%% health: weight={:.2f} (continuous!)"sv, weight);
-        }
-
-        // Test case 4: Multi-tag accumulation (AOE + Damage spell)
-        {
-            logger::info("  Subtest 4: AOE damage spell in combat with multiple enemies..."sv);
-
-            State::WorldState world{};
-            State::PlayerActorState player{};
-            player.isInCombat = true;
-
-            State::TargetCollection targets{};
-            // Add 3 hostile targets for MultipleEnemies condition
-            for (int i = 0; i < 3; ++i) {
-                RE::FormID formID = 0x1000 + i;
-                State::TargetActorState enemy{};
-                enemy.isHostile = true;
-                enemy.isDead = false;
-                enemy.actorFormID = formID;
-                targets.InsertOrUpdate(formID, enemy);
-            }
-
-            State::GameState gameState{};
-
-            auto weights = engine.EvaluateRules(player, targets, world);
-
-            Candidate::SpellCandidate aoeSpell{};
-            aoeSpell.tags = Spell::SpellTag::AOE;
-            aoeSpell.type = Spell::SpellType::Damage;
-            aoeSpell.name = "Fireball";
-
-            // Max accumulation pattern - should get BOTH damageWeight and aoeWeight
-            float weight = weights.baseRelevanceWeight;
-            if (aoeSpell.type == Spell::SpellType::Damage) {
-                weight = std::max(weight, weights.damageWeight);
-            }
-            if (Spell::HasTag(aoeSpell.tags, Spell::SpellTag::AOE)) {
-                weight = std::max(weight, weights.aoeWeight);
-            }
-
-            float expectedMin = std::max(weights.damageWeight, weights.aoeWeight);
-            if (weight < expectedMin - 0.01f) {
-                logger::error("TEST FAIL: AOE damage spell should get max(damage, aoe), got {:.2f}, expected >={:.2f}"sv,
-                    weight, expectedMin);
-                return;
-            }
-            logger::info("  ✓ AOE damage spell: weight={:.2f} (max accumulation works!)"sv, weight);
-        }
-
-        // Test case 5: Soul gems when weapon charge low
-        {
-            logger::info("  Subtest 5: Soul gem when weapon charge low..."sv);
-
-            State::WorldState world{};
-            State::PlayerActorState player{};
-            player.hasEnchantedWeapon = true;
-            player.weaponChargePercent = 0.20f;  // 20% charge (low)
-
-            State::TargetCollection targets{};
-            State::GameState gameState{};
-
-            auto weights = engine.EvaluateRules(player, targets, world);
-
-            Candidate::ItemCandidate soulGem{};
-            soulGem.sourceType = Candidate::SourceType::SoulGem;
-            soulGem.name = "Grand Soul Gem (Grand)";
-
-            // Soul gems checked via sourceType
-            float weight = weights.baseRelevanceWeight;
-            if (soulGem.sourceType == Candidate::SourceType::SoulGem) {
-                weight = std::max(weight, weights.weaponChargeWeight);
-            }
-
-            if (weight < 0.5f) {  // Should be high when charge low
-                logger::error("TEST FAIL: Soul gem at low charge should get high weight, got {:.2f}"sv, weight);
-                return;
-            }
-            logger::info("  ✓ Soul gem at 20%% charge: weight={:.2f}"sv, weight);
-        }
-
-        logger::info("TEST PASS: End-to-end ContextRuleEngine → UtilityScorer integration works!"sv);
     }
 
     // Test 11: TargetCollection cache invariant — mutators must keep cachedEnemyCount
@@ -4374,67 +1532,11 @@ void RunUnitTests()
         logger::info("TEST PASS: EquipSourceTracker is FormID-keyed, non-consuming, with window expiry"sv);
     }
 
-    // Test 14: UsageMemory snapshot reader — context-keyed recency boost, and
-    // (critically) RecordUsage while a reader is alive. Under the old
-    // lock-holding reader, same-thread RecordUsage during a scoring pass would
-    // deadlock (shared_lock held + unique_lock requested on one thread).
-    {
-        logger::info("TEST: UsageMemory snapshot reader..."sv);
-
-        Learning::UsageMemory memory;
-        State::GameState ctxA{};
-        State::GameState ctxB{};
-        // GameState{} zero-inits every bucket, and Critical IS 0 — so the
-        // different-context state must use a nonzero bucket value.
-        ctxB.health = State::HealthBucket::VeryHigh;  // different hash from ctxA
-
-        // Uses in another context do not count towards this one's boost
-        for (size_t i = 0; i < Learning::UsageMemory::MATCH_THRESHOLD; ++i) {
-            memory.RecordUsage(0x4444, ctxB);
-        }
-        if (memory.AcquireReader(ctxA).GetRecencyBoost(0x4444) != 0.0f) {
-            logger::error("TEST FAIL: uses in a different context should not boost this one");
-            return;
-        }
-
-        // Recency boost after MATCH_THRESHOLD uses in same context
-        memory.Clear();
-        for (size_t i = 0; i < Learning::UsageMemory::MATCH_THRESHOLD; ++i) {
-            memory.RecordUsage(0x4444, ctxA);
-        }
-        {
-            auto reader = memory.AcquireReader(ctxA);
-            if (reader.GetRecencyBoost(0x4444) != Learning::UsageMemory::RECENCY_BOOST) {
-                logger::error("TEST FAIL: {} same-context uses should give recency boost",
-                    Learning::UsageMemory::MATCH_THRESHOLD);
-                return;
-            }
-            if (reader.GetRecencyBoost(0x5555) != 0.0f) {
-                logger::error("TEST FAIL: unrelated item should get no recency boost");
-                return;
-            }
-
-            // Write while reader alive — would deadlock with the old lock-holding reader
-            memory.RecordUsage(0x6666, ctxA);
-
-            // Snapshot semantics: the reader does NOT see the new write
-            if (reader.GetRecencyBoost(0x6666) != 0.0f) {
-                logger::error("TEST FAIL: snapshot reader should not see post-snapshot writes");
-                return;
-            }
-        }
-        if (memory.GetEventCount() != Learning::UsageMemory::MATCH_THRESHOLD + 1) {
-            logger::error("TEST FAIL: RecordUsage during reader lifetime should have landed");
-            return;
-        }
-
-        logger::info("TEST PASS: UsageMemory snapshot reader (context, boost, non-blocking writes)"sv);
-    }
-
     // Test 15: Deduplicated logic stays in sync — IsFavorited single source of
-    // truth, and spell/scroll fortify-school correlation parity.
+    // truth (the fortify-school and resist parity checks retired with the
+    // old engine's correlations, 0.24.57).
     {
-        logger::info("TEST: Dedup equivalence (IsFavorited, fortify-school parity)..."sv);
+        logger::info("TEST: Dedup equivalence (IsFavorited)..."sv);
 
         // IsFavorited: free function must match ScoredCandidate accessor for all types
         {
@@ -4460,293 +1562,37 @@ void RunUnitTests()
             }
         }
 
-        // Fortify-school parity: spell and scroll of the same school must get the
-        // same fortify multiplier from CorrelationBooster (shared helper)
-        {
-            Scoring::ScorerConfig config{};
-            Scoring::CorrelationBooster booster(config);
-
-            State::PlayerActorState player{};
-            player.buffs.hasFortifyDestruction = true;
-            State::TargetCollection targets{};
-
-            Candidate::SpellCandidate spell{};
-            spell.school = Spell::MagicSchool::Destruction;
-            Candidate::ScrollCandidate scroll{};
-            scroll.school = Scroll::MagicSchool::Destruction;
-
-            const float spellBonus = booster.CalculateBonus(player, targets, spell);
-            const float scrollBonus = booster.CalculateBonus(player, targets, scroll);
-            const float expected = 1.0f + config.fortifySchoolBonus;
-
-            if (std::abs(spellBonus - expected) > 0.01f) {
-                logger::error("TEST FAIL: fortified spell should get x{:.1f}, got {:.2f}", expected, spellBonus);
-                return;
-            }
-            if (std::abs(spellBonus - scrollBonus) > 0.001f) {
-                logger::error("TEST FAIL: spell ({:.2f}) and scroll ({:.2f}) fortify bonuses diverged",
-                    spellBonus, scrollBonus);
-                return;
-            }
-
-            // Non-matching school gets no fortify bonus
-            Candidate::SpellCandidate offSchool{};
-            offSchool.school = Spell::MagicSchool::Illusion;
-            if (booster.CalculateBonus(player, targets, offSchool) != 1.0f) {
-                logger::error("TEST FAIL: non-fortified school should stay at neutral 1.0");
-                return;
-            }
-        }
-
-        // Melee + no shield boosts a resist potion only for the element the
-        // player is taking (or Resist Magic while a hostile casts) -- not every
-        // resist whatever its element (Resist Fire vs archers, 2026-10-10).
-        {
-            Scoring::ScorerConfig config{};
-            Scoring::CorrelationBooster booster(config);
-            const float boosted = 1.0f + config.meleeDefensiveBonus * 0.5f;
-
-            State::PlayerActorState player{};
-            player.hasMeleeEquipped = true;
-            player.hasShieldEquipped = false;
-            State::TargetCollection targets{};
-
-            Candidate::ItemCandidate fire{};
-            fire.type = Item::ItemType::ResistPotion;
-            fire.tags = Item::ItemTag::ResistFire;
-            Candidate::ItemCandidate magic{};
-            magic.type = Item::ItemType::ResistPotion;
-            magic.tags = Item::ItemTag::ResistMagic;
-
-            if (booster.CalculateBonus(player, targets, fire) != 1.0f ||
-                booster.CalculateBonus(player, targets, magic) != 1.0f) {
-                logger::error("TEST FAIL: resist potions boosted with no element threat");
-                return;
-            }
-            player.effects.isFrozen = true;   // frost damage: Resist Fire is still the wrong one
-            if (booster.CalculateBonus(player, targets, fire) != 1.0f) {
-                logger::error("TEST FAIL: Resist Fire boosted under frost damage");
-                return;
-            }
-            player.effects.isOnFire = true;
-            if (std::abs(booster.CalculateBonus(player, targets, fire) - boosted) > 0.001f) {
-                logger::error("TEST FAIL: Resist Fire not boosted under fire damage");
-                return;
-            }
-            targets.cachedAnyCasting = true;
-            if (std::abs(booster.CalculateBonus(player, targets, magic) - boosted) > 0.001f) {
-                logger::error("TEST FAIL: Resist Magic not boosted while a hostile casts");
-                return;
-            }
-        }
-
-        logger::info("TEST PASS: Dedup equivalence holds (IsFavorited, fortify parity, resist element)"sv);
+        logger::info("TEST PASS: Dedup equivalence holds (IsFavorited)"sv);
     }
 
-    // Test 16: memory with a useful life (roadmap Phase 3 #3a). On the play
-    // clock: full strength for the useful life, a knee, then forgotten; the
-    // weights never move, a pick after a fade restarts from n_eff + 1, the
-    // life grows with picks, and the cosave carries play minutes.
+    // Test 17: the explanation label. R8.4 (0.24.1): the reason derived off
+    // the weight map (17a-17h before) is gone; the label reads each item's own
+    // explanation, whose need -> reason mapping is host-tested (tests/core/
+    // ChoiceCutoverTests.cpp, ExplainedReason). 0.24.57: the context weights a
+    // torch and survival food drew (17e, 17e2: the old floors' input) retired
+    // with the old engine. What stays: the not_dark filter and the label
+    // ladder (17i-17k).
     {
-        logger::info("TEST: FeatureBanditLearner useful life..."sv);
-        using Learning::FeatureBanditLearner;
-        constexpr double kHour = 3600.0;
-        constexpr RE::FormID kA = 0xD001, kB = 0xD002;
+        logger::info("TEST: explanation label and the not_dark filter..."sv);
 
-        FeatureBanditLearner learner;
-        learner.SetMemoryLife(Learning::MemoryLife{});   // 8h + 2h ln(1+n), s 1h, forget < 5%
-        Learning::StateFeatures s{};
-        s.healthPct = 0.5f;
-        s.inCombat = 1.0f;
-
-        learner.Update(kA, s, 1.0f);
-        learner.Update(kA, s, 1.0f);   // A: n 2, life 8 + 2 ln 3 = 10.2h
-        learner.Update(kB, s, 1.0f);   // B: n 1, life 8 + 2 ln 2 = 9.4h
-        const auto wA = learner.GetWeights(kA);
-        const auto wB = learner.GetWeights(kB);
-        const float ucbB0 = learner.GetUCB(kB);
-        bool ok = true;
-        auto expect = [&ok](bool cond, std::string_view what) {
-            if (!cond) {
-                logger::error("TEST FAIL: useful life -- {}"sv, what);
-                ok = false;
-            }
-        };
-
-        expect(learner.GetRetention(kA) == 1.0f && learner.GetTrainCount(kA) == 2.0f,
-            "retention is not exactly 1 at t = 0, or a pick lost evidence");
-
-        learner.AdvancePlayTime(static_cast<float>(4 * kHour));
-        expect(learner.GetRetention(kA) > 0.99f && learner.GetRetention(kB) > 0.99f,
-            "an item faded inside its useful life (4h of 9-10h)");
-
-        learner.AdvancePlayTime(static_cast<float>(5.8 * kHour));   // 9.8h: past B's knee, before A's
-        const float rA = learner.GetRetention(kA);
-        const float rB = learner.GetRetention(kB);
-        expect(rB > 0.2f && rB < 0.6f, std::format("B at 9.8h should be on the knee, kept {:.3f}", rB));
-        expect(rA > rB, "two picks did not buy A a longer life than B's one");
-        expect(learner.GetConfidence(kB) < 1.0f / 3.0f, "B's confidence did not fall with its evidence");
-        expect(learner.GetUCB(kB) > ucbB0, "B's exploration bonus did not rise as it faded");
-        expect(learner.GetWeights(kA) == wA && learner.GetWeights(kB) == wB,
-            "fading moved the weights (only the confidence fades)");
-        expect(learner.MaybeForgetFaded() == 0, "an item on the knee was forgotten");
-
-        learner.Update(kB, s, 1.0f);   // B picked again: n = 1 x rB + 1, life restarts
-        const float nB = learner.GetTrainCount(kB);
-        expect(std::abs(nB - (rB + 1.0f)) < 0.001f,
-            std::format("a pick after a fade gave n {:.3f}, not n_eff + 1 = {:.3f}", nB, rB + 1.0f));
-        expect(learner.GetRetention(kB) == 1.0f, "a pick did not renew the item's life");
-
-        learner.AdvancePlayTime(static_cast<float>(4.2 * kHour));   // 14h: A long past its knee
-        FeatureBanditLearner::SerializedEntry savedB{};
-        uint32_t savedTotal = 0;
-        learner.ExportData([&](FeatureBanditLearner::SerializedEntry e) { if (e.formID == kB) savedB = e; },
-            savedTotal);
-        expect(learner.MaybeForgetFaded() == 1, "A was not forgotten past its useful life");
-        expect(learner.MaybeForgetFaded() == 0, "the forget sweep ran twice in one minute of play");
-        expect(!learner.HasItem(kA) && learner.HasItem(kB), "the sweep took the wrong item");
-        expect(learner.GetConfidence(kA) == 0.0f && learner.GetUCB(kA) == 1.0f,
-            "a forgotten item is not seen as new");
-        expect(learner.GetForgottenTotal() == 1 && learner.GetTotalTrainCount() == 1,
-            "the forgotten item's evidence was not taken off the total");
-
-        // The cosave carries PLAY minutes since the pick: a learner with its
-        // own clock (a fresh launch) sees the same retention.
-        expect(savedB.minutesSinceChosen == 252, std::format("B saved {} play minutes, not 252",
-            savedB.minutesSinceChosen));
-        FeatureBanditLearner reloaded;
-        reloaded.ImportData({ savedB });
-        expect(std::abs(reloaded.GetRetention(kB) - learner.GetRetention(kB)) < 0.01f &&
-                   reloaded.GetTrainCount(kB) == nB,
-            "a round trip lost the evidence or the time since the pick");
-
-        // Off: nothing fades, nothing is forgotten.
-        FeatureBanditLearner keeper;
-        Learning::MemoryLife off{};
-        off.enabled = false;
-        keeper.SetMemoryLife(off);
-        keeper.Update(kA, s, 1.0f);
-        keeper.AdvancePlayTime(static_cast<float>(1000 * kHour));
-        expect(keeper.GetRetention(kA) == 1.0f && keeper.ForgetFaded() == 0 && keeper.HasItem(kA),
-            "bForgetUnusedItems = false still faded or forgot");
-
-        if (!ok) {
-            return;
-        }
-        logger::info("TEST PASS: FeatureBanditLearner useful life (A kept {:.2f} / B {:.2f} at 9.8h, "
-            "B back at n {:.2f}, A forgotten at 14h)"sv, rA, rB, nB);
-    }
-
-    // Test 17: the explanation label, and the context weights the legacy
-    // floors read. R8.4 (0.24.1): the reason derived off the weight map (the
-    // dominant reason and its thresholds, suppressions and priority: 17a-17h
-    // before) is gone with it; the label reads each item's own explanation,
-    // whose need -> reason mapping is host-tested (tests/core/
-    // ChoiceCutoverTests.cpp, ExplainedReason). What stays here: the weights a
-    // torch and survival food draw (the D2 feature's floors), the not_dark
-    // filter, and the label ladder (17i-17k).
-    {
-        logger::info("TEST: explanation label and context weights..."sv);
-
-        // Pinned to DEFAULT config, not settings.BuildConfig(): the live INI
-        // can legitimately zero a weight, which would fail the test for a
-        // correct build.
-        Context::ContextRuleEngine engine(State::ContextWeightConfig{});
-
-        // 17e: Darkness: a torch draws darknessWeight in the dark and nothing
-        // in daylight, and the not_dark filter drops it there.
+        // 17e: R8.1: the not_dark filter drops a torch in daylight and with a
+        // torch already out, before scoring; in the dark it stays.
         {
             State::TargetCollection targets{};
             State::WorldState dark{};
             dark.lightLevel = 0.1f;
             dark.isDark = true;
             State::PlayerActorState player{};
-
-            // A torch draws darkness and nothing else: the dark weight in a
-            // cave, exactly 0 in daylight (no baseline), and it is hard-gated
-            // so the cold-start floor cannot lift it into a sunny bar.
-            {
-                Candidate::TorchCandidate torch{};
-                torch.name = "Torch";
-                torch.count = 3;
-                const auto darkWeights = engine.EvaluateRules(player, targets, dark);
-                const auto dayWeights = engine.EvaluateRules(player, targets, State::WorldState{});
-                if (darkWeights.darknessWeight <= 0.0f ||
-                    std::abs(Context::WeightForCandidate(torch, darkWeights) - darkWeights.darknessWeight) > 0.001f) {
-                    logger::error("TEST FAIL: a torch should draw darknessWeight in the dark");
-                    return;
-                }
-                if (Context::WeightForCandidate(torch, dayWeights) != 0.0f ||
-                    !Context::IsHardContextGated(torch)) {
-                    logger::error("TEST FAIL: a torch must score 0 in daylight and be hard-gated");
-                    return;
-                }
-                // R8.1: the not_dark filter drops it in daylight and with a
-                // torch already out, before scoring; in the dark it stays.
-                State::PlayerActorState torchOut = player;
-                torchOut.hasTorchEquipped = true;
-                if (FilterReasonFor(torch, player, targets, dark).has_value() ||
-                    FilterReasonFor(torch, player, targets, State::WorldState{}) != Core::Filter::Reason::not_dark ||
-                    FilterReasonFor(torch, torchOut, targets, dark) != Core::Filter::Reason::not_dark) {
-                    logger::error("TEST FAIL: a torch should pass the filters in the dark and be filtered "
-                        "not_dark in daylight or with a torch already out");
-                    return;
-                }
-            }
-
-            // Night Eye up, or a torch out, zeroes the dark weight
-            // (DarknessApplies).
-            State::PlayerActorState seeing = player;
-            seeing.buffs.hasNightEye = true;
-            State::PlayerActorState torch = player;
-            torch.hasTorchEquipped = true;
-            if (engine.EvaluateRules(seeing, targets, dark).darknessWeight != 0.0f ||
-                engine.EvaluateRules(torch, targets, dark).darknessWeight != 0.0f) {
-                logger::error("TEST FAIL: Night Eye or a torch out must zero darknessWeight");
-                return;
-            }
-        }
-
-        // 17e2: Survival. Cold weighs in when freezing, a warming effect does
-        // not silence it (the cold level is the signal: LoreRim's aura is a
-        // long-lived ability), survival off does; alcohol is no meal by
-        // default, a warm stew answers the cold.
-        {
-            State::TargetCollection targets{};
-            State::WorldState world{};
-            State::PlayerActorState player{};
-            player.survivalModeActive = true;
-            player.hungerLevel = State::SurvivalThreshold::HUNGER_PECKISH;
-            player.coldLevel = State::SurvivalThreshold::COLD_FREEZING;
-            State::PlayerActorState warmed = player;
-            warmed.buffs.hasWarmingEffect = true;
-            State::PlayerActorState off = player;
-            off.survivalModeActive = false;
-            if (engine.EvaluateRules(player, targets, world).coldWeight <= 0.0f ||
-                engine.EvaluateRules(warmed, targets, world).coldWeight <= 0.0f ||
-                engine.EvaluateRules(off, targets, world).coldWeight != 0.0f) {
-                logger::error("TEST FAIL: coldWeight should be up when freezing (warmed too) and 0 with survival off");
-                return;
-            }
-            const auto weights = engine.EvaluateRules(player, targets, world);
-            Candidate::ItemCandidate wine{};
-            wine.name = "Wine";
-            wine.type = Item::ItemType::Alcohol;
-            wine.tags = Item::ItemTag::SatisfiesHunger;
-            State::PlayerActorState hungry = player;
-            hungry.hungerLevel = State::SurvivalThreshold::HUNGER_FAMISHED;
-            const auto hungryWeights = engine.EvaluateRules(hungry, targets, world);
-            if (hungryWeights.hungerWeight <= 0.0f ||
-                Context::WeightForCandidate(wine, hungryWeights) >= hungryWeights.hungerWeight) {
-                logger::error("TEST FAIL: alcohol must not draw hungerWeight by default");
-                return;
-            }
-            Candidate::ItemCandidate stew{};
-            stew.name = "Vegetable Soup";
-            stew.tags = Item::ItemTag::SatisfiesHunger | Item::ItemTag::SatisfiesCold;
-            if (Context::WeightForCandidate(stew, weights) < weights.coldWeight - 0.001f ||
-                weights.coldWeight <= 0.0f) {
-                logger::error("TEST FAIL: a warm stew should draw coldWeight when freezing");
+            Candidate::TorchCandidate torch{};
+            torch.name = "Torch";
+            torch.count = 3;
+            State::PlayerActorState torchOut = player;
+            torchOut.hasTorchEquipped = true;
+            if (FilterReasonFor(torch, player, targets, dark).has_value() ||
+                FilterReasonFor(torch, player, targets, State::WorldState{}) != Core::Filter::Reason::not_dark ||
+                FilterReasonFor(torch, torchOut, targets, dark) != Core::Filter::Reason::not_dark) {
+                logger::error("TEST FAIL: a torch should pass the filters in the dark and be filtered "
+                    "not_dark in daylight or with a torch already out");
                 return;
             }
         }
@@ -4777,8 +1623,9 @@ void RunUnitTests()
             Slot::SlotAssignment plain{};
             Scoring::ScoredCandidate plainScored{};
             Candidate::ItemCandidate plainPotion{};
+            plainPotion.formID = 0x0BADE001;
             plainPotion.name = "Potion of Minor Healing";
-            plainPotion.tags = Item::ItemTag::RestoreHealth;
+            SynthesizeFacets(plainPotion.formID, { Core::Facets::F::RestoreHealth });
             plainScored.candidate = plainPotion;
             plainScored.explainedReason = Context::ContextReason::LowHealth;
             plain.candidate = plainScored;
@@ -4852,9 +1699,9 @@ void RunUnitTests()
 
             // ...while the potion the enchanter context does rank still wears it.
             Candidate::ItemCandidate enchantingPotion{};
+            enchantingPotion.formID = 0x0BADE002;
             enchantingPotion.name = "Potion of Enchanting";
-            enchantingPotion.tags = Item::ItemTag::FortifyMagicSchool;
-            enchantingPotion.school = Item::MagicSchool::Enchanting;
+            SynthesizeFacets(enchantingPotion.formID, { Core::Facets::F::Fortify });
             if (const auto label = labelFor(enchantingPotion, Context::ContextReason::AtEnchanter,
                                         Context::ContextReason::AtEnchanter);
                 label != "At Enchanter") {
@@ -4865,8 +1712,9 @@ void RunUnitTests()
             // Every candidate type gets a positive case — an ItemCandidate-only
             // suite would miss a regression in the spell, scroll or ammo arm.
             Candidate::SpellCandidate healingCase{};
+            healingCase.formID = 0x0BADE003;
             healingCase.name = "Healing";
-            healingCase.tags = Spell::SpellTag::RestoreHealth;
+            SynthesizeFacets(healingCase.formID, { Core::Facets::F::RestoreHealth });
             if (const auto label = labelFor(healingCase, Context::ContextReason::LowHealth, Context::ContextReason::LowHealth);
                 label != "Low HP") {
                 logger::error("TEST FAIL: LowHealth should label a healing spell, got '{}'", label);
@@ -4874,8 +1722,9 @@ void RunUnitTests()
             }
 
             Candidate::ScrollCandidate turnUndead{};
+            turnUndead.formID = 0x0BADE004;
             turnUndead.name = "Scroll of Turn Undead";
-            turnUndead.tags = Scroll::ScrollTag::AntiUndead;
+            SynthesizeFacets(turnUndead.formID, {});   // the old AntiUndead tag stated no facet
             if (const auto label = labelFor(turnUndead, Context::ContextReason::TargetUndead, Context::ContextReason::TargetUndead);
                 label != "Undead") {
                 logger::error("TEST FAIL: TargetUndead should label an anti-undead scroll, got '{}'",
@@ -4900,8 +1749,9 @@ void RunUnitTests()
             // Combat shape: "Fire Damage" marks the resist potion, not the
             // greatsword beside it.
             Candidate::ItemCandidate fireResist{};
+            fireResist.formID = 0x0BADE005;
             fireResist.name = "Potion of Resist Fire";
-            fireResist.tags = Item::ItemTag::ResistFire;
+            SynthesizeFacets(fireResist.formID, { Core::Facets::F::Resist, Core::Facets::F::ResistFire });
             if (const auto label = labelFor(fireResist, Context::ContextReason::OnFire, Context::ContextReason::OnFire);
                 label != "Fire Damage") {
                 logger::error("TEST FAIL: OnFire should label a resist-fire potion, got '{}'", label);
@@ -4953,7 +1803,7 @@ void RunUnitTests()
             }
         }
 
-        logger::info("TEST PASS: explanation label and context weights (torch, survival, ladder)"sv);
+        logger::info("TEST PASS: explanation label and the not_dark filter (torch, ladder)"sv);
     }
 
     // Wildcard manager (R10): its decisions -- the roll on the displayed page
@@ -4963,757 +1813,6 @@ void RunUnitTests()
     // wildcard logs a [Wildcard] info line and counts in the [Soak] heartbeat.
 
     logger::info("=== All unit tests passed! ==="sv);
-#endif
-}
-
-// =============================================================================
-// REGRESSION TEST SUITE (Agent Review - 2026-02-14)
-// =============================================================================
-// These tests validate critical fixes from the ini-consolidation refactor.
-// They prevent regression of the following bugs identified in code audit:
-//   1. Double-scoring (context in CandidateGenerator + PriorCalculator)
-//   2. 10× discontinuity cliff at health thresholds
-//   3. Last-match-wins multi-tag assignment bug
-//   4. contextual bandit <6% contribution (multiplicative formula empowerment)
-//
-// Each test case (TC-XX) maps to the regression test spec from Agent 1.
-// =============================================================================
-
-void RunRegressionTests()
-{
-#ifndef NDEBUG
-    logger::info("Running Regression Test Suite (v1.0 refactor validation)..."sv);
-
-    using namespace Huginn::State;
-    using namespace Huginn::Context;
-    using namespace Huginn::Scoring;
-
-    auto& settings = ContextWeightSettings::GetSingleton();
-    ContextRuleEngine engine(settings.BuildConfig());
-
-    // =========================================================================
-    // TC-01: CRITICAL - Health 51% vs 49% - NO 10× CLIFF (Audit Fix)
-    // =========================================================================
-    // Regression bug: Old system had threshold at 50%: healing score jumped 10×
-    // Expected v1.0: Smooth quadratic curve, difference <0.05 across threshold
-    // =========================================================================
-    {
-        logger::info("TC-01: Health 51%% vs 49%% → NO 10× cliff (CRITICAL audit fix)..."sv);
-
-        GameState testState{};
-        TargetCollection testTargets{};
-        WorldState testWorld{};
-
-        // Test 49% HP
-        PlayerActorState player49{};
-        player49.vitals.health = 0.49f;
-        auto weights49 = engine.EvaluateRules(player49, testTargets, testWorld);
-
-        // Test 51% HP
-        PlayerActorState player51{};
-        player51.vitals.health = 0.51f;
-        auto weights51 = engine.EvaluateRules(player51, testTargets, testWorld);
-
-        // Expected (quadratic curve):
-        // 49%: deficit=0.51, weight=(0.51)² ≈ 0.26
-        // 51%: deficit=0.49, weight=(0.49)² ≈ 0.24
-        // Δ ≈ 0.02 (smooth!)
-
-        float diff = std::abs(weights49.healingWeight - weights51.healingWeight);
-
-        if (diff > 0.05f) {
-            logger::error("TC-01 FAIL: 49%% vs 51%% should be smooth (diff<0.05), got diff={:.3f} (10× cliff!)"sv, diff);
-            logger::error("  This is the CRITICAL bug from v0.12.x - threshold discontinuity!"sv);
-            return;
-        }
-
-        // Additional validation: Ensure both are in expected range
-        if (weights49.healingWeight < 0.20f || weights49.healingWeight > 0.32f) {
-            logger::error("TC-01 FAIL: 49%% HP healing weight out of range: {:.3f} (expected ~0.26)"sv,
-                weights49.healingWeight);
-            return;
-        }
-
-        if (weights51.healingWeight < 0.18f || weights51.healingWeight > 0.30f) {
-            logger::error("TC-01 FAIL: 51%% HP healing weight out of range: {:.3f} (expected ~0.24)"sv,
-                weights51.healingWeight);
-            return;
-        }
-
-        logger::info("  ✓ PASS: 49%%={:.3f}, 51%%={:.3f}, diff={:.3f} (smooth curve!)"sv,
-            weights49.healingWeight, weights51.healingWeight, diff);
-        logger::info("  ✓ REGRESSION PREVENTED: No 10× cliff at 50%% health threshold"sv);
-    }
-
-    // =========================================================================
-    // TC-02: Health 10% → Critical urgency maintained (v0.12.x parity)
-    // =========================================================================
-    {
-        logger::info("TC-02: Health 10%% → Critical urgency maintained..."sv);
-
-        GameState testState{};
-        PlayerActorState player{};
-        player.vitals.health = 0.10f;  // Critical health
-        TargetCollection testTargets{};
-        WorldState testWorld{};
-
-        auto weights = engine.EvaluateRules(player, testTargets, testWorld);
-
-        // deficit=0.9, weight=(0.9)² = 0.81
-        const float expected = 0.81f;
-        const float tolerance = 0.05f;
-
-        if (std::abs(weights.healingWeight - expected) > tolerance) {
-            logger::error("TC-02 FAIL: 10%% HP should give healingWeight≈{:.2f}, got {:.3f}"sv,
-                expected, weights.healingWeight);
-            return;
-        }
-
-        logger::info("  ✓ PASS: 10%% HP → {:.2f} (critical urgency)"sv, weights.healingWeight);
-    }
-
-    // =========================================================================
-    // TC-03: Health 100% → Zero urgency (multiplicative gate test)
-    // =========================================================================
-    {
-        logger::info("TC-03: Health 100%% → Zero urgency (multiplicative gate)..."sv);
-
-        GameState testState{};
-        PlayerActorState player{};
-        player.vitals.health = 1.0f;  // Full health
-        TargetCollection testTargets{};
-        WorldState testWorld{};
-
-        auto weights = engine.EvaluateRules(player, testTargets, testWorld);
-
-        if (weights.healingWeight != 0.0f) {
-            logger::error("TC-03 FAIL: Full health should give healingWeight=0.0, got {:.3f}"sv,
-                weights.healingWeight);
-            return;
-        }
-
-        logger::info("  ✓ PASS: 100%% HP → 0.0 (multiplicative formula will gate learning)"sv);
-    }
-
-    // =========================================================================
-    // TC-05: Multi-Tag Spell → std::max() accumulation (Audit Fix)
-    // =========================================================================
-    // Regression bug: Old system used assignment, last-match-wins
-    // Expected v1.0: std::max() accumulation, gets credit for BOTH tags
-    // =========================================================================
-    {
-        logger::info("TC-05: Multi-tag spell (healing + buff) → max() accumulation..."sv);
-
-        GameState testState{};
-        PlayerActorState player{};
-        player.vitals.health = 0.30f;     // Healing relevant
-        TargetCollection testTargets{};
-        WorldState testWorld{};
-
-        // Add casting enemy to make ward relevant
-        TargetActorState castingEnemy{};
-        castingEnemy.actorFormID = 0x12345;
-        castingEnemy.isHostile = true;
-        castingEnemy.isDead = false;
-        castingEnemy.isCasting = true;
-        testTargets.InsertOrUpdate(castingEnemy.actorFormID, castingEnemy);
-
-        auto weights = engine.EvaluateRules(player, testTargets, testWorld);
-
-        // Create multi-tag spell: RestoreHealth + Ward (hypothetical combo)
-        Candidate::SpellCandidate healingWardSpell{};
-        healingWardSpell.tags = Spell::SpellTag::RestoreHealth | Spell::SpellTag::Ward;
-        healingWardSpell.name = "Healing Ward (multi-tag test)";
-
-        // Simulate the per-candidate weight lookup with max() accumulation
-        float contextWeight = weights.baseRelevanceWeight;
-        if (Spell::HasTag(healingWardSpell.tags, Spell::SpellTag::RestoreHealth)) {
-            contextWeight = std::max(contextWeight, weights.healingWeight);
-        }
-        if (Spell::HasTag(healingWardSpell.tags, Spell::SpellTag::Ward)) {
-            contextWeight = std::max(contextWeight, weights.wardWeight);
-        }
-
-        // Expected: Should get max(healingWeight, wardWeight, baseRelevance)
-        float expectedMin = std::max({weights.healingWeight, weights.wardWeight, weights.baseRelevanceWeight});
-
-        if (std::abs(contextWeight - expectedMin) > 0.01f) {
-            logger::error("TC-05 FAIL: Multi-tag should use max(), got {:.3f}, expected {:.3f}"sv,
-                contextWeight, expectedMin);
-            logger::error("  Healing={:.3f}, Ward={:.3f}, Base={:.3f}"sv,
-                weights.healingWeight, weights.wardWeight, weights.baseRelevanceWeight);
-            return;
-        }
-
-        logger::info("  ✓ PASS: Multi-tag gets max({:.2f}, {:.2f}) = {:.2f}"sv,
-            weights.healingWeight, weights.wardWeight, contextWeight);
-        logger::info("  ✓ REGRESSION PREVENTED: No last-match-wins assignment bug"sv);
-    }
-
-    // =========================================================================
-    // TC-07: Resist Fire when on fire → High relevance maintained
-    // =========================================================================
-    {
-        logger::info("TC-07: Resist Fire when on fire → High relevance..."sv);
-
-        GameState testState{};
-        PlayerActorState player{};
-        player.effects.isOnFire = true;
-        TargetCollection testTargets{};
-        WorldState testWorld{};
-
-        auto weights = engine.EvaluateRules(player, testTargets, testWorld);
-
-        if (weights.resistFireWeight < 0.75f) {  // Expected ~0.8
-            logger::error("TC-07 FAIL: On fire should give resistFireWeight≈0.8, got {:.3f}"sv,
-                weights.resistFireWeight);
-            return;
-        }
-
-        logger::info("  ✓ PASS: On fire → resistFireWeight={:.2f}"sv, weights.resistFireWeight);
-    }
-
-    // =========================================================================
-    // TC-10: At forge → Fortify Smithing high relevance
-    // =========================================================================
-    {
-        logger::info("TC-10: At forge → Fortify Smithing high relevance..."sv);
-
-        GameState testState{};
-        PlayerActorState player{};
-        TargetCollection testTargets{};
-        WorldState testWorld{};
-        testWorld.isLookingAtWorkstation = true;
-        testWorld.workstationType = 1;  // Forge
-
-        auto weights = engine.EvaluateRules(player, testTargets, testWorld);
-
-        if (weights.fortifySmithingWeight < 0.75f) {  // Expected ~0.8
-            logger::error("TC-10 FAIL: At forge should give fortifySmithingWeight≈0.8, got {:.3f}"sv,
-                weights.fortifySmithingWeight);
-            return;
-        }
-
-        logger::info("  ✓ PASS: At forge → fortifySmithingWeight={:.2f}"sv, weights.fortifySmithingWeight);
-    }
-
-    // =========================================================================
-    // TC-11: Looking at lock → Unlock spell critical
-    // =========================================================================
-    {
-        logger::info("TC-11: Looking at lock → Unlock spell critical..."sv);
-
-        GameState testState{};
-        PlayerActorState player{};
-        TargetCollection testTargets{};
-        WorldState testWorld{};
-        testWorld.isLookingAtLock = true;
-
-        auto weights = engine.EvaluateRules(player, testTargets, testWorld);
-
-        if (weights.unlockWeight < 0.95f) {  // Expected 1.0 (critical)
-            logger::error("TC-11 FAIL: Looking at lock should give unlockWeight=1.0, got {:.3f}"sv,
-                weights.unlockWeight);
-            return;
-        }
-
-        logger::info("  ✓ PASS: Looking at lock → unlockWeight={:.2f} (critical)"sv, weights.unlockWeight);
-    }
-
-    // =========================================================================
-    // TC-12: Enemy casting → Ward spell relevance
-    // =========================================================================
-    {
-        logger::info("TC-12: Enemy casting → Ward spell relevance..."sv);
-
-        GameState testState{};
-        PlayerActorState player{};
-        TargetCollection testTargets{};
-        WorldState testWorld{};
-
-        // Add casting enemy to targets
-        TargetActorState castingEnemy{};
-        castingEnemy.actorFormID = 0x12345;
-        castingEnemy.isHostile = true;
-        castingEnemy.isDead = false;
-        castingEnemy.isCasting = true;
-        testTargets.InsertOrUpdate(castingEnemy.actorFormID, castingEnemy);
-
-        auto weights = engine.EvaluateRules(player, testTargets, testWorld);
-
-        if (weights.wardWeight < 0.65f) {  // Expected ~0.7
-            logger::error("TC-12 FAIL: Enemy casting should give wardWeight≈0.7, got {:.3f}"sv,
-                weights.wardWeight);
-            return;
-        }
-
-        logger::info("  ✓ PASS: Enemy casting → wardWeight={:.2f}"sv, weights.wardWeight);
-    }
-
-    // =========================================================================
-    // TC-14: Summon suppressed when already have summon (context logic)
-    // =========================================================================
-    {
-        logger::info("TC-14: Summon suppressed when already have summon..."sv);
-
-        GameState testState{};
-        PlayerActorState player{};
-        player.isInCombat = true;
-        player.buffs.hasActiveSummon = true;  // Already has summon
-        player.buffs.summonCount = 1;         // 0.23.46: the weight reads the count against the limit
-        TargetCollection testTargets{};
-        WorldState testWorld{};
-
-        auto weights = engine.EvaluateRules(player, testTargets, testWorld);
-
-        if (weights.summonWeight != 0.0f) {
-            logger::error("TC-14 FAIL: Has active summon should give summonWeight=0.0, got {:.3f}"sv,
-                weights.summonWeight);
-            return;
-        }
-
-        logger::info("  ✓ PASS: Has active summon → summonWeight=0.0 (suppressed)"sv);
-    }
-
-    // =========================================================================
-    // TC-15: Anti-Undead spell vs Draugr target
-    // =========================================================================
-    {
-        logger::info("TC-15: Anti-Undead spell vs Draugr target..."sv);
-
-        GameState testState{};
-        PlayerActorState player{};
-        TargetCollection testTargets{};
-        WorldState testWorld{};
-
-        // Set primary target to undead
-        TargetActorState undeadTarget{};
-        undeadTarget.actorFormID = 0x20000;
-        undeadTarget.targetType = TargetType::Undead;
-        undeadTarget.isHostile = true;
-        testTargets.primary = undeadTarget;
-
-        auto weights = engine.EvaluateRules(player, testTargets, testWorld);
-
-        if (weights.antiUndeadWeight < 0.55f) {  // Expected ~0.6
-            logger::error("TC-15 FAIL: Undead target should give antiUndeadWeight≈0.6, got {:.3f}"sv,
-                weights.antiUndeadWeight);
-            return;
-        }
-
-        logger::info("  ✓ PASS: Undead target → antiUndeadWeight={:.2f}"sv, weights.antiUndeadWeight);
-
-        // TC-15b: that weight has to reach a silver weapon, not just exist (#80).
-        // The weapon arm read none of its own tags, so a silver sword scored the
-        // same against a draugr as in a shop.
-        Candidate::WeaponCandidate silverSword{};
-        silverSword.name = "Silver Sword";
-        silverSword.tags = Weapon::WeaponTag::Melee | Weapon::WeaponTag::OneHanded |
-                           Weapon::WeaponTag::Silver;
-        const float silverWeight = Context::WeightForCandidate(silverSword, weights);
-        if (silverWeight < weights.antiUndeadWeight - 0.001f) {
-            logger::error("TC-15b FAIL: silver weapon vs undead should draw antiUndeadWeight "
-                "{:.2f}, got {:.3f}"sv, weights.antiUndeadWeight, silverWeight);
-            return;
-        }
-
-        // A steel sword must NOT — otherwise this is just a weapon baseline bump
-        // and every weapon would wear the "Undead" label again.
-        Candidate::WeaponCandidate steelSword{};
-        steelSword.name = "Steel Sword";
-        steelSword.tags = Weapon::WeaponTag::Melee | Weapon::WeaponTag::OneHanded;
-        const float steelWeight = Context::WeightForCandidate(steelSword, weights);
-        if (steelWeight >= weights.antiUndeadWeight - 0.001f) {
-            logger::error("TC-15b FAIL: plain weapon vs undead should stay at baseline, "
-                "got {:.3f} vs antiUndead {:.2f}"sv, steelWeight, weights.antiUndeadWeight);
-            return;
-        }
-
-        // A turn-undead enchantment does the same job as silver.
-        Candidate::WeaponCandidate turnBlade{};
-        turnBlade.name = "Mace of Turn Undead";
-        turnBlade.tags = Weapon::WeaponTag::Melee | Weapon::WeaponTag::Enchanted |
-                         Weapon::WeaponTag::EnchantTurnUndead;
-        if (Context::WeightForCandidate(turnBlade, weights) < weights.antiUndeadWeight - 0.001f) {
-            logger::error("TC-15b FAIL: turn-undead enchantment should draw antiUndeadWeight"sv);
-            return;
-        }
-
-        // Banish is a different axis — it returns summoned daedra to Oblivion and
-        // does nothing to draugr. It must NOT draw the undead weight...
-        Candidate::WeaponCandidate banishBlade{};
-        banishBlade.name = "Sword of Banishing";
-        banishBlade.tags = Weapon::WeaponTag::Melee | Weapon::WeaponTag::Enchanted |
-                           Weapon::WeaponTag::EnchantBanish;
-        if (Context::WeightForCandidate(banishBlade, weights) >= weights.antiUndeadWeight - 0.001f) {
-            logger::error("TC-15b FAIL: banish must not draw antiUndeadWeight against undead"sv);
-            return;
-        }
-
-        // ...and must draw the daedra weight against a daedra.
-        TargetCollection daedraTargets{};
-        TargetActorState daedraTarget{};
-        daedraTarget.actorFormID = 0x20002;
-        daedraTarget.targetType = TargetType::Daedra;
-        daedraTarget.isHostile = true;
-        daedraTargets.primary = daedraTarget;
-        const auto daedraWeights = engine.EvaluateRules(player, daedraTargets, testWorld);
-        if (Context::WeightForCandidate(banishBlade, daedraWeights) <
-            daedraWeights.antiDaedraWeight - 0.001f) {
-            logger::error("TC-15b FAIL: banish weapon vs daedra should draw antiDaedraWeight "
-                "{:.2f}, got {:.3f}"sv, daedraWeights.antiDaedraWeight,
-                Context::WeightForCandidate(banishBlade, daedraWeights));
-            return;
-        }
-        // Silver is not a daedra answer, so it stays at baseline there.
-        if (Context::WeightForCandidate(silverSword, daedraWeights) >=
-            daedraWeights.antiDaedraWeight - 0.001f) {
-            logger::error("TC-15b FAIL: silver must not draw antiDaedraWeight"sv);
-            return;
-        }
-
-        // And the silver bonus must not leak into an unrelated context: with no
-        // undead in front of the player, silver is just a material.
-        TargetCollection humanoidTargets{};
-        TargetActorState humanoidTarget{};
-        humanoidTarget.actorFormID = 0x20001;
-        humanoidTarget.targetType = TargetType::Humanoid;
-        humanoidTarget.isHostile = true;
-        humanoidTargets.primary = humanoidTarget;
-        const auto humanoidWeights = engine.EvaluateRules(player, humanoidTargets, testWorld);
-        if (std::abs(Context::WeightForCandidate(silverSword, humanoidWeights) -
-                     Context::WeightForCandidate(steelSword, humanoidWeights)) > 0.001f) {
-            logger::error("TC-15b FAIL: silver must not outweigh steel against a humanoid"sv);
-            return;
-        }
-
-        logger::info("  ✓ PASS: silver/turn-undead weapon vs undead → {:.2f} (steel stays {:.2f})"sv,
-            silverWeight, steelWeight);
-
-        // TC-15c: the tag feeding all of the above has to be assigned correctly.
-        // IsSilvered falls back to a name match, and a plain substring also
-        // matches "Quicksilver" — mercury, no anti-undead property. Observed
-        // in-game: Quicksilver Greatsword carried tags=00000019 (Silver set) and
-        // took ctx 0.60 against draugr. Inert until #80 read the tag; not inert
-        // afterwards.
-        struct { std::string_view name; bool expected; } kSilverNames[] = {
-            {"Silver Sword",           true },
-            {"Silver Heavy Bow",       true },
-            {"Silvered Greatsword",    true },   // suffix must still match
-            {"Ancient Silver Blade",   true },   // mid-name but at a word start
-            {"Quicksilver Greatsword", false},   // the reported collision
-            {"Quicksilver Ingot Mace", false},
-            {"Steel Sword",            false},
-        };
-        for (const auto& tc : kSilverNames) {
-            const bool got = Util::NameContainsWord(tc.name, "silver");
-            if (got != tc.expected) {
-                logger::error("TC-15c FAIL: '{}' silver match = {}, expected {}"sv,
-                    tc.name, got, tc.expected);
-                return;
-            }
-        }
-        logger::info("  ✓ PASS: silver name match is word-bounded (Quicksilver excluded)"sv);
-    }
-
-    // =========================================================================
-    // TC-15d: SpellTagExt reaches the four dead context weights (#79)
-    // =========================================================================
-    // unlockWeight, slowFallWeight, antiDragonWeight and the spell half of
-    // waterbreathingWeight were computed by EvaluateRules and read by NO
-    // candidate mapping, because SpellTag had no bit left to match on. The
-    // contexts fired and named themselves on the widget while moving nothing.
-    // These assert the wiring, not the weights — TC-15 above covers those.
-    // =========================================================================
-    {
-        Context::ContextWeightMap w{};
-        w.baseRelevanceWeight = 0.05f;
-        w.spellWeight = 0.20f;
-        w.unlockWeight = 1.00f;
-        w.slowFallWeight = 0.80f;
-        w.antiDragonWeight = 0.70f;
-        w.waterbreathingWeight = 0.60f;
-        w.darknessWeight = 0.50f;
-        w.coldWeight = 0.45f;
-        // Deliberately the HIGHEST weight in the map, and deliberately not one
-        // any of these spells should draw — see the waterbreathing case below.
-        w.stealthWeight = 0.90f;
-
-        struct Case {
-            std::string_view name;
-            Spell::SpellTagExt ext;
-            float expected;
-        };
-        const Case kCases[] = {
-            {"Open Lock",      Spell::SpellTagExt::Unlock,         1.00f},
-            {"Slow Fall",      Spell::SpellTagExt::SlowFall,       0.80f},
-            {"Dragonrend",     Spell::SpellTagExt::AntiDragon,     0.70f},
-            {"Waterbreathing", Spell::SpellTagExt::Waterbreathing, 0.60f},
-            {"Night Eye",      Spell::SpellTagExt::DarkVision,     0.50f},
-            {"Warming Aura",   Spell::SpellTagExt::Warming,        0.45f},
-        };
-        for (const auto& tc : kCases) {
-            Candidate::SpellCandidate spell{};
-            spell.name = tc.name;
-            spell.tagsExt = tc.ext;
-            const float got = Context::WeightForCandidate(spell, w);
-            if (std::abs(got - tc.expected) > 0.001f) {
-                logger::error("TC-15d FAIL: '{}' should draw {:.2f}, got {:.3f}"sv,
-                    tc.name, tc.expected, got);
-                return;
-            }
-        }
-
-        // The waterbreathing case is the one with a live bug behind it. To reach
-        // SpellType::Buff with no bit of its own, the classifier used to tag
-        // "waterbreath" as SpellTag::Stealth — and the spell arm reads Stealth
-        // into stealthWeight, so a waterbreathing spell was ranked as a sneaking
-        // tool. If that ever comes back, this draws 0.90 instead of 0.60.
-        Candidate::SpellCandidate waterbreathing{};
-        waterbreathing.name = "Waterbreathing";
-        waterbreathing.tagsExt = Spell::SpellTagExt::Waterbreathing;
-        if (Context::WeightForCandidate(waterbreathing, w) >= w.stealthWeight - 0.001f) {
-            logger::error("TC-15d FAIL: waterbreathing must not draw stealthWeight"sv);
-            return;
-        }
-
-        // A spell carrying no extended tag must stay at the spell baseline, or
-        // this is a blanket bump and every spell wears the "Lock" label.
-        Candidate::SpellCandidate plain{};
-        plain.name = "Flames";
-        plain.type = Spell::SpellType::Damage;
-        if (std::abs(Context::WeightForCandidate(plain, w) - w.spellWeight) > 0.001f) {
-            logger::error("TC-15d FAIL: an untagged spell should stay at the baseline, got {:.3f}"sv,
-                Context::WeightForCandidate(plain, w));
-            return;
-        }
-
-        // A scroll is classified by running the SPELL classifier over it, so it
-        // arrives with the same extended tags — and ConvertToScrollData used to
-        // drop them on the floor, which is invisible from the spell side.
-        // Same four, same weights, or the asymmetry this issue is about just
-        // moves one candidate type over.
-        for (const auto& tc : kCases) {
-            Candidate::ScrollCandidate scroll{};
-            scroll.name = tc.name;
-            scroll.tagsExt = tc.ext;
-            scroll.count = 1;
-            const float got = Context::WeightForCandidate(scroll, w);
-            if (std::abs(got - tc.expected) > 0.001f) {
-                logger::error("TC-15d FAIL: scroll '{}' should draw {:.2f}, got {:.3f}"sv,
-                    tc.name, tc.expected, got);
-                return;
-            }
-        }
-
-        // The name fallbacks the classifier uses for the two effects no
-        // archetype describes. DetermineSpellTagsExt needs a live RE::SpellItem
-        // and cannot be reached from here, so this pins the predicate it is
-        // built out of — including the case-insensitivity that a raw find()
-        // would have quietly dropped.
-        struct { std::string_view name; std::string_view word; bool expected; } kNames[] = {
-            {"slow fall",             "slow fall",   true },   // lower case must match
-            {"Greater Featherfall",   "featherfall", true },
-            {"Slow Time",             "slow fall",   false},   // "slow" alone is a debuff
-            {"Unlock",                "unlock",      true },
-            {"Open Lock",             "open lock",   true },
-            {"Openness",              "open lock",   false},
-            // Why AntiDragon matches an explicit list and not bare "dragon":
-            // Dragonhide is a vanilla self-armour spell, and a loose match would
-            // tag it anti-dragon exactly as "silver" once tagged Quicksilver.
-            {"Dragonhide",            "dragon",      true },   // the premise
-            {"Dragonhide",            "dragonrend",  false},   // what we match instead
-            {"Dragonhide",            "dragonbane",  false},
-        };
-        for (const auto& tc : kNames) {
-            const bool got = Util::NameContainsWord(tc.name, tc.word);
-            if (got != tc.expected) {
-                logger::error("TC-15d FAIL: '{}' vs '{}' = {}, expected {}"sv,
-                    tc.name, tc.word, got, tc.expected);
-                return;
-            }
-        }
-
-        logger::info("  ✓ PASS: SpellTagExt → unlock/slowFall/antiDragon/waterbreathing (spells + scrolls)"sv);
-    }
-
-    // =========================================================================
-    // TC-16: Multiplicative Formula - Zero context gates learning (Integration)
-    // =========================================================================
-    // This validates the key improvement: Context acts as multiplicative gate
-    // v0.12.x: utility = context + 0.5×learning (additive, learning always contributes)
-    // v1.0:    utility = context × (1 + λ×learning) (multiplicative, zero context → zero utility)
-    // =========================================================================
-    {
-        logger::info("TC-16: Multiplicative formula - zero context gates learning..."sv);
-
-        // Create scorer config
-        ScorerConfig config;
-
-        config.lambdaMin = 0.5f;
-        config.lambdaMax = 3.0f;
-
-        // Scenario: Full health (healingWeight = 0.0), but high reward estimate
-        float contextWeight = 0.0f;       // Zero context
-        float learningScore = 0.8f;       // High learning
-        float confidence = 1.0f;          // High confidence
-        float lambda = config.lambdaMin + confidence * (config.lambdaMax - config.lambdaMin);  // 3.0
-
-        // Multiplicative formula
-        float utility = contextWeight * (1.0f + lambda * learningScore);
-        // = 0.0 × (1 + 3.0×0.8) = 0.0 × 3.4 = 0.0
-
-        // An additive formula would give: 0.0 + 0.5×0.8 = 0.4 (learning leaks through!)
-
-        if (utility != 0.0f) {
-            logger::error("TC-16 FAIL: Zero context should gate learning, got utility={:.3f} (expected 0.0)"sv,
-                utility);
-            return;
-        }
-
-        logger::info("  ✓ PASS: Zero context gates learning: 0.0 × (1+3.0×0.8) = 0.0"sv);
-        logger::info("  ✓ REGRESSION PREVENTED: Learning no longer leaks through zero context"sv);
-        logger::info("  ✓ contextual bandit empowered from <6%% to meaningful tiebreaker within relevant items"sv);
-    }
-
-    logger::info("=== Regression Test Suite PASSED ===");
-    logger::info("All critical v1.0 refactor fixes validated:");
-    logger::info("  ✓ No 10× health cliff (TC-01)");
-    logger::info("  ✓ Multi-tag max() accumulation (TC-05)");
-    logger::info("  ✓ Multiplicative gate empowers contextual bandit (TC-16)");
-    logger::info("  ✓ Smooth continuous curves (TC-01, TC-02, TC-03)");
-    logger::info("  ✓ Context scoring parity with v0.12.x (TC-07, TC-10, TC-11, TC-12, TC-14, TC-15)");
-
-#endif
-}
-
-// =============================================================================
-// COSAVE SERIALIZATION TESTS
-// =============================================================================
-// Tests FeatureBanditLearner ExportData/ImportData round-trip without requiring
-// actual SKSE cosave infrastructure. FormID resolution is verified via manual testing.
-// =============================================================================
-
-// =============================================================================
-// OVERRIDE SECTION NAMESPACING (0.19.22)
-// =============================================================================
-// Huginn_Overrides.ini is shared by SpellOverrides and ItemOverrides. Sections
-// may be namespaced [Spell:X] / [Item:X] so each is visible to exactly one
-// loader; unprefixed sections stay visible to both for backward compatibility.
-// MatchOverrideSection is the single place that decides, so it is worth pinning
-// directly — the alternative is inferring prefix handling from classifier
-// output two layers up.
-void RunOverrideNamespaceTests()
-{
-#ifndef NDEBUG
-    logger::info("Running override-section namespacing tests..."sv);
-
-    int failures = 0;
-    int cases = 0;  // counted, not hardcoded — the pass line is cited as coverage
-    const auto check = [&](std::string_view section, OverrideDomain domain,
-                           bool wantBelongs, bool wantPrefixed, std::string_view wantName,
-                           std::string_view what) {
-        ++cases;
-        const auto m = MatchOverrideSection(section, domain);
-        if (m.belongs != wantBelongs || m.prefixed != wantPrefixed || m.name != wantName) {
-            logger::error("TEST FAIL: [{}] {} — got (belongs={}, prefixed={}, name='{}'), "
-                          "expected ({}, {}, '{}')"sv,
-                section, what, m.belongs, m.prefixed, m.name,
-                wantBelongs, wantPrefixed, wantName);
-            ++failures;
-        }
-    };
-
-    // Prefixed sections are visible to their own domain only. This is the whole
-    // point of the change: before it, both of these registered in both loaders.
-    check("Spell:Fireball", OverrideDomain::Spell, true, true, "Fireball", "spell sees own prefix");
-    check("Spell:Fireball", OverrideDomain::Item, false, true, "Fireball", "item ignores spell prefix");
-    check("Item:Potion of Healing", OverrideDomain::Item, true, true, "Potion of Healing", "item sees own prefix");
-    check("Item:Potion of Healing", OverrideDomain::Spell, false, true, "Potion of Healing", "spell ignores item prefix");
-
-    // Unprefixed: legacy shared behaviour, visible to both, reported as such.
-    check("Healing", OverrideDomain::Spell, true, false, "Healing", "legacy shared (spell)");
-    check("Healing", OverrideDomain::Item, true, false, "Healing", "legacy shared (item)");
-
-    // Case-insensitive, and tolerant of spaces around the colon — an INI a human
-    // typed should not fail silently over capitalisation.
-    check("spell:Fireball", OverrideDomain::Spell, true, true, "Fireball", "lowercase prefix");
-    check("SPELL:Fireball", OverrideDomain::Spell, true, true, "Fireball", "uppercase prefix");
-    check("Spell: Fireball", OverrideDomain::Spell, true, true, "Fireball", "space after colon");
-    check("  Item:Foo  ", OverrideDomain::Item, true, true, "Foo", "outer whitespace trimmed");
-
-    // A prefix with no name behind it must register in NEITHER domain — storing
-    // it would create an empty-named override that matches every unnamed form.
-    check("Spell:", OverrideDomain::Spell, false, true, "", "bare prefix, own domain");
-    check("Spell:", OverrideDomain::Item, false, true, "", "bare prefix, other domain");
-    check("Item:   ", OverrideDomain::Item, false, true, "", "prefix + whitespace only");
-
-    // FormID sections survive prefixing: the 8-char hex test downstream runs on
-    // the STRIPPED name, so [Item:00012FCD] must yield exactly "00012FCD".
-    check("Item:00012FCD", OverrideDomain::Item, true, true, "00012FCD", "prefixed FormID");
-    check("00012FCD", OverrideDomain::Spell, true, false, "00012FCD", "unprefixed FormID");
-
-    // A name that merely CONTAINS a colon is not a prefix — a modded item called
-    // "Potion: Extra Strong" must stay an ordinary unprefixed section.
-    check("Potion: Extra Strong", OverrideDomain::Item, true, false, "Potion: Extra Strong",
-        "colon in name is not a prefix");
-
-    // Ambiguous `type` tokens: these parse in BOTH vocabularies, which is why an
-    // unprefixed section carrying one warns. Pins the pair IsAmbiguousTypeToken
-    // hardcodes against the two ParseXType functions it must stay in sync with.
-    const auto checkAmbig = [&](std::string_view token, bool want) {
-        ++cases;
-        if (IsAmbiguousTypeToken(token) != want) {
-            logger::error("TEST FAIL: IsAmbiguousTypeToken('{}') should be {}"sv, token, want);
-            ++failures;
-        }
-    };
-    checkAmbig("buff", true);
-    checkAmbig("unknown", true);
-    checkAmbig("BUFF", true);              // case-insensitive
-    checkAmbig("HealthPotion", false);     // item-only
-    checkAmbig("Summon", false);           // spell-only
-
-    // Ambiguous TAG tokens -- the wider half of the overlap (7 vs 2). Pins the
-    // set IsAmbiguousTagToken hardcodes against both ParseSingleTag arms.
-    const auto checkTag = [&](std::string_view list, bool want) {
-        ++cases;
-        if (AnyAmbiguousTagToken(list) != want) {
-            logger::error("TEST FAIL: AnyAmbiguousTagToken('{}') should be {}"sv, list, want);
-            ++failures;
-        }
-    };
-    checkTag("RestoreHealth", true);
-    checkTag("Paralysis", true);              // item alias for Paralyze, spell tag proper
-    checkTag("Fire,Ranged", false);           // spell-only
-    checkTag("SatisfiesHunger,SatisfiesCold", false);  // item-only
-    checkTag("Fire, Invisibility ", true);    // ambiguous token mid-list, spaced
-    checkTag("", false);
-
-    // Strict FormID parse: std::stoul stopped at the first invalid character, so
-    // a name whose leading chars are hex used to register as a FormID.
-    const auto checkForm = [&](std::string_view name, bool wantParsed, std::uint32_t wantVal) {
-        ++cases;
-        const auto got = TryParseFormID(name);
-        if (got.has_value() != wantParsed || (wantParsed && *got != wantVal)) {
-            logger::error("TEST FAIL: TryParseFormID('{}') parsed={} value={:08X}, expected parsed={}"sv,
-                name, got.has_value(), got.value_or(0), wantParsed);
-            ++failures;
-        }
-    };
-    checkForm("00012FCD", true, 0x00012FCD);
-    checkForm("0x00012FCD", true, 0x00012FCD);
-    checkForm("Deadwood", false, 0);   // 8 chars, leading hex -- used to become 0x0000DEAD
-    checkForm("0xNotHex", false, 0);   // used to become FormID 0
-    checkForm("Fireball", false, 0);
-    checkForm("", false, 0);
-
-
-    if (failures == 0) {
-        logger::info("  TEST PASS: override namespacing ({} cases)"sv, cases);
-    } else {
-        logger::error("TEST FAIL: {} override-namespacing case(s) failed"sv, failures);
-    }
 #endif
 }
 
@@ -6867,8 +2966,7 @@ void RunSlotSeatingTest()
             Candidate::SpellCandidate spell{};
             spell.name = "SeatProbe";  // per-name dedup: must differ, set below
             spell.formID = kProbeBase + static_cast<RE::FormID>(i);
-            spell.type = Spell::SpellType::Damage;
-            spell.tags = Spell::SpellTag::None;
+            SynthesizeSpell(spell.formID, SynSpell::Damage);
 
             Scoring::ScoredCandidate sc{};
             sc.candidate = spell;
@@ -6976,13 +3074,12 @@ void RunFillJobKeysTest()
     auto weapon = [] {
         Candidate::WeaponCandidate w{};
         w.formID = 0x0BADF100; w.name = "FillProbeSword";
-        w.tags = Weapon::WeaponTag::Melee;
         Scoring::ScoredCandidate sc{}; sc.candidate = w; sc.RankOnUtility(3.0f);
         return sc;
     }();
-    auto spell = [](RE::FormID id, std::string_view name, Spell::SpellType type) {
+    auto spell = [](RE::FormID id, std::string_view name, SynSpell type) {
         Candidate::SpellCandidate s{};
-        s.formID = id; s.name = name; s.type = type;
+        s.formID = id; s.name = name; SynthesizeSpell(id, type);
         Scoring::ScoredCandidate sc{}; sc.candidate = s; sc.RankOnUtility(2.0f);
         return sc;
     };
@@ -6991,9 +3088,9 @@ void RunFillJobKeysTest()
     for (size_t i = 0; i < configs.size(); ++i) a.push_back(SlotAssignment::Empty(i, configs[i].classification));
     a[1] = SlotAssignment::FromCandidate(1, configs[1].classification, weapon);
     a[2] = SlotAssignment::FromCandidate(2, configs[2].classification,
-        spell(0x0BADF101, "FillProbeFlames", Spell::SpellType::Damage));
+        spell(0x0BADF101, "FillProbeFlames", SynSpell::Damage));
     a[4] = SlotAssignment::FromCandidate(4, configs[4].classification,
-        spell(0x0BADF102, "FillProbeHeal", Spell::SpellType::Healing), AssignmentType::Remembered);
+        spell(0x0BADF102, "FillProbeHeal", SynSpell::Healing), AssignmentType::Remembered);
 
     std::array<size_t, MAX_SLOTS_PER_PAGE> order{ 0, 1, 2, 3, 4 };
     SlotAllocator::GetSingleton().PullIntoEmptyJobKeys(configs, a, nullptr, order, configs.size());
@@ -7035,9 +3132,9 @@ void RunSlotClassCapTest()
     for (size_t i = 0; i < names.size(); ++i) {
         names[i] = "SlotClassCapProbe" + std::to_string(i);
     }
-    auto spell = [](size_t i, Spell::SpellType type, float utility) {
+    auto spell = [](size_t i, SynSpell type, float utility) {
         Candidate::SpellCandidate s{};
-        s.formID = 0x0BADF200 + static_cast<RE::FormID>(i); s.name = names[i]; s.type = type;
+        s.formID = 0x0BADF200 + static_cast<RE::FormID>(i); s.name = names[i]; SynthesizeSpell(s.formID, type);
         Scoring::ScoredCandidate sc{}; sc.candidate = s; sc.RankOnUtility(utility);
         return sc;
     };
@@ -7060,8 +3157,8 @@ void RunSlotClassCapTest()
     expect(Core::ClassCapTerm(0.5f, 3, 4) == 2.0 * std::log(0.5), "the 5th item of a class does not pay 2 ln 0.5");
     expect(Core::ClassCapTerm(1.0f, 3, 6) == 0.0, "fClassRepeatDiscount = 1.0 still discounts");
     {
-        const auto heal4 = spell(4, Spell::SpellType::Healing, 2.0f);
-        const auto flames = spell(5, Spell::SpellType::Damage, 1.1f);
+        const auto heal4 = spell(4, SynSpell::Healing, 2.0f);
+        const auto flames = spell(5, SynSpell::Damage, 1.1f);
         expect(heal4.SlotScore() + Core::ClassCapTerm(0.5f, 3, 3) < flames.SlotScore(),
             "the 4th healing spell (2.0 x0.5) still beats a damage spell at 1.1");
         // The reason for R7: a negative score must go DOWN under the cap
@@ -7090,12 +3187,12 @@ void RunSlotClassCapTest()
         }
         Scoring::ScoredCandidateList list;
         for (uint32_t k = 0; k < free; ++k) {
-            list.push_back(spell(6 + k, Spell::SpellType::Healing, 3.0f));
+            list.push_back(spell(6 + k, SynSpell::Healing, 3.0f));
         }
         const float between = static_cast<float>(std::exp(
             Core::BridgeScore(2.0f) + 0.5 * Core::ClassCapTerm(discount, free, free)));
-        list.push_back(spell(4, Spell::SpellType::Healing, 2.0f));
-        list.push_back(spell(5, Spell::SpellType::Damage, between));
+        list.push_back(spell(4, SynSpell::Healing, 2.0f));
+        list.push_back(spell(5, SynSpell::Damage, between));
 
         auto& allocator = SlotAllocator::GetSingleton();
         allocator.Reset();
@@ -7157,16 +3254,15 @@ void RunSlotClassCapHoldTest()
     for (size_t i = 0; i < names.size(); ++i) {
         names[i] = "SlotClassCapHoldProbe" + std::to_string(i);
     }
-    auto spell = [](size_t i, Spell::SpellType type, float utility) {
+    auto spell = [](size_t i, SynSpell type, float utility) {
         Candidate::SpellCandidate s{};
-        s.formID = 0x0BADF300 + static_cast<RE::FormID>(i); s.name = names[i]; s.type = type;
+        s.formID = 0x0BADF300 + static_cast<RE::FormID>(i); s.name = names[i]; SynthesizeSpell(s.formID, type);
         Scoring::ScoredCandidate sc{}; sc.candidate = s; sc.RankOnUtility(utility);
         return sc;
     };
     auto weapon = [](size_t i, float utility) {
         Candidate::WeaponCandidate w{};
         w.formID = 0x0BADF300 + static_cast<RE::FormID>(i); w.name = names[i];
-        w.tags = Weapon::WeaponTag::Melee;
         Scoring::ScoredCandidate sc{}; sc.candidate = w; sc.RankOnUtility(utility);
         return sc;
     };
@@ -7180,21 +3276,20 @@ void RunSlotClassCapHoldTest()
         0.5 * Core::ClassCapTerm(discount, settings.ClassFreeSlots(), settings.ClassFreeSlots()) -
         Core::LogHoldMargin(margin)));
 
-    using SpellType = Spell::SpellType;
     const Scoring::ScoredCandidateList first = {
-        spell(0, SpellType::Healing, 1.0f),   // slot 0
+        spell(0, SynSpell::Healing, 1.0f),   // slot 0
         weapon(1, 0.44f), weapon(2, 0.43f),
-        spell(3, SpellType::Buff, 0.40f),
+        spell(3, SynSpell::Buff, 0.40f),
         weapon(4, 0.33f),                      // three weapons held
-        spell(5, SpellType::Defensive, 0.28f), spell(6, SpellType::Summon, 0.27f),
-        spell(7, SpellType::Utility, 0.26f),
+        spell(5, SynSpell::Defensive, 0.28f), spell(6, SynSpell::Summon, 0.27f),
+        spell(7, SynSpell::Utility, 0.26f),
     };
     Scoring::ScoredCandidateList second = {
         first[1], first[2], first[3], first[4],
         weapon(8, kAxe),                       // the 4th weapon
         first[5], first[6], first[7],
-        spell(0, SpellType::Healing, weakened),
-        spell(9, SpellType::Damage, weakened),
+        spell(0, SynSpell::Healing, weakened),
+        spell(9, SynSpell::Damage, weakened),
     };
 
     auto& allocator = SlotAllocator::GetSingleton();
@@ -7283,34 +3378,32 @@ void RunHomeKeyTest()
         names[i] = "HomeKeyProbe" + std::to_string(i);
     }
     constexpr RE::FormID kBase = 0x0BADF400;
-    auto spell = [](size_t i, Spell::SpellType type, float utility) {
+    auto spell = [](size_t i, SynSpell type, float utility) {
         Candidate::SpellCandidate s{};
-        s.formID = kBase + static_cast<RE::FormID>(i); s.name = names[i]; s.type = type;
+        s.formID = kBase + static_cast<RE::FormID>(i); s.name = names[i]; SynthesizeSpell(s.formID, type);
         Scoring::ScoredCandidate sc{}; sc.candidate = s; sc.RankOnUtility(utility);
         return sc;
     };
     auto weapon = [](size_t i, float utility) {
         Candidate::WeaponCandidate w{};
         w.formID = kBase + static_cast<RE::FormID>(i); w.name = names[i];
-        w.tags = Weapon::WeaponTag::Melee;
         Scoring::ScoredCandidate sc{}; sc.candidate = w; sc.RankOnUtility(utility);
         return sc;
     };
 
-    using SpellType = Spell::SpellType;
     // 0 = A (the returner), 1-6 = B..G, 7 = H (weakest), 8 = N (the newcomer).
-    const auto B = spell(1, SpellType::Damage, 0.9f), C = spell(2, SpellType::Defensive, 0.8f),
-               D = spell(3, SpellType::Utility, 0.7f), E = spell(4, SpellType::Summon, 0.6f),
-               F = spell(5, SpellType::Buff, 0.5f),    G = spell(6, SpellType::Debuff, 0.4f),
+    const auto B = spell(1, SynSpell::Damage, 0.9f), C = spell(2, SynSpell::Defensive, 0.8f),
+               D = spell(3, SynSpell::Utility, 0.7f), E = spell(4, SynSpell::Summon, 0.6f),
+               F = spell(5, SynSpell::Buff, 0.5f),    G = spell(6, SynSpell::Debuff, 0.4f),
                H = weapon(7, 0.3f), N = weapon(8, 0.35f);
     // Back, A beats H by the margin but not N: the hold puts it on slot 7.
     // Halfway between them in score, plus ln m (the hold is a difference of
     // scores since R7, not a ratio of utilities).
     const float returned = static_cast<float>(std::exp(
         0.5 * (Core::BridgeScore(0.3f) + Core::BridgeScore(0.35f)) + Core::LogHoldMargin(margin)));
-    const Scoring::ScoredCandidateList pass1 = { spell(0, SpellType::Healing, 1.0f), B, C, D, E, F, G, H };
+    const Scoring::ScoredCandidateList pass1 = { spell(0, SynSpell::Healing, 1.0f), B, C, D, E, F, G, H };
     const Scoring::ScoredCandidateList pass2 = { B, C, D, E, F, G, N, H };
-    const Scoring::ScoredCandidateList pass3 = { B, C, D, E, F, G, spell(0, SpellType::Healing, returned), N, H };
+    const Scoring::ScoredCandidateList pass3 = { B, C, D, E, F, G, spell(0, SynSpell::Healing, returned), N, H };
 
     auto& allocator = SlotAllocator::GetSingleton();
     allocator.Reset();
@@ -7363,10 +3456,10 @@ void RunHomeKeyTest()
     allocator.Reset();
     (void)allocator.AllocateForTest(0, kGeneration, configs, pass1);
     const Scoring::ScoredCandidateList outranked = {
-        spell(10, SpellType::Damage, 2.0f), B, C, D, E, F, G, H, spell(0, SpellType::Healing, 0.2f) };
+        spell(10, SynSpell::Damage, 2.0f), B, C, D, E, F, G, H, spell(0, SynSpell::Healing, 0.2f) };
     const auto beaten = allocator.AllocateForTest(0, kGeneration, configs, outranked);
     const Scoring::ScoredCandidateList outrankedBack = {
-        spell(10, SpellType::Damage, 2.0f), B, C, D, E, F, G, spell(0, SpellType::Healing, returned), H };
+        spell(10, SynSpell::Damage, 2.0f), B, C, D, E, F, G, spell(0, SynSpell::Healing, returned), H };
     const auto backAfterBeaten = allocator.AllocateForTest(0, kGeneration, configs, outrankedBack);
     allocator.Reset();
 
@@ -7392,7 +3485,7 @@ void RunHomeKeyTest()
         drowning.activeOverrides.push_back(std::move(result));
     }
     const Scoring::ScoredCandidateList markGap = { B, C, D, E, F, G, potionScored, H };
-    const Scoring::ScoredCandidateList markBack = { B, C, D, E, F, G, spell(0, SpellType::Healing, returned), potionScored, H };
+    const Scoring::ScoredCandidateList markBack = { B, C, D, E, F, G, spell(0, SynSpell::Healing, returned), potionScored, H };
     allocator.Reset();
     (void)allocator.AllocateForTest(0, kGeneration, marking, pass1);
     const auto markFilled = allocator.AllocateForTest(0, kGeneration, marking, markGap);
@@ -7423,320 +3516,7 @@ void RunHomeKeyTest()
 #endif
 }
 
-// =============================================================================
-// THROWAWAY: a Buff's element is not a resist claim (0.20.63)
-// =============================================================================
-// Delete this block, its Tests.h declaration and its Main.cpp call site
-// together, as with the throwaway tests above.
-//
-// What it pins: ContextWeightForCandidate and CandidateFilters both used to
-// read "Buff or Defensive, carrying an element" as a resist spell. That was
-// true when they were written; #128 moved every spell that actually mitigates
-// an element into Defensive, and what was left matching on Buff was three
-// LoreRim spells whose element describes damage they DEAL -- a poison melee
-// aura, a lightning bolt, a mount speed buff. Each was promoted as protection
-// from an element it does not resist, at the moment the player was taking that
-// damage.
-//
-// Asserted as a COMPARISON rather than against a number: the element must make
-// no difference to a Buff, and must make one to a Defensive. The weights are
-// local to this test, so a literal WOULD be stable -- but it would pin the
-// arithmetic of the arm rather than the rule, and break on any later change to
-// how the baseline is composed. The rule is the invariant worth pinning.
-//
-// This rule cannot be checked from a dump -- it changes ranking, not
-// classification -- and needs a player who knows one of three modded spells
-// while taking that element's damage. Hence a test.
-void RunBuffElementResistTest()
-{
-#ifndef NDEBUG
-   using namespace Huginn::Context;
-   using Huginn::Spell::ElementType;
-   using Huginn::Spell::SpellTag;
-   using Huginn::Spell::SpellType;
 
-   logger::info("Running buff-element resist claim test..."sv);
-
-   // One element weight raised far above the floor, so that if the element is
-   // read at all the difference cannot hide inside a baseline.
-   ContextWeightMap weights{};
-   weights.baseRelevanceWeight = 1.0f;
-   weights.spellWeight = 1.0f;
-   weights.resistFireWeight = 9.0f;
-
-   auto weightOf = [&weights](SpellType type, ElementType element) {
-      Candidate::SpellCandidate spell{};
-      spell.name = "ResistProbe";
-      spell.formID = 0x0BADE1E3;
-      spell.type = type;
-      spell.tags = SpellTag::None;
-      spell.element = element;
-      return WeightForCandidate(Candidate::CandidateVariant{spell}, weights);
-   };
-
-   const float buffNone = weightOf(SpellType::Buff, ElementType::None);
-   const float buffFire = weightOf(SpellType::Buff, ElementType::Fire);
-   const float defNone = weightOf(SpellType::Defensive, ElementType::None);
-   const float defFire = weightOf(SpellType::Defensive, ElementType::Fire);
-
-   bool passed = true;
-
-   if (buffFire != buffNone) {
-      logger::error("TEST FAIL: a Fire Buff drew {} against {} for the same buff with no "
-                    "element -- its element is being read as a resist claim"sv,
-      buffFire, buffNone);
-      passed = false;
-   }
-
-   // The other half: narrowing the check must not have disarmed it entirely.
-   if (defFire <= defNone) {
-      logger::error("TEST FAIL: a Fire Defensive drew {} against {} with no element -- "
-                    "resistFireWeight is no longer reaching the spells it is for"sv,
-      defFire, defNone);
-      passed = false;
-   }
-
-   if (passed) {
-      logger::info("  buff-element resist test PASSED (buff {} either way; "
-                   "defensive {} -> {})"sv, buffNone, defNone, defFire);
-   }
-#endif
-}
-
-
-void RunCosaveTests()
-{
-#ifndef NDEBUG
-    using namespace Huginn::Learning;
-
-    logger::info("=== Running Cosave Serialization Tests ==="sv);
-
-    // ── Test 1: FeatureBanditLearner round-trip ──────────────────────────────
-    {
-        FeatureBanditLearner source;
-
-        // Train two items with different rewards in different states
-        StateFeatures combatFeatures;
-        combatFeatures.healthPct = 0.3f;
-        combatFeatures.inCombat = 1.0f;
-        combatFeatures.targetHumanoid = 1.0f;
-        combatFeatures.targetNone = 0.0f;
-
-        StateFeatures peacefulFeatures;
-        peacefulFeatures.healthPct = 1.0f;
-        peacefulFeatures.isSneaking = 1.0f;
-
-        source.Update(0x00030000, combatFeatures, 2.0f);
-        source.Update(0x00030000, combatFeatures, 1.5f);  // 2 trains
-        source.Update(0x00030001, peacefulFeatures, 1.0f); // 1 train
-
-        // Export
-        std::vector<FeatureBanditLearner::SerializedEntry> exported;
-        uint32_t totalTrains = 0;
-        source.ExportData(
-            [&](FeatureBanditLearner::SerializedEntry entry) { exported.push_back(std::move(entry)); },
-            totalTrains
-        );
-
-        if (exported.size() != 2) {
-            logger::error("[Cosave Test] FAIL: learner should export 2 items, got {}"sv, exported.size());
-            return;
-        }
-        if (totalTrains != 3) {
-            logger::error("[Cosave Test] FAIL: learner total trains should be 3, got {}"sv, totalTrains);
-            return;
-        }
-
-        // Import into fresh learner
-        FeatureBanditLearner dest;
-        dest.ImportData(exported);
-
-        if (dest.GetItemCount() != 2) {
-            logger::error("[Cosave Test] FAIL: learner import should have 2 items, got {}"sv, dest.GetItemCount());
-            return;
-        }
-        if (dest.GetTotalTrainCount() != 3) {
-            logger::error("[Cosave Test] FAIL: learner import total trains should be 3, got {}"sv, dest.GetTotalTrainCount());
-            return;
-        }
-        if (dest.GetTrainCount(0x00030000) != 2) {
-            logger::error("[Cosave Test] FAIL: learner item 30000 train count should be 2, got {}"sv, dest.GetTrainCount(0x00030000));
-            return;
-        }
-
-        // Verify reward estimates match
-        float srcQ = source.GetRewardEstimate(0x00030000, combatFeatures);
-        float dstQ = dest.GetRewardEstimate(0x00030000, combatFeatures);
-        if (std::abs(srcQ - dstQ) > 0.001f) {
-            logger::error("[Cosave Test] FAIL: learner reward-estimate mismatch: {:.4f} vs {:.4f}"sv, srcQ, dstQ);
-            return;
-        }
-
-        logger::info("  PASS: learner round-trip preserves weights, train counts, reward estimates"sv);
-    }
-
-    // ── Test 2: Empty round-trip (no crash) ────────────────────────────
-    {
-        FeatureBanditLearner empty;
-
-        std::vector<FeatureBanditLearner::SerializedEntry> exported;
-        uint32_t totalTrains = 0;
-        empty.ExportData(
-            [&](FeatureBanditLearner::SerializedEntry entry) { exported.push_back(std::move(entry)); },
-            totalTrains
-        );
-
-        if (!exported.empty() || totalTrains != 0) {
-            logger::error("[Cosave Test] FAIL: Empty learner should export 0 entries"sv);
-            return;
-        }
-
-        FeatureBanditLearner dest;
-        dest.ImportData(exported);
-        if (dest.GetItemCount() != 0) {
-            logger::error("[Cosave Test] FAIL: Empty learner import should have 0 items"sv);
-            return;
-        }
-
-        logger::info("  PASS: Empty learner exports/imports without crash"sv);
-    }
-
-    // ── Test 3: Import clears existing data ─────────────────────────────
-    {
-        FeatureBanditLearner learner;
-        StateFeatures f;
-        f.healthPct = 0.5f;
-        learner.Update(0x00031000, f, 3.0f);
-
-        if (learner.GetItemCount() != 1) {
-            logger::error("[Cosave Test] FAIL: learner pre-import should have 1 item"sv);
-            return;
-        }
-
-        // Import different data
-        std::vector<FeatureBanditLearner::SerializedEntry> newEntries;
-        FeatureBanditLearner::SerializedEntry entry;
-        entry.formID = 0x00032000;
-        entry.weights = {};
-        entry.weights[0] = 0.5f;  // healthPct weight
-        entry.trainCount = 5;
-        newEntries.push_back(entry);
-
-        learner.ImportData(newEntries);
-
-        // Old data gone
-        if (learner.GetTrainCount(0x00031000) != 0) {
-            logger::error("[Cosave Test] FAIL: learner old data should be cleared after import"sv);
-            return;
-        }
-        // New data present
-        if (learner.GetItemCount() != 1 || learner.GetTrainCount(0x00032000) != 5) {
-            logger::error("[Cosave Test] FAIL: learner new data should be present after import"sv);
-            return;
-        }
-
-        logger::info("  PASS: learner import clears old data and replaces with new"sv);
-    }
-
-    // ── Test 4: BNDW accepts only v4 at the compiled feature count; decode ─
-    {
-        using Huginn::Persist::BndwHeader;
-        using Huginn::Persist::CheckBndwHeader;
-        using Huginn::Persist::DecodeEntryBlob;
-        using Huginn::Persist::kBanditSerializationVersion;
-        constexpr auto compiled = static_cast<uint32_t>(StateFeatures::NUM_FEATURES);
-
-        // Accept / skip: the current version at the compiled count loads;
-        // any other version (v3, the pre-0.23.6 format) or feature count
-        // (the old pad / truncate migration's inputs) is skipped.
-        {
-            const bool ok = CheckBndwHeader(kBanditSerializationVersion, compiled) == BndwHeader::Accept
-                && CheckBndwHeader(3, compiled) == BndwHeader::WrongVersion
-                && CheckBndwHeader(kBanditSerializationVersion + 1, compiled) == BndwHeader::WrongVersion
-                && CheckBndwHeader(kBanditSerializationVersion, compiled - 2) == BndwHeader::WrongFeatureCount
-                && CheckBndwHeader(kBanditSerializationVersion, compiled + 3) == BndwHeader::WrongFeatureCount
-                && CheckBndwHeader(kBanditSerializationVersion, 0) == BndwHeader::WrongFeatureCount;
-            if (!ok) {
-                logger::error("[Cosave Test] FAIL: BNDW header accept/skip incorrect"sv);
-                return;
-            }
-            logger::info("  PASS: BNDW header: v{} at {} features accepted, other versions and counts skipped"sv,
-                kBanditSerializationVersion, compiled);
-        }
-
-        // Build a synthetic v4 blob: formID, the compiled weights, the float
-        // evidence and the minutes, field by field.
-        auto makeBlob = [](uint32_t numItems) {
-            constexpr size_t stride = sizeof(RE::FormID)
-                                    + sizeof(float) * compiled
-                                    + sizeof(uint32_t) * 2;
-            std::vector<std::byte> blob(stride * numItems);
-            std::byte* p = blob.data();
-            for (uint32_t i = 0; i < numItems; ++i, p += stride) {
-                RE::FormID formID = 0x00040000 + i;
-                std::memcpy(p, &formID, sizeof(formID));
-                for (uint32_t f = 0; f < compiled; ++f) {
-                    float w = static_cast<float>(i * 100 + f + 1);  // distinct, nonzero
-                    std::memcpy(p + sizeof(formID) + f * sizeof(float), &w, sizeof(w));
-                }
-                float evidence = 10.5f + static_cast<float>(i);
-                uint32_t minutes = 20 + i;
-                std::byte* tail = p + sizeof(formID) + sizeof(float) * compiled;
-                std::memcpy(tail, &evidence, sizeof(evidence));
-                std::memcpy(tail + sizeof(evidence), &minutes, sizeof(minutes));
-            }
-            return blob;
-        };
-
-        // v4: decode must match the fields as written and a straight memcpy
-        // of SerializedEntry
-        {
-            auto blob = makeBlob(2);
-            auto entries = DecodeEntryBlob(blob.data(), blob.size(), 2);
-            FeatureBanditLearner::SerializedEntry direct;
-            std::memcpy(&direct, blob.data() + sizeof(direct), sizeof(direct));
-            bool ok = entries.size() == 2
-                   && entries[0].formID == 0x00040000
-                   && entries[0].weights[0] == 1.0f
-                   && entries[0].weights[compiled - 1] == static_cast<float>(compiled)
-                   && entries[0].trainCount == 10.5f
-                   && entries[0].minutesSinceChosen == 20
-                   && entries[1].formID == direct.formID
-                   && entries[1].weights == direct.weights
-                   && entries[1].trainCount == direct.trainCount
-                   && entries[1].trainCount == 11.5f
-                   && entries[1].minutesSinceChosen == direct.minutesSinceChosen
-                   && entries[1].minutesSinceChosen == 21;
-            if (!ok) {
-                logger::error("[Cosave Test] FAIL: v4 decode differs from the written fields"sv);
-                return;
-            }
-        }
-
-        // Length mismatch: wrong byteLen must decode to nothing.
-        //
-        // Passed as a unit-test call, so the rejection logs at info and names
-        // itself a test. At [E] it was read twice as a real cosave failure --
-        // "this save's learned weights are being dropped on load" -- the
-        // second time after a note above it, which did not survive grepping
-        // for errors (2026-10-01).
-        {
-            auto blob = makeBlob(1);
-            auto entries = DecodeEntryBlob(blob.data(), blob.size() - 1, 1, /*unitTest=*/true);
-            if (!entries.empty()) {
-                logger::error("[Cosave Test] FAIL: byteLen mismatch should reject decode"sv);
-                return;
-            }
-            logger::info("  PASS: short blob rejected"sv);
-        }
-
-        logger::info("  PASS: learner BNDW v4 decode round-trips"sv);
-    }
-
-    logger::info("=== Cosave Serialization Tests PASSED ==="sv);
-
-#endif
-}
 
 // =============================================================================
 // R3: THE NEED VECTOR ON THE LIVE GAME (0.23.14)

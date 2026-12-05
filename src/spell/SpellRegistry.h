@@ -29,10 +29,6 @@ namespace Huginn::Spell
       // Event handler for spell equip/unequip (v0.7.8)
       RE::BSEventNotifyControl ProcessEvent(const RE::TESEquipEvent* event, RE::BSTEventSource<RE::TESEquipEvent>* source) override;
 
-      // Load spell classification overrides from INI file
-      // Should be called before RebuildRegistry()
-      void LoadOverrides(const std::filesystem::path& iniPath);
-
       // Scan and classify all player-known spells
       // Called on game load and when player learns new spells
       void RebuildRegistry();
@@ -73,9 +69,6 @@ namespace Huginn::Spell
       // discovery boost's spell source (UpdateLoop -> ChoiceLearner::OnGained).
       [[nodiscard]] std::vector<RE::FormID> TakeNewlyLearned();
 
-      // Get count of spells of a specific type (efficient - no allocation)
-      [[nodiscard]] size_t GetSpellCountByType(SpellType type) const;
-
       // Thin forwarders keeping the historical public names (zero call-site churn).
       // Count / copy-out / loading-flag / iteration all live in the shared core.
       [[nodiscard]] size_t GetSpellCount() const { return EntryCount(); }
@@ -111,10 +104,6 @@ namespace Huginn::Spell
       void LogAllSpells() const;
 
    private:
-      /// Log the spells whose type is a guess, so an override can be written.
-      /// Caller holds m_mutex.
-      void ReportWeakClassificationsLocked() const;
-
       // Scan player's known spells from SKSE
       [[nodiscard]] std::vector<RE::SpellItem*> ScanPlayerSpells() const;
       [[nodiscard]] std::vector<RE::SpellItem*> ScanPlayerSpells(RE::PlayerCharacter* player) const;
@@ -132,10 +121,6 @@ namespace Huginn::Spell
 
       // Classifier instance
       SpellClassifier m_classifier;
-
-      // Path the overrides INI was loaded from (re-loaded on each RebuildRegistry
-      // so `hg rebuild` / `hg reset all` pick up edits without a game restart).
-      std::filesystem::path m_overridesPath;
 
       // LearnedAt's store, guarded by m_mutex; cleared by RebuildRegistry and
       // ForgetLearnedTimes.

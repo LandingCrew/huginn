@@ -1,5 +1,7 @@
 # dMenu Integration
 
+> **0.24.57: the old engine (D2) retired.** Reset Learned Weights no longer clears an old learner (there is none), `[ContextWeights]` is gone (`fDarkLightLevel` moved to `[Candidates]`), `[Scoring]` keeps only `fCoveredPrior`, `fRefreshPriorSec` and `bHoldConditionRegradesInCombat`, and `Huginn_Overrides.ini` is gone. The R11 note below is history.
+>
 > **R11 (0.24.4):** the "Reset Learned Weights" button returns θ to the bootstrap and clears b (and the old learner, D2's input), as `hg reset weights`; its text says so since R11. The `[Scoring]` and `[ContextWeights]` sections in the ownership table (main INI, re-read by `hg reload` / the Reload INI button) are D2's inputs only; the panels themselves expose `[Widget]` and `[Debug]` (the hand-tuned engine (context weights × the bandit's learning score × multipliers) no longer ranks: every candidate is ranked on the choice score μ (θ over need × effect columns, b per item; doc 9, [9-implementation-map.md](9-implementation-map.md)), and the old engine runs only for the D2 feature `ln learn mult` (`[Scoring] bLegacyLearnFeature`, confined by `tools/prune/r8_check.py`)).
 
 > **0.24.10: one source of defaults; Reset to Defaults restores the shipped files.** The shipped `configs/Huginn.ini` and the dMenu descriptor are compiled into the DLL (`cmake/EmbedShipped.cmake`). Every main-INI read is the shipped Huginn.ini with the player's file over it, and every `[Widget]`/`[Debug]` read is the descriptor's defaults with dMenu's INI over them (`settings/ShippedDefaults.h`, `settings/IniOverlay.h`), so a key a file leaves out reads its shipped value, never a loader constant. Reset to Defaults writes the shipped files back to disk (keeping timestamped `.bak` copies) and loads them, so it persists. See [Reset to Defaults](#reset-to-defaults).
@@ -73,7 +75,7 @@ graph LR
 
     subgraph Huginn ["Huginn Loaders"]
         DM["GetDMenuIniPath()<br/>IntuitionSettings, DebugSettings"]
-        MM["GetMainIniPath()<br/>Slot, Scoring, ContextWeights,<br/>Overrides, Learning, Wheeler,<br/>Candidates, Keybindings"]
+        MM["GetMainIniPath()<br/>Slot, Scoring,<br/>Overrides, Learning, Wheeler,<br/>Candidates, Keybindings"]
     end
 
     JSON -->|"ini path"| FLUSH
@@ -112,7 +114,6 @@ settings INI is opened any other way.
 | `[Keybindings]` | **Main INI** | `Input::KeybindingSettings` |
 | `[Pages]`, `[PageN]`, `[PageN.SlotM]` | Main INI | `Slot::SlotSettings` |
 | `[Scoring]`, `[Favorites]` | Main INI | `Scoring::ScorerSettings` |
-| `[ContextWeights]` | Main INI | `State::ContextWeightSettings` |
 | `[Overrides]` | Main INI | `Override::Settings` |
 | `[Learning]` | Main INI | `Learning::LearningSettings` |
 | `[Wheeler]`, `[Subtexts]` | Main INI | `Wheeler::WheelerSettings` |
@@ -232,7 +233,7 @@ sequenceDiagram
 | Button ID | dMenu label | Action |
 |---|---|---|
 | `Huginn_reset_widget` | Reset Widget | `IntuitionMenu::ResetWidget()`, the same as the reset key (`iResetWidgetKey`): reopens the menu if the game closed it and re-sends every slot. Never hides; the widget hides with the HUD (0.24.28). Use `bEnabled` to turn the widget off for good |
-| `Huginn_reset_weights` | Reset Learned Weights | `ResetLearningData()` — clears `FeatureBanditLearner`, returns the choice learner to the bootstrap (with no bootstrap: empties the THTA / BIAS carried from the load, 0.24.18) **and** resets `SlotLocker`, so locked slots stop pinning recommendations scored by the just-cleared table. Shared with `hg reset weights` |
+| `Huginn_reset_weights` | Reset Learned Weights | `ResetLearningData()` — returns the choice learner to the bootstrap (with no bootstrap: empties the THTA / BIAS carried from the load, 0.24.18) **and** resets `SlotLocker`, so locked slots stop pinning recommendations scored by the just-cleared table. Shared with `hg reset weights` |
 | `Huginn_reset_defaults` | Reset to Defaults | `ResetAllToDefaults()` — writes the shipped `Huginn.ini` over the player's and the descriptor's defaults over dMenu's INI (old files kept as timestamped `.bak` copies), then loads the shipped files alone through the same pass as a reload: every setting, the page layout included, as a fresh install. Learned data is untouched. See [Reset to Defaults](#reset-to-defaults) |
 | `Huginn_reload_ini` | Reload INI | `ReloadAllSettings(GetDMenuIniPath())`. dMenu-managed sections still come from the dMenu INI, so a manual reload does **not** reset the player's widget customizations |
 
@@ -274,16 +275,15 @@ would, now and after the next game start.
    resets the session) through `ApplyIni`, the pass a reload uses: every
    settings class, the page layout (`[Pages]`: the shipped two pages, with the
    third, Kit, defined and off), keybindings, `[Widget]`, `[Debug]`,
-   `[Wheeler]`, `[Needs]`, `[Scoring]`, `[ContextWeights]`, `[Candidates]`,
+   `[Wheeler]`, `[Needs]`, `[Scoring]`, `[Candidates]`,
    `[Overrides]`, `[Learning]`, `[Wildcards]`, `[SlotLocker]`, `[Subtexts]`,
    `[Favorites]`.
 3. **Side effects as a reload**, plus one for a fresh start: the Wheeler
    wheels are always rebuilt at `sWheelPosition` and a position the player
    dragged them to this session is forgotten.
 
-**Not touched:** learned data (the cosave's THTA / BIAS / BNDW, the old
-learner) — that is Reset Learned Weights; `Huginn_Overrides.ini` and the
-effect override directory; `Huginn_Bootstrap.json`. A curve the bootstrap
+**Not touched:** learned data (the cosave's THTA / BIAS / DISC) — that is
+Reset Learned Weights; the effect override directory; `Huginn_Bootstrap.json`. A curve the bootstrap
 carries still replaces its `[Needs]` line, as on any load.
 
 **Persistence, file by file:**
@@ -336,8 +336,7 @@ two settings files and their `.bak` / `.tmp` siblings.
 | Not rebuilt | How to refresh it instead |
 |---|---|
 | Spell/item/weapon/scroll registries | `hg rebuild` (or `hg reset all`) |
-| `Huginn_Overrides.ini` classification overrides — read at registry build time only | `hg rebuild`, which re-reads the file (`SpellRegistry.cpp:74`) |
-| Learned weights in `FeatureBanditLearner` | `hg reset weights`, or the Reset Learned Weights button |
+| Learned weights (θ, b) | `hg reset weights`, or the Reset Learned Weights button |
 | Wheeler wheels, **when the wheel layout is unchanged** | see below |
 | Cosave contents | untouched; a reload is settings-only |
 
@@ -454,7 +453,7 @@ SettingsReloader
 |   +-- ReloadAllSettingsExclusive()     <- requires the update mutex
 |       |-- LoadMainIni / LoadDMenuIni       (each file over its shipped defaults)
 |       +-- ApplyIni(mainIni, dMenuIni, reset = false)
-|-- ResetLearningData()         <- STATIC; clears FeatureBanditLearner + resets SlotLocker.
+|-- ResetLearningData()         <- STATIC; the choice learner to the bootstrap + resets SlotLocker.
 |                                  Shared by `hg reset weights` and the dMenu button.
 |                                  Returns nullopt when the learner isn't initialized
 |-- HandleButtonCallback()      <- dispatches the four action buttons

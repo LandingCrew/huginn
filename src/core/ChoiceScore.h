@@ -10,7 +10,7 @@
 //   v_j      = sum_k n_k theta[k][j] + sum_f r_f theta_f[j] + theta_bias[j]   once per tick
 //   mu_i     = sum_j v_j a_j(i) + sum_j vs_j s_j(i)                           the need terms
 //            + theta_covered * covered(i)                                     doc 11 step 5
-//            + b_i + sum_f w_f feature_f(i)
+//            + b_i + c + sum_f w_f feature_f(i)
 //   logit_i  = mu_i - kappa * [i is off the page]
 //   sigma_i^2 = sum_j a_j(i)^2 W_j + sum_j s_j(i)^2 Ws_j + covered(i)^2 var_cov + var_b(i)
 //            with W_j = sum_k n_k^2 var[k][j] + sum_f r_f^2 var_f[j]           (the diagonal approximation)
@@ -27,6 +27,14 @@
 // recent, covered and the features excluded. Ties go to the lower (k, j),
 // needs first, in the build's order; a row with no positive term is
 // "learned" (exNeed = exCol = -1).
+//
+// c (Model::rowConst) is the constant every row's mu carries: format v1's
+// `util missing` weight. Every row is util missing since the old engine (D2)
+// retired in 0.24.57 -- until then engine B, the live engine from 0.24.17,
+// read util missing 1 and ln learn mult 0 on every row -- so the weight is a
+// constant, added first, where the feature sum used to start (bit for bit the
+// same mu: tests/core/EngineBPinTests.cpp). The old engine's other row
+// features (kRetiredFeatureNames) read 0 and their weights are dropped.
 //
 // recent_<family> (RecentTracker below) follows fitlib.recent_families: the
 // latest usable pick strictly before the decision's time, in the same load
@@ -63,27 +71,30 @@ namespace Huginn::Core::Choice
 
     enum class Grading : std::uint8_t { Graded, Presence, PresenceStrength };
 
-    /// The extra row features of format v1 (`features[].name`), in the
-    /// format doc's order. A feature the file does not weigh has w = 0.
+    /// The extra row features of format v1 (`features[].name`) a row can
+    /// carry, in the format doc's order. A feature the file does not weigh
+    /// has w = 0.
     enum class Feature : std::uint8_t
     {
-        ln_util,
-        util_missing,
         slot0, slot1, slot2, slot3, slot4, slot5, slot6, slot7,
-        ln_learn_mult,
-        ln_fav,
-        ln_corr,
-        ln_potion,
-        ln_learner,
         eligible,
         _Count
     };
     inline constexpr std::size_t kFeatureCount = static_cast<std::size_t>(Feature::_Count);
     inline constexpr std::array<std::string_view, kFeatureCount> kFeatureNames{
-        "ln util", "util missing", "slot 0", "slot 1", "slot 2", "slot 3", "slot 4", "slot 5", "slot 6", "slot 7",
-        "ln learn mult", "ln fav", "ln corr", "ln potion", "ln learner", "eligible",
+        "slot 0", "slot 1", "slot 2", "slot 3", "slot 4", "slot 5", "slot 6", "slot 7", "eligible",
     };
     using Features = std::array<double, kFeatureCount>;
+
+    /// Format v1's other feature names: the old engine's row features. No row
+    /// carries them since 0.24.57 (the old engine retired), so a file may
+    /// still name them but the build reads every one as 0 on every row:
+    /// `util missing` as 1, its weight the constant every mu carries
+    /// (Model::rowConst), and the rest's weights dropped (core/Bootstrap.cpp).
+    inline constexpr std::string_view kUtilMissingName = "util missing";
+    inline constexpr std::array<std::string_view, 7> kRetiredFeatureNames{
+        "ln util", "util missing", "ln learn mult", "ln fav", "ln corr", "ln potion", "ln learner",
+    };
 
     /// One weight's diagonal Gaussian belief: mean and variance (1 / precision).
     struct Weight
@@ -116,6 +127,7 @@ namespace Huginn::Core::Choice
         Weight covered{ 0.0, 1.0 };     // theta_covered (cross-feature 7, doc 11 step 5)
         double kappa = 0.0;             // fixed: format v1 gives it no precision
         Features w{};                   // fixed: format v1 gives them no precision
+        double rowConst = 0.0;          // c: format v1's `util missing` weight (the header); fixed
         bool three = false;             // outcomes "three": u0 below is the outside option
         double u0Bias = 0.0;
         std::array<double, K> u0Need{};
@@ -350,9 +362,12 @@ namespace Huginn::Core::Choice
         }
     }
 
+    /// c + sum_f w_f feature_f: the constant first, then the features in
+    /// order (the order the sum had when `util missing` was its first
+    /// weighted feature, set on every row).
     [[nodiscard]] inline double FeatureTerm(const Model& m, const Features& f) noexcept
     {
-        double s = 0.0;
+        double s = m.rowConst;
         for (std::size_t i = 0; i < kFeatureCount; ++i) {
             if (m.w[i] != 0.0) s += m.w[i] * f[i];
         }

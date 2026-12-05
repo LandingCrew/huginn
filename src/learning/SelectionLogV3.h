@@ -15,8 +15,8 @@
 // records are not read by scoring, the candidates or the slots. The learner
 // update it hands on is: it moves theta and b, which the score reads, and it
 // opens both pipeline skip gates (ChoiceLearner::WeightsChanged, read by
-// PipelineCoordinator::LearnerWeightsChanged in NeedsForcedRun). The old
-// Huginn_Selections.jsonl (v2) is written as before.
+// PipelineCoordinator::LearnerWeightsChanged in NeedsForcedRun). (The old
+// Huginn_Selections.jsonl, v2, retired with the old engine in 0.24.57.)
 //
 // Where the parts come from:
 //   - every update tick (Tick): the latest need vector (needs/NeedMonitor),
@@ -32,12 +32,9 @@
 //     every row the candidate filter that dropped it (`fb`) and how much of
 //     its effect is already up (`covered`, `cr`), and the player's summons
 //     against their limit (StateManager::GetCoverage, the pipeline's drops);
-//   - (0.23.53) the old engine's score parts of every candidate of the run,
-//     whatever the floors, and of its filter drops, with the run's scorer
-//     parameters and state features (PipelineCoordinator::CaptureEligible,
-//     through PipelineStateCache); for a held row the run never gathered, the
-//     learner's metrics and the recency read when the context is taken; the
-//     favourites (ExtraHotkey, MagicFavorites) with the held set;
+//   - the favourites: an eligible row's or a filter drop's as the run read
+//     them (PipelineCoordinator::CaptureEligible, through PipelineStateCache),
+//     a held row's (ExtraHotkey, MagicFavorites) with the held set;
 //   - the outcome: SelectionTracker's confirmed selections (key, wheel,
 //     menu), the picks the frozen learner drops (a stale pipeline cache,
 //     learning from outside equips switched off, armour; recorded here only,
@@ -86,13 +83,11 @@ namespace Huginn::Learning::SelectionLogV3
     [[nodiscard]] DecisionCapture CaptureForPress(RE::FormID formID, EquipSource source, std::string_view via);
 
     /// SelectionTracker confirmed `event` (the press was at `selectedAt`).
-    /// `rid` (0.23.53): the id SelectionLog::Write gave the same pick's v2
-    /// record (0: none was written), logged as the decision's "rid".
     /// R8.2: returns the decision as logged (the context, the rows, the chosen
     /// row), which the event carries to the ChoiceSubscriber, so the new
     /// learner's choice set is the log's (and the fit's) row for row.
     [[nodiscard]] std::shared_ptr<const Core::DecisionLog::Decision> OnConfirmed(
-        const EquipEvent& event, std::chrono::steady_clock::time_point selectedAt, std::string_view how, uint64_t rid);
+        const EquipEvent& event, std::chrono::steady_clock::time_point selectedAt, std::string_view how);
 
     /// A pick with player input behind it that the frozen learner does not
     /// take (`skip`: "stale", "disabled", "armour"). Held here until it

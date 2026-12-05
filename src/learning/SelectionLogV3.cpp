@@ -1,8 +1,6 @@
 #include "SelectionLogV3.h"
 
 #include "Globals.h"
-#include "FeatureBanditLearner.h"
-#include "UsageMemory.h"
 #include "PipelineStateCache.h"
 #include "PlayerInputGate.h"
 #include "Profiling.h"
@@ -17,8 +15,6 @@
 #include "core/FilterReason.h"
 #include "core/LapHoldInputs.h"
 #include "core/NeedEpisodes.h"
-#include "core/ReachLog.h"        // IsMenuVia: the [Soak] shadow tally's reach-ins (0.24.17)
-#include "core/ShadowCompare.h"   // the [Soak] shadow tally (0.24.17)
 #include "telemetry/SoakMetrics.h"
 #include "effect/CrossFeatures.h"
 #include "effect/EffectCatalog.h"
@@ -117,19 +113,19 @@ namespace Huginn::Learning::SelectionLogV3
         //   covered  how much of the row's effect is already active on the
         //            player (core/Coverage.h), with `cr` the remaining
         //            seconds of the effect that gave it.
-        // 0.23.53: the run's score parts of a filter drop, matched as
-        // Core::Filter::Find matches the reason (exact stack, then the form
-        // where either side has no unique ID).
-        const Core::DecisionLog::OldScore* FindDropped(const std::vector<PipelineStateCache::EligibleRow>& dropped,
-                                                       RE::FormID form, uint16_t uid)
+        // 0.23.53: the run's row of a filter drop (its favourite bit),
+        // matched as Core::Filter::Find matches the reason (exact stack, then
+        // the form where either side has no unique ID).
+        const PipelineStateCache::EligibleRow* FindDropped(const std::vector<PipelineStateCache::EligibleRow>& dropped,
+                                                           RE::FormID form, uint16_t uid)
         {
             const PipelineStateCache::EligibleRow* loose = nullptr;
             for (const auto& d : dropped) {
                 if (d.formID != form) continue;
-                if (d.uniqueID == uid) return &d.old;
+                if (d.uniqueID == uid) return &d;
                 if (!loose && (d.uniqueID == 0 || uid == 0)) loose = &d;
             }
-            return loose ? &loose->old : nullptr;
+            return loose;
         }
 
         void Annotate(Row& r, const Core::Coverage::Active* coverage, const std::vector<Core::Filter::Dropped>& filtered,
@@ -138,13 +134,9 @@ namespace Huginn::Learning::SelectionLogV3
             if (!(r.flags & Flag::Eligible)) {
                 if (const auto reason = Core::Filter::Find(filtered, r.form, r.uid)) {
                     r.filteredBy = static_cast<uint8_t>(*reason);
-                    if (const auto* o = FindDropped(dropped, r.form, r.uid)) {
-                        r.old = *o;
-                        r.old.floor = Core::DecisionLog::kNoFloor;   // not eligible: no floor
-                        // A candidate the old engine read as favourited, as an
-                        // eligible row's bit is set from e.old.favorite.
-                        if (o->favorite) r.flags |= Flag::Favorite;
-                    }
+                    // A candidate the run read as favourited, as an eligible
+                    // row's bit is set from its EligibleRow.
+                    if (const auto* o = FindDropped(dropped, r.form, r.uid); o && o->favorite) r.flags |= Flag::Favorite;
                 }
             }
             if (coverage && r.cap) {
@@ -446,9 +438,8 @@ namespace Huginn::Learning::SelectionLogV3
             std::vector<PipelineStateCache::EligibleRow> eligible;
             // 0.23.46: what the same run's filters dropped, and why.
             std::vector<Core::Filter::Dropped> filtered;
-            // 0.23.53: the old engine's view of the same run (scorer
-            // parameters, state features and hash, the drops' score parts).
-            PipelineStateCache::OldScoreRun old;
+            // R8.2: the same run's tick and its filter drops' rows.
+            PipelineStateCache::TickRun run;
             // The catalog entry of each eligible row, looked up once per run
             // (nullptr: not in the catalog); redone once the catalog is ready,
             // and when a held grading is published or cleared (0.24.52): a
@@ -476,27 +467,16 @@ namespace Huginn::Learning::SelectionLogV3
             r.form = e.formID;
             r.uid = e.uniqueID;
             r.src = static_cast<uint8_t>(e.sourceType);
-            r.flags = Flag::Eligible | (std::isfinite(e.utility) ? Flag::Scored : 0);
-            r.util = e.utility;
+            r.flags = Flag::Eligible;
             r.wildcardP = e.wildcardPropensity;
-            r.old = e.old;   // 0.23.53: the run's score parts
-            if (e.old.favorite) r.flags |= Flag::Favorite;
-            // 0.23.56 (R8.2): the new model (in shadow at 0.23.56; the live
-            // ranking since 0.24.0), and the D2 legacy feature, as the run
-            // computed them (PipelineCoordinator::RankOnChoice / LogChoiceRows).
+            if (e.favorite) r.flags |= Flag::Favorite;
+            // 0.23.56 (R8.2): the choice model (the live ranking since 0.24.0),
+            // as the run computed it (PipelineCoordinator::RankOnChoice /
+            // LogChoiceRows).
             r.mu = e.shadowMu;
             r.sd = e.shadowSd;
-            r.lm = e.lnLearnMult;
-            r.um = e.utilMissing;
             r.exNeed = e.exNeed;
             r.exCol = e.exCol;
-            // 0.24.17: the D2 engine in shadow (PipelineCoordinator::
-            // ShadowLegacyPages), logged only.
-            r.legacyShadowMu = e.legacyShadowMu;
-            r.legacyShadowRankA = e.legacyShadowRankA;
-            r.legacyShadowRankB = e.legacyShadowRankB;
-            r.legacyShadowKeyA = e.legacyShadowKeyA;
-            r.legacyShadowKeyB0 = e.legacyShadowKeyB0;
             if (entry) {
                 r.kind = static_cast<uint8_t>(entry->kind);
                 r.cap = &entry->cap;
@@ -509,35 +489,6 @@ namespace Huginn::Learning::SelectionLogV3
                 SetCross(r, Effect::ComputeRuntimeFeatures(*entry, player, stack));
             }
             return r;
-        }
-
-        // 0.23.53: the learner's metrics and the recency boost for the rows
-        // the run left without them (held rows it never gathered, a chosen row
-        // added at the pick), read now against the run's state features and
-        // state hash. Rows that are neither held nor eligible (a shown row
-        // missing from both) are left alone, and nothing is read without a
-        // run (no state features to read against).
-        void FillLearner(std::vector<Row>& rows, const PipelineStateCache::OldScoreRun& old)
-        {
-            if (!old.run.valid || old.run.phi.size() != Learning::StateFeatures::NUM_FEATURES) return;
-            if (!g_featureBanditLearner || !g_usageMemory) return;
-            const bool any = std::ranges::any_of(rows, [](const Row& r) {
-                return (r.flags & (Flag::Held | Flag::Eligible)) && !r.old.HasLearner();
-            });
-            if (!any) return;
-            std::array<float, Learning::StateFeatures::NUM_FEATURES> phi{};
-            std::copy(old.run.phi.begin(), old.run.phi.end(), phi.begin());
-            const auto learner = g_featureBanditLearner->AcquireReader();
-            const auto usage = g_usageMemory->AcquireReader(old.stateHash);
-            for (auto& r : rows) {
-                if (!(r.flags & (Flag::Held | Flag::Eligible)) || r.old.HasLearner()) continue;
-                const auto m = learner.GetMetrics(r.form, phi);
-                r.old.est = m.rewardEstimate;
-                r.old.alpha = m.confidence;
-                r.old.trains = m.trains;
-                r.old.ucb = m.ucb;
-                r.old.rec = usage.GetRecencyBoost(r.form);
-            }
         }
 
         // The hands and the nocked ammo of the last few ticks, for preEquipped.
@@ -658,7 +609,7 @@ namespace Huginn::Learning::SelectionLogV3
             ctx->menu = std::move(menu);
             std::vector<PipelineStateCache::EligibleRow> wildcardRows;   // eligible rows with a propensity
             std::vector<Core::Filter::Dropped> filtered;
-            PipelineStateCache::OldScoreRun old;   // 0.23.53
+            PipelineStateCache::TickRun run;   // R8.2
             RunGate gate;
             {
                 std::lock_guard lock(g_tickMutex);
@@ -666,7 +617,7 @@ namespace Huginn::Learning::SelectionLogV3
                 ctx->input = g_tick.input;
                 ctx->rows = g_tick.rows;
                 filtered = g_tick.filtered;
-                old = g_tick.old;
+                run = g_tick.run;
                 for (const auto& e : g_tick.eligible) {
                     if (std::isfinite(e.wildcardPropensity)) wildcardRows.push_back(e);
                 }
@@ -784,7 +735,7 @@ namespace Huginn::Learning::SelectionLogV3
                 const auto coverage = State::StateManager::GetSingleton().GetCoverage();
                 ctx->refreshPriorSec = State::StateManager::GetSingleton().GetRefreshPriorSec();
                 for (auto& r : ctx->rows)
-                    Annotate(r, coverage.valid ? &coverage.active : nullptr, filtered, old.dropped, ctx->refreshPriorSec);
+                    Annotate(r, coverage.valid ? &coverage.active : nullptr, filtered, run.dropped, ctx->refreshPriorSec);
                 ctx->summon.valid = true;
                 ctx->summon.count = player.buffs.summonCount;
                 ctx->summon.limit = player.buffs.summonLimit;
@@ -821,18 +772,12 @@ namespace Huginn::Learning::SelectionLogV3
                 ctx->wildcardMax = wc.GetMaxProbability();
             }
 
-            // 0.23.53: the old engine's run behind the eligible rows, and the
-            // learner's metrics for the held rows it never gathered. Only a
-            // run of this session (as for the page).
-            if (gate.IsCurrent(page.generation) && old.run.valid) {
-                FillLearner(ctx->rows, old);
-                ctx->old = old.run;
-            }
             // 0.23.56 (R8.2): the held rows the run never gathered, scored by
-            // the new model with the run's own tick (learning/ChoiceShadow.h).
-            if (gate.IsCurrent(page.generation) && old.shadow) {
+            // the model with the run's own tick (learning/ChoiceShadow.h).
+            // Only a run of this session (as for the page).
+            if (gate.IsCurrent(page.generation) && run.shadow) {
                 for (auto& r : ctx->rows) {
-                    if ((r.flags & Flag::Held) && !std::isfinite(r.mu)) ScoreLoggedRow(*old.shadow, r);
+                    if ((r.flags & Flag::Held) && !std::isfinite(r.mu)) ScoreLoggedRow(*run.shadow, r);
                 }
             }
             // Kept until the decision is written: no held entry's cap by address.
@@ -883,28 +828,21 @@ namespace Huginn::Learning::SelectionLogV3
             }
             {
                 // 0.23.46: annotated as the context's rows are, at the confirmation.
-                // 0.23.53: with the learner's metrics, against the context's run.
                 std::vector<Core::Filter::Dropped> filtered;
-                PipelineStateCache::OldScoreRun old;
+                PipelineStateCache::TickRun run;
                 {
                     std::lock_guard lock(g_tickMutex);
                     filtered = g_tick.filtered;
-                    old = g_tick.old;
+                    run = g_tick.run;
                 }
                 const auto coverage = State::StateManager::GetSingleton().GetCoverage();
                 // The context's centre, so the added row and the context's
                 // rows sit under one head.
-                Annotate(r, coverage.valid ? &coverage.active : nullptr, filtered, old.dropped,
+                Annotate(r, coverage.valid ? &coverage.active : nullptr, filtered, run.dropped,
                     d.ctx->refreshPriorSec);
-                if (old.shadow) ScoreLoggedRow(*old.shadow, r);   // R8.2
+                if (run.shadow) ScoreLoggedRow(*run.shadow, r);   // R8.2
                 OwnTransientCap(r, Effect::EffectCatalog::GetSingleton());
                 d.added.push_back(std::move(r));
-                if (d.ctx->old.valid) {
-                    // The state features the context's rows were read against
-                    // (the tick's run may be newer); the hash is the tick's.
-                    old.run = d.ctx->old;
-                    FillLearner(d.added, old);
-                }
             }
             d.row = static_cast<int>(rows.size());
         }
@@ -922,7 +860,7 @@ namespace Huginn::Learning::SelectionLogV3
         }
 
         // =====================================================================
-        // THE WRITER -- a background thread, as the v2 log's
+        // THE WRITER -- a background thread
         // =====================================================================
         class Writer
         {
@@ -1225,37 +1163,8 @@ namespace Huginn::Learning::SelectionLogV3
             bool m_warnedWrite = false;
         };
 
-        /// 0.24.17: one pick into the [Soak] heartbeat's D2 shadow tally
-        /// (core/ShadowCompare.h): a key or wheel pick, or a menu reach-in,
-        /// with whether A's and the live ranking's stateless pages held the
-        /// chosen item in the run behind its context. Reads the logged rows.
-        void TallyShadowPick(const Decision& d)
-        {
-            const Row* chosen = nullptr;
-            bool shadowRan = false;
-            if (d.ctx) {
-                const auto& rows = d.ctx->rows;
-                for (const auto& r : rows) {
-                    if (r.legacyShadowKeyA != Core::DecisionLog::kNoShadowKey) {
-                        shadowRan = true;
-                        break;
-                    }
-                }
-                if (d.row >= 0 && static_cast<size_t>(d.row) < rows.size()) chosen = &rows[static_cast<size_t>(d.row)];
-                else if (d.row >= 0 && static_cast<size_t>(d.row) - rows.size() < d.added.size())
-                    chosen = &d.added[static_cast<size_t>(d.row) - rows.size()];
-            }
-            const std::int8_t legacyShadowChosenA = chosen ? chosen->legacyShadowKeyA : Core::DecisionLog::kNoShadowKey;
-            const std::int8_t legacyShadowChosenB0 = chosen ? chosen->legacyShadowKeyB0 : Core::DecisionLog::kNoShadowKey;
-            const auto legacyShadowPick = Core::ShadowCompare::ClassifyPick(d.outcome == Outcome::Nothing, d.repeat,
-                d.outcome == Outcome::Key || d.outcome == Outcome::Wheel, Core::Reach::IsMenuVia(d.via), shadowRan,
-                chosen != nullptr, legacyShadowChosenA, legacyShadowChosenB0);
-            Telemetry::SoakMetrics::GetSingleton().RecordShadowPick(legacyShadowPick);
-        }
-
         void Queue(Decision d)
         {
-            TallyShadowPick(d);
             {
                 std::lock_guard lock(g_statsMutex);
                 switch (d.outcome) {
@@ -1501,13 +1410,13 @@ namespace Huginn::Learning::SelectionLogV3
             std::lock_guard lock(g_tickMutex);
             uint64_t generation = g_tick.cacheGeneration;
             bool newRun = PipelineStateCache::GetSingleton().TakeEligibleIfNewer(g_tick.cacheGeneration,
-                g_tick.eligible, generation, &g_tick.filtered, &g_tick.old);
+                g_tick.eligible, generation, &g_tick.filtered, &g_tick.run);
             g_tick.cacheGeneration = generation;
             if (newRun && !g_runGate.IsCurrent(generation)) {
                 // The previous save's candidates, still cached after a load.
                 g_tick.eligible.clear();
                 g_tick.filtered.clear();
-                g_tick.old = {};
+                g_tick.run = {};
             }
             auto& catalog = Effect::EffectCatalog::GetSingleton();
             // The epoch is read before the lookups: a grading published during
@@ -1733,7 +1642,7 @@ namespace Huginn::Learning::SelectionLogV3
     }
 
     std::shared_ptr<const Decision> OnConfirmed(const EquipEvent& event, Clock::time_point selectedAt,
-                                                std::string_view how, uint64_t rid)
+                                                std::string_view how)
     {
         const Outcome outcome = event.source == EquipSource::Hotkey  ? Outcome::Key
                               : event.source == EquipSource::Wheeler ? Outcome::Wheel
@@ -1753,7 +1662,6 @@ namespace Huginn::Learning::SelectionLogV3
         d.ctxAgeMs = event.v3.ageMs;
         d.open = event.v3.open;
         d.preEquipped = event.v3.preEquipped;
-        d.rid = rid;   // 0.23.53: the v2 record's id
         if (!d.ctx) d.ctx = BuildContext("press", {});
         ResolveChosen(d, outcome != Outcome::Menu);
         AnswerEpisodes(event.v3.ctx ? event.v3.pressSec : Sec(selectedAt));

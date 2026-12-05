@@ -5,9 +5,8 @@
 // the bootstrap merge), the need signature that joins the skip gate
 // (core/NeedEvaluator.h: kNever inputs, a boundary step), the ranking's order
 // (core/SlotScoreMath.h RanksBefore: score first, ties keep generation order
-// under std::stable_sort), the legacy switch (core/ChoiceLive.h: off gives
-// constant features and a score that ignores the old learner), and the
-// ranking pass (core/ChoiceLive.h: top terms, positions and kappa only after
+// under std::stable_sort), the row constant (core/ChoiceScore.h, 0.24.57:
+// what was util missing under engine B, on every row), and the ranking pass (core/ChoiceLive.h: top terms, positions and kappa only after
 // the allocation), the blob caps the plugin checks before a read, and the
 // CriticalHealth label (display/NeedReason.h).
 
@@ -642,55 +641,34 @@ TEST_CASE("rank order: a NaN score ranks as -inf, so the comparator stays a stri
 }
 
 // ---------------------------------------------------------------------------
-// The legacy switch and the ranking pass
+// The row constant and the ranking pass
 // ---------------------------------------------------------------------------
 
-TEST_CASE("legacy switch: on, a kept row reads its ln learn mult and util missing 0; off, every row reads 0 and 1")
-{
-    CHECK(C::LegacyFeature(true, true, 0.75).lnLearnMult == 0.75);
-    CHECK(C::LegacyFeature(true, true, 0.75).utilMissing == 0.0);
-    CHECK(C::LegacyFeature(true, false, 0.75).lnLearnMult == 0.0);   // under the floors: no feature
-    CHECK(C::LegacyFeature(true, false, 0.75).utilMissing == 1.0);
-    for (const bool scored : { true, false }) {
-        for (const double lm : { -3.0, 0.0, 0.4, 2.5 }) {
-            const auto v = C::LegacyFeature(false, scored, lm);
-            CHECK(v.lnLearnMult == 0.0);
-            CHECK(v.utilMissing == 1.0);
-        }
-    }
-}
-
-TEST_CASE("legacy switch off: the ranking ignores the old learner -- rows that differ only in it score alike")
+TEST_CASE("row constant: every row reads it, so rows that differ in nothing else score alike")
 {
     C::Model m = Blank();
-    m.w[static_cast<std::size_t>(C::Feature::ln_learn_mult)] = 1.36;
-    m.w[static_cast<std::size_t>(C::Feature::util_missing)] = 0.107;
+    m.rowConst = 0.107;
     m.Th(kHD, kRH) = { 2.0, 0.5 };
     std::array<double, C::K> n{};
     n[kHD] = 0.7;
     const C::Tick t = C::MakeTick(m, n, {});
     const std::vector<C::Attr> attrs{ C::MakeAttr(m.grading, std::vector<C::SparseCol>{ { kRH, 0.5 } }, {}),
                                       C::MakeAttr(m.grading, std::vector<C::SparseCol>{ { kRH, 0.5 } }, {}),
-                                      C::MakeAttr(m.grading, std::vector<C::SparseCol>{ { kRH, 0.5 } }, {}) };
-    const struct { bool scored; double lm; } legacy[] = { { true, 1.2 }, { true, -0.4 }, { false, 0.0 } };
-    for (const bool on : { true, false }) {
-        std::vector<C::RowExtra> x(3);
-        for (std::size_t i = 0; i < 3; ++i) C::SetLegacy(x[i].feat, C::LegacyFeature(on, legacy[i].scored, legacy[i].lm));
-        std::vector<C::LiveScore> out;
-        C::ScoreForRanking(m, t, attrs, x, std::vector<C::GateRow>(3), SIZE_MAX, 1.0, 3, out);
-        REQUIRE(out.size() == 3);
-        const double need = 0.7 * 2.0 * 0.5;
-        if (on) {
-            CHECK(out[0].s.mu == doctest::Approx(need + 1.36 * 1.2));
-            CHECK(out[1].s.mu == doctest::Approx(need + 1.36 * -0.4));
-            CHECK(out[2].s.mu == doctest::Approx(need + 0.107));
-        }
-        else {
-            CHECK(out[0].s.mu == doctest::Approx(need + 0.107));
-            CHECK(out[1].s.mu == out[0].s.mu);
-            CHECK(out[2].s.mu == out[0].s.mu);
-        }
-    }
+                                      C::MakeAttr(m.grading, std::vector<C::SparseCol>{}, {}) };
+    std::vector<C::RowExtra> x(3);
+    std::vector<C::LiveScore> out;
+    C::ScoreForRanking(m, t, attrs, x, std::vector<C::GateRow>(3), SIZE_MAX, 1.0, 3, out);
+    REQUIRE(out.size() == 3);
+    const double need = 0.7 * 2.0 * 0.5;
+    CHECK(out[0].s.mu == doctest::Approx(need + 0.107));
+    CHECK(out[1].s.mu == out[0].s.mu);
+    CHECK(out[2].s.mu == doctest::Approx(0.107));   // no need term: the constant alone
+    // The feature sum starts from it: eligible adds on top.
+    x[0].feat[static_cast<std::size_t>(C::Feature::eligible)] = 1.0;
+    m.w[static_cast<std::size_t>(C::Feature::eligible)] = 0.25;
+    C::ScoreForRanking(m, C::MakeTick(m, n, {}), attrs, x, std::vector<C::GateRow>(3), SIZE_MAX, 1.0, 3, out);
+    CHECK(out[0].s.mu == doctest::Approx(need + 0.107 + 0.25));
+    CHECK(out[1].s.mu == doctest::Approx(need + 0.107));
 }
 
 TEST_CASE("ranking pass: the top three terms descend, the first is Explain's pair, and needMu is the need part")
@@ -759,9 +737,9 @@ TEST_CASE("ranking pass: positions and kappa enter only after the allocation; a 
     CHECK(C::AfterAllocation(m, 1.0, false, 9).mu == doctest::Approx(1.0));   // past key 7
 
     C::Model nanModel = Blank();
-    nanModel.w[static_cast<std::size_t>(C::Feature::ln_learn_mult)] = 1.0;
+    nanModel.w[static_cast<std::size_t>(C::Feature::eligible)] = 1.0;
     std::vector<C::RowExtra> x(1);
-    x[0].feat[static_cast<std::size_t>(C::Feature::ln_learn_mult)] = kNaN;
+    x[0].feat[static_cast<std::size_t>(C::Feature::eligible)] = kNaN;
     std::vector<C::LiveScore> out;
     const C::Tick t = C::MakeTick(nanModel, {}, {});
     C::ScoreForRanking(nanModel, t, std::vector<C::Attr>(1), x, std::vector<C::GateRow>(1), SIZE_MAX, 1.0, 1, out);

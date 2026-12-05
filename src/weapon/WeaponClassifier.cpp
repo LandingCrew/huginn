@@ -1,5 +1,4 @@
 #include "WeaponClassifier.h"
-#include "util/NameMatch.h"
 #include "Config.h"
 
 namespace Huginn::Weapon
@@ -32,9 +31,6 @@ namespace Huginn::Weapon
 
       // STEP 1: Determine weapon type
       data.type = DetermineWeaponType(weapon);
-
-      // STEP 2: Determine all tags (includes enchantment analysis)
-      data.tags = DetermineWeaponTags(weapon, data.type);
 
       // STEP 3: Get combat stats
       // The classifier is handed a BASE FORM and nothing else, so damage starts
@@ -76,14 +72,12 @@ namespace Huginn::Weapon
       // STEP 1: Determine ammo type
       data.type = DetermineAmmoType(ammo);
 
-      // STEP 2: Determine tags (enchantment effects)
-      data.tags = DetermineAmmoTags(ammo);
-
       // STEP 3: Get damage
       data.baseDamage = ammo->GetRuntimeData().data.damage;
 
-      // STEP 4: Check for enchantment
-      data.hasEnchantment = HasTag(data.tags, WeaponTag::MagicAmmo);
+      // STEP 4: Check for enchantment (ammo inherits from TESEnchantableForm)
+      auto* enchantable = ammo->As<RE::TESEnchantableForm>();
+      data.hasEnchantment = enchantable && enchantable->formEnchanting;
 
       logger::trace("Classified ammo: {}"sv, data.ToString());
       return data;
@@ -146,155 +140,6 @@ namespace Huginn::Weapon
    }
 
    // =============================================================================
-   // TAG DETERMINATION
-   // =============================================================================
-
-   WeaponTag WeaponClassifier::DetermineWeaponTags(RE::TESObjectWEAP* weapon, WeaponType type) const
-   {
-      if (!weapon) return WeaponTag::None;
-
-      WeaponTag tags = WeaponTag::None;
-
-      // Combat style tags based on type
-      switch (type) {
-      case WeaponType::OneHandSword:
-      case WeaponType::OneHandAxe:
-      case WeaponType::OneHandMace:
-      case WeaponType::OneHandDagger:
-      tags |= WeaponTag::Melee | WeaponTag::OneHanded;
-      break;
-
-      case WeaponType::TwoHandSword:
-      case WeaponType::TwoHandAxe:
-      tags |= WeaponTag::Melee | WeaponTag::TwoHanded;
-      break;
-
-      case WeaponType::Bow:
-      case WeaponType::Crossbow:
-      tags |= WeaponTag::Ranged | WeaponTag::TwoHanded;
-      break;
-
-      case WeaponType::Staff:
-      // Staves are ranged but one-handed
-      tags |= WeaponTag::Ranged | WeaponTag::OneHanded;
-      break;
-
-      default:
-      break;
-      }
-
-      // Material/special tags
-      if (IsSilvered(weapon)) {
-      tags |= WeaponTag::Silver;
-      }
-      if (IsDaedric(weapon)) {
-      tags |= WeaponTag::Daedric;
-      }
-      if (IsBound(weapon)) {
-      tags |= WeaponTag::Bound;
-      }
-
-      // Enchantment analysis
-      auto* enchantment = GetEnchantment(weapon);
-      if (enchantment) {
-      tags |= WeaponTag::Enchanted;
-      tags |= ClassifyEnchantmentEffects(enchantment);
-      }
-
-      return tags;
-   }
-
-   WeaponTag WeaponClassifier::DetermineAmmoTags(RE::TESAmmo* ammo) const
-   {
-      if (!ammo) return WeaponTag::None;
-
-      WeaponTag tags = WeaponTag::None;
-
-      // Check for silver arrows/bolts (v0.7.8)
-      // Silver ammo has bonus damage vs undead/werewolves
-      auto* keywordForm = ammo->As<RE::BGSKeywordForm>();
-      if (keywordForm && HasKeyword(ammo, "WeapMaterialSilver")) {
-      tags |= WeaponTag::Silver;
-      } else {
-      // Fallback: check name for "Silver" (word boundary — see IsSilvered)
-      std::string_view name = ammo->GetName();
-      if (Util::NameContainsWord(name, "silver")) {
-        tags |= WeaponTag::Silver;
-      }
-      }
-
-      // Check for enchantment on ammo
-      // Ammo inherits from TESEnchantableForm
-      auto* enchantable = ammo->As<RE::TESEnchantableForm>();
-      if (enchantable && enchantable->formEnchanting) {
-      tags |= WeaponTag::MagicAmmo;
-      tags |= ClassifyEnchantmentEffects(enchantable->formEnchanting);
-      }
-
-      return tags;
-   }
-
-   // =============================================================================
-   // SPECIAL PROPERTY DETECTION
-   // =============================================================================
-
-   bool WeaponClassifier::IsSilvered(RE::TESObjectWEAP* weapon) const
-   {
-      if (!weapon) return false;
-
-      // Check for silver keyword first (most reliable)
-      if (HasKeyword(weapon, "WeapMaterialSilver")) {
-      return true;
-      }
-
-      // Fallback: check name for "Silver". Word-boundary match — a plain
-      // substring also matches "Quicksilver", which is mercury and has no
-      // anti-undead property.
-      std::string_view name = weapon->GetName();
-      if (Util::NameContainsWord(name, "silver")) {
-      return true;
-      }
-
-      return false;
-   }
-
-   bool WeaponClassifier::IsBound(RE::TESObjectWEAP* weapon) const
-   {
-      if (!weapon) return false;
-
-      // Check for bound weapon keyword
-      if (HasKeyword(weapon, "WeapTypeBoundWeapon")) {
-      return true;
-      }
-
-      // Fallback: check name
-      std::string_view name = weapon->GetName();
-      if (NameContains(name, "bound")) {
-      return true;
-      }
-
-      return false;
-   }
-
-   bool WeaponClassifier::IsDaedric(RE::TESObjectWEAP* weapon) const
-   {
-      if (!weapon) return false;
-
-      // Check for daedric material keyword
-      if (HasKeyword(weapon, "WeapMaterialDaedric")) {
-      return true;
-      }
-
-      // Fallback: check name
-      std::string_view name = weapon->GetName();
-      if (NameContains(name, "daedric")) {
-      return true;
-      }
-
-      return false;
-   }
-
-   // =============================================================================
    // ENCHANTMENT ANALYSIS
    // =============================================================================
 
@@ -309,91 +154,6 @@ namespace Huginn::Weapon
       }
 
       return nullptr;
-   }
-
-   WeaponTag WeaponClassifier::ClassifyEnchantmentEffects(RE::EnchantmentItem* enchantment) const
-   {
-      if (!enchantment) return WeaponTag::None;
-
-      WeaponTag tags = WeaponTag::None;
-
-      // Iterate through enchantment effects
-      for (auto* effect : enchantment->effects) {
-      if (!effect || !effect->baseEffect) continue;
-
-      auto archetype = effect->baseEffect->GetArchetype();
-      auto resistAV = effect->baseEffect->data.resistVariable;
-      auto primaryAV = effect->baseEffect->data.primaryAV;
-
-      // Element detection via resistVariable (same pattern as SpellClassifier)
-      switch (resistAV) {
-      case RE::ActorValue::kResistFire:   tags |= WeaponTag::EnchantFire;   break;
-      case RE::ActorValue::kResistFrost:  tags |= WeaponTag::EnchantFrost;  break;
-      case RE::ActorValue::kResistShock:  tags |= WeaponTag::EnchantShock;  break;
-      default: break;
-      }
-
-      // Special effect detection via archetype
-      switch (archetype) {
-      case RE::EffectSetting::Archetype::kAbsorb:
-        // Check what's being absorbed
-        if (primaryAV == RE::ActorValue::kHealth) {
-           tags |= WeaponTag::EnchantAbsorbHealth;
-        } else if (primaryAV == RE::ActorValue::kMagicka) {
-           tags |= WeaponTag::EnchantAbsorbMagicka;
-        } else if (primaryAV == RE::ActorValue::kStamina) {
-           tags |= WeaponTag::EnchantAbsorbStamina;
-        }
-        break;
-
-      case RE::EffectSetting::Archetype::kSoulTrap:
-        tags |= WeaponTag::EnchantSoulTrap;
-        break;
-
-      case RE::EffectSetting::Archetype::kParalysis:
-        tags |= WeaponTag::EnchantParalyze;
-        break;
-
-      case RE::EffectSetting::Archetype::kTurnUndead:
-        tags |= WeaponTag::EnchantTurnUndead;
-        break;
-
-      case RE::EffectSetting::Archetype::kBanish:
-        tags |= WeaponTag::EnchantBanish;
-        break;
-
-      case RE::EffectSetting::Archetype::kDemoralize:
-      case RE::EffectSetting::Archetype::kFrenzy:
-        tags |= WeaponTag::EnchantFear;  // Fear-like effects
-        break;
-
-
-      // Staff-specific spell archetypes (v0.7.7)
-      // These are less common on weapons but found on staves
-      case RE::EffectSetting::Archetype::kValueModifier:
-      case RE::EffectSetting::Archetype::kPeakValueModifier:
-        // Healing/Damage effects (for staves of healing, etc.)
-        // Check if it's a beneficial effect (for restoration staves)
-        if (!effect->baseEffect->IsHostile()) {
-           // Restoration staff healing effects
-           // Note: These don't get specific tags since WeaponTag doesn't have
-           // healing-specific flags, but the effect is still analyzed
-           logger::trace("Staff restoration effect detected on enchantment"sv);
-        }
-        break;
-
-      case RE::EffectSetting::Archetype::kSummonCreature:
-        // Summoning staves (conjuration)
-        // No specific tag, but logged for debugging
-        logger::trace("Staff summon effect detected on enchantment"sv);
-        break;
-
-      default:
-        break;
-      }
-      }
-
-      return tags;
    }
 
    // =============================================================================
@@ -424,42 +184,4 @@ namespace Huginn::Weapon
       // Reach is stored in weapon data - access directly
       return weapon->weaponData.reach;
    }
-
-   // =============================================================================
-   // HELPERS
-   // =============================================================================
-
-   bool WeaponClassifier::HasKeyword(RE::TESForm* form, std::string_view keywordEditorID) const
-   {
-      if (!form) return false;
-
-      auto* keywordForm = form->As<RE::BGSKeywordForm>();
-      if (!keywordForm) return false;
-
-      for (uint32_t i = 0; i < keywordForm->GetNumKeywords(); ++i) {
-      auto keywordOpt = keywordForm->GetKeywordAt(i);
-      if (keywordOpt.has_value()) {
-        auto* keyword = keywordOpt.value();
-        if (keyword && keyword->GetFormEditorID() == keywordEditorID) {
-           return true;
-        }
-      }
-      }
-
-      return false;
-   }
-
-   bool WeaponClassifier::NameContains(std::string_view name, std::string_view keyword) const
-   {
-      // Case-insensitive search using std::search - no heap allocations
-      auto caseInsensitiveEqual = [](char a, char b) {
-      return std::tolower(static_cast<unsigned char>(a)) ==
-             std::tolower(static_cast<unsigned char>(b));
-      };
-
-      return std::search(name.begin(), name.end(),
-                         keyword.begin(), keyword.end(),
-                         caseInsensitiveEqual) != name.end();
-   }
-
 }

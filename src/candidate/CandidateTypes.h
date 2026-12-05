@@ -85,11 +85,9 @@ namespace Huginn::Candidate
     // =============================================================================
     struct SpellCandidate : CandidateBase
     {
-        Spell::SpellType type = Spell::SpellType::Unknown;
-        Spell::SpellTag tags = Spell::SpellTag::None;
-        Spell::SpellTagExt tagsExt = Spell::SpellTagExt::None;  // #79: the four that didn't fit in 32 bits
+        // 0.24.57: the old classifier's type, tags and element (the old
+        // engine's inputs) retired; what a candidate does is its cap(i).
         Spell::MagicSchool school = Spell::MagicSchool::Unknown;
-        Spell::ElementType element = Spell::ElementType::None;
         uint32_t baseCost = 0;
         float effectiveCost = 0.0f;  // Perk/enchant-adjusted cost, cached during gathering
         bool isConcentration = false;
@@ -108,11 +106,6 @@ namespace Huginn::Candidate
     struct ItemCandidate : CandidateBase
     {
         Item::ItemType type = Item::ItemType::Unknown;
-        Item::ItemTag tags = Item::ItemTag::None;
-        Item::ItemTagExt tagsExt = Item::ItemTagExt::None;  // v0.8: Extended tags (Lingering, etc.)
-        Item::MagicSchool school = Item::MagicSchool::None;        // Which magic school (for FortifyMagicSchool)
-        Item::CombatSkill combatSkill = Item::CombatSkill::None;   // Which combat skill (for FortifyCombatSkill)
-        Item::UtilitySkill utilitySkill = Item::UtilitySkill::None; // Which utility skill (for FortifyUtilitySkill)
         float magnitude = 0.0f;   // Effect strength (e.g., restore 50 health)
         float duration = 0.0f;    // Effect duration in seconds
         uint32_t value = 0;       // Gold value: the potency proxy when magnitude and duration are both 0
@@ -133,7 +126,6 @@ namespace Huginn::Candidate
     struct WeaponCandidate : CandidateBase
     {
         Weapon::WeaponType type = Weapon::WeaponType::Unknown;
-        Weapon::WeaponTag tags = Weapon::WeaponTag::None;
         // Effective damage for THIS inventory stack: the base form's number
         // with its tempering multiplied in. Not the base form's damage, which
         // is the same for a pristine Iron Sword and a Legendary one.
@@ -175,7 +167,6 @@ namespace Huginn::Candidate
     struct AmmoCandidate : CandidateBase
     {
         Weapon::AmmoType type = Weapon::AmmoType::Unknown;
-        Weapon::WeaponTag tags = Weapon::WeaponTag::None;
         float baseDamage = 0.0f;
         bool hasEnchantment = false;
         int32_t count = 0;
@@ -194,11 +185,7 @@ namespace Huginn::Candidate
     // =============================================================================
     struct ScrollCandidate : CandidateBase
     {
-        Scroll::ScrollType type = Scroll::ScrollType::Unknown;
-        Scroll::ScrollTag tags = Scroll::ScrollTag::None;
-        Scroll::ScrollTagExt tagsExt = Scroll::ScrollTagExt::None;  // #79
         Scroll::MagicSchool school = Scroll::MagicSchool::Unknown;
-        Scroll::ElementType element = Scroll::ElementType::None;
         float magnitude = 0.0f;
         float duration = 0.0f;
         int32_t count = 0;

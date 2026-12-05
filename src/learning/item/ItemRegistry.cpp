@@ -7,25 +7,7 @@
 
 namespace Huginn::Item
 {
-   ItemRegistry::ItemRegistry()
-   {
-      // Load overrides from default location.
-      // Path is retained so RebuildRegistry() can re-load on demand (hot-reload),
-      // matching SpellRegistry — before this, item overrides loaded ONCE at
-      // construction, so editing them needed a full game restart while spell
-      // overrides picked up on `hg rebuild`.
-      m_overridesPath = std::filesystem::path("Data/SKSE/Plugins/Huginn_Overrides.ini");
-      LoadOverrides(m_overridesPath);
-   }
-
-   void ItemRegistry::LoadOverrides(const std::filesystem::path& iniPath)
-   {
-      // Remember the path RebuildRegistry() will re-load from. Without this a
-      // caller passing a custom path had it silently discarded on the first
-      // rebuild, which fell back to the constructor's hardcoded default.
-      m_overridesPath = iniPath;
-      m_classifier.LoadOverrides(iniPath);
-   }
+   ItemRegistry::ItemRegistry() = default;
 
    void ItemRegistry::RebuildRegistry()
    {
@@ -34,13 +16,6 @@ namespace Huginn::Item
 
       // E3 (v0.7.21): RAII guard to ensure m_isLoading gets cleared even on exception
       Util::AtomicBoolGuard guard{ m_isLoading, false };
-
-      // Re-load classification overrides so edits to the INI are picked up on
-      // `hg rebuild` / `hg reset all` without a game restart. Cheap (small file).
-      // Mirrors SpellRegistry::RebuildRegistry.
-      if (!m_overridesPath.empty()) {
-      m_classifier.LoadOverrides(m_overridesPath);
-      }
 
       // OPTIMIZATION (v0.7.19): Single traversal for both item types
       auto scanResult = ScanPlayerInventoryAll();
@@ -367,160 +342,6 @@ namespace Huginn::Item
    // now delegate to Collect / QueryTopK / FindBest, which fold the count>0 filter
    // into the predicate and take the shared_lock internally.
 
-   std::vector<const InventoryItem*> ItemRegistry::GetItemsByType(ItemType type) const
-   {
-      return Collect([type](const InventoryItem& i) {
-      return i.data.type == type && i.count > 0;
-      });
-   }
-
-   std::vector<const InventoryItem*> ItemRegistry::GetHealthPotionsByMagnitude(size_t topK) const
-   {
-      return QueryTopK(
-      [](const InventoryItem& i) { return i.data.type == ItemType::HealthPotion && i.count > 0; },
-      [](const InventoryItem& i) { return i.data.magnitude; }, topK);
-   }
-
-   std::vector<const InventoryItem*> ItemRegistry::GetMagickaPotionsByMagnitude(size_t topK) const
-   {
-      return QueryTopK(
-      [](const InventoryItem& i) { return i.data.type == ItemType::MagickaPotion && i.count > 0; },
-      [](const InventoryItem& i) { return i.data.magnitude; }, topK);
-   }
-
-   std::vector<const InventoryItem*> ItemRegistry::GetStaminaPotionsByMagnitude(size_t topK) const
-   {
-      return QueryTopK(
-      [](const InventoryItem& i) { return i.data.type == ItemType::StaminaPotion && i.count > 0; },
-      [](const InventoryItem& i) { return i.data.magnitude; }, topK);
-   }
-
-   // ---- Resist potions (tag-filtered, magnitude-sorted) ----
-
-   std::vector<const InventoryItem*> ItemRegistry::GetResistFirePotions(size_t topK) const
-   {
-      return QueryTopK(
-      [](const InventoryItem& i) { return HasTag(i.data.tags, ItemTag::ResistFire) && i.count > 0; },
-      [](const InventoryItem& i) { return i.data.magnitude; }, topK);
-   }
-
-   std::vector<const InventoryItem*> ItemRegistry::GetResistFrostPotions(size_t topK) const
-   {
-      return QueryTopK(
-      [](const InventoryItem& i) { return HasTag(i.data.tags, ItemTag::ResistFrost) && i.count > 0; },
-      [](const InventoryItem& i) { return i.data.magnitude; }, topK);
-   }
-
-   std::vector<const InventoryItem*> ItemRegistry::GetResistShockPotions(size_t topK) const
-   {
-      return QueryTopK(
-      [](const InventoryItem& i) { return HasTag(i.data.tags, ItemTag::ResistShock) && i.count > 0; },
-      [](const InventoryItem& i) { return i.data.magnitude; }, topK);
-   }
-
-   std::vector<const InventoryItem*> ItemRegistry::GetResistPoisonPotions(size_t topK) const
-   {
-      return QueryTopK(
-      [](const InventoryItem& i) { return HasTag(i.data.tags, ItemTag::ResistPoison) && i.count > 0; },
-      [](const InventoryItem& i) { return i.data.magnitude; }, topK);
-   }
-
-   std::vector<const InventoryItem*> ItemRegistry::GetResistMagicPotions(size_t topK) const
-   {
-      return QueryTopK(
-      [](const InventoryItem& i) { return HasTag(i.data.tags, ItemTag::ResistMagic) && i.count > 0; },
-      [](const InventoryItem& i) { return i.data.magnitude; }, topK);
-   }
-
-   // ---- Cure potions (tag-filtered, unsorted) ----
-
-   std::vector<const InventoryItem*> ItemRegistry::GetCureDiseasePotions() const
-   {
-      return Collect([](const InventoryItem& i) {
-      return HasTag(i.data.tags, ItemTag::CureDisease) && i.count > 0;
-      });
-   }
-
-   std::vector<const InventoryItem*> ItemRegistry::GetCurePoisonPotions() const
-   {
-      return Collect([](const InventoryItem& i) {
-      return HasTag(i.data.tags, ItemTag::CurePoison) && i.count > 0;
-      });
-   }
-
-   // ---- Fortify potions (grouped tag + optional specific skill/school) ----
-
-   std::vector<const InventoryItem*> ItemRegistry::GetFortifySchoolPotions(MagicSchool school, size_t topK) const
-   {
-      return QueryTopK(
-      [school](const InventoryItem& i) {
-        return HasTag(i.data.tags, ItemTag::FortifyMagicSchool) && i.count > 0 &&
-           (school == MagicSchool::None || i.data.school == school);
-      },
-      [](const InventoryItem& i) { return i.data.magnitude; }, topK);
-   }
-
-   std::vector<const InventoryItem*> ItemRegistry::GetFortifyCombatPotions(CombatSkill skill, size_t topK) const
-   {
-      return QueryTopK(
-      [skill](const InventoryItem& i) {
-        return HasTag(i.data.tags, ItemTag::FortifyCombatSkill) && i.count > 0 &&
-           (skill == CombatSkill::None || i.data.combatSkill == skill);
-      },
-      [](const InventoryItem& i) { return i.data.magnitude; }, topK);
-   }
-
-   std::vector<const InventoryItem*> ItemRegistry::GetFortifyUtilityPotions(UtilitySkill skill, size_t topK) const
-   {
-      return QueryTopK(
-      [skill](const InventoryItem& i) {
-        return HasTag(i.data.tags, ItemTag::FortifyUtilitySkill) && i.count > 0 &&
-           (skill == UtilitySkill::None || i.data.utilitySkill == skill);
-      },
-      [](const InventoryItem& i) { return i.data.magnitude; }, topK);
-   }
-
-   // ---- Duration-sorted potions ----
-
-   std::vector<const InventoryItem*> ItemRegistry::GetInvisibilityPotions(size_t topK) const
-   {
-      return QueryTopK(
-      [](const InventoryItem& i) { return HasTag(i.data.tags, ItemTag::Invisibility) && i.count > 0; },
-      [](const InventoryItem& i) { return i.data.duration; }, topK);
-   }
-
-   std::vector<const InventoryItem*> ItemRegistry::GetWaterbreathingPotions(size_t topK) const
-   {
-      return QueryTopK(
-      [](const InventoryItem& i) { return HasTag(i.data.tags, ItemTag::Waterbreathing) && i.count > 0; },
-      [](const InventoryItem& i) { return i.data.duration; }, topK);
-   }
-
-   // =============================================================================
-   // CONVENIENCE "BEST" ACCESSORS — single-pass FindBest (O(n), no allocation)
-   // =============================================================================
-
-   const InventoryItem* ItemRegistry::GetBestHealthPotion() const noexcept
-   {
-      return FindBest(
-      [](const InventoryItem& i) { return i.data.type == ItemType::HealthPotion && i.count > 0; },
-      [](const InventoryItem& i) { return i.data.magnitude; });
-   }
-
-   const InventoryItem* ItemRegistry::GetBestMagickaPotion() const noexcept
-   {
-      return FindBest(
-      [](const InventoryItem& i) { return i.data.type == ItemType::MagickaPotion && i.count > 0; },
-      [](const InventoryItem& i) { return i.data.magnitude; });
-   }
-
-   const InventoryItem* ItemRegistry::GetBestStaminaPotion() const noexcept
-   {
-      return FindBest(
-      [](const InventoryItem& i) { return i.data.type == ItemType::StaminaPotion && i.count > 0; },
-      [](const InventoryItem& i) { return i.data.magnitude; });
-   }
-
    // =============================================================================
    // SOUL GEM ACCESSORS (SoulGemScanner v0.7.8)
    // =============================================================================
@@ -529,40 +350,6 @@ namespace Huginn::Item
    {
       return QueryTopK(
       [](const InventoryItem& i) { return i.data.type == ItemType::SoulGem && i.count > 0; },
-      [](const InventoryItem& i) { return i.data.magnitude; }, topK);
-   }
-
-   std::vector<const InventoryItem*> ItemRegistry::GetSoulGemsByCapacity(ItemTagExt minCapacity, size_t topK) const
-   {
-      // Capacity is a tag bit now, and the bits are ordered petty → grand, so
-      // "at least this big" is "at or above this bit". Black carries the grand
-      // bit too, so it satisfies any threshold a grand gem does.
-      //
-      // The ordering is load-bearing — a reshuffle of ItemTagExt would silently
-      // invert this comparison, so assert it here rather than trust the enum.
-      static_assert(static_cast<uint32_t>(ItemTagExt::SoulGemPetty) <
-                    static_cast<uint32_t>(ItemTagExt::SoulGemLesser) &&
-                    static_cast<uint32_t>(ItemTagExt::SoulGemLesser) <
-                    static_cast<uint32_t>(ItemTagExt::SoulGemCommon) &&
-                    static_cast<uint32_t>(ItemTagExt::SoulGemCommon) <
-                    static_cast<uint32_t>(ItemTagExt::SoulGemGreater) &&
-                    static_cast<uint32_t>(ItemTagExt::SoulGemGreater) <
-                    static_cast<uint32_t>(ItemTagExt::SoulGemGrand),
-                    "GetSoulGemsByCapacity compares capacity bits numerically — "
-                    "they must stay ordered petty < lesser < common < greater < grand");
-      const auto minBit = static_cast<uint32_t>(minCapacity);
-      return QueryTopK(
-      [minBit](const InventoryItem& i) {
-        if (i.data.type != ItemType::SoulGem || i.count <= 0) return false;
-        constexpr uint32_t kCapacityMask =
-           static_cast<uint32_t>(ItemTagExt::SoulGemPetty) |
-           static_cast<uint32_t>(ItemTagExt::SoulGemLesser) |
-           static_cast<uint32_t>(ItemTagExt::SoulGemCommon) |
-           static_cast<uint32_t>(ItemTagExt::SoulGemGreater) |
-           static_cast<uint32_t>(ItemTagExt::SoulGemGrand);
-        const uint32_t capacityBits = static_cast<uint32_t>(i.data.tagsExt) & kCapacityMask;
-        return capacityBits >= minBit;
-      },
       [](const InventoryItem& i) { return i.data.magnitude; }, topK);
    }
 

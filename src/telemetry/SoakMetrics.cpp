@@ -4,7 +4,6 @@
 #include "Globals.h"
 #include "Profiling.h"
 #include "learning/ChoiceLearner.h"
-#include "learning/legacy/LegacyRun.h"   // the old learner's counts (D2, R8.4)
 
 #include <algorithm>
 #include <format>
@@ -348,14 +347,11 @@ namespace Huginn::Telemetry
         const float avgMs  = ticks ? (static_cast<float>(sumMicros) / 1000.0f / ticks) : 0.0f;
         const float peakMs = static_cast<float>(peakMicros) / 1000.0f;
 
-        // The old learner (kept for D2's ln learn mult; BNDW).
-        const auto oldLearner = Scoring::Legacy::Counts();
-        const std::size_t learnerItems = oldLearner.items;
-        const uint32_t learnerTrains = oldLearner.trains;
-        const uint64_t learnerForgot = oldLearner.forgot;
-        // R8.3: the choice learner beside the old one (theta entries moved
-        // from the bootstrap / all keyed entries, b items), or "off" in the
-        // fallback ranking.
+        // R8.3: the choice learner (theta entries moved from the bootstrap /
+        // all keyed entries, b items), or "off" when it did not load. (The
+        // old learner's "learn items= trains= forgot=" field and the D2
+        // shadow's "shadowA" field retired with the old engine, 0.24.57;
+        // tools/soak reads the fields by name.)
         std::string choiceStr = "off";
         if (g_choiceLearner && g_choiceLearner->Ready()) {
             const auto st = g_choiceLearner->GetStats();
@@ -413,8 +409,8 @@ namespace Huginn::Telemetry
         // changed (the opportunity counter widens variances); these say how
         // far the MEANS moved (core/ThetaDrift.h): weights whose mean moved,
         // their mean and largest |mu - mu_boot| and where, the mean
-        // ln(var / var_boot), b's spread, and theta_covered. "off" in the
-        // fallback ranking.
+        // ln(var / var_boot), b's spread, and theta_covered. "off" when the
+        // choice learner did not load.
         std::string driftStr = "off";
         if (g_choiceLearner && g_choiceLearner->Ready()) {
             const auto d = g_choiceLearner->GetDrift();
@@ -429,45 +425,20 @@ namespace Huginn::Telemetry
                 d.theta.meanMoved, d.theta.meanAbsDelta, d.theta.rmsDelta, d.theta.maxDelta, at, d.theta.varMoved,
                 d.theta.meanLnVar, d.b.entries, d.b.meanAbsMu, d.b.maxAbsMu, d.covered.mu);
         }
-        // 0.24.17: the D2 engine in shadow beside the live one, appended last
-        // so every field before it keeps its place (tools/soak reads by name
-        // and position). Per pick of the window: key / wheel picks and menu
-        // reach-ins, whether A's stateless page held the chosen item and
-        // whether the live ranking's stateless page did (the control: the
-        // two differ only by the ranking), the reach-ins only one of them
-        // held, and picks whose context had no shadow (nodata). "moot" with
-        // bLegacyLearnFeature on (A is live), "off" with bShadowLegacy off.
-        Core::ShadowCompare::Tally legacyShadowTally;
-        {
-            std::lock_guard lock(m_shadowMutex);
-            legacyShadowTally = legacyShadowWindowTally;
-            legacyShadowWindowTally = {};
-        }
-        const bool shadowMoot = Scoring::Legacy::Enabled();
-        const bool shadowOn = Scoring::Legacy::ShadowEnabled();
-        const std::string shadowStr = shadowMoot ? std::string("moot (bLegacyLearnFeature on: A is live)")
-            : !shadowOn ? std::string("off")
-            : std::format("keys={} keysOnA={} keysOnB0={} reach={} reachOnA={} reachOnB0={} reachAonly={} "
-                          "reachB0only={} nodata={}",
-                  legacyShadowTally.keys, legacyShadowTally.keysOnA, legacyShadowTally.keysOnB0,
-                  legacyShadowTally.reach, legacyShadowTally.reachOnA, legacyShadowTally.reachOnB0,
-                  legacyShadowTally.reachAOnly, legacyShadowTally.reachB0Only, legacyShadowTally.noData);
         logger::info(
             "[Soak] up={}h{:02}m{:02}s | equips hit={} near={} miss={} novel={} new={} accept={} skipped={} | "
-            "recompute={}/{} ticks override={} pageBail={} | slotChurn={} | learn items={} trains={} forgot={} | tick avg={:.3f} peak={:.3f} ms | "
+            "recompute={}/{} ticks override={} pageBail={} | slotChurn={} | tick avg={:.3f} peak={:.3f} ms | "
             "goals reachIns={} (candidate={}) presses={} (regular={} labeled={} offPage={}) pageFlips={} | {} | "
-            "choice {} | rate {} | perPress {} | drift {} | shadowA {}"sv,
+            "choice {} | rate {} | perPress {} | drift {}"sv,
             upH, upM, upS,
             hit, near_, miss, novel, learned, acceptStr, skipStr,
             recomputes, ticks, overrideRuns, pageBails,
             churnStr,
-            learnerItems, learnerTrains, learnerForgot,
             avgMs, peakMs,
             totalEquips + learned, hit + near_ + miss,
             pressTotal, pressRegular, pressLabeled, pressOffPage, pageFlips,
-            Core::Reach::FormatSplit(reach), choiceStr, rateStr, perPressStr, driftStr, shadowStr);
+            Core::Reach::FormatSplit(reach), choiceStr, rateStr, perPressStr, driftStr);
 
-        Huginn_PLOT("Huginn/Learner Items", static_cast<int64_t>(learnerItems));
         // Only plot windows that carry signal — zero-equip windows would drag the
         // Tracy trend line to 0 and read as rejection.
         if (totalEquips > 0) {

@@ -102,8 +102,9 @@ namespace Huginn::Slot
         // R9: the ranking run's beliefs for the challenger rule. Every row of
         // one list comes from one run (RankOnChoice; the wildcard pass only
         // reorders it), so the first table found is the list's; a row of any
-        // other table, and every row in the fallback ranking (no table), gets
-        // no belief row, and the hold uses the fixed margin for it. The list
+        // other table, and a Remembrance-only row, gets no belief row, and the
+        // hold uses the fixed margin for it (0.24.57: the fallback ranking,
+        // which had no table, retired with the old engine). The list
         // holds the table alive for the allocation.
         const Core::Choice::BeliefTable* beliefs = nullptr;
         for (const auto& sc : candidates) {
@@ -122,14 +123,12 @@ namespace Huginn::Slot
             c.uniqueID = sc.GetUniqueID();
             c.dedupKey = base.GetDeduplicationKey();
             c.name = std::string(sc.GetName());
-            c.utility = sc.utility;
             c.score = sc.SlotScore();
             c.tieBreak = sc.TieBreakDps();
-            // R10: the score's sd for the wildcard draw (core/WildcardPick.h);
-            // none in the fallback ranking (no posterior: the draw is uniform).
+            // R10: the score's sd for the wildcard draw (core/WildcardPick.h).
             // 0.24.14: with b's variance x the discovery boost for a newly
             // gained item (core/DiscoveryBoost.h; 1 for every other row).
-            c.sd = sc.fallbackRanked ? 0.0 : std::sqrt(std::max(sc.choice.WildcardVar(), 0.0));
+            c.sd = std::sqrt(std::max(sc.choice.WildcardVar(), 0.0));
             c.isRememberedOnly = sc.isRememberedOnly;
             c.isEquipped = base.isEquipped;
             c.playerEquipped = player && player->IsItemEquipped(base.formID);

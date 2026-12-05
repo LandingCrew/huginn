@@ -9,12 +9,9 @@
 #include "slot/Remembrance.h"
 #include "slot/SlotSettings.h"
 #include "learning/ScorerSettings.h"
-#include "learning/legacy/LegacyScorer.h"   // g_legacyScorer (R8.4)
 #include "learning/LearningSettings.h"
 #include "learning/ExternalEquipLearner.h"
-#include "context/ContextWeightSettings.h"
 #include "needs/NeedSettings.h"
-#include "context/ContextWeightConfig.h"
 #include "override/OverrideConfig.h"
 #include "wheeler/WheelerSettings.h"
 #include "wheeler/WheelerClient.h"
@@ -137,10 +134,6 @@ namespace Huginn::Settings
         Scoring::ScorerSettings::GetSingleton().LoadFromIni(mainIni);
         logger::debug("[SettingsReloader]   [ScorerSettings] loaded"sv);
 
-        // 3. Context weight settings
-        State::ContextWeightSettings::GetSingleton().LoadFromIni(mainIni);
-        logger::debug("[SettingsReloader]   [ContextWeights] loaded"sv);
-
         // 3b. Need curves (R3; the pipeline reads them every gathered tick)
         Needs::NeedSettings::GetSingleton().LoadFromIni(mainIni);
         logger::debug("[SettingsReloader]   [Needs] loaded"sv);
@@ -216,8 +209,7 @@ namespace Huginn::Settings
         else if (buttonId == "Huginn_reset_weights"sv) {
             logger::info("[SettingsReloader] Resetting learning data"sv);
             if (const auto reset = ResetLearningData()) {
-                logger::info("[SettingsReloader] Learning data reset complete ({} learner items; {})"sv,
-                    reset->learnerItems, reset->choice);
+                logger::info("[SettingsReloader] Learning data reset complete ({})"sv, reset->choice);
                 const auto msg = std::format("Huginn: Learning reset ({})", reset->choice);
                 RE::DebugNotification(msg.c_str());
             } else {
@@ -248,32 +240,26 @@ namespace Huginn::Settings
         // learning being reset.
         Learning::EquipEventBus::GetSingleton().Reset();
         Learning::SelectionTracker::GetSingleton().ForgetRepeats();
-        // No game loaded yet (both learners are built at the first load):
+        // No game loaded yet (the learner is built at the first load):
         // nothing to reset.
-        auto* learner = g_featureBanditLearner.get();
-        if (!learner && !g_choiceLearner) {
+        if (!g_choiceLearner) {
             return std::nullopt;
         }
 
         LearningReset reset;
         Update::UpdateHandler::GetSingleton()->RunExclusive([&] {
-            if (learner) {
-                reset.learnerItems = learner->GetItemCount();
-                learner->Clear();
-            }
-
-            // R8.3: the choice learner too -- theta back to the bootstrap and b
-            // cleared (no sBootstrapBias seed: a reset forgets this character's
-            // b, the file's included); 0.24.18: with the model off, the THTA /
-            // BIAS carried from the load emptied. The old learner above is
-            // reset as before: it feeds the D2 legacy feature.
-            reset.choice = Persist::ResetChoiceLearning(g_activeCharacterID.load(std::memory_order_relaxed));
             // 0.24.22: the reset ticks the learning clock here -- not in
             // ResetToBootstrap (a load's too, and a no-op with the model off)
             // -- so a reload of an older save of this character keeps the
-            // reset (core/LearningClock.h). With the old learner present its
-            // Clear above ticked it too: twice in all, until R12.
+            // reset (core/LearningClock.h). 0.24.57: BEFORE the reset, as the
+            // retired old learner's Clear used to, so a save taken in between
+            // never pairs the reset learning with the clock before it.
             Core::LearningClock::Note(&g_learningClock, Core::LearningClock::Event::Reset);
+            // R8.3: theta back to the bootstrap and b cleared (no
+            // sBootstrapBias seed: a reset forgets this character's b, the
+            // file's included); 0.24.18: with the model off, the THTA / BIAS
+            // carried from the load emptied.
+            reset.choice = Persist::ResetChoiceLearning(g_activeCharacterID.load(std::memory_order_relaxed));
 
             // Unlock all slots so the next scoring cycle can reassign immediately —
             // otherwise locked slots keep pinning recommendations scored by the
@@ -289,7 +275,7 @@ namespace Huginn::Settings
         // the dMenu descriptor's defaults, in memory AND on disk, so the next
         // game load (or reload, or dMenu change) reads the same thing -- the
         // game behaves as a fresh install of the shipped files would. Learned
-        // data (THTA/BIAS/BNDW) is not a setting: Reset Learned Weights.
+        // data (THTA/BIAS/DISC) is not a setting: Reset Learned Weights.
         //
         // The files first, outside the update mutex (plain file I/O; nothing
         // the pipeline reads). A failed write leaves that file as it was and
@@ -357,12 +343,8 @@ namespace Huginn::Settings
         // ModCallbackEvent gives no thread guarantee. SlotSettings additionally
         // has its own shared_mutex. Side effects are ordered to avoid inconsistency.
 
-        // 1. Apply scorer config + context weight config + wildcard config
+        // 1. Apply scorer config + wildcard config
         auto* utilityScorer = g_utilityScorer.get();
-        if (g_legacyScorer) {
-            g_legacyScorer->SetConfig(Scoring::ScorerSettings::GetSingleton().BuildConfig());
-            g_legacyScorer->SetContextWeightConfig(State::ContextWeightSettings::GetSingleton().BuildConfig());
-        }
         if (utilityScorer) {
             utilityScorer->SetConfig(Scoring::ScorerSettings::GetSingleton().BuildConfig());
             LoadWildcardConfigFromINI(utilityScorer->GetWildcardManager(), mainIni);
@@ -372,12 +354,8 @@ namespace Huginn::Settings
         // useful life
         Learning::ExternalEquipLearner::GetSingleton().SetConfig(
             Learning::LearningSettings::GetSingleton().BuildConfig());
-        if (g_featureBanditLearner) {
-            g_featureBanditLearner->SetMemoryLife(Learning::LearningSettings::GetSingleton().BuildConfig().memory);
-        }
-        // R8.2: the new learner's keys ([Learning] sBootstrapBias and
-        // fThetaProcessNoise, [Scoring] fCoveredPrior, bLegacyLearnFeature and
-        // (0.24.17) bShadowLegacy,
+        // R8.2: the choice learner's keys ([Learning] sBootstrapBias and
+        // fThetaProcessNoise, [Scoring] fCoveredPrior,
         // [Favorites] fFavoriteLifeMult; 0.24.14: bDiscoveryBoost,
         // fDiscoveryBoostVarMult, fDiscoveryBoostHalfLifeSec, live at the next
         // pipeline run) and its battery. sBootstrapBias and
@@ -385,16 +363,6 @@ namespace Huginn::Settings
         if (g_choiceLearner) {
             const auto cs = Learning::ChoiceSettings::FromIni(mainIni);
             g_choiceLearner->SetSettings(cs);
-            // R8.3: a live score input. A change logs one line and re-scores
-            // the page now (the switch moves no sensor).
-            if (Scoring::Legacy::SetEnabled(cs.legacyLearnFeature) != cs.legacyLearnFeature) {
-                Slot::SlotAllocator::GetSingleton().MarkPageDirty();
-            }
-            // 0.24.17: the D2 shadow. Shows nothing, but a run now puts it on
-            // (or takes it off) the logged rows at once.
-            if (Scoring::Legacy::SetShadowEnabled(cs.shadowLegacy) != cs.shadowLegacy) {
-                Slot::SlotAllocator::GetSingleton().MarkPageDirty();
-            }
             g_choiceLearner->SetMemoryLife(Learning::LearningSettings::GetSingleton().BuildConfig().memory);
             if (utilityScorer) {
                 g_choiceLearner->SetFavoritesBoost(utilityScorer->GetConfig().favoritesMode == Scoring::FavoritesMode::Boost);

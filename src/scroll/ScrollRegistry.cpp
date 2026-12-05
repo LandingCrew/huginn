@@ -6,7 +6,7 @@
 
 namespace Huginn::Scroll
 {
-   using namespace Spell;  // For HasTag helper
+   using namespace Spell;
 
    ScrollRegistry::ScrollRegistry(const SpellClassifier& spellClassifier)
       : m_classifier(spellClassifier)
@@ -107,7 +107,6 @@ namespace Huginn::Scroll
         changes.push_back(ScrollChangeEvent{
            .formID = invScroll.data.formID,
            .name = invScroll.data.name,
-           .type = invScroll.data.type,
            .delta = delta
         });
 
@@ -233,84 +232,19 @@ namespace Huginn::Scroll
    // ACCESSORS — thin wrappers over the FormRegistry query primitives (finding #8)
    // =============================================================================
 
-   std::vector<const InventoryScroll*> ScrollRegistry::GetScrollsByType(ScrollType type) const
-   {
-      return Collect([type](const InventoryScroll& s) {
-      return s.data.type == type && s.count > 0;
-      });
-   }
-
-   std::vector<const InventoryScroll*> ScrollRegistry::GetDamageScrolls(size_t topK) const
-   {
-      return QueryTopK(
-      [](const InventoryScroll& s) { return s.data.type == ScrollType::Damage && s.count > 0; },
-      [](const InventoryScroll& s) { return s.data.magnitude; },
-      topK);
-   }
-
-   std::vector<const InventoryScroll*> ScrollRegistry::GetHealingScrolls(size_t topK) const
-   {
-      return QueryTopK(
-      [](const InventoryScroll& s) { return s.data.type == ScrollType::Healing && s.count > 0; },
-      [](const InventoryScroll& s) { return s.data.magnitude; },
-      topK);
-   }
-
-   std::vector<const InventoryScroll*> ScrollRegistry::GetDefensiveScrolls(size_t topK) const
-   {
-      return QueryTopK(
-      [](const InventoryScroll& s) { return s.data.type == ScrollType::Defensive && s.count > 0; },
-      [](const InventoryScroll& s) { return s.data.magnitude; },
-      topK);
-   }
-
-   std::vector<const InventoryScroll*> ScrollRegistry::GetUtilityScrolls() const
-   {
-      return GetScrollsByType(ScrollType::Utility);
-   }
-
-   std::vector<const InventoryScroll*> ScrollRegistry::GetSummonScrolls() const
-   {
-      return GetScrollsByType(ScrollType::Summon);
-   }
-
-   std::vector<const InventoryScroll*> ScrollRegistry::GetFireScrolls(size_t topK) const
-   {
-      return QueryTopK(
-      [](const InventoryScroll& s) { return HasTag(s.data.tags, ScrollTag::Fire) && s.count > 0; },
-      [](const InventoryScroll& s) { return s.data.magnitude; },
-      topK);
-   }
-
-   std::vector<const InventoryScroll*> ScrollRegistry::GetFrostScrolls(size_t topK) const
-   {
-      return QueryTopK(
-      [](const InventoryScroll& s) { return HasTag(s.data.tags, ScrollTag::Frost) && s.count > 0; },
-      [](const InventoryScroll& s) { return s.data.magnitude; },
-      topK);
-   }
-
-   std::vector<const InventoryScroll*> ScrollRegistry::GetShockScrolls(size_t topK) const
-   {
-      return QueryTopK(
-      [](const InventoryScroll& s) { return HasTag(s.data.tags, ScrollTag::Shock) && s.count > 0; },
-      [](const InventoryScroll& s) { return s.data.magnitude; },
-      topK);
-   }
-
    void ScrollRegistry::LogAllScrolls() const
    {
       std::shared_lock lock(m_mutex);  // v0.7.12 - thread safety
       logger::info("=== Scroll Registry ({} scrolls) ==="sv, m_entries.size());
 
-      // Group scrolls by type for organized logging
-      std::map<ScrollType, std::vector<const InventoryScroll*>> scrollsByType;
+      // Grouped by school (0.24.57: the classifier's scroll type retired)
+      std::map<MagicSchool, std::vector<const InventoryScroll*>> scrollsBySchool;
       for (const auto& scroll : m_entries) {
-      scrollsByType[scroll.data.type].push_back(&scroll);
+      scrollsBySchool[scroll.data.school].push_back(&scroll);
       }
 
-      for (const auto& [type, scrolls] : scrollsByType) {
-      logger::info("--- {} ({} scrolls) ---"sv, SpellTypeToString(type), scrolls.size());
+      for (const auto& [school, scrolls] : scrollsBySchool) {
+      logger::info("--- {} ({} scrolls) ---"sv, MagicSchoolToString(school), scrolls.size());
       for (const auto* scroll : scrolls) {
         logger::debug("  {} x{} (mag={:.1f}, cost={}, school={})"sv,
            scroll->data.name,

@@ -96,18 +96,18 @@ namespace Huginn::Core::SlotAlloc
         std::uint16_t uniqueID = 0;
         std::uint64_t dedupKey = 0;
         std::string name;
-        float utility = 0.0f;             // the old engine's value (the legacy policy, logs)
+        float utility = 0.0f;             // the R7 harness's utility (its fixtures, the legacy policy); 0 in captures since 0.24.57
         SlotScore score = 0.0;            // what the slot code ranks on
         float tieBreak = 0.0f;            // ScoredCandidate::TieBreakDps (the scorer's sort only)
-        double sd = 0.0;                  // the score's sd (choice posterior; 0 in the fallback): the wildcard draw (R10)
+        double sd = 0.0;                  // the score's sd (choice posterior; 0 in a test that states utilities): the wildcard draw (R10)
         bool isRememberedOnly = false;
         bool isEquipped = false;          // CandidateBase::isEquipped
         bool playerEquipped = false;      // player->IsItemEquipped(formID)
         std::uint32_t matchMask = 0;      // bit k: SlotClassifier::Matches(c, k), for the layout's classes
         std::uint8_t capClass = 0;        // SlotClassCap::ClassOf(c)
         /// R9: this row's index in Input::beliefs (the ranking run's belief
-        /// table); kNone = no belief (the fallback ranking, a remembered-only
-        /// row, a test that states utilities). Not in the snapshot format.
+        /// table); kNone = no belief (a remembered-only row, a test that
+        /// states utilities). Not in the snapshot format.
         std::uint32_t beliefRow = kNone;
     };
 
@@ -220,7 +220,7 @@ namespace Huginn::Core::SlotAlloc
         } wildcard;
 
         /// R9: the ranking run's beliefs, which CandidateRec::beliefRow
-        /// indexes. Null (the fallback ranking, the golden snapshots): the
+        /// indexes. Null (the golden snapshots, a test that states utilities): the
         /// hold is the fixed margin, ln(1 + challengerMargin). Not owned; the
         /// caller keeps it alive for the allocation (SlotSnapshot.cpp: the
         /// scored list holds it).
@@ -600,7 +600,7 @@ namespace Huginn::Core::SlotAlloc
             /// carries the scorer's beliefs for both rows, the Bayesian
             /// challenger rule, mu_c - mu_i > ln m + z sigma_Delta
             /// (core/ChallengerRule.h), and *sd receives sigma_Delta; else
-            /// (the fallback ranking, the golden snapshots, a policy without
+            /// (a remembered-only row, the golden snapshots, a policy without
             /// the rule) the fixed margin, c - h > ln(1 + fChallengerMargin).
             /// The class cap's terms are deterministic: they shift the two
             /// scores and add nothing to sigma_Delta.

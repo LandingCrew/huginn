@@ -368,8 +368,8 @@ namespace Huginn::State
       Core::Charge::HandSettle m_rightChargeSettle;   // the right hand's charge after an equip (0.24.47), PollPlayerEquipment only
       bool m_lastOpenDaylight = false;   // for the transition-only "[World] open daylight" line
       std::uint8_t m_lastBench = 0;      // PollWorldObjects: for the transition-only "[World] bench" line
-      // Light below which it counts as dark ([ContextWeights] fDarkLightLevel,
-      // pushed in by ContextWeightSettings). Leaving takes this + DARK_EXIT_GAP.
+      // Light below which it counts as dark ([Candidates] fDarkLightLevel,
+      // pushed in by LoadCandidateConfigFromINI; [ContextWeights] before 0.24.57). Leaving takes this + DARK_EXIT_GAP.
       std::atomic<float> m_darkLightLevel{ LightLevel::DARK_THRESHOLD };
 
    public:

@@ -11,7 +11,7 @@
 #include "override/OverrideConfig.h"
 #include "core/BucketHysteresis.h"
 #include "core/CombatLock.h"
-#include "core/CombatOnset.h"   // the one combat clock (R8.1)
+
 #include "util/InventoryUtil.h"
 #include "slot/SlotAllocator.h"
 #include "slot/SlotLocker.h"
@@ -27,7 +27,6 @@
 #include "core/ChoiceBeliefs.h"   // the run's beliefs for the challenger rule (R9)
 #include "core/ChoiceLive.h"
 #include "core/Coverage.h"
-#include "core/LegacyShadowPass.h"    // the D2 shadow (0.24.17)
 #include "effect/CrossFeatures.h"
 #include "effect/EffectCatalog.h"
 #include "effect/Facets.h"
@@ -115,14 +114,12 @@ bool PipelineCoordinator::RunPipeline(
     }
 
     LogStateTransition(m_ctx);
-    EnrichElementalDamage(m_ctx);
     ScoreCandidates(m_ctx);
     if (!AllocateAndLock(m_ctx)) {
         // A page switch landed mid-tick; abandon rather than lock/cache/push the
         // stale page. The switch raised m_pageChanged, so next tick re-runs on it.
         return false;
     }
-    ShadowLegacyPages(m_ctx);   // 0.24.17: D2 in shadow (no-op unless it runs)
     DeriveDisplayLabels(m_ctx);
     UpdateCaches(m_ctx);
     PushDisplay(m_ctx);
@@ -167,7 +164,6 @@ void PipelineCoordinator::GatherState(PipelineContext& ctx)
     ctx.worldState = stateManager.GetWorldState();
     ctx.playerState = stateManager.GetPlayerState();
     ctx.targets = stateManager.GetTargets();
-    ctx.healthTracking = stateManager.GetHealthTracking();
 
     // Evaluate GameState from the already-fetched snapshots (no extra copies).
     // The one committing evaluation: the HP/MP/SP and distance buckets carry
@@ -248,10 +244,6 @@ void PipelineCoordinator::GatherState(PipelineContext& ctx)
         Core::Lock::CrosshairLock(ctx.worldState.isLookingAtLock, ctx.worldState.lockLevel),
         std::chrono::duration<double>(ctx.now.time_since_epoch()).count());
 
-    // R8.1: the one combat clock (combat_onset's), for the discriminator.
-    ctx.combatOnsetAgo = Core::Needs::CombatOnsetAgo(ctx.playerState.isInCombat,
-        stateManager.GetCombatStartAt(), State::NeedClock::Now());
-
     // Override thresholds on the RAW vitals (see PipelineContext::overrideSignature).
     {
         namespace OC = Override::Config;
@@ -311,9 +303,7 @@ bool PipelineCoordinator::CheckHashSkip(PipelineContext& ctx, bool pageChanged)
     // Cleared here rather than in NeedsForcedRun() because that one is asked by
     // both gates and by neither exclusively — a consuming read there would let
     // the outer gate eat the flag and the inner gate skip anyway.
-    // The old learner's (a pick it trained on moves the D2 feature).
-    Scoring::Legacy::ClearWeightsChanged();
-    // R8.3: and the choice learner's (theta or b moved: the ranking did).
+    // R8.3: the choice learner's (theta or b moved: the ranking did).
     if (g_choiceLearner) {
         g_choiceLearner->ClearWeightsChanged();
     }
@@ -323,19 +313,7 @@ bool PipelineCoordinator::CheckHashSkip(PipelineContext& ctx, bool pageChanged)
 
 bool PipelineCoordinator::LearnerWeightsChanged() noexcept
 {
-    // The old learner's latch counts only while a run reads that learner:
-    // engine A live (bLegacyLearnFeature), D2 in shadow (bShadowLegacy beside
-    // a live choice score) or the fallback ranking (no bootstrap) -- the
-    // same test as ScoreCandidates' runLegacy. Under engine B with no shadow
-    // a pick it trains on moves nothing a run computes, so it forces no run.
-    // The latch stays raised until the next run's commit point (CheckHashSkip
-    // clears both learners' latches whatever the switches), and a switch
-    // turned on by hot reload marks the page dirty, so that run reads the
-    // old learner as it stands and clears the latch with it.
-    const bool choiceLive = g_choiceLearner && g_choiceLearner->Ready();
-    const bool oldLearnerRead = Scoring::Legacy::Enabled() || Scoring::Legacy::ShadowEnabled() || !choiceLive;
-    return (oldLearnerRead && Scoring::Legacy::WeightsChanged()) ||
-           (g_choiceLearner && g_choiceLearner->WeightsChanged());
+    return g_choiceLearner && g_choiceLearner->WeightsChanged();
 }
 
 bool PipelineCoordinator::CombatUpsertWakeDue() noexcept
@@ -363,68 +341,17 @@ void PipelineCoordinator::LogStateTransition(PipelineContext& ctx)
 }
 
 // -----------------------------------------------------------------------------
-// EnrichElementalDamage — Bridge instant-hit detection → effect flags
-// -----------------------------------------------------------------------------
-
-void PipelineCoordinator::EnrichElementalDamage(PipelineContext& ctx)
-{
-    constexpr float kElementalWindow = State::VitalTracking::ELEMENTAL_DAMAGE_ENRICHMENT_WINDOW;
-
-    // Log the enrichment window opening, not every tick inside it
-    // NOTE: Single-threaded (called from update thread only)
-    static bool s_wasOnFire = false, s_wasFrozen = false, s_wasShocked = false;
-
-    const bool fireActive = ctx.healthTracking.timeSinceLastFire < kElementalWindow;
-    if (fireActive) {
-        ctx.playerState.effects.isOnFire = true;
-        if (!s_wasOnFire) {
-            logger::debug("[Enrichment] Fire damage detected {:.1f}s ago → isOnFire=true",
-                ctx.healthTracking.timeSinceLastFire);
-        }
-    }
-    s_wasOnFire = fireActive;
-
-    const bool frostActive = ctx.healthTracking.timeSinceLastFrost < kElementalWindow;
-    if (frostActive) {
-        ctx.playerState.effects.isFrozen = true;
-        if (!s_wasFrozen) {
-            logger::debug("[Enrichment] Frost damage detected {:.1f}s ago → isFrozen=true",
-                ctx.healthTracking.timeSinceLastFrost);
-        }
-    }
-    s_wasFrozen = frostActive;
-
-    const bool shockActive = ctx.healthTracking.timeSinceLastShock < kElementalWindow;
-    if (shockActive) {
-        ctx.playerState.effects.isShocked = true;
-        if (!s_wasShocked) {
-            logger::debug("[Enrichment] Shock damage detected {:.1f}s ago → isShocked=true",
-                ctx.healthTracking.timeSinceLastShock);
-        }
-    }
-    s_wasShocked = shockActive;
-}
-
-// -----------------------------------------------------------------------------
 // ScoreCandidates — Generate, then rank every candidate on the choice score
 // -----------------------------------------------------------------------------
 // R8.3 (0.24.0): THE CUTOVER. Every candidate that passes the filters is
 // ranked on mu (core/ChoiceScore.h through core/ChoiceLive.h): theta^T n over
-// its cap(i), b, recent_<family>, covered(i), and the D2 legacy feature
-// (ln learn mult, w = 1.36 in the R6 bootstrap) on the rows the old floors
-// keep. The old floors no longer drop rows from the ranking; they only decide
-// where that feature applies. The legacy pass (the old context rules, learner,
-// prior, correlations, potion multiplier and floors; learning/legacy/) runs
-// only for it, behind [Scoring] bLegacyLearnFeature (0.24.17: default off,
-// engine B; and for the D2 shadow, bShadowLegacy). R8.4: this file names the
-// old engine in exactly one call (the pass, below); everything else it reads
-// of it comes through learning/legacy/LegacyRun.h (tools/prune/r8_check.py).
-//
-// Without a usable bootstrap the pipeline ranks on the old utility instead
-// (ln u, the R7 bridge) over the rows the floors keep: the FALLBACK, so the
-// game stays playable; `hg status` and an error line say so. It has no
-// favourites rank scaling and no potion tier preference any more, and since
-// R8.4 it is built in the legacy module (Legacy::Run::FallbackRanking).
+// its cap(i), b, recent_<family>, covered(i) and the model's row constant.
+// 0.24.57: the old engine (its context rules, learner, prior, correlations,
+// potion multiplier and floors; the D2 feature, its shadow and the fallback
+// ranking on its utility) is retired. A missing or invalid bootstrap file
+// reads the copy compiled into the DLL (ChoiceLearner::LoadBootstrap), so the
+// choice score always ranks; should even that copy fail (a broken build),
+// nothing is ranked and an error line says so.
 
 namespace
 {
@@ -489,9 +416,8 @@ void PipelineCoordinator::ScoreCandidates(PipelineContext& ctx)
     // separately, for the hold alone (see the Remembrance loop below).
     const auto heldIDs = Slot::Remembrance::GetSingleton().ActiveFormIDs();
     std::vector<Candidate::CandidateVariant> heldAside;
-    // R8.1 (0.23.55): the hard gates read the same state the legacy context
-    // rules do (Context::HardGateInputs), and the favourites mode the scorer
-    // used to skip Suppress favourites by.
+    // R8.1 (0.23.55): the hard gates (Context::HardGateInputs), and the
+    // favourites mode (Suppress favourites are left out).
     auto gates = Context::HardGateInputs(ctx.playerState, ctx.targets, ctx.worldState,
         g_utilityScorer->GetConfig().favoritesMode == Scoring::FavoritesMode::Suppress);
     gates.lockLevel = ctx.lockLevel;   // 0.24.43: the held lock (Core::Lock::LockHold)
@@ -505,62 +431,17 @@ void PipelineCoordinator::ScoreCandidates(PipelineContext& ctx)
     // AllocateAndLock must agree on it.
     ctx.hideUidlessGear = Display::HidesUidlessGear(ctx.displayPageIndex);
 
-    // Which model ranks, and whether the legacy pass runs. Logged on change.
-    // 0.24.17: engine B (no D2 feature) is the default live engine and D2
-    // (engine A) runs in shadow beside it: the legacy pass runs for the live
-    // score (bLegacyLearnFeature on), for the shadow (off, bShadowLegacy on),
-    // or for the fallback, which ranks on the old utility.
     ctx.choiceLive = g_choiceLearner && g_choiceLearner->Ready();
-    const bool legacyOn = Scoring::Legacy::Enabled();
-    const bool shadowOn = !legacyOn && ctx.choiceLive && Scoring::Legacy::ShadowEnabled();
-    const bool runLegacy = legacyOn || shadowOn || !ctx.choiceLive;   // the fallback needs the utility
-    ctx.legacyLive = legacyOn;
-    {
-        // NOTE: Single-threaded (pipeline runs on the update thread only)
-        static int s_lastMode = -1;
-        const int mode = (ctx.choiceLive ? 1 : 0) | (legacyOn ? 2 : 0) | (shadowOn ? 4 : 0);
-        if (mode != s_lastMode) {
-            if (!ctx.choiceLive) {
-                logger::error("[Pipeline] Ranking on the OLD UTILITY (fallback): the bootstrap is missing or invalid "
-                              "(see the [Choice] line at load)"sv);
-            }
-            else {
-                logger::info("[Pipeline] Ranking on the choice score{}"sv,
-                    legacyOn   ? " with the D2 legacy feature (engine A: bLegacyLearnFeature on; no shadow)"
-                    : shadowOn ? " without the legacy feature (engine B: bLegacyLearnFeature off), D2 in shadow "
-                                 "(bShadowLegacy on: logged, never shown)"
-                               : " without the legacy feature (engine B: bLegacyLearnFeature off), no shadow "
-                                 "(bShadowLegacy off)");
-            }
-            s_lastMode = mode;
-        }
-    }
-
-    // The legacy pass: the old floors per candidate (the D2 feature), the row
-    // each candidate reads (its own, or the kept one of its dedup key) and the
-    // rows they keep with their utility. Off: none of it runs (no context
-    // rules, prior, correlation or potion work). THE one call into the old
-    // engine (R8.4, tools/prune/r8_check.py).
-    if (runLegacy) {
-        ctx.legacy = Scoring::Legacy::LegacyPass(candidates, ctx.currentState, ctx.playerState, ctx.targets, ctx.worldState, ctx.combatOnsetAgo);
-    }
-    else {
-        ctx.legacy.Skip(candidates.size());
-    }
-    // [Recs]: what the floors were this run (UtilityScorer::LogTopCandidates).
-    ctx.recsFloors = !ctx.legacy.ran              ? Scoring::RecsFloors::none
-                   : legacyOn || !ctx.choiceLive ? Scoring::RecsFloors::live
-                                                  : Scoring::RecsFloors::shadow;
-
     if (ctx.choiceLive) {
         ctx.scoredCandidates = RankOnChoice(ctx, candidates);
     }
     else {
-        // FALLBACK (no bootstrap, or an invalid one; logged above as an
-        // error): the old ranking, ln utility over the rows the floors kept.
-        // It lives in the legacy module (Legacy::Run::FallbackRanking, R8.4):
-        // nothing in this file turns a utility into a rank score.
-        ctx.scoredCandidates = ctx.legacy.FallbackRanking();
+        // NOTE: Single-threaded (pipeline runs on the update thread only)
+        static bool s_warned = false;
+        if (!s_warned) {
+            logger::error("[Pipeline] Nothing ranks: the choice model did not load (see the [Choice] line at load)"sv);
+            s_warned = true;
+        }
     }
 
     // The whole list in rank order. R10: no wildcard swap here; the
@@ -572,9 +453,8 @@ void PipelineCoordinator::ScoreCandidates(PipelineContext& ctx)
     // ranking kept it. Since R8.3 every candidate is ranked, so this adds
     // only a held item the filters dropped (an unaffordable spell, from the
     // aside list; R8.1: a held item a hard gate dropped: a torch in daylight,
-    // a ring away from the forge) -- and, in the fallback, one under the old
-    // floors. Added unranked, at the end, flagged so only the hold may place
-    // it.
+    // a ring away from the forge). Added unranked, at the end, flagged so only
+    // the hold may place it.
     for (const RE::FormID id : heldIDs) {
         const bool ranked = std::ranges::any_of(ctx.scoredCandidates,
             [id](const Scoring::ScoredCandidate& sc) { return sc.GetFormID() == id; });
@@ -631,12 +511,11 @@ void PipelineCoordinator::ScoreCandidates(PipelineContext& ctx)
 // The tick (v, W) once from the learner's snapshot and the need vector the
 // model reads (the live curve outputs, the bootstrap's curves re-read); per
 // candidate cap(i) and the runtime cross-features, covered(i) with doc 11's
-// greedy upgrade gate at the summon limit, b with its battery, and the D2
-// feature under the switch; then core/ChoiceLive.h's ranking pass. No
-// position features and no kappa here (core/ChoiceLive.h): the page is the
-// allocation's output. A candidate with no catalog entry (the catalog is
-// built at the main menu; a form it does not describe) has no need terms:
-// it ranks on b and the legacy feature alone.
+// greedy upgrade gate at the summon limit and b with its battery; then
+// core/ChoiceLive.h's ranking pass. No position features and no kappa here
+// (core/ChoiceLive.h): the page is the allocation's output. A candidate with
+// no catalog entry (the catalog is built at the main menu; a form it does
+// not describe) has no need terms: it ranks on b and the row constant alone.
 
 Scoring::ScoredCandidateList PipelineCoordinator::RankOnChoice(PipelineContext& ctx,
     const std::vector<Candidate::CandidateVariant>& candidates)
@@ -664,10 +543,6 @@ Scoring::ScoredCandidateList PipelineCoordinator::RankOnChoice(PipelineContext& 
     auto& sm = State::StateManager::GetSingleton();
     const auto coverage = sm.GetCoverage();
     const float refreshPriorSec = sm.GetRefreshPriorSec();
-    // What the live score reads (0.24.17: engine B by default), and whether
-    // the D2 shadow scores the run beside it (ScoreCandidates decided both).
-    const bool legacyOn = ctx.legacyLive;
-    const bool shadowA = !legacyOn && ctx.legacy.ran;
 
     const size_t rows = candidates.size();
     std::vector<C::Attr> attrs(rows);
@@ -679,9 +554,6 @@ Scoring::ScoredCandidateList PipelineCoordinator::RankOnChoice(PipelineContext& 
     double leftOut = 1.0;
     size_t outIdx = SIZE_MAX;
 
-    // 0.24.17: the D2 feature engine A reads on each row (the shadow).
-    std::vector<C::LegacyValues> legacyShadowFeat(shadowA ? rows : 0);
-
     Scoring::ScoredCandidateList out;
     out.reserve(rows + 8);
     for (size_t i = 0; i < rows; ++i) {
@@ -690,14 +562,6 @@ Scoring::ScoredCandidateList PipelineCoordinator::RankOnChoice(PipelineContext& 
         Scoring::ScoredCandidate sc;
         sc.candidate = c;
         sc.runRow = static_cast<uint32_t>(i);
-        // The legacy pass's utility and parts on a row the floors kept.
-        const Scoring::Legacy::Row lg = ctx.legacy.RowFor(i);
-        if (const auto* L = ctx.legacy.KeptFor(i)) {
-            sc.utility = L->utility;
-            sc.breakdown = L->breakdown;
-            sc.isColdStartBoosted = L->isColdStartBoosted;
-            sc.legacyScored = true;
-        }
 
         auto& x = extras[i];
         if (const auto* entry = catalog.FindOrMapId(form)) {
@@ -716,13 +580,8 @@ Scoring::ScoredCandidateList PipelineCoordinator::RankOnChoice(PipelineContext& 
                 }
             }
         }
-        C::SetLegacy(x.feat, C::LegacyFeature(legacyOn, lg.Scored(), static_cast<double>(lg.lnLearnMult)));
-        // Engine A's: the same call with the switch on, as the live score
-        // reads it under bLegacyLearnFeature = 1 (only A's mu reads it).
-        if (shadowA) legacyShadowFeat[i] = C::LegacyFeature(true, lg.Scored(), static_cast<double>(lg.lnLearnMult));
-        // R8.4: no `ln util` feature. D2 reads only ln learn mult and util
-        // missing; the old utility does not enter the choice score (the
-        // bootstrap reader zeroes an `ln util` weight, core/Bootstrap.cpp).
+        // 0.24.57: no old-engine feature (the model's row constant stands for
+        // util missing, which every row is; core/ChoiceScore.h).
         x.feat[static_cast<size_t>(C::Feature::eligible)] = 1.0;
         const auto b = snap->B(form, Candidate::IsFavorited(c), run->playNow);
         x.bMu = b.mu;
@@ -742,25 +601,10 @@ Scoring::ScoredCandidateList PipelineCoordinator::RankOnChoice(PipelineContext& 
             const auto b = snap->B(outSource, false, run->playNow);
             x.bMu = b.mu;
             x.bVar = b.var;
-            x.feat[static_cast<size_t>(C::Feature::util_missing)] = 1.0;   // not scored by the old floors
             extras.push_back(x);
             gateRows.push_back(C::GateRow{});
             outIdx = attrs.size() - 1;
         }
-    }
-
-    // 0.24.17, engine A in shadow (core/LegacyShadowPass.h ScoreMu): B's
-    // extras, read BEFORE the live pass (its upgrade gate writes covered into
-    // `extras`, and A's gate must read A's s-hat), copied inside the pure
-    // pass with the D2 feature put back, then the same gate and score:
-    // exactly the mu the live pass computes with bLegacyLearnFeature on. The
-    // gate's comparison entry past the rows keeps util missing 1 in both (the
-    // old floors never scored it). Nothing reads A's mu but the pure pass's
-    // pages and the log.
-    if (shadowA) {
-        Huginn_ZONE_NAMED("Pipeline::ShadowLegacyMu");
-        Core::LegacyShadow::ScoreMu(model, tick, attrs, extras, gateRows, atLimit ? outIdx : SIZE_MAX, leftOut, rows,
-            legacyShadowFeat, ctx.legacyShadow);
     }
 
     std::vector<C::LiveScore> scores;
@@ -794,8 +638,6 @@ Scoring::ScoredCandidateList PipelineCoordinator::RankOnChoice(PipelineContext& 
         // (SlotSnapshot reads WildcardVar; core/DiscoveryBoost.h says why not
         // the score's variance).
         p.discovery = snap->DiscoveryMult(sc.GetFormID(), run->playNow);
-        p.lnLearnMult = extras[i].feat[static_cast<size_t>(C::Feature::ln_learn_mult)];
-        p.utilMissing = extras[i].feat[static_cast<size_t>(C::Feature::util_missing)];
         p.covered = extras[i].covered;
         for (size_t t = 0; t < p.top.size(); ++t) {
             p.top[t] = Scoring::ScoredCandidate::ChoiceParts::Term{ ls.top[t].need, ls.top[t].col, ls.top[t].value };
@@ -809,7 +651,7 @@ Scoring::ScoredCandidateList PipelineCoordinator::RankOnChoice(PipelineContext& 
     ctx.choiceAttrs = std::move(attrs);
     ctx.choiceScores = std::move(scores);
     ctx.choiceRun = run;
-    ctx.oldScore.shadow = std::move(run);   // the v3 log scores held rows with the same tick
+    ctx.tickRun.shadow = std::move(run);   // the v3 log scores held rows with the same tick
 
     [[maybe_unused]] const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
     Huginn_PLOT("Choice us per run", static_cast<int64_t>(us));
@@ -820,80 +662,26 @@ Scoring::ScoredCandidateList PipelineCoordinator::RankOnChoice(PipelineContext& 
 // -----------------------------------------------------------------------------
 // CaptureEligible — R4: every generated candidate, for the selection log v3
 // -----------------------------------------------------------------------------
-// The choice set the fit needs is every item the player could pick, not the
-// ones that cleared the old engine's floors (the context and utility floors).
-// So the list CandidateGenerator produced is copied out here
-// -- one row per item (a weapon stack is its own row) -- with the utility of the
-// rows the scorer kept and the propensity of a wildcard. Reads only: the scored
-// list, the candidates and the wildcard cache are not touched.
-//
-// 0.23.53: and the old engine's score parts of every candidate, whatever the
-// floors (Core::DecisionLog::OldScore): the R6 component test needs the old
-// learner's estimate, confidence, evidence, UCB, recency and prior on the rows
-// the floors dropped too, and which floor dropped them, to tell the floors'
-// share of the gap from stale imputation. R8.4: the parts come from the legacy
-// module (Legacy::OldScoreCapture, learning/legacy/LegacyRun.cpp, moved there
-// unchanged): a scored row takes the parts its utility was computed from (its
-// breakdown); an unscored one, and every candidate the filters dropped, is
-// put through the old scorer's own per-candidate scoring again with no floor,
-// and its floor is read off the floor pass's own tests.
-// Logging only: nothing here changes what was scored.
-//
-// R8.3: every candidate is ranked now, so "scored" in this log keeps its old
-// meaning -- the OLD floors kept the row (ScoredCandidate::legacyScored) --
-// and `util` is that row's legacy utility (NaN on the others), not anything
-// the ranking read. The choice score's mu, sd and explanation come from the
-// ranking pass (ctx.choiceScores, index-aligned); LogChoiceRows adds the
-// page's part after the allocation. With [Scoring] bLegacyLearnFeature off
-// lm is 0 and um 1 on every row (what the live score read), whether or not
-// the legacy pass ran for the D2 shadow (0.24.17); with both it and
-// bShadowLegacy off the legacy pass did not run: no old parts are captured
-// (run.valid false, as the v3 reader already handles).
+// The choice set the fit needs is every item the player could pick. So the
+// list CandidateGenerator produced is copied out here -- one row per item (a
+// weapon stack is its own row) -- with the propensity of a wildcard (set after
+// the allocation, which draws it) and the choice score's mu, sd and
+// explanation from the ranking pass (ctx.choiceScores, index-aligned);
+// LogChoiceRows adds the page's part after the allocation. And the
+// candidates the filters dropped, one row per item with its favourite bit
+// (ctx.tickRun.dropped): a logged row the filters dropped is flagged a
+// favourite as an eligible one is. Reads only: the scored list, the
+// candidates and the wildcard cache are not touched. (0.23.53 to 0.24.56
+// this also captured the old engine's score parts of every candidate and of
+// the filter drops; they retired with it.)
 
 void PipelineCoordinator::CaptureEligible(PipelineContext& ctx,
     const std::vector<Candidate::CandidateVariant>& candidates)
 {
     Huginn_ZONE_NAMED("Pipeline::CaptureEligible");
-    // First legacy-scored row per dedup key (type, uniqueID, formID) wins, as
-    // the cache's FormID index does. R10: the wildcard propensity is set after
-    // the allocation, which draws the wildcard (AllocateAndLock).
-    std::unordered_map<uint64_t, const Scoring::ScoredCandidate*> scoredByKey;
-    scoredByKey.reserve(ctx.scoredCandidates.size());
-    for (const auto& sc : ctx.scoredCandidates) {
-        if (sc.isRememberedOnly) continue;   // added for the hold only: not scored
-        const auto key = Candidate::GetBase(sc.candidate).GetDeduplicationKey();
-        if (sc.legacyScored) scoredByKey.try_emplace(key, &sc);
-    }
-
-    // 0.23.53: the old engine's view of the run (see above). R8.3: only when
-    // the legacy pass ran.
     namespace DL = Core::DecisionLog;
-    auto& old = ctx.oldScore;
-    old.dropped.clear();
-    old.stateHash = ctx.currentState.GetHash();
-    old.run = {};
-    const Scoring::Legacy::OldScoreCapture capture(ctx.legacy, ctx.currentState, ctx.playerState,
-        ctx.targets, ctx.worldState, ctx.combatOnsetAgo);
-    const bool withOld = capture.Valid();
-    if (withOld) {
-        old.run = capture.Head(static_cast<int>(std::ranges::count_if(ctx.scoredCandidates,
-            [](const Scoring::ScoredCandidate& sc) { return sc.legacyScored && !sc.isRememberedOnly; })));
-    }
-
     ctx.eligible.reserve(candidates.size());
-    // R8.2: the D2 feature off the same pass (index-aligned with candidates),
-    // and a check that the moved floor loop reports the floors this capture
-    // derives on its own (they are the same tests; a mismatch is a bug).
-    const bool haveLegacy = ctx.legacy.ran && ctx.legacy.rows.size() == candidates.size() &&
-                            ctx.legacy.rowOf.size() == candidates.size();
-    // Two candidates with one dedup key (type, uid, form) read the same scored
-    // row here (scoredByKey), but the floor pass's cold start scores only the
-    // first (alreadyScored by form): the second reads the legacy row of the
-    // candidate that was kept (Legacy::Run::RowFor, R8.3: worked out once by
-    // the pass, so the ranking reads the same row), and its floor, lm and um
-    // agree with its utility.
     const bool haveChoice = ctx.choiceLive && ctx.choiceScores.size() == candidates.size();
-    size_t floorMismatch = 0;
     size_t candIndex = 0;
     for (const auto& c : candidates) {
         const size_t ci = candIndex++;
@@ -902,6 +690,7 @@ void PipelineCoordinator::CaptureEligible(PipelineContext& ctx,
         row.formID = base.formID;
         row.uniqueID = base.uniqueID;
         row.sourceType = base.sourceType;
+        row.favorite = Candidate::IsFavorited(c);   // the v3 Favorite flag reads it
         std::visit([&row](const auto& cand) {
             using T = std::decay_t<decltype(cand)>;
             if constexpr (std::is_same_v<T, Candidate::ItemCandidate> || std::is_same_v<T, Candidate::AmmoCandidate> ||
@@ -913,30 +702,6 @@ void PipelineCoordinator::CaptureEligible(PipelineContext& ctx,
                 row.chargeFraction = cand.currentCharge;   // already current / max (WeaponRegistry)
             }
         }, c);
-        const Scoring::ScoredCandidate* scored = nullptr;
-        if (const auto it = scoredByKey.find(base.GetDeduplicationKey()); it != scoredByKey.end()) {
-            scored = it->second;
-            row.utility = it->second->utility;
-        }
-        if (withOld) {
-            row.old = capture.Explain(c, true, scored);
-        }
-        else {
-            row.old.favorite = Candidate::IsFavorited(c);   // the v3 Favorite flag reads it
-        }
-        // lm / um: what the live score read (0.24.17: with engine B live and
-        // the legacy pass run for the D2 shadow, that is 0 / 1, whatever the
-        // floors kept; ChoiceLearner trains on these).
-        row.lnLearnMult = 0.0f;
-        row.utilMissing = 1;
-        if (haveLegacy) {
-            const auto lg = ctx.legacy.RowFor(ci);
-            if (ctx.legacyLive) {
-                row.lnLearnMult = lg.Scored() ? lg.lnLearnMult : 0.0f;
-                row.utilMissing = lg.utilMissing ? 1 : 0;
-            }
-            if (static_cast<uint8_t>(lg.floor) != row.old.floor) ++floorMismatch;
-        }
         if (haveChoice) {
             // the ranking's mu; LogChoiceRows adds the page's part
             const auto& ls = ctx.choiceScores[ci];
@@ -947,19 +712,12 @@ void PipelineCoordinator::CaptureEligible(PipelineContext& ctx,
         }
         ctx.eligible.push_back(row);
     }
-    if (floorMismatch) {
-        // NOTE: Single-threaded (pipeline runs on the update thread only)
-        static auto s_lastWarn = std::chrono::steady_clock::time_point{};
-        if (ctx.now - s_lastWarn > std::chrono::seconds(30)) {
-            logger::warn("[Legacy] {} of {} candidates: the floor pass and the capture disagree on the floor (a bug)"sv,
-                floorMismatch, candidates.size());
-            s_lastWarn = ctx.now;
-        }
-    }
 
-    // 0.23.53: the candidates the filters dropped (one row per item; a
-    // duplicate is the eligible row's own item and is skipped).
-    if (withOld && !ctx.filtered.empty()) {
+    // The candidates the filters dropped (one row per item; a duplicate is
+    // the eligible row's own item and is skipped).
+    auto& dropped = ctx.tickRun.dropped;
+    dropped.clear();
+    if (!ctx.filtered.empty()) {
         Huginn_ZONE_NAMED("Pipeline::CaptureEligible::Dropped");
         const auto stackKey = [](RE::FormID form, uint16_t uid) { return (static_cast<uint64_t>(uid) << 32) | form; };
         std::unordered_set<uint64_t> wanted;
@@ -974,8 +732,8 @@ void PipelineCoordinator::CaptureEligible(PipelineContext& ctx,
             row.formID = base.formID;
             row.uniqueID = base.uniqueID;
             row.sourceType = base.sourceType;
-            row.old = capture.Explain(c, false, nullptr);
-            old.dropped.push_back(row);
+            row.favorite = Candidate::IsFavorited(c);
+            dropped.push_back(row);
         }
     }
 }
@@ -1057,15 +815,6 @@ bool PipelineCoordinator::AllocateAndLock(PipelineContext& ctx)
         }
     }
     Slot::WildcardResult wildcardResult;
-    // 0.24.17: on a run the D2 shadow runs on, the allocator hands back its
-    // input (it reads nothing of it), and each page row's run row, for the
-    // shadow's stateless pages (ShadowLegacyPages).
-    Core::SlotAlloc::Input* const legacyShadowInput = ctx.legacyShadow.ran ? &ctx.legacyShadowAllocInput : nullptr;
-    if (legacyShadowInput) {
-        *legacyShadowInput = {};   // an allocation of a page with no keys leaves it empty
-        ctx.pageRunRows.clear();
-        for (const auto& sc : pageCandidates) ctx.pageRunRows.push_back(sc.isRememberedOnly ? UINT32_MAX : sc.runRow);
-    }
     // 0.24.29: in combat, the page the ranking alone builds, for the combat
     // upsert's challengers (core/CombatUpsert.h). In combat as the lock sees
     // it (SlotLocker::IsInCombat, with the no-enemy release): the game's flag
@@ -1075,14 +824,8 @@ bool PipelineCoordinator::AllocateAndLock(PipelineContext& ctx)
     Slot::MemorylessPage memoryless;
     ctx.rawAssignments = slotAllocator.AllocateSlotsForPage(
         ctx.displayPageIndex, pageCandidates, ctx.overrides, ctx.playerState, ctx.worldState,
-        &wildcardRequest, &wildcardResult, legacyShadowInput,
+        &wildcardRequest, &wildcardResult,
         wantMemoryless ? &memoryless : nullptr);
-    // Built on the shadow's input: its page B (ShadowLegacyPages).
-    ctx.statelessBBuilt = memoryless.inInput;
-    ctx.statelessBOrder = std::move(memoryless.order);
-    ctx.statelessB = std::move(memoryless.stateless);
-    ctx.haveAllocInput = legacyShadowInput != nullptr && !ctx.legacyShadowAllocInput.slots.empty() &&
-                         ctx.legacyShadowAllocInput.candidates.size() == ctx.pageRunRows.size();
     // If an off-thread page mutation landed since the snapshot (Wheeler callback,
     // page-cycle keys, `hg page`, or a full SlotAllocator::Reset), abandon before
     // locking. SlotLocker is keyed by slot index only, so applying locks for THIS
@@ -1303,72 +1046,6 @@ bool PipelineCoordinator::AllocateAndLock(PipelineContext& ctx)
 }
 
 // -----------------------------------------------------------------------------
-// ShadowLegacyPages -- 0.24.17: the D2 engine in shadow, after the allocation
-// -----------------------------------------------------------------------------
-// RankOnChoice left A's mu per candidate in the shadow run. Here, off the
-// same run and touching nothing the player sees (the work is the pure pass,
-// core/LegacyShadowPass.h RanksAndPages, on const views of the live run):
-//   - each candidate's rank under A and under B (core/ShadowCompare.h RanksOf:
-//     the live sort's order, ties broken as B broke them);
-//   - its key on A's page and on B's page, both built WITHOUT memory from the
-//     live allocation's own input (core/SlotAllocStateless.h): the same
-//     layout, candidates (the wheel page's uid filter applied) and overrides,
-//     no slot hold, seating, Remembrance hold, wildcard or lock. B's
-//     stateless page is the control: A's page differs from it only by the
-//     ranking, while the live page also carries the memory;
-// then copies them onto the eligible rows (the v3 log's amu, ar, br, ak, bk).
-// The live slot state is not touched: the stateless pages run the pure core
-// on a copy of the input (no seating memory, no events reported, no capture).
-
-void PipelineCoordinator::ShadowLegacyPages(PipelineContext& ctx)
-{
-    if (!ctx.legacyShadow.ran) return;
-    Huginn_ZONE_NAMED("Pipeline::ShadowLegacyPages");
-    const auto t0 = std::chrono::steady_clock::now();
-    const size_t rows = ctx.choiceScores.size();
-
-    // B's order, scores and tie-breaks off the ranked list (remembered-only
-    // rows were added after the sort and are not ranked): the live run's
-    // values, read here and handed to the pure pass as const.
-    std::vector<uint32_t> liveOrder;
-    liveOrder.reserve(rows);
-    std::vector<double> liveMu(rows, Core::kUnrankedScore);
-    std::vector<float> tie(rows, 0.0f);
-    for (const auto& sc : ctx.scoredCandidates) {
-        if (sc.isRememberedOnly || sc.runRow >= rows) continue;
-        liveOrder.push_back(sc.runRow);
-        liveMu[sc.runRow] = sc.score;
-        tie[sc.runRow] = sc.TieBreakDps();
-    }
-    // The allocation's handed-over input is spent by the pass (it builds both
-    // stateless pages in place on it).
-    // In combat the allocator built page B on it already (the memoryless page).
-    Core::SlotAlloc::Input* const legacyShadowPageInput = ctx.haveAllocInput ? &ctx.legacyShadowAllocInput : nullptr;
-    ctx.haveAllocInput = false;
-    const Core::SlotAlloc::StatelessPage* const builtB = ctx.statelessBBuilt ? &ctx.statelessB : nullptr;
-    ctx.statelessBBuilt = false;
-    Core::LegacyShadow::RanksAndPages(liveOrder, liveMu, tie, legacyShadowPageInput, ctx.pageRunRows, ctx.legacyShadow, builtB, ctx.statelessBOrder);
-    // The pass left A's order and A's mu in the input: drop it now, so
-    // nothing after this point (nor the next run) can read it.
-    ctx.legacyShadowAllocInput = {};
-
-    // Onto the eligible rows (index-aligned with the candidates), for the v3 log.
-    if (ctx.eligible.size() == ctx.legacyShadow.mu.size() && ctx.legacyShadow.keyA.size() == ctx.eligible.size()) {
-        for (size_t r = 0; r < ctx.eligible.size(); ++r) {
-            auto& e = ctx.eligible[r];
-            e.legacyShadowMu = static_cast<float>(ctx.legacyShadow.mu[r]);
-            e.legacyShadowRankA = ctx.legacyShadow.rankA[r];
-            e.legacyShadowRankB = ctx.legacyShadow.rankB[r];
-            e.legacyShadowKeyA = ctx.legacyShadow.keyA[r];
-            e.legacyShadowKeyB0 = ctx.legacyShadow.keyB0[r];
-        }
-    }
-
-    [[maybe_unused]] const double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
-    Huginn_PLOT("Shadow pages us per run", static_cast<int64_t>(us));
-}
-
-// -----------------------------------------------------------------------------
 // LogChoiceRows — R8.3: the page's part of each logged score (was ScoreShadow)
 // -----------------------------------------------------------------------------
 // The ranking ran in ScoreCandidates (RankOnChoice); CaptureEligible copied
@@ -1430,7 +1107,7 @@ void PipelineCoordinator::UpdateCaches(PipelineContext& ctx)
     // all), but attribution classifies past the prefix as a far miss, and that
     // stays as it was; see PipelineStateCache::Update. R8.4: a constant of its
     // own (10, the old iTopNCandidates default the logs were written with),
-    // no longer the legacy floors' iTopNCandidates. Page comes from the tick
+    // no longer the old floors' iTopNCandidates. Page comes from the tick
     // snapshot so it matches ctx.assignments exactly.
     Learning::PipelineStateCache::GetSingleton().Update(
         ctx.scoredCandidates, ctx.assignments,
@@ -1438,7 +1115,7 @@ void PipelineCoordinator::UpdateCaches(PipelineContext& ctx)
         Learning::PipelineStateCache::kReportedRankPrefix,
         std::move(ctx.eligible), ctx.displaySlotCount,    // R4: the selection log v3's rows
         std::move(ctx.filtered),                          // 0.23.46: and why the others were dropped
-        std::move(ctx.oldScore));                         // 0.23.53: the old engine's view of the run
+        std::move(ctx.tickRun));                          // R8.2: the run's tick, for the held rows
 
     // Cache slot contents for EquipManager (keyboard equip hotkeys)
     auto& equipMgr = Input::EquipManager::GetSingleton();
@@ -1569,7 +1246,7 @@ void PipelineCoordinator::LogRecommendations(PipelineContext& ctx)
                                  : std::numeric_limits<double>::quiet_NaN();
     if (size_t dumpN = m_recDumpRequest.exchange(0, std::memory_order_relaxed); dumpN > 0) {
         g_utilityScorer->LogTopCandidates(ctx.scoredCandidates, dumpN,
-            /*detail=*/true, /*force=*/true, /*fallback=*/!ctx.choiceLive, outsideU0, ctx.recsFloors);
+            /*detail=*/true, /*force=*/true, outsideU0);
 
         // Label with the tick's snapshot page, not a live re-read, so the dump
         // matches the assignments it prints.
@@ -1577,12 +1254,10 @@ void PipelineCoordinator::LogRecommendations(PipelineContext& ctx)
             ctx.displayPageIndex, ctx.displayPageName);
         for (const auto& a : ctx.assignments) {
             if (a.IsEmpty() || a.formID == 0) continue;
-            // An override carries only the +inf "pinned" score. R8.4: the
-            // score alone (mu, or s = ln u in the fallback), no old utility.
+            // An override carries only the +inf "pinned" score.
             logger::info("[Recs]   slot {}: {} ({:08X}) {}{}"sv,
                 a.slotIndex, a.name, a.formID,
-                a.IsOverride() ? std::string("override")
-                               : fmt::format("{}={:+.3f}", ctx.choiceLive ? "mu" : "s", a.score),
+                a.IsOverride() ? std::string("override") : fmt::format("mu={:+.3f}", a.score),
                 a.subtextLabel.empty() ? "" : fmt::format(" [{}]", a.subtextLabel));
         }
         return;  // The dump covers this tick; skip the periodic log
@@ -1594,7 +1269,7 @@ void PipelineCoordinator::LogRecommendations(PipelineContext& ctx)
     auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(ctx.now - m_lastRecLog);
     if (elapsed.count() >= 5000) {
         g_utilityScorer->LogTopCandidates(ctx.scoredCandidates, 5,
-            /*detail=*/verbosity >= 2, /*force=*/false, /*fallback=*/!ctx.choiceLive, outsideU0, ctx.recsFloors);
+            /*detail=*/verbosity >= 2, /*force=*/false, outsideU0);
         m_lastRecLog = ctx.now;
     }
 }
@@ -1609,8 +1284,7 @@ void PipelineCoordinator::LogRecommendations(PipelineContext& ctx)
 // most urgent of those among the items the allocated page shows (the
 // ContextReason order is the display priority, as before), so the label can
 // only name a reason the page answers. Then the hold (#62) damps it, and the
-// [Context] line logs the transition. The fallback ranking (no bootstrap) has
-// no explanations: no situational reason.
+// [Context] line logs the transition.
 
 void PipelineCoordinator::UpdateContextReason(PipelineContext& ctx)
 {
@@ -1745,19 +1419,12 @@ void PipelineCoordinator::UpdateDebugWidgets(PipelineContext& ctx)
 
 #ifdef _DEBUG  // Stricter than NDEBUG: ImGui widgets only in MSVC debug builds
     // Update UtilityScorer debug widget with per-slot page-aware data (tick snapshot)
-    {
-        size_t coldStartCount = 0;
-        for (const auto& sc : ctx.scoredCandidates) {
-            if (sc.isColdStartBoosted) ++coldStartCount;
-        }
-        UI::UtilityScorerDebugWidget::GetSingleton().UpdateSlotData(
-            ctx.scoredCandidates,
-            ctx.assignments,
-            ctx.displayPageIndex,
-            ctx.displayPageName,
-            ctx.displayPageCount,
-            coldStartCount);
-    }
+    UI::UtilityScorerDebugWidget::GetSingleton().UpdateSlotData(
+        ctx.scoredCandidates,
+        ctx.assignments,
+        ctx.displayPageIndex,
+        ctx.displayPageName,
+        ctx.displayPageCount);
 #endif
 }
 #endif

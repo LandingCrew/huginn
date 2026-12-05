@@ -1,7 +1,7 @@
 # Huginn Recommendation Pipeline
 
-**Source audit: v0.24.32, 2026-11-18.** This page describes the current
-implementation. The phased design and historical decisions are in
+**Source audit: v0.24.32, 2026-11-18; the old engine's retirement (0.24.57)
+folded in.** This page describes the current implementation. The phased design and historical decisions are in
 [9-implementation-map.md](9-implementation-map.md); outstanding defects are in
 [12-source-audit.md](12-source-audit.md).
 
@@ -17,7 +17,7 @@ UpdateHandler -> OnUpdate
     PipelineCoordinator::RunPipeline
       GatherState -> ResolveDisplayPage -> inner skip gate
       LogStateTransition -> EnrichElementalDamage -> ScoreCandidates
-      AllocateAndLock -> ShadowLegacyPages -> DeriveDisplayLabels
+      AllocateAndLock -> DeriveDisplayLabels
       UpdateCaches -> PushDisplay -> LogRecommendations
 ```
 
@@ -121,18 +121,13 @@ score, the explanation and the update.
 the ranking rows. The live pass also applies the summon upgrade/coverage logic
 and produces posterior beliefs for allocation.
 
-Three execution modes must be distinguished:
-
-| Mode | What ranks | Legacy work |
-|---|---|---|
-| Default: engine B, `bLegacyLearnFeature=0`, `bShadowLegacy=1` | Choice score without the D2 learning feature | Engine A's feature, scores and stateless pages are logged in shadow |
-| Engine A, `bLegacyLearnFeature=1` | Choice score including the D2 feature | Legacy pass supplies `ln learn mult` and `util missing` |
-| Missing/invalid bootstrap | Legacy utility fallback | Legacy scoring supplies the ranking |
-
-The legacy context/utility floors do **not** remove candidates from the live
-choice ranking. They determine the D2 feature's availability, or the fallback
-ranking. `PriorCalculator`, `FeatureBanditLearner`, context weights and the old
-multipliers belong to that legacy path.
+There is one execution mode since 0.24.57: the choice score ranks. The old
+engine (D2: its learner, context weights, floors and multipliers), its shadow
+and the switches that chose between them retired; engine B, which ranked by
+default from 0.24.17, is unchanged to the bit (`util missing`'s weight is the
+row constant every mu carries; `tests/core/EngineBPinTests.cpp`). A missing or
+invalid `Huginn_Bootstrap.json` no longer falls back to the old utility: an
+error line, and the copy compiled into the DLL is read.
 
 ## Allocation, stability and display
 
@@ -144,8 +139,7 @@ uses the Bayesian challenger rule, with combat stability/upsert rules (0.24.41:
 the most wanted challenger first; 0.24.42: one answer per page in a fight),
 Remembrance and home keys. See [5-slots.md](5-slots.md) for the detailed policies.
 
-`ShadowLegacyPages` computes memoryless comparison pages for telemetry; it does
-not replace the live page. `DeriveDisplayLabels` derives explanations from the
+`DeriveDisplayLabels` derives explanations from the
 ranked rows and applies the display reason hold. `UpdateCaches` publishes the
 attribution data, and `PushDisplay` fans assignments out to the fixed Intuition
 and Wheeler backends.
@@ -174,8 +168,8 @@ need-related variances. Format v1's κ, feature weights, bias block and outside
 option have no trainable precision and stay fixed. `nothing` outcomes are
 logged but are not trained by the live `OnPick` path.
 
-Choice state persists through THTA, BIAS and DISC cosave records; BNDW remains
-for the legacy learner. The bootstrap supplies the starting model.
+Choice state persists through THTA, BIAS and DISC cosave records; an old
+save's BNDW (the retired old learner's) is skipped. The bootstrap supplies the starting model.
 See [9-bootstrap-format.md](9-bootstrap-format.md) and
 [9-selection-log-v3.md](9-selection-log-v3.md).
 

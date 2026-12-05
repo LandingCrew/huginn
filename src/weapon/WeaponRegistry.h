@@ -174,35 +174,9 @@ namespace Huginn::Weapon
        */
       [[nodiscard]] const InventoryWeapon* GetWeapon(RE::FormID formID, uint16_t uniqueID = 0) const;
 
-      /**
-       * @brief Get all melee weapons
-       * @return Vector of pointers to melee weapons
-       */
-      [[nodiscard]] std::vector<const InventoryWeapon*> GetMeleeWeapons() const;
-
-      /**
-       * @brief Get all ranged weapons (bows, crossbows)
-       * @return Vector of pointers to ranged weapons
-       */
-      [[nodiscard]] std::vector<const InventoryWeapon*> GetRangedWeapons() const;
-
-      /**
-       * @brief Get all one-handed weapons
-       * @return Vector of pointers to one-handed weapons
-       */
-      [[nodiscard]] std::vector<const InventoryWeapon*> GetOneHandedWeapons() const;
-
-      /**
-       * @brief Get all two-handed weapons
-       * @return Vector of pointers to two-handed weapons
-       */
-      [[nodiscard]] std::vector<const InventoryWeapon*> GetTwoHandedWeapons() const;
-
-      /**
-       * @brief Get all silvered weapons (bonus vs undead)
-       * @return Vector of pointers to silver weapons
-       */
-      [[nodiscard]] std::vector<const InventoryWeapon*> GetSilveredWeapons() const;
+      // 0.24.57: the views by the old classifier's tags (melee, ranged, one-
+      // and two-handed, silver, and the best melee / ranged pick) fed only the
+      // debug window and the in-game tests, and retired with the old engine.
 
       /**
        * @brief Get all enchanted weapons
@@ -211,26 +185,11 @@ namespace Huginn::Weapon
       [[nodiscard]] std::vector<const InventoryWeapon*> GetEnchantedWeapons() const;
 
       /**
-       * @brief Get weapons that need recharging (< 20% charge)
+       * @brief Get enchanted weapons below the low-charge threshold
+       *        (Config::WEAPON_CHARGE_LOW_THRESHOLD; the debug window's list)
        * @return Vector of pointers to low-charge weapons
        */
       [[nodiscard]] std::vector<const InventoryWeapon*> GetWeaponsNeedingCharge() const;
-
-      // =============================================================================
-      // CONVENIENCE "BEST" ACCESSORS - O(n) single-pass max-find
-      // =============================================================================
-
-      /**
-       * @brief Get the best melee weapon by damage
-       * @return Pointer to highest-damage melee weapon, or nullptr if none
-       */
-      [[nodiscard]] const InventoryWeapon* GetBestMeleeWeapon() const noexcept;
-
-      /**
-       * @brief Get the best ranged weapon by damage
-       * @return Pointer to highest-damage ranged weapon, or nullptr if none
-       */
-      [[nodiscard]] const InventoryWeapon* GetBestRangedWeapon() const noexcept;
 
       // =============================================================================
       // AMMO ACCESSORS

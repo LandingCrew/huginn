@@ -7,26 +7,25 @@
 // character in memory keeps the in-memory learning unless the save is AHEAD
 // of it. "Ahead" is this clock: one count, saved in the cosave's HCID record
 // beside the character ID, that every change to the learning a save writes
-// ticks -- the choice learner's THTA / BIAS / DISC, the old learner's BNDW
-// (until R12) and a reset. A load sets it (DecideLoad); nothing else does.
+// ticks -- the choice learner's THTA / BIAS / DISC and a reset. A load sets
+// it (DecideLoad); nothing else does.
 //
 // Until 0.24.22 the clock was the old learner's, which only its own updates
 // ticked. A change only the choice learner saw (an armour equip, a v3-only
 // pick; a new item's discovery boost) left it still, so a later save carried
 // the same clock as an earlier one, and a fresh session that loaded the
 // earlier save and then the later one kept memory and lost the later save's
-// learning. One clock, outside both learners, fixes that and
-// outlives the old learner: R12 deletes its two tick calls and moves the
-// save/load callback registration (SaveCharacterRecord, LoadCharacterRecord,
-// ResetPendingCharacter, called from BanditSerializer's SKSE callbacks under
-// its unique ID 'QCNO') out of BanditSerializer. Nothing of the decision
-// changes, but the reset sites must then tick BEFORE the reset (or under the
-// learner's lock): today the old learner's Clear ticks first, so a save taken
-// between ResetChoiceLearning and the site's own tick already carries a
-// clock past the save before the reset. Without that Clear, such a save
-// would pair the reset learning with the old clock, and a fresh session that
-// loaded the pre-reset save and then that one would keep memory and lose
-// the reset.
+// learning. One clock, outside both learners, fixes that and outlived the
+// old learner: 0.24.57 retired it with its two tick calls (its Update and
+// Clear) and its BNDW record, and moved the save/load callback registration
+// (persist/CosaveCallbacks.cpp, unique ID 'QCNO') out of its serializer.
+// Nothing of the decision changed, and the HCID format did not either. The
+// reset sites now tick BEFORE the reset: until 0.24.57 the old learner's
+// Clear ticked first, so a save taken between ResetChoiceLearning and the
+// site's own tick already carried a clock past the save before the reset.
+// Ticking after it would let such a save pair the reset learning with the
+// old clock, and a fresh session that loaded the pre-reset save and then
+// that one would keep memory and lose the reset.
 //
 // What ticks is a table (kEvents), so the host tests read the same list the
 // plugin calls through (Note). The rule: a change to what the next save
@@ -47,8 +46,7 @@
 // container-event thread, the console and the dMenu reset (a mod event, any
 // thread) tick it; the game thread reads it at a save and sets it at a load.
 // One atomic. Note is the only tick: ChoiceLearner calls through it at every
-// site; the old learner ticks only in Update and Clear (its ForgetFaded and
-// load imports do not).
+// site, and the reset sites before they reset.
 // Pure: standard library only, host-tested in tests/core/LearningClockTests.cpp.
 
 #include "core/ChoiceCosave.h"   // LoadDecision
@@ -82,10 +80,8 @@ namespace Huginn::Core::LearningClock
         BoostEnded,         // OnPick: an item's first pick ended its discovery boost (DISC)
         NeedGrown,          // OnPipelineRun: an answered onset grew theta's variances (THTA)
         NewlyGained,        // OnGained: a form new to the character, boosted (DISC)
-        Reset,              // Reset Learned Weights, `hg reset weights`, `hg reset all`: at the reset site
-                            // (with the old learner present a reset ticks twice: its Clear, then the site)
-        OldLearnerUpdate,   // the old learner's Update (BNDW) -- R12 deletes the call
-        OldLearnerClear,    // the old learner's Clear (BNDW) -- R12 deletes the call
+        Reset,              // Reset Learned Weights, `hg reset weights`, `hg reset all`: at the reset
+                            // site, BEFORE the reset (0.24.57; see the header)
         // ---- no tick ----
         BForgotten,         // MaybeForgetFaded: b entries past their life erased (BIAS) -- re-occurs on its own
         BoostsExpired,      // MaybeForgetFaded: discovery boosts ran out (DISC) -- re-occurs on its own
@@ -115,8 +111,6 @@ namespace Huginn::Core::LearningClock
         EventRow{ Event::NeedGrown, true, "answered onset grew theta" },
         EventRow{ Event::NewlyGained, true, "form newly gained" },
         EventRow{ Event::Reset, true, "reset" },
-        EventRow{ Event::OldLearnerUpdate, true, "old learner update" },
-        EventRow{ Event::OldLearnerClear, true, "old learner clear" },
         EventRow{ Event::BForgotten, false, "b entries forgotten" },
         EventRow{ Event::BoostsExpired, false, "discovery boosts expired" },
         EventRow{ Event::RepeatPick, false, "repeat pick" },
@@ -146,7 +140,7 @@ namespace Huginn::Core::LearningClock
     [[nodiscard]] constexpr const char* EventName(Event e) noexcept { return kEvents[static_cast<std::size_t>(e)].name; }
 
     /// Every tick goes through here (ChoiceLearner calls it at every learning
-    /// site; the old learner in Update and Clear). Ticks `clock` if the event
+    /// site; the reset sites). Ticks `clock` if the event
     /// does (a null clock: a learner built without one, the Debug suite's).
     /// Returns whether it ticked.
     inline bool Note(Clock* clock, Event e) noexcept
@@ -157,7 +151,7 @@ namespace Huginn::Core::LearningClock
     }
 
     // =========================================================================
-    // THE LOAD'S DECISION (moved out of BanditSerializer, 0.24.22)
+    // THE LOAD'S DECISION (moved out of the old learner's serializer, 0.24.22)
     // =========================================================================
     using LoadDecision = ChoiceCosave::LoadDecision;
 

@@ -181,10 +181,10 @@ choice ranking when the bootstrap is usable. Every survivor can be ranked on μ,
 regardless of sign. There is no live `minimumUtility` or context-weight floor.
 
 `PriorCalculator`, the contextual bandit, multiplicative utility, cold-start
-rescue and old context weights belong to the **legacy pass**. They supply the
-D2 feature when engine A is live or shadowed; legacy utility ranks only in the
-no-bootstrap fallback. The default is engine B live with engine A shadowed.
-The current formula and mode table are in [0-pipeline.md](0-pipeline.md#ranking).
+rescue and the old context weights retired with the old engine (D2) in
+0.24.57, with its shadow and the no-bootstrap fallback (a missing bootstrap
+file reads the copy built into the DLL). The current formula is in
+[0-pipeline.md](0-pipeline.md#ranking).
 
 Overrides are evaluated in `AllocateAndLock`, after normal candidate scoring.
 They have their own finders and controls; a normal gather switch is not a
@@ -199,8 +199,6 @@ bEnableSoulGemRecharge = true
 sResistPotionPick = Greedy          ; Greedy / All
 
 [Scoring]
-bLegacyLearnFeature = false         ; default: B live
-bShadowLegacy = true                ; A in shadow
 fRefreshPriorSec = 5.0
 ```
 
@@ -209,10 +207,11 @@ generator on initialization/reload. Legacy `Penalize` loads as `Allow`; there
 is no implemented affordability penalty. `Disallow` removes an unaffordable
 spell, while `Allow` retains it.
 
-The old `fMinimumUtility`, `fMinimumContextWeight`, `fColdStartUCBBoost` and
-`iTopNCandidates` affect legacy work. Favourite Suppress is a hard filter;
-Boost extends the choice learner's item-bias lifetime through
-`fFavoriteLifeMult`. `fFavoritesBoostMax` is a legacy utility multiplier.
+The old `fMinimumUtility`, `fMinimumContextWeight`, `fColdStartUCBBoost`,
+`iTopNCandidates` and `fFavoritesBoostMax` retired with the old engine
+(0.24.57). Favourite Suppress is a hard filter; Boost extends the choice
+learner's item-bias lifetime through `fFavoriteLifeMult`. The darkness gate's
+`fDarkLightLevel` is read from `[Candidates]` since 0.24.57.
 
 ## 5. Verification
 

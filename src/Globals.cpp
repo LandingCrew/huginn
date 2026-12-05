@@ -11,7 +11,7 @@
 #include "learning/SelectionTracker.h"
 #include "learning/SelectionLogV3.h"
 #include "pipeline/PipelineCoordinator.h"
-#include "learning/legacy/LegacyScorer.h"   // g_legacyScorer's destructor
+#include "IniLoad.h"   // ReadClampedFloat ([Candidates] fDarkLightLevel)
 #include "core/WildcardGate.h"   // GateSettings: the [Wildcards] clocks' defaults
 #include "core/WildcardPick.h"   // Params: the [Wildcards] odds' defaults
 #include "core/ChallengerRule.h"   // the combat upsert confidence range (0.24.13)
@@ -33,18 +33,10 @@ std::unique_ptr<Huginn::State::StateEvaluator> g_stateEvaluator;
 // Spell registry instance
 std::unique_ptr<Huginn::Spell::SpellRegistry> g_spellRegistry;
 
-// Feature-based bandit learner - Linear function approximation
-std::unique_ptr<Huginn::Learning::FeatureBanditLearner> g_featureBanditLearner;
-
-// Usage memory (v0.13.x) - Short-term situational recall for recency boosting
-std::unique_ptr<Huginn::Learning::UsageMemory> g_usageMemory;
 std::unique_ptr<Huginn::Learning::ChoiceLearner> g_choiceLearner;
 
 // Utility scoring system (v0.9.0) - Unified scorer for all candidate types
 std::unique_ptr<Huginn::Scoring::UtilityScorer> g_utilityScorer;
-
-// R8.4: the legacy scorer (the D2 feature's input; learning/legacy/LegacyScorer.h)
-std::unique_ptr<Huginn::Scoring::Legacy::LegacyScorer> g_legacyScorer;
 
 // Item registry instance (v0.7.4)
 std::unique_ptr<Huginn::Item::ItemRegistry> g_itemRegistry;
@@ -105,7 +97,6 @@ namespace Huginn {
 
 void ResetPipelineSubsystems() {
     if (g_utilityScorer) g_utilityScorer->Reset();
-    if (g_usageMemory) g_usageMemory->Clear();
     // R8.3: NOT the choice learner. A load restores it from the cosave
     // (Persist::ResolveLoadedChoice, InitializeGameSystems step 6c, before
     // this runs at step 8), and `hg reset all` / `hg reset weights` / the
@@ -223,10 +214,17 @@ void LoadCandidateConfigFromINI(const CSimpleIniA& ini) {
   Candidate::g_candidateConfig.resistPotionPick =
     pick == "all" ? Candidate::ResistPotionPick::All : Candidate::ResistPotionPick::Greedy;
 
-  logger::info("[CandidateConfig] Uncastable spell policy: {}, soul gem recharge: {}, resist potions: {}",
+  // 0.24.57 (was [ContextWeights], which retired with the old engine): how
+  // dark counts as dark -- the darkness need's and the not_dark gate's state
+  // threshold (StateManager's dark gate). Hot-reloadable.
+  const float darkLightLevel = ReadClampedFloat(ini, section, "fDarkLightLevel", State::LightLevel::DARK_THRESHOLD,
+    0.05f, 0.95f, "CandidateConfig"sv);
+  State::StateManager::GetSingleton().SetDarkLightLevel(darkLightLevel);
+
+  logger::info("[CandidateConfig] Uncastable spell policy: {}, soul gem recharge: {}, resist potions: {}, dark below light {:.2f}",
     Candidate::ToString(Candidate::g_candidateConfig.uncastableSpellPolicy),
     Candidate::g_candidateConfig.enableSoulGemRecharge ? "enabled" : "disabled",
-    Candidate::ToString(Candidate::g_candidateConfig.resistPotionPick));
+    Candidate::ToString(Candidate::g_candidateConfig.resistPotionPick), darkLightLevel);
 }
 
 Slot::SlotLockConfig LoadSlotLockerConfigFromINI(const CSimpleIniA& ini) {

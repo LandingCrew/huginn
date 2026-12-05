@@ -1,11 +1,13 @@
 # Huginn Classification System (v0.20.x)
 
+> **ARCHIVED (0.24.57).** The old engine (D2) retired, and with it everything below that the classifiers produced for it: the spell types, tags and elements, the item tags, fortify skills and schools, the scroll types and tags, the weapon tags, the registries' views by them, and `Huginn_Overrides.ini` with its spell and item loaders. What survives reads live fields only: a spell's school, base cost, casting type and range (`SpellData`); an item's form kind (`ItemType`, which routes it to its candidate source and splits off soul gems), magnitude, duration and value, and a soul gem's soul (`ItemData`); a scroll's school, magnitude and cost (`ScrollData`); a weapon's type, charge and enchantment (`WeaponData`). `tools/prune/r8_check.py` keeps the removed names out of the code (PRUNED) and the survivors in their own files (CLASSIFIER). What an item does is the effect catalog's (cap(i), `core/CapFacets.h`). Read this for the history, not for how Huginn works.
+>
 > **R11 (0.24.4):** **these classifiers no longer drive the live engine.** The slot classes, candidate filters, override finders, the label and the widget styling read the effect catalog (`EffectCatalog`, cap(i)) through `core/CapFacets.h`. The spell, item and scroll classifiers still run, and their tags and types still exist, ONLY because the D2 feature needs the old context weights, which read them; `tools/prune/r8_check.py` (CLASSIFIER) confines every read to the classifiers' files and D2's inputs. The per-type dumps (`hg dump spells`, `food`, `potions`, `scrolls`, `weapons`, `apparel`, `diseases`) are gone; `hg dump all` is the load-order dump. `Huginn_Overrides.ini` (type / tag corrections) therefore reaches only D2; corrections the live engine sees go in the effect override files (`Huginn/EffectOverrides/*.ini`, `Huginn_EffectOverrides.ini`).
 
 > See also:
-> - [0-pipeline.md](0-pipeline.md) - Overall pipeline flow
-> - [3-candidate-filtering.md](3-candidate-filtering.md) - What happens to a classified form next
-> - [5-slots.md](5-slots.md) - Slot classification and allocation
+> - [0-pipeline.md](../0-pipeline.md) - Overall pipeline flow
+> - [3-candidate-filtering.md](../3-candidate-filtering.md) - What happens to a classified form next
+> - [5-slots.md](../5-slots.md) - Slot classification and allocation
 > - Magic classification review: `docs/reviews/magic-classification.md`, removed in 326f720 (`git show 326f720^:docs/reviews/magic-classification.md`)
 
 ## Overview
@@ -579,7 +581,7 @@ deliberately absent — a script spell called "Bloodstorm" could be anything, an
 ### Auditing it: `hg dump spells`
 
 Per-load-order results, for this and the other dumps, are kept in
-[reference/classifier-coverage.md](../reference/classifier-coverage.md).
+[reference/classifier-coverage.md](../../reference/classifier-coverage.md).
 
 Debug builds only. Writes every spell in the load order to `Huginn_Spells.csv`
 beside the log, one row per spell, with the classifier's answer next to the raw
@@ -1220,7 +1222,7 @@ Each registry stores classification results in its own data struct:
 
 These are populated directly by the classifier at registration time — no cache,
 no external persistence layer. (The only persisted state is the contextual
-bandit's weights; see [archive/4-contextual-bandits.md](archive/4-contextual-bandits.md).)
+bandit's weights; see [archive/4-contextual-bandits.md](4-contextual-bandits.md).)
 
 ---
 
@@ -1263,7 +1265,7 @@ effect-based classifications first, then `FoodAny` before `AlcoholAny` before
 `PotionsAny`, then weapons (melee/ranged before `WeaponsAny`), then the
 per-school spell filters before `SpellsAny`.
 
-See [5-slots.md](5-slots.md) for allocation, locking and the multi-page layout.
+See [5-slots.md](../5-slots.md) for allocation, locking and the multi-page layout.
 
 ---
 
@@ -1289,4 +1291,4 @@ Not in scope for current version:
 - **Mod keyword detection** (Triumvirate keywords) - For mod integration
 - **User override files** (JSON) - For manual classification beyond the current INI
 
-See [roadmap.md](../roadmap.md) backlog and [8-future-work.md](8-future-work.md).
+See [roadmap.md](../../roadmap.md) backlog and [8-future-work.md](../8-future-work.md).

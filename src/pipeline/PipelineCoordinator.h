@@ -6,12 +6,8 @@
 #include "state/WorldState.h"
 #include "state/StateTypes.h"
 #include "learning/ScoredCandidate.h"
-#include "learning/UtilityScorer.h"   // Scoring::RecsFloors (the [Recs] lines' lm note)
 #include "learning/PipelineStateCache.h"   // EligibleRow (R4, the selection log v3)
-#include "learning/legacy/LegacyRun.h"   // Legacy::Run (R8.4: the pipeline's one handle on the D2 feature)
 #include "core/ChoiceLive.h"                      // the ranking pass's rows (R8.3)
-#include "core/SlotAllocCore.h"                   // the live allocation's input, for the D2 shadow's pages (0.24.17)
-#include "core/LegacyShadowPass.h"                // the D2 shadow's run (0.24.17)
 #include "core/LockReach.h"                       // Core::Lock::LockHold (0.24.43)
 #include "candidate/CandidateTypes.h"
 #include "context/ContextReason.h"     // Context::ContextReason (per-tick display reason)
@@ -49,10 +45,6 @@ namespace Huginn::Pipeline
         State::PlayerActorState playerState{};
         State::TargetCollection targets{};
         State::WorldState worldState{};
-        // Health tracking only: the elemental-damage enrichment window reads it
-        // (the legacy context rules' isOnFire and the like; R8.3: no longer a
-        // skip-gate term, the need signature took that over).
-        State::HealthTrackingState healthTracking{};
         float currentMagicka = 0.0f;
         uint32_t stateHash = 0;
         // R8.3: the need vector's 0.05-step signature (NeedMonitor,
@@ -89,10 +81,6 @@ namespace Huginn::Pipeline
         // only 0/1, so a Novice door beside an Expert chest moves nothing
         // hashed, and lock_out_of_reach only redraws on a run.
         int lockLevel = -1;
-        // R8.1: seconds since the current fight began, kNever out of combat
-        // (core/CombatOnset.h): the combat_onset clock, read once per run for
-        // the legacy pass's potion multiplier.
-        float combatOnsetAgo = 0.0f;
 
         // Pipeline outputs (built by successive steps)
         std::vector<Scoring::ScoredCandidate> scoredCandidates;
@@ -107,8 +95,8 @@ namespace Huginn::Pipeline
         // only for an item whose own explanation is that reason.
         Context::ContextReason contextReason = Context::ContextReason::None;
 
-        // R8.3: the ranking pass. choiceLive = the bootstrap is read and the
-        // pipeline ranks on mu; else the fallback ranks on the old utility.
+        // R8.3: the ranking pass. choiceLive = the model is read and the
+        // pipeline ranks on mu (0.24.57: always, bar a broken build).
         bool choiceLive = false;
         // Index-aligned with the candidates (and so with `eligible`): each
         // row's attributes and its ranking-pass score.
@@ -146,55 +134,11 @@ namespace Huginn::Pipeline
         // 0.23.46: every gathered candidate the filters dropped, with the
         // filter that dropped it (the selection log v3's `filtered_by`).
         std::vector<Core::Filter::Dropped> filtered;
-        // 0.23.53: the old engine's view of this run (scorer parameters, the
-        // learner's state features, the score parts of the filter drops), for
-        // the selection log v3 only. The eligible rows carry their own parts.
-        Learning::PipelineStateCache::OldScoreRun oldScore;
-        // R8.4: this run's legacy pass (learning/legacy/LegacyRun.h), the D2
-        // feature's input: legacy.ran = it ran ([Scoring] bLegacyLearnFeature,
-        // or the fallback, which needs the utility); the floors' verdict per
-        // candidate (index-aligned with the candidates, and so with
-        // `eligible`), the row each candidate reads (itself, or the kept one of
-        // its dedup key), the kept rows and the weights the pass used.
-        Scoring::Legacy::Run legacy;
-        // 0.24.17: [Scoring] bLegacyLearnFeature as this run read it (the
-        // live score reads the D2 feature: engine A live), read once in
-        // ScoreCandidates so a hot reload cannot split a run.
-        bool legacyLive = false;
-        // What the old floors were this run, for the [Recs] lines' lm note
-        // (none: no legacy pass; live: engine A or the fallback; shadow: D2
-        // beside engine B).
-        Scoring::RecsFloors recsFloors = Scoring::RecsFloors::none;
-        // 0.24.17: the D2 engine in shadow (core/LegacyShadowPass.h): engine
-        // A's mu, ranks and stateless page keys, index-aligned with the
-        // candidates (and so with `eligible`). Ran when B is live, the choice
-        // score ranks and [Scoring] bShadowLegacy is on. Written only through
-        // the pure pass (RankOnChoice, ShadowLegacyPages), copied onto the
-        // eligible rows, read by nothing live (tools/prune/r8_check.py tags
-        // every line that names it).
-        Core::LegacyShadow::Run legacyShadow;
-        // ...and the live allocation's input, handed back by the allocator
-        // for the shadow's stateless pages (core/SlotAllocStateless.h), with
-        // each of its candidates' run row (ScoredCandidate::runRow). Filled
-        // only on a run the shadow runs on. The pure pass builds both
-        // stateless pages in place on it, A's last, so afterwards it holds
-        // A's order and A's mu: legacyShadow-prefixed for that reason
-        // (tools/prune/r8_check.py tags it), and cleared right after the pass
-        // and on every Reset.
-        Core::SlotAlloc::Input legacyShadowAllocInput;
-        bool haveAllocInput = false;
-        std::vector<uint32_t> pageRunRows;
-        // 0.24.29: in combat, the allocator builds the memoryless page (the
-        // combat upsert's challengers) in place on that input; it is B's
-        // stateless page, and the shadow takes it instead of building it
-        // again. Written by every allocation.
-        bool statelessBBuilt = false;
-        std::vector<uint32_t> statelessBOrder;
-        Core::SlotAlloc::StatelessPage statelessB;
+        // R8.2: the choice model's tick of this run, so the selection log v3
+        // scores the held rows the run never gathered with the same tick.
+        Learning::PipelineStateCache::TickRun tickRun;
 
-        /// Reset all fields for reuse, preserving allocated container capacity
-        /// (except the legacy pass's: since R8.4 the pass returns a fresh Run
-        /// that the pipeline move-assigns each run, a few small vectors).
+        /// Reset all fields for reuse, preserving allocated container capacity.
         void Reset()
         {
             deltaMs = 0.0f;
@@ -207,7 +151,6 @@ namespace Huginn::Pipeline
             targets.primary.reset();
             targets.targets.clear();
             worldState = {};
-            healthTracking = {};
             currentMagicka = 0.0f;
             stateHash = 0;
             needSignature = 0;
@@ -216,7 +159,6 @@ namespace Huginn::Pipeline
             workstationActive = false;
             refreshDue = 0;
             lockLevel = -1;
-            combatOnsetAgo = 0.0f;
 
             scoredCandidates.clear();
             overrides.activeOverrides.clear();
@@ -232,20 +174,8 @@ namespace Huginn::Pipeline
             pageCandidatesScratch.clear();
             eligible.clear();
             filtered.clear();
-            oldScore.run = {};
-            oldScore.stateHash = 0;
-            oldScore.dropped.clear();
-            oldScore.shadow.reset();
-            legacy.Clear();
-            legacyLive = false;
-            legacyShadow.Clear();
-            legacyShadowAllocInput = {};
-            recsFloors = Scoring::RecsFloors::none;
-            haveAllocInput = false;
-            pageRunRows.clear();
-            statelessBBuilt = false;
-            statelessBOrder.clear();
-            statelessB = {};
+            tickRun.shadow.reset();
+            tickRun.dropped.clear();
             choiceLive = false;
             choiceAttrs.clear();
             choiceScores.clear();
@@ -363,9 +293,7 @@ namespace Huginn::Pipeline
 
         /// The fifth latch (see NeedsForcedRun): the learner was rewarded since
         /// the last committed run, so the ranking has moved even though no
-        /// sensor did (the old learner only while a run reads it: engine A
-        /// live, D2 in shadow, or the fallback). Out of line so this header
-        /// need not pull in Globals.h.
+        /// sensor did. Out of line so this header need not pull in Globals.h.
         /// Non-consuming — BOTH skip gates ask, and only the run itself clears
         /// it, in CheckHashSkip's commit path.
         [[nodiscard]] static bool LearnerWeightsChanged() noexcept;
@@ -381,29 +309,18 @@ namespace Huginn::Pipeline
         /// run sets the next time. Out of line: SlotLocker.h.
         [[nodiscard]] static bool CombatUpsertWakeDue() noexcept;
         void LogStateTransition(PipelineContext& ctx);
-        void EnrichElementalDamage(PipelineContext& ctx);
         void ScoreCandidates(PipelineContext& ctx);
         /// R8.3: the ranking pass -- one ScoredCandidate per candidate, mu as
-        /// its score (core/ChoiceLive.h), the legacy pass's utility and parts
-        /// on the rows the old floors kept (ctx.legacy). Fills ctx.choiceAttrs /
-        /// choiceScores / choiceRun.
+        /// its score (core/ChoiceLive.h). Fills ctx.choiceAttrs / choiceScores
+        /// / choiceRun.
         Scoring::ScoredCandidateList RankOnChoice(PipelineContext& ctx,
             const std::vector<Candidate::CandidateVariant>& candidates);
         /// R4: copy every generated candidate into ctx.eligible (reads only).
-        /// 0.23.53: with the old engine's score parts of every candidate,
-        /// whatever the floors, and of the filter drops (ctx.oldScore), from
-        /// Legacy::OldScoreCapture over ctx.legacy (R8.4).
         void CaptureEligible(PipelineContext& ctx, const std::vector<Candidate::CandidateVariant>& candidates);
         /// Allocate + lock + visual states. Returns false (abandon the tick) if an
         /// off-thread page switch landed after ResolveDisplayPage's snapshot —
         /// locking the stale page would leak page-blind locks across the switch.
         bool AllocateAndLock(PipelineContext& ctx);
-        /// 0.24.17: the D2 engine in shadow, after the allocation: each
-        /// candidate's rank under A and under B, its key on A's and on B's
-        /// stateless page (core/SlotAllocStateless.h, from the live
-        /// allocation's input), copied onto the eligible rows. Reads the run;
-        /// writes only ctx.legacyShadow and the eligible rows' shadow fields.
-        void ShadowLegacyPages(PipelineContext& ctx);
         void UpdateCaches(PipelineContext& ctx);
         /// R8.3 (was R8.2's ScoreShadow): after the allocation, what the page
         /// adds to each eligible row's logged score -- the slot feature of its

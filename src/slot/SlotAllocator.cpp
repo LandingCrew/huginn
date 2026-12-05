@@ -297,7 +297,6 @@ namespace Huginn::Slot
         const State::WorldState& world,
         const WildcardRequest* wildcard,
         WildcardResult* wildcardOut,
-        Core::SlotAlloc::Input* inputOut,
         MemorylessPage* memorylessOut) const
     {
         // Hold the snapshot for the duration of the call so the config refs
@@ -309,7 +308,7 @@ namespace Huginn::Slot
         }
         const size_t page = pageIndex < snap->size() ? pageIndex : 0;
         return AllocateSlotsInternal(page, generation, (*snap)[page].slots,
-            candidates, overrides, player, world, /*forTest=*/false, wildcard, wildcardOut, inputOut, memorylessOut);
+            candidates, overrides, player, world, /*forTest=*/false, wildcard, wildcardOut, memorylessOut);
     }
 
     SlotAssignments SlotAllocator::AllocateSlots(
@@ -379,7 +378,6 @@ namespace Huginn::Slot
         bool forTest,
         const WildcardRequest* wildcard,
         WildcardResult* wildcardOut,
-        Core::SlotAlloc::Input* inputOut,
         MemorylessPage* memorylessOut) const
     {
         namespace SA = Core::SlotAlloc;
@@ -669,21 +667,14 @@ namespace Huginn::Slot
         }
 #endif
 
-        // 0.24.17: the input, for the D2 shadow's stateless pages. Moved out
-        // last: nothing above reads `in` after this point.
-        if (inputOut) {
-            *inputOut = std::move(in);
-        }
-
         // 0.24.29: the memoryless page, for the combat upsert's challengers
         // (core/CombatUpsert.h): the same input with the memory taken out,
         // ranked on the live scores (a remembered-only row is never ranked).
         // Pure: no seating, events or capture, and the live page above is
-        // unchanged. On the input handed out when there is one -- it is the
-        // shadow's page B, built once -- else on `in`, which nothing reads now.
+        // unchanged. On `in`, which nothing reads after this point.
         if (memorylessOut) {
             *memorylessOut = MemorylessPage{};
-            SA::Input& bare = inputOut ? *inputOut : in;
+            SA::Input& bare = in;
             std::vector<double> liveScores(bare.candidates.size());
             for (size_t k = 0; k < bare.candidates.size(); ++k) {
                 const auto& c = bare.candidates[k];
@@ -693,11 +684,6 @@ namespace Huginn::Slot
             SA::MakeStateless(bare, liveScores, order);
             const SA::Output bareOut = SA::Allocate(bare);
             toAssignments(bareOut, &order, memorylessOut->page);
-            if (inputOut) {
-                memorylessOut->inInput = true;
-                memorylessOut->stateless = SA::StatelessPageOf(bare, bareOut, order);
-                memorylessOut->order = std::move(order);
-            }
         }
         return assignments;
     }

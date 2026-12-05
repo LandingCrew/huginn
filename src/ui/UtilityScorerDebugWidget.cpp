@@ -33,7 +33,6 @@ namespace Huginn::UI
         // Score component colors (R8.4: the choice score's parts)
         constexpr ImVec4 TERM_COLOR{0.4f, 0.8f, 0.4f, 1.0f};       // Green: theta n cap terms
         constexpr ImVec4 BIAS_COLOR{0.4f, 0.6f, 1.0f, 1.0f};       // Blue: b
-        constexpr ImVec4 LEGACY_COLOR{0.8f, 0.6f, 0.4f, 1.0f};     // Brown: the D2 legacy feature
 
         // Status colors
         constexpr ImVec4 FAVORITE_COLOR{1.0f, 0.4f, 0.4f, 1.0f};   // Red heart
@@ -69,8 +68,7 @@ namespace Huginn::UI
         const Slot::SlotAssignments& assignments,
         size_t pageIndex,
         const std::string& pageName,
-        size_t pageCount,
-        size_t coldStartBoostedCount)
+        size_t pageCount)
     {
         // Thread safety: Called from game update thread.
         // Build new lists outside lock to minimize critical section,
@@ -109,7 +107,6 @@ namespace Huginn::UI
         m_cachedPageIndex = pageIndex;
         m_cachedPageName = std::move(newPageName);
         m_pageCount = pageCount;
-        m_coldStartBoostedCount = coldStartBoostedCount;
     }
 
     void UtilityScorerDebugWidget::Draw()
@@ -126,7 +123,6 @@ namespace Huginn::UI
         size_t localPageIndex = 0;
         std::string localPageName;
         size_t localPageCount = 0;
-        size_t localColdStartCount = 0;
         {
             std::shared_lock lock(m_mutex);
             localCandidates = m_cachedCandidates;
@@ -135,7 +131,6 @@ namespace Huginn::UI
             localPageIndex = m_cachedPageIndex;
             localPageName = m_cachedPageName;
             localPageCount = m_pageCount;
-            localColdStartCount = m_coldStartBoostedCount;
         }
 
         // Position on right side, below Cache widget to avoid overlap
@@ -152,13 +147,6 @@ namespace Huginn::UI
                               localPageName.c_str(),
                               localPageIndex + 1,
                               localPageCount);
-
-            // The legacy floors' cold start (which rows get the D2 feature)
-            if (localColdStartCount > 0) {
-                ImGui::SameLine();
-                ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.2f, 1.0f), " [legacy cold start: %zu]",
-                                  localColdStartCount);
-            }
 
             ImGui::TextColored(ScorerColors::LABEL_DIM, "%zu slots, %zu candidates scored",
                               localAssignments.size(), localCandidates.size());
@@ -250,12 +238,6 @@ namespace Huginn::UI
         ImGui::TextColored(ScorerColors::HEADER_COLOR, "#%zu", rank);
         ImGui::SameLine();
 
-        // Cold-start badge
-        if (candidate.isColdStartBoosted) {
-            ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.2f, 1.0f), "[CS]");
-            ImGui::SameLine();
-        }
-
         // R10: no wildcard badge on a ranked row -- the wildcard is a key's
         // placement (the assignments below mark it), not a row's flag.
 
@@ -288,14 +270,7 @@ namespace Huginn::UI
     void UtilityScorerDebugWidget::DrawChoiceSummary(const Scoring::ScoredCandidate& candidate)
     {
         // R8.4: the choice score's parts, as [Recs] prints them: the top three
-        // theta[need][col] n a terms (the first is the explanation), b, and the
-        // D2 legacy feature (lm on a row the old floors kept, "um" otherwise).
-        // The fallback ranking (no bootstrap) has no choice parts: `choice` is
-        // unset there, so it says so instead of printing "learned" and lm 0.
-        if (candidate.fallbackRanked) {
-            ImGui::TextColored(ScorerColors::LABEL_DIM, "fallback: s = ln u (no bootstrap)");
-            return;
-        }
+        // theta[need][col] n a terms (the first is the explanation) and b.
         const auto& p = candidate.choice;
         bool any = false;
         for (const auto& t : p.top) {
@@ -313,12 +288,6 @@ namespace Huginn::UI
             ImGui::TextColored(ScorerColors::LABEL_DIM, "learned");
         }
         ImGui::TextColored(ScorerColors::BIAS_COLOR, "b:%+.2f", p.b);
-        ImGui::SameLine(0.0f, 6.0f);
-        if (p.utilMissing != 0.0) {
-            ImGui::TextColored(ScorerColors::LABEL_DIM, "lm: um");
-        } else {
-            ImGui::TextColored(ScorerColors::LEGACY_COLOR, "lm:%+.2f", p.lnLearnMult);
-        }
         if (p.covered > 0.0) {
             ImGui::SameLine(0.0f, 6.0f);
             ImGui::TextColored(ScorerColors::LABEL_DIM, "covered:%.2f", p.covered);
@@ -327,7 +296,7 @@ namespace Huginn::UI
 
     void UtilityScorerDebugWidget::DrawScoreBar(const Scoring::ScoredCandidate& candidate)
     {
-        // The slot score, any sign: mu (R8.3), or s = ln u in the fallback.
+        // The slot score, any sign: mu (R8.3).
         // The bar is the logistic of it (0.5 at 0), so it is defined for any
         // sign; an unranked row (remembered only) is an empty bar.
         const double s = candidate.SlotScore();
@@ -335,9 +304,7 @@ namespace Huginn::UI
 
         ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ScorerColors::UTILITY_BAR);
         char overlay[48];
-        if (std::isfinite(s) && candidate.fallbackRanked) {
-            snprintf(overlay, sizeof(overlay), "s %+.2f  fallback", s);   // ln u: no mu, no sd
-        } else if (std::isfinite(s)) {
+        if (std::isfinite(s)) {
             snprintf(overlay, sizeof(overlay), "mu %+.2f  sd %.2f", s, std::sqrt(std::max(candidate.choice.var, 0.0)));
         } else {
             snprintf(overlay, sizeof(overlay), "%s", s > 0 ? "pinned" : "unranked");
