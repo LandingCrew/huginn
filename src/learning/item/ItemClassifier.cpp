@@ -43,8 +43,10 @@ namespace Huginn::Item
       data.type = DetermineItemType(item);  // API-based
       // Neither food, poison nor medicine to the game: survival food by its
       // effects. Until 0.24.57 the old classifier's tags decided this tail;
-      // its hunger and warmth tests are kept here, without the tags.
-      if (data.type == ItemType::Unknown && HasSurvivalFoodEffect(item)) {
+      // its hunger and warmth tests are kept here, without the tags, and so
+      // is its order: a cure, restore, resist or hostile effect came first.
+      if (data.type == ItemType::Unknown && HasSurvivalFoodEffect(item) &&
+          !HasPotionFirstEffect(item, data.name)) {
         data.type = ItemType::Food;
       }
       // Last resort: a potion the game itself marks beneficial but whose
@@ -363,6 +365,62 @@ namespace Huginn::Item
                                          "Survival_FoodWarm"sv, "Survival_FoodWarmSmall"sv, "Survival_FoodWarmMedium"sv,
                                          "Survival_FoodWarmLarge"sv, "FrostfallWarmFoodDrinkKeyword"sv, "_SH_SoupKeyword"sv }) {
       if (HasKeyword(keywordForm, kw)) return true;
+      }
+      return false;
+   }
+
+   bool ItemClassifier::HasPotionFirstEffect(const RE::AlchemyItem* item, std::string_view name) noexcept
+   {
+      // The retired tag order's precedence (0.24.57): cures, then a
+      // vital restore without a fortify of the same vital, then resists, then
+      // hostile effects, and only then the survival food tags. The tests are
+      // the old effect scan's and its name fallback's.
+      if (!item) return false;
+      using Arch = RE::EffectSetting::Archetype;
+      bool restores[3]{}, fortifies[3]{};
+      for (auto* effect : item->effects) {
+      if (!effect || !effect->baseEffect) continue;
+      const auto* mgef = effect->baseEffect;
+      const auto arch = mgef->GetArchetype();
+      const auto av = mgef->data.primaryAV;
+      if (arch == Arch::kCureDisease || arch == Arch::kCurePoison) return true;
+      if (arch == Arch::kParalysis || arch == Arch::kFrenzy || arch == Arch::kDemoralize ||
+          arch == Arch::kSlowTime) {
+        return true;
+      }
+      if (arch != Arch::kValueModifier && arch != Arch::kPeakValueModifier) continue;
+      if (mgef->IsHostile()) {
+        if (av == RE::ActorValue::kHealth || av == RE::ActorValue::kMagicka ||
+            av == RE::ActorValue::kStamina || av == RE::ActorValue::kSpeedMult) {
+           return true;
+        }
+        continue;
+      }
+      if (IsResistAV(av)) return true;
+      const int vital = av == RE::ActorValue::kHealth    ? 0
+                        : av == RE::ActorValue::kMagicka ? 1
+                        : av == RE::ActorValue::kStamina ? 2
+                                                         : -1;
+      if (vital < 0) continue;
+      if (ClassifyVitalEffect(mgef, av) == VitalEffect::Fortify) {
+        fortifies[vital] = true;
+      } else {
+        restores[vital] = true;
+      }
+      }
+      // The old name fallback: "fortify <vital>" in the name made a restore
+      // read as a fortify the effect scan could not tell apart.
+      if (NameContains(name, "fortify health") && !NameContains(name, "damage")) fortifies[0] = true;
+      if (NameContains(name, "fortify magicka") && !NameContains(name, "damage")) fortifies[1] = true;
+      if (NameContains(name, "fortify stamina") && !NameContains(name, "damage")) fortifies[2] = true;
+      for (int v = 0; v < 3; ++v) {
+      if (restores[v] && !fortifies[v]) return true;
+      }
+      for (const std::string_view n : { "resist fire"sv, "fire resistance"sv, "resist frost"sv, "frost resistance"sv,
+                                        "resist shock"sv, "shock resistance"sv, "resist magic"sv,
+                                        "magic resistance"sv, "resist poison"sv, "poison resistance"sv,
+                                        "cure disease"sv, "cure poison"sv }) {
+      if (NameContains(name, n)) return true;
       }
       return false;
    }

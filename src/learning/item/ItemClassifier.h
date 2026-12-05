@@ -36,6 +36,15 @@ namespace Huginn::Item
       // Frostfall / CACO / OCF): the type's fallback when the API says nothing
       [[nodiscard]] static bool HasSurvivalFoodEffect(const RE::AlchemyItem* item) noexcept;
 
+      // A cure, a restore of a vital (not a fortify of the same one), a
+      // resistance or a hostile effect (damage, paralysis, frenzy, fear,
+      // slow): what the old classifier's tag order typed a potion or poison
+      // BEFORE it reached the survival food tags. An unflagged item with one
+      // of these stays a potion even with a survival effect (LoreRim: Elixir
+      // of Blood, Restore Health and vampire hunger; Potion of Morwha's Grace,
+      // cures and Restore Cold).
+      [[nodiscard]] static bool HasPotionFirstEffect(const RE::AlchemyItem* item, std::string_view name) noexcept;
+
       // Get the effect with the highest magicka cost (primary/defining effect)
       [[nodiscard]] static RE::Effect* GetCostliestEffect(const RE::AlchemyItem* item) noexcept;
 
