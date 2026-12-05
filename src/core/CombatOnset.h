@@ -33,7 +33,9 @@ namespace Huginn::Core::Needs
         return CombatOnsetAgo(inCombat, SecondsSince(startAt, nowSec));
     }
 
-    /// In the first `windowSec` of the current fight ([Scoring] fCombatStartWindow).
+    /// In the first `windowSec` of the current fight. (Its reader, the old
+    /// potion multiplier's combat-start window, retired with the old engine in
+    /// 0.24.57; kept with its host test, HardGatesTests.cpp.)
     [[nodiscard]] constexpr bool InCombatStartWindow(float onsetAgo, float windowSec) noexcept
     {
         return onsetAgo < kNever && onsetAgo < windowSec;
