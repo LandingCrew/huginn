@@ -306,8 +306,8 @@ FLOOR_TOL = 1e-3
 def floor_check(D):
     """Check each row's old-engine floor (`fl`, 0.23.53) against the floor tests, read
     off the logged values and the context's `old` floors. The plugin wrote `fl` from
-    the legacy module's score capture (src/learning/legacy/LegacyRun.cpp), which read
-    the tests of the floor pass (src/learning/legacy/LegacyLearnFeature.h); from 0.23.56
+    the legacy module's score capture (src/learning/legacy/, until 0.24.57), which read
+    the tests of the floor pass; from 0.23.56
     the pipeline also compared the two per row and logged a [Legacy] warning when they
     disagreed. Version 4 files (0.24.57: the old engine retired) carry no floors, so only
     version 3 rows are checked. This is a third reading, in Python, of the logged

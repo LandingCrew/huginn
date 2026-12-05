@@ -26,9 +26,9 @@
 
 /// @brief Log severity for the "file not found" case (a parse failure is always
 /// an error). Optional settings sections use Info; a file that ships with the mod
-/// and is expected to be present uses Warn. (0.24.57: Huginn_Overrides.ini, the
-/// old classifiers' corrections and the override-section parser, retired with
-/// the old engine.)
+/// and is expected to be present uses Warn. (0.24.57: the old classifiers'
+/// corrections file and its override-section parser retired with the old
+/// engine.)
 enum class IniMissing { Info, Warn };
 
 /// @brief Parse an INI file from disk into `out`.

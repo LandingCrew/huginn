@@ -1,89 +1,63 @@
-"""R8's and R11's 'Done when', mechanically: the prune grep, the D2 allowlist, the retired classifiers.
+"""R8's and R11's 'Done when', mechanically, since the old engine (D2) retired in 0.24.57.
 
-R8 prunes the old ranking layer, but R6 chose D2, whose `ln learn mult` feature needs the old
-learner's learning score on the rows the old floors pass. So two lists:
+R8 pruned the old ranking layer but kept the old learner for D2's `ln learn mult` feature, and
+R11 kept the old classifiers for D2's context rules; this check confined both to the files D2
+needed. 0.24.57 retired D2 (the user's call, Release 3 option C): the old learner, its parts,
+the context rules, the legacy module and its shadow, the BNDW record, the fallback ranking and
+the classifiers' tags are gone. So their names move to PRUNED, and what LEGACY and CLASSIFIER
+still allow is only what is live or a test harness, each with its reason.
 
   PRUNED  symbols that are gone. A whole-word search over the code under src/, tools/ and
-          tests/ (comments included; Markdown docs excluded, they follow in R11) must find
-          nothing. A few common words are pruned only in the files that had them
-          (PRUNED_SCOPED). The shipped INI and the dMenu JSON must not carry the pruned INI keys.
-  LEGACY  the old engine R8 keeps for D2 only. A LEGACY line may appear only in the allowlisted
-          files below, each with its reason, or in a BUDGET file: a live file allowed a fixed
-          number of LEGACY lines, each matching one of the file's patterns (the exact form each
-          kept use takes), so a new use anywhere in it fails, and so does a changed one.
-          A LEGACY line is any line that names
-            - the old engine's types, globals and config fields (LEGACY words; the config
-              fields C++ only: they are common words in the Python fit tools);
-            - the legacy module's facade: the namespace (`Legacy::`, `Scoring::Legacy`), its
-              include (`#include "learning/legacy/...`), the pipeline's handle on it
-              (`ctx.legacy`, `legacy.<member>`) and its distinctive names (FallbackRanking,
-              KeptFor, RowFor, OldScoreCapture, ...). Names the module shares with the live
-              ChoiceLearner (AdvancePlayTime, WeightsChanged, ...) are caught by the namespace;
-            - a member read of the old utility or its parts: `.utility`, `.breakdown`, and the
-              breakdown's fields (`.contextWeight`, `.learningScore`, ...), C++ only. Reading
-              them is how utility would rank or display again, whatever the symbols are called.
-              The v3 row's copy of it (`.util`, DecisionLog::Row::util) too: that is how the
-              live learner sees the old utility;
-            - the old floors' keep flag: `legacyScored` (ScoredCandidate), `.Scored()` (the
-              legacy module's Row) and `Flag::Scored` (the v3 row's util-is-finite bit, under any
-              qualifier: `F::Scored`), C++ only for the last two. Reading any is how the floors
-              would filter or rank again;
-            - a member read of the v3 row's OldScore columns or the decision's OldRun head
-              (`r.old.floor`, `r.old.wouldUtil`, `d.ctx->old.valid`, ...), C++ only: the old
-              engine's parts as the log carries them. On the live learner's path (ChoiceLearner.cpp,
-              ChoiceSubscriber.h, core/ChoiceUpdate.h's ChoiceSet) any `.old` read is LEGACY, so
-              an alias (`const auto& o = r.old;`) fails there too.
-          A PRUNED or LEGACY word is also matched in its house spellings: `m_` / `g_` / `s_` before
-          it (either case on its first letter: m_featureBanditLearner, s_UsageMemory) and a `Get`
-          accessor named for it (GetDominantReason, GetUsageMemoryReader). A bare name with its
-          first letter's case flipped (a local `dominantReason`) is not.
-          The utility -> rank-score bridge (RankOnUtility, BridgeScore) is LEGACY too, so
-          utility cannot rank outside the fallback in the legacy module and the slot harness
-          that states scores as utilities. DisplayUtility, its inverse, was deleted in 0.24.5;
-          it stays a LEGACY word so a revival fails. A few words are LEGACY in one file only
-          (FILE_PATTERNS): a bare `utility` / `breakdown` in ScoredCandidate.h's code, and
-          `Suppress` in PipelineCoordinator.cpp. A file that ranks or does slot math live
-          (ScoredCandidate.h, SlotScoreMath.h, UtilityScorer, PipelineCoordinator) is never
-          allowed whole: it is a patterned budget. Nor is a file on the live learner's path
-          (ChoiceSubscriber.h and ChoiceLearner.cpp: no LEGACY line, the learner reading none of
-          the v3 row's old-engine columns since 0.24.17, util missing and ln learn mult coming off
-          um / lm; SelectionLogV3.cpp, which builds the v3 rows the learner trains on: patterned).
-          The old utility's row feature (`ln_util`) is LEGACY too: the bootstrap refuses a weight
-          on it, and nothing but that refusal, its enum line and its host test may name it.
-          0.24.17, the D2 engine in shadow (engine A beside the live engine B): every name with
-          `legacyShadow` / `LegacyShadow` (or `legacy_shadow`, any case) anywhere in it is LEGACY,
-          C++ only. A's values are computed in
-          pure core (core/LegacyShadowPass.h, allowlisted: no game access, const inputs) and
-          travel outside it only under such names -- the run (ctx.legacyShadow), the feature
-          vector A reads, the eligible rows' and the v3 rows' fields, the [Soak] tally's locals --
-          so an alias or a copy is itself a LEGACY line. They appear in the pipeline's calls and
-          copies and the log's copies (PipelineStateCache, SelectionLogV3, DecisionLog), each in
-          its exact form; a read anywhere else -- a live score, an allocation, a lock, the display,
-          the learner -- fails. ChoiceLearner may name none, and REQUIRED keeps the two guards that
-          keep engine B's learner on B's features (CaptureEligible's ctx.legacyLive, the learner's
-          um / lm read).
-  STALE   phrases that describe a pruned behaviour as live (the display reason derived from the
-          context weights), in code and comments, two lines at a time.
-  REQUIRED code that must stay, verbatim up to whitespace: the bootstrap's ln util refusal.
-
-R11 (0.24.4) adds, for the retired classifiers (map Phase 10):
-  PRUNED   the per-type dumps and the live helpers that read the classifiers (Cmd_DumpSpells ...,
-           ItemRegistry::GetBestPotion, the two resist-redundancy checks, SlotClassifier's
-           Matches* arms, SpellClassifier::RetryDecidedType), each with an `R11:` reason.
-  CLASSIFIER the old spell / item / scroll classifiers' judgements -- their classes, the tag and
-           type enums (SpellTag, ItemTag, WeaponTag, SpellType, ItemType, ...), HasTag, the
-           override loaders, a member read of a candidate's `.tags` / `.tagsExt` / `.element` --
-           may appear only in the classifiers' own files, the candidate types that copy them, the
-           D2 legacy feature's inputs (the context rules, correlations, potion multiplier, prior,
-           the legacy module) and a few allowlisted readers, or in a budgeted file in its exact
-           form. CODE ONLY: comments are stripped first (they name the classifiers to say what
-           R11 replaced), unlike LEGACY. The live engine (slot classes, filters, overrides, label,
-           display) reads the effect catalog's facets instead (core/CapFacets.h).
-  REQUIRED the facets' readers stay wired: SlotClassifier asks core/CapFacets.h, the filters
-           take the candidate's facets from effect/Facets.h, the override finders read them.
-The D2 legacy feature (`ln learn mult` behind [Scoring] bLegacyLearnFeature) is kept exactly:
-it needs the old floors, which need the old context weight, which reads the classifiers' tags.
-So the classifiers stay, confined to it; they go when D2 goes (the LEGACY retirement below).
+          tests/ (comments included; Markdown docs excluded) must find nothing. PRUNED_CPP
+          words (the old score's config fields, common words in the Python fit tools) are
+          searched in the C++ only. A few common words are pruned only in the files that had
+          them (PRUNED_SCOPED). The shipped INI and the dMenu JSON must not carry the pruned
+          INI keys (PRUNED_INI_KEYS: every key the old engine read).
+          A PRUNED or LEGACY word is also matched in its house spellings: `m_` / `g_` / `s_`
+          before it (either case on its first letter: m_featureBanditLearner, s_UsageMemory)
+          and a `Get` accessor named for it (GetDominantReason, GetUsageMemoryReader). A bare
+          name with its first letter's case flipped (a local `dominantReason`) is not.
+  LEGACY  what is left of the old engine's vocabulary, allowed only where listed:
+            - the R7 bridge (RankOnUtility, BridgeScore: a slot score stated as a utility,
+              ln u), which the slot harness uses (the golden snapshot format's utility tokens,
+              the Debug capture harness, the host slot tests and the Debug suite's slot
+              tests). Nothing live ranks on a utility. DisplayUtility, its inverse, was deleted
+              in 0.24.5 and stays a LEGACY word so a revival fails;
+            - patterns allowed nowhere outside the harness, C++ only: the legacy module's facade
+              (`Legacy::`, `Scoring::Legacy`, `#include "learning/legacy/...`, `ctx.legacy`,
+              `legacy.<member>`), a member read of the old utility or its parts (`.utility`,
+              `.breakdown`, `.contextWeight`, `.learningScore`, ...; `Col::utility`, the
+              effect column, is not one), the v3 row's copy of it (`.util`), the old floors'
+              keep flag (`.Scored()`, `::Scored`), a member read of the v3 row's OldScore
+              columns or the OldRun head (`.old.<member>`), and any name with `legacyShadow` /
+              `legacy_shadow` in it (the D2 shadow). Each is how the old engine would come back
+              without its old names;
+            - a few words in one file only (FILE_PATTERNS): a bare `utility` / `breakdown` in
+              ScoredCandidate.h's code, `Suppress` in PipelineCoordinator.cpp (the
+              favorite_suppressed filter's input, read once), and any `.old` read on the live
+              learner's path (ChoiceLearner.cpp, ChoiceSubscriber.h, core/ChoiceUpdate.h).
+          A file that ranks or does slot math live (ScoredCandidate.h, SlotScoreMath.h,
+          PipelineCoordinator.cpp) is never allowed whole: it is a patterned budget (BUDGET), a
+          fixed number of lines each in its exact form, so a new use fails on the count and a
+          changed one on the pattern.
+  STALE   phrases that describe a pruned behaviour as live, in code and comments, two lines at
+          a time.
+  REQUIRED code that must stay, verbatim up to whitespace: the bootstrap reads the old engine's
+          row features as retired (`util missing` the row constant, the rest dropped), the
+          embedded bootstrap stands in for a missing or invalid file, an old save's BNDW record
+          is skipped; and R11's facet readers.
+  CLASSIFIER what survives of the old spell / item / scroll classifiers: their classes, which
+          since 0.24.57 read only live fields (a spell's school, cost, range and concentration
+          flag; an item's form kind and magnitude; a scroll's school, magnitude and cost), and
+          ItemType (the item's form kind: the candidate source and the soul gem split). They may
+          appear only in the classifiers' own files, the candidate types that copy them, the
+          Debug registry widget, or a budgeted file in its exact form. CODE ONLY: comments are
+          stripped first. The tag and type vocabulary they once produced (SpellTag, ItemTag,
+          WeaponTag, ScrollType, ElementType, ...) is PRUNED; a member read of a candidate's
+          `.tags` / `.tagsExt` / `.element`, the spell type enum and the registries' views by
+          type or tag stay CLASSIFIER patterns, allowed nowhere live. The live engine (slot
+          classes, filters, overrides, label, display) reads the effect catalog's facets
+          (core/CapFacets.h).
 
 What the check is: a guard against ACCIDENTAL reintroduction, by name and by plain member read.
 It does not try to defeat a deliberate evasion (a structured binding, a macro, a new accessor
@@ -92,11 +66,8 @@ written outside ScoredCandidate.h to hide a read).
 Exits 1 and prints every hit on a violation; 0 otherwise. Standard library only.
 
 usage:  python -I tools/prune/r8_check.py [--verbose]
-        (--verbose also lists the allowlisted LEGACY hits per file)
+        (--verbose also lists the allowlisted LEGACY and CLASSIFIER hits per file)
         python -I tools/prune/test_r8_check.py   (the mutation probes: each must FAIL the check)
-
-Retiring the LEGACY list (roadmap, R8): a refit on 0.23.53+ logs where a variant without the
-old scorer passes R6's gate, or the user's call. Then the allowlist shrinks to nothing.
 """
 import argparse
 import fnmatch
@@ -181,13 +152,110 @@ PRUNED = {
     'GetBestCurePoisonPotion': 'R11: ItemRegistry\'s cure pick by tag (OverrideManager::FindCurePoisonItem)',
     'GetBestWaterbreathingPotion': 'R11: ItemRegistry\'s waterbreathing pick by tag (FindWaterbreathingItem)',
     'BestPotionPick': 'R11: ItemRegistry\'s pick struct (OverrideManager\'s own PotionPick)',
+    # 0.24.57: the old engine (D2) retired (Release 3, option C). Its learner and parts:
+    'FeatureBanditLearner': '0.24.57: the old learner', 'g_featureBanditLearner': '0.24.57: the old learner: global',
+    'FeatureItemMetrics': '0.24.57: the old learner: per-item metrics',
+    'ItemLearningData': '0.24.57: the old learner: per-item state',
+    'StateFeatures': '0.24.57: the old learner: its 18-float press-time features',
+    'BanditSubscriber': '0.24.57: the old learner\'s equip-bus subscriber',
+    'UsageMemorySubscriber': '0.24.57: recency\'s equip-bus subscriber', 'EquipSubscribers': '0.24.57: their header',
+    'PendingNegative': '0.24.57: the old learner\'s passed-over picks',
+    'UsageMemory': '0.24.57: the old learner: recency', 'g_usageMemory': '0.24.57: recency: global',
+    'UsageEvent': '0.24.57: recency: its event',
+    'PriorCalculator': '0.24.57: the old score: prior', 'CorrelationBooster': '0.24.57: the old score: correlations',
+    'PotionDiscriminator': '0.24.57: the old score: potion multiplier',
+    # the old utility, its floors and the cold start
+    'ComputeAdaptiveLambda': '0.24.57: the old utility', 'ComputeUtility': '0.24.57: the old utility',
+    'ScoreCandidateInternal': '0.24.57: the old utility', 'ExplainCandidate': '0.24.57: the old utility',
+    'LegacyPass': '0.24.57: the legacy pass', 'FloorPass': '0.24.57: the old floors',
+    'FloorParams': '0.24.57: the old floors: parameters', 'PassResult': '0.24.57: the old floors: result',
+    'minimumUtility': '0.24.57: an old floor', 'minimumContextWeight': '0.24.57: an old floor',
+    'coldStartUCBBoost': '0.24.57: the cold start', 'isColdStartBoosted': '0.24.57: the cold start: flag',
+    'fMinimumUtility': '0.24.57: INI key', 'fMinimumContextWeight': '0.24.57: INI key',
+    'fColdStartUCBBoost': '0.24.57: INI key',
+    # the context rules (the floors' input) and their weights
+    'ContextRuleEngine': '0.24.57: the context rules', 'EvaluateRules': '0.24.57: the context rules',
+    'ContextWeightMap': '0.24.57: the context rules\' output', 'WeightForCandidate': '0.24.57: the old context weight',
+    'IsHardContextGated': '0.24.57: the old context gate', 'ContextWeightForCandidate': '0.24.57: its file',
+    'ContextWeightConfig': '0.24.57: [ContextWeights] config', 'ContextWeightSettings': '0.24.57: [ContextWeights] loader',
+    'SetContextWeightConfig': '0.24.57: [ContextWeights] config setter',
+    'DefaultContextWeightConfig': '0.24.57: [ContextWeights] defaults',
+    # the legacy module, its facade and the D2 feature
+    'LegacyScorer': '0.24.57: the legacy scorer', 'g_legacyScorer': '0.24.57: the legacy scorer: global',
+    'LegacyLearnFeature': '0.24.57: the D2 feature', 'LegacyRun': '0.24.57: the legacy module\'s run',
+    'LegacyFeature': '0.24.57: the D2 feature in the score', 'SetLegacy': '0.24.57: the D2 feature in the score',
+    'FallbackRanking': '0.24.57: the ranking without a bootstrap (the embedded bootstrap replaces it)',
+    'KeptFor': '0.24.57: the legacy facade', 'KeptCount': '0.24.57: the legacy facade',
+    'RowFor': '0.24.57: the legacy facade', 'OldScoreCapture': '0.24.57: the legacy facade',
+    'LearnerCounts': '0.24.57: the legacy facade', 'RecsFloors': '0.24.57: the [Recs] lm note\'s floors flag',
+    'legacyScored': '0.24.57: the old floors\' keep flag', 'legacyLive': '0.24.57: the switch in the run',
+    'lnLearnMult': '0.24.57: the D2 feature\'s value', 'utilMissing': '0.24.57: the D2 feature\'s floors flag',
+    'ShadowEnabled': '0.24.57: the shadow switch', 'SetShadowEnabled': '0.24.57: the shadow switch',
+    'bLegacyLearnFeature': '0.24.57: the D2 switch (INI key)', 'bShadowLegacy': '0.24.57: the shadow switch (INI key)',
+    # the old utility's row features (format v1): read as retired since 0.24.57 (core/Bootstrap.cpp)
+    'ln_util': '0.24.57: a retired row feature', 'ln_learn_mult': '0.24.57: a retired row feature',
+    'util_missing': '0.24.57: a retired row feature (its weight is Model::rowConst)',
+    'ln_fav': '0.24.57: a retired row feature', 'ln_corr': '0.24.57: a retired row feature',
+    'ln_potion': '0.24.57: a retired row feature', 'ln_learner': '0.24.57: a retired row feature',
+    # the D2 shadow (0.24.17)
+    'LegacyShadowPass': '0.24.57: the D2 shadow\'s pass', 'ShadowCompare': '0.24.57: the D2 shadow\'s ranks and tally',
+    'ShadowLegacyPages': '0.24.57: the D2 shadow\'s pages', 'ShadowLegacyMu': '0.24.57: the D2 shadow\'s mu',
+    'RanksAndPages': '0.24.57: the D2 shadow pass', 'TallyShadowPick': '0.24.57: the [Soak] shadow tally',
+    'RecordShadowPick': '0.24.57: the [Soak] shadow tally', 'statelessBOrder': '0.24.57: B\'s stateless page',
+    'AllocateStateless': '0.24.57: the shadow\'s stateless pages (core/SlotAllocStateless.h keeps the rest)',
+    # the BNDW record, the v3 OldScore columns, the v2 selection log's D2 parts
+    'BanditSerializer': '0.24.57: the BNDW record', 'LoadedBanditData': '0.24.57: the BNDW record',
+    'BndwHeader': '0.24.57: the BNDW record', 'SaveBanditRecord': '0.24.57: the BNDW record',
+    'ApplyPendingBanditData': '0.24.57: the BNDW record', 'kRecordType_BanditWeights': '0.24.57: the BNDW record '
+                                                          '(kRecordType_RetiredBanditWeights: the load skips it)',
+    'OldScore': '0.24.57: the v3 OldScore columns', 'OldRun': '0.24.57: the v3 OldRun head',
+    'wouldUtil': '0.24.57: an OldScore column',
+    'OldLearnerUpdate': '0.24.57: the old learner on the learning clock', 'OldLearnerClear': '0.24.57: same',
+    # the console and the Debug suites
+    'Cmd_Weights': '0.24.57: hg weights', 'Cmd_DumpWeights': '0.24.57: hg dump weights',
+    'Huginn_Weights': '0.24.57: hg dump weights\' file',
+    'RunFeatureBanditLearnerTests': '0.24.57: a D2 Debug suite', 'RunStateFeaturesTests': '0.24.57: a D2 Debug suite',
+    'RunMultiplicativeScoringTests': '0.24.57: a D2 Debug suite', 'RunRegressionTests': '0.24.57: a D2 Debug suite',
+    'RunCosaveTests': '0.24.57: the BNDW Debug suite', 'RunBuffElementResistTest': '0.24.57: a D2 Debug suite',
+    'RunOverrideNamespaceTests': '0.24.57: the Huginn_Overrides.ini section parser\'s Debug suite',
+    # the classifiers' tags and types (R11 confined them to D2's inputs; they went with it)
+    'SpellTag': '0.24.57: a classifier tag', 'SpellTagExt': '0.24.57: a classifier tag',
+    'ItemTag': '0.24.57: a classifier tag', 'ItemTagExt': '0.24.57: a classifier tag',
+    'WeaponTag': '0.24.57: a classifier tag', 'ScrollTag': '0.24.57: a classifier tag',
+    'ScrollTagExt': '0.24.57: a classifier tag', 'HasTag': '0.24.57: a classifier tag test',
+    'HasTagExt': '0.24.57: a classifier tag test', 'ScrollType': '0.24.57: a classifier type',
+    'ElementType': '0.24.57: a classifier type', 'SpellTypeToString': '0.24.57: a classifier type',
+    'ElementTypeToString': '0.24.57: a classifier type', 'TypeEvidenceToString': '0.24.57: a classifier type',
+    'CombatSkill': '0.24.57: the item classifier\'s skill enum', 'UtilitySkill': '0.24.57: same',
+    'PopulateItemTags': '0.24.57: the item classifier\'s tags', 'DeriveItemTypeFromTags': '0.24.57: same',
+    'DetermineSpellTags': '0.24.57: the spell classifier\'s tags', 'DetermineSpellType': '0.24.57: same',
+    'DetermineElementType': '0.24.57: same', 'DetermineWeaponTags': '0.24.57: the weapon classifier\'s tags',
+    'DetermineAmmoTags': '0.24.57: same',
+    'GetItemsByType': '0.24.57: a registry view by classifier type', 'GetSpellCountByType': '0.24.57: same',
+    'GetSoulGemsByCapacity': '0.24.57: a registry view by classifier tag',
+    'SpellOverrides': '0.24.57: Huginn_Overrides.ini (type / tag corrections)', 'SpellOverride': '0.24.57: same',
+    'ItemOverrides': '0.24.57: Huginn_Overrides.ini', 'ItemOverride': '0.24.57: same',
+    'ReportOverrideUsage': '0.24.57: Huginn_Overrides.ini', 'Huginn_Overrides': '0.24.57: the file itself',
+    'MatchOverrideSection': '0.24.57: the Huginn_Overrides.ini section parser (IniLoad.h)',
+    'OverrideDomain': '0.24.57: same', 'OverrideSectionMatch': '0.24.57: same',
+}
+# The old score's config fields (ScorerConfig.h until 0.24.57): C++ only, they are common words in
+# the Python fit tools.
+PRUNED_CPP = {
+    'lambdaMin': '0.24.57: an old score field', 'lambdaMax': '0.24.57: an old score field',
+    'explorationWeight': '0.24.57: an old score field', 'favoritesBoostMax': '0.24.57: an old score field',
+    'FavoritesMultiplier': '0.24.57: an old score part', 'topNCandidates': '0.24.57: an old score field',
+    'bowArrowBonus': '0.24.57: an old score field', 'crossbowBoltBonus': '0.24.57: an old score field',
+    'meleeDefensiveBonus': '0.24.57: an old score field', 'silverUndeadBonus': '0.24.57: an old score field',
+    'fortifySchoolBonus': '0.24.57: an old score field', 'staffLowMagickaBonus': '0.24.57: an old score field',
+    'twoHandedDefensiveBonus': '0.24.57: an old score field', 'combatStartWindow': '0.24.57: an old score field',
+    'regenPotionCombatStartMult': '0.24.57: an old score field',
+    'flatRestoreLowResourceMult': '0.24.57: an old score field',
 }
 # Words too common to search repo-wide: pruned only in the files that had them.
 PRUNED_SCOPED = [
     ('Learner', 'tools/replay/*.py', 'tools/replay old learner (class Learner)'),
     ('Current', 'tools/replay/*.py', 'tools/replay old learner policy (class Current)'),
-    ('m_combatDuration', 'src/learning/PotionDiscriminator.*', 'the potion multiplier\'s own combat timer'),
-    ('m_inCombat', 'src/learning/PotionDiscriminator.*', 'the potion multiplier\'s own combat timer'),
     # R8.1: the scorer's two Suppress skips became the favorite_suppressed filter. The live
     # scorer must not test the mode again. FavoritesMode::Suppress itself stays: the INI's mode,
     # the filter's input, and the legacy scorer's fav = 0 arm, which keeps the v3 OldScore
@@ -206,7 +274,26 @@ PRUNED_SCOPED = [
     ('shadowInput', 'src/pipeline/PipelineCoordinator.*', '0.24.17: it is legacyShadowInput'),
     ('pageInput', 'src/pipeline/PipelineCoordinator.*', '0.24.17: it is legacyShadowPageInput'),
 ]
-PRUNED_INI_KEYS = ['sPotionTierPreference', 'fFavoritesBoostMin']
+# Every INI key the old engine read: R8's two, and 0.24.57's (the old score's [Scoring] keys, the
+# switches, fFavoritesBoostMax, [ContextWeights] but fDarkLightLevel, which moved to [Candidates]).
+# The section header [ContextWeights] too.
+PRUNED_INI_KEYS = [
+    'sPotionTierPreference', 'fFavoritesBoostMin', 'fFavoritesBoostMax', 'bLegacyLearnFeature',
+    'bShadowLegacy', 'fBowArrowBonus', 'fColdStartUCBBoost', 'fCombatStartWindow',
+    'fCrossbowBoltBonus', 'fExplorationWeight', 'fFlatRestoreLowResourceMult', 'fFortifySchoolBonus',
+    'fLambdaMax', 'fLambdaMin', 'fMeleeDefensiveBonus', 'fMinimumContextWeight', 'fMinimumUtility',
+    'fRegenPotionCombatStartMult', 'fSilverUndeadBonus', 'fStaffLowMagickaBonus',
+    'fTwoHandedDefensiveBonus', 'iTopNCandidates', 'bAlcoholSatisfiesHunger',
+    'fHealthSmoothingExponent', 'fMagickaSmoothingExponent', 'fStaminaSmoothingExponent',
+    'fWeaponChargeSmoothingExponent', 'fWeightAllyInjured', 'fWeightAtAlchemyLab',
+    'fWeightAtEnchanter', 'fWeightAtForge', 'fWeightBuffCombat', 'fWeightBuffPotion', 'fWeightCold',
+    'fWeightDarkness', 'fWeightDiseased', 'fWeightEnemyCasting', 'fWeightFallingHigh', 'fWeightFrozen',
+    'fWeightHungry', 'fWeightInCombat', 'fWeightLookingAtLock', 'fWeightMultipleEnemies',
+    'fWeightNeedsAmmo', 'fWeightNoWeapon', 'fWeightOnFire', 'fWeightPoisoned', 'fWeightShocked',
+    'fWeightSneaking', 'fWeightSoulGem', 'fWeightSpell', 'fWeightSummon', 'fWeightTargetDaedra',
+    'fWeightTargetDragon', 'fWeightTargetUndead', 'fWeightUnderwater', 'fWeightWeapon',
+    'ContextWeights',
+]
 # Phrases that describe a pruned behaviour as live (comments included): (name, regex, why).
 STALE = [
     # Present tense only ("is derived / comes from"): the history notes that say what R8.3 and
@@ -221,51 +308,31 @@ STALE = [
                               r'(?:classifies|walks|prints|writes|lists|is\s+the)\b',
      'R11 deleted the per-type dumps; `hg dump all` is the one load-order dump'),
 ]
-# Code that must stay (path, regex over the whole file, why): deleting it lets the old utility back
+# Code that must stay (path, regex over the whole file, why): deleting it lets the old engine back
 # in without naming anything new. Whitespace-tolerant.
+# 0.24.57: the old engine's row features are read as retired, the embedded bootstrap stands in for
+# a missing file (no fallback ranking), an old save's BNDW record is skipped.
 REQUIRED = [
     ('src/core/Bootstrap.cpp',
-     r'if \(static_cast<Choice::Feature>\(i\) == Choice::Feature::ln_util\) \{\s*'
-     r'if \(w != 0\.0\) \+\+rep\.featuresRefused;\s*continue;\s*\}',
-     'the bootstrap refuses a weight on `ln util` (R8.4): without it a refit weighing the old '
-     'utility would rank on it'),
-]
-# 0.24.17: what keeps the D2 shadow out of the live learner. CaptureEligible writes lm / um as the
-# live score read them (0 / 1 under engine B, also while the legacy pass runs for the shadow), and
-# ChoiceLearner trains on um / lm, not on whether the old floors set `util`.
-REQUIRED += [
-    ('src/pipeline/PipelineCoordinator.cpp',
-     r'row\.lnLearnMult = 0\.0f;\s*row\.utilMissing = 1;\s*if \(haveLegacy\) \{\s*'
-     r'const auto lg = ctx\.legacy\.RowFor\(ci\);\s*if \(ctx\.legacyLive\) \{\s*'
-     r'row\.lnLearnMult = lg\.Scored\(\) \? lg\.lnLearnMult : 0\.0f;\s*'
-     r'row\.utilMissing = lg\.utilMissing \? 1 : 0;\s*\}\s*'
-     r'if \(static_cast<uint8_t>\(lg\.floor\) != row\.old\.floor\) \+\+floorMismatch;\s*\}',
-     '0.24.17: the v3 rows\' lm / um are what the live score read: the floors\' values only under '
-     'ctx.legacyLive (bLegacyLearnFeature on), never under engine B with the shadow running'),
-    ('src/learning/ChoiceLearner.cpp',
-     r'const bool scored = r\.um == 0;\s*f\[static_cast<std::size_t>\(C::Feature::util_missing\)\] = '
-     r'scored \? 0\.0 : 1\.0;\s*if \(scored\) \{\s*if \(std::isfinite\(r\.lm\)\) '
-     r'f\[static_cast<std::size_t>\(C::Feature::ln_learn_mult\)\] = r\.lm;\s*\}',
-     '0.24.17: the live learner reads util missing / ln learn mult off the row\'s um / lm (what the live '
-     'score read), not off whether the old floors set util'),
-    ('src/pipeline/PipelineCoordinator.cpp',
-     r'const bool legacyOn = Scoring::Legacy::Enabled\(\);\s*'
-     r'const bool shadowOn = !legacyOn && ctx\.choiceLive && Scoring::Legacy::ShadowEnabled\(\);\s*'
-     r'const bool runLegacy = legacyOn \|\| shadowOn \|\| !ctx\.choiceLive;[^\n]*\n\s*'
-     r'ctx\.legacyLive = legacyOn;',
-     '0.24.17: the run\'s legacyLive is the switch itself, never the legacy pass running (the shadow runs it too)'),
-    ('src/pipeline/PipelineCoordinator.cpp', r'\n\s*const bool legacyOn = ctx\.legacyLive;\s*\n\s*const bool shadowA = !legacyOn && ctx\.legacy\.ran;',
-     '0.24.17: RankOnChoice reads the D2 feature live only under the run\'s legacyLive'),
-    ('src/pipeline/PipelineCoordinator.h', r'\n\s*bool legacyLive = false;',
-     '0.24.17: legacyLive defaults off (engine B) in the run context'),
-    ('src/pipeline/PipelineCoordinator.h', r'\n\s*legacy\.Clear\(\);\s*legacyLive = false;\s*legacyShadow\.Clear\(\);\s*'
-     r'legacyShadowAllocInput = \{\};',
-     '0.24.17: Reset clears the switch, the shadow run and the input that held A\'s order'),
-    ('src/pipeline/PipelineCoordinator.cpp',
-     r'Core::LegacyShadow::RanksAndPages\([^\n]*\);\s*(?://[^\n]*\n\s*)*ctx\.legacyShadowAllocInput = \{\};',
-     '0.24.17: the input the pass left holding A\'s order and mu is cleared right after the pass'),
-    ('src/learning/SelectionLogV3.cpp', r'r\.lm = e\.lnLearnMult;\s*r\.um = e\.utilMissing;',
-     '0.24.17: the v3 row carries the lm / um the live score read (the hop between CaptureEligible and the learner)'),
+     r'if \(name == Choice::kUtilMissingName\) \{\s*m\.rowConst = w;\s*\+\+rep\.featuresWeighted;\s*continue;\s*\}\s*'
+     r'if \(std::find\(Choice::kRetiredFeatureNames\.begin\(\), Choice::kRetiredFeatureNames\.end\(\), name\) !=\s*'
+     r'Choice::kRetiredFeatureNames\.end\(\)\) \{\s*if \(w != 0\.0\) \+\+rep\.featuresRetired;\s*continue;\s*\}',
+     '0.24.57: the bootstrap reads the old engine\'s row features as retired: `util missing`\'s weight is the '
+     'row constant every mu carries, a weight on any other (R6\'s D2 weighs `ln learn mult`) is dropped'),
+    ('src/core/ChoiceScore.h',
+     r'kRetiredFeatureNames\{\s*"ln util", "util missing", "ln learn mult", "ln fav", "ln corr", "ln potion", '
+     r'"ln learner",\s*\};',
+     '0.24.57: every row feature of the old engine is on the retired list (a name off it would be read as a '
+     'live feature, or refused)'),
+    ('src/core/ChoiceScore.h', r'FeatureTerm\(const Model& m, const Features& f\) noexcept\s*\{\s*double s = m\.rowConst;',
+     '0.24.57: mu carries the row constant first, as the sum did when `util missing` (1 on every row) was its '
+     'first weighted feature: bit-identical to engine B (tests/core/EngineBPinTests.cpp)'),
+    ('src/learning/ChoiceLearner.cpp', r'if \(!fileRead\) text\.assign\(Shipped::BootstrapText\(\)\);',
+     '0.24.57: a missing or invalid bootstrap file reads the copy compiled into the DLL (the fallback ranking '
+     'that stood in for it retired with the old engine)'),
+    ('src/persist/CosaveCallbacks.cpp',
+     r'case kRecordType_RetiredBanditWeights:\s*(?://[^\n]*\n\s*)*logger::info\([^;]*\);\s*break;',
+     '0.24.57: an old save\'s BNDW record is skipped with one info line, never read'),
 ]
 # R11: the facets' readers stay wired (a deleted call would let the classifiers back by default).
 REQUIRED += [
@@ -293,71 +360,33 @@ REQUIRED += [
 REQUIRED_INI = ['configs/Huginn.ini', 'Data/SKSE/Plugins/dmenu/customSettings/Huginn.json']
 
 # ---------------------------------------------------------------------------------------------
-# LEGACY: kept for D2, allowed only in these files.
+# LEGACY: what is left of the old engine's vocabulary (0.24.57: the R7 bridge), allowed only in
+# the slot harness; the patterns below are allowed nowhere else.
 # ---------------------------------------------------------------------------------------------
 LEGACY = [
-    # the old learner and its inputs
-    'FeatureBanditLearner', 'g_featureBanditLearner', 'StateFeatures', 'BanditSubscriber',
-    'UsageMemory', 'UsageMemorySubscriber', 'g_usageMemory',
-    'PriorCalculator', 'CorrelationBooster', 'PotionDiscriminator',
-    # the old utility, its floors and the cold start
-    'ComputeAdaptiveLambda', 'ComputeUtility', 'ScoreCandidateInternal', 'ExplainCandidate',
-    'LegacyPass', 'FloorPass',
-    'minimumUtility', 'minimumContextWeight', 'coldStartUCBBoost', 'isColdStartBoosted',
-    'fMinimumUtility', 'fMinimumContextWeight', 'fColdStartUCBBoost',
-    # the context rules (the floors' input; a binary gate on which rows get the feature)
-    'ContextRuleEngine', 'EvaluateRules', 'ContextWeightMap', 'WeightForCandidate', 'IsHardContextGated',
-    # the legacy scorer split out of UtilityScorer (R8.4) and its global
-    'LegacyScorer', 'g_legacyScorer',
-    # the legacy module's facade names (the shared ones are caught by the namespace pattern)
-    'FallbackRanking', 'KeptFor', 'KeptCount', 'RowFor', 'OldScoreCapture', 'LearnerCounts',
-    # the utility -> rank-score bridge: only the fallback (legacy module) and the slot harness
+    # the utility -> rank-score bridge (ln u): only the slot harness states scores as utilities
     'RankOnUtility', 'BridgeScore', 'DisplayUtility',
-    # the old utility's row feature (format v1 `ln util`): the bootstrap refuses a weight on it
-    # (core/Bootstrap.cpp); no row, live or logged, may set it
-    'ln_util',
-    # the old floors' keep flag on ScoredCandidate: D2 reads it through um (the legacy module's
-    # Row); a live read elsewhere is the floors filtering or ranking again
-    'legacyScored',
 ]
-# The old score's config fields (ScorerConfig.h): C++ only.
-LEGACY_CPP = [
-    'lambdaMin', 'lambdaMax', 'explorationWeight', 'favoritesBoostMax', 'FavoritesMultiplier',
-    'topNCandidates',
-    'bowArrowBonus', 'crossbowBoltBonus', 'meleeDefensiveBonus', 'silverUndeadBonus', 'fortifySchoolBonus',
-    'staffLowMagickaBonus', 'twoHandedDefensiveBonus',
-    'combatStartWindow', 'regenPotionCombatStartMult', 'flatRestoreLowResourceMult',
-    # 0.24.17: whether the live score reads the D2 feature this run (PipelineContext::legacyLive),
-    # set once from the switch, read by RankOnChoice and CaptureEligible. Another form of either
-    # makes engine A live (or B's learner train on A) while the log still says engine B.
-    'legacyLive',
-]
-# Patterns, C++ only: the facade and the member reads of the old utility (see the docstring).
+# Patterns, C++ only: the old engine coming back without its old names (see the docstring).
 LEGACY_CPP_PATTERNS = {
     'Legacy::': r'\bLegacy::|\bScoring::Legacy\b',
     'legacy include': r'#\s*include\s+"learning/legacy/',
     'ctx.legacy': r'\bctx\.legacy\b',
     'legacy.<member>': r'\blegacy\.(?:ran|rows|rowOf|kept|weights|Skip|Clear|ResolveRows)\b',
     # `.`, `->` and `::` (a qualified name, e.g. a pointer to member); `Col::utility` is the
-    # effect column enum (core/EffectColumns.h), not the old utility.
+    # effect column enum (core/EffectColumns.h), not the old utility. The slot harness's
+    # CandidateRec::utility (the golden snapshot's utility token) is read only in its files.
     '.utility': r'(?:\.|->|(?<!\bCol)::)\s*utility\b',
     '.breakdown': r'(?:\.|->|::)\s*breakdown\b',
-    # the v3 row's copy of the old utility (DecisionLog::Row::util): the live learner's view of it
+    # the v3 row's copy of the old utility (DecisionLog::Row::util, gone in v4)
     '.util': r'(?:\.|->)\s*util\b',
-    # the old floors' keep test on a legacy module Row (Legacy::Row::Scored)
+    # the old floors' keep test (Legacy::Row::Scored) and the v3 row's flag for it (Flag::Scored,
+    # gone in v4), under any qualifier
     '.Scored()': r'(?:\.|->)\s*Scored\s*\(',
-    # the same keep as the v3 row's flag: Flag::Scored is the util-is-finite bit EligibleToRow sets,
-    # on engine B's rows too while the D2 shadow runs. Any qualifier: ChoiceSet names the flags
-    # through `namespace F = DecisionLog::Flag;`
     '::Scored': r'::\s*Scored\b',
-    # the v3 row's OldScore columns (floor, wouldUtil, est, ...) and the decision's OldRun head,
-    # read through a member: the old engine's parts as the log carries them
+    # the v3 row's OldScore columns and the decision's OldRun head, read through a member
     '.old.<member>': r'(?:\.|->)\s*old\s*(?:\.|->)',
-    # 0.24.17: the D2 engine in shadow -- engine A's mu, ranks and page keys (the pipeline's
-    # LegacyShadowRun, ctx.legacyShadow, the eligible rows' and the v3 rows' legacyShadow*
-    # fields). A line that names one is the shadow's writer or its log copy; anywhere else it
-    # is A's ranking read live (a score, an allocation, the learner). No left boundary: a
-    # prefixed name (m_legacyShadowKeyA, haveLegacyShadow) carries A's values too.
+    # the D2 engine in shadow (0.24.17): no left boundary, a prefixed name carries A's values too
     'legacy shadow': r'(?i:legacy_?shadow)\w*',
     'breakdown part': r'(?:\.|->|::)\s*(?:contextWeight|rewardEstimate|learningScore|recencyBoost|correlationBonus'
                       r'|potionMultiplier|favoritesMultiplier|ToCompactString|ToDetailString)\b',
@@ -365,8 +394,8 @@ LEGACY_CPP_PATTERNS = {
 
 # Patterns that make a LEGACY line in one file only: words too common to tag everywhere.
 FILE_PATTERNS = {
-    # Inside ScoredCandidate a bare `utility` (or `breakdown`) is a read of the old utility: an
-    # accessor or comparator written on it. Code only (before any `//`): the comments name it.
+    # Inside ScoredCandidate a bare `utility` (or `breakdown`) is the old utility back: a field,
+    # an accessor or a comparator on it. Code only (before any `//`): the comments name it.
     'src/learning/ScoredCandidate.h': {
         'bare utility': r'^(?:(?!//).)*\b(?:utility|breakdown)\b',
     },
@@ -375,385 +404,95 @@ FILE_PATTERNS = {
     # would be a skip put back.
     'src/pipeline/PipelineCoordinator.cpp': {
         'Suppress': r'\bSuppress\b',
-        # 0.24.17: the legacy row's util missing, which only CaptureEligible's guarded block may copy
-        # into the v3 row (a second copy re-feeds D2's feature to engine B's learner)
-        'lg.utilMissing': r'\blg\.utilMissing\b',
-        # 0.24.17: the legacy row's feature and floor (the old floors' values; with the shadow on
-        # they are filled under engine B too): only D2's exact live line and the floor check read them
-        'lg.<member>': r'\blg\.(?:lnLearnMult|floor)\b',
     },
 }
-# The live learner's path (the v3 rows it trains on: RowFeatures, OnPick, ChoiceSet): any read of
-# a row's OldScore or the decision's OldRun, an alias included (`const auto& o = r.old;`). Not
-# repo-wide: `.old` is a common member name (MiniRegex's backtrack entries).
+# The live learner's path (the rows it trains on: RowFeatures, OnPick, ChoiceSet): any read of a
+# row's or a decision's `.old`, an alias included (`const auto& o = r.old;`). Not repo-wide:
+# `.old` is a common member name (MiniRegex's backtrack entries).
 for _p in ('src/learning/ChoiceLearner.cpp', 'src/learning/ChoiceSubscriber.h', 'src/core/ChoiceUpdate.h'):
     FILE_PATTERNS.setdefault(_p, {})['.old'] = r'(?:\.|->)\s*old\b'
 
 ALLOW = [
-    ('src/learning/legacy/*', 'the legacy module: the D2 feature, the pass handle, the v3 OldScore capture, '
-                              'the old learner clock, the fallback ranking'),
-    ('src/learning/FeatureBanditLearner.*', 'the old learner'),
-    ('src/learning/StateFeatures.h', 'the old learner: its 18-float features'),
-    ('src/learning/UsageMemory.*', 'the old learner: recency'),
-    ('src/learning/PriorCalculator.*', 'the old score: prior'),
-    ('src/learning/CorrelationBooster.*', 'the old score: correlations'),
-    ('src/learning/PotionDiscriminator.*', 'the old score: potion multiplier'),
-    ('src/context/ContextRuleEngine.*', 'the context rules: the floors\' input'),
-    ('src/context/ContextWeightForCandidate.*', 'the context rules: weight per candidate, the hard-gate check'),
-    ('src/context/ContextWeightConfig.h', 'the context rules: config'),
-    ('src/learning/EquipSubscribers.h', 'the old learner\'s subscribers (BanditSubscriber, UsageMemorySubscriber); '
-                                        'the live learner\'s ChoiceSubscriber is in ChoiceSubscriber.h (budget 0)'),
-    ('src/learning/EquipEvent.h', 'the old learner\'s subscriber input: press-time features on the event'),
-    ('src/learning/EquipEventBus.cpp', 'the old learner\'s subscriber input: the bus computes those features'),
-    ('src/persist/BanditSerializer.*', 'the BNDW cosave record (D2 reads the old learner\'s per-item state)'),
-    ('src/learning/SelectionLog.cpp', 'the v2 selection log (the audit trail for refits)'),
-    ('src/core/OldScore.h', 'the v3 OldScore columns\' record'),
-    ('src/core/DecisionLog.cpp', 'the v3 format: the OldScore columns, and the OldRun head writes the floors\' '
-                                 'lambdaMin / lambdaMax'),
-    ('tests/core/DecisionLogTests.cpp', 'the v3 format\'s host test (the OldRun head, the OldScore columns, '
-                                        'the Scored flag)'),
-    ('src/learning/ScorerSettings.*', 'settings loader: [Scoring] / [Favorites]'),
-    ('src/learning/ScorerConfig.h', 'settings loader: the config it builds'),
-    ('src/learning/LearningSettings.h', 'settings loader: [Learning] (the memory life: ChoiceLearner\'s b battery and the old learner)'),
-    ('src/context/ContextWeightSettings.*', 'settings loader: [ContextWeights]'),
-    ('tests/core/LegacyFloorPassTests.cpp', 'the host test of the moved floor loop (bit for bit)'),
-    ('tests/core/LegacyRunTests.cpp', 'the host test of the legacy module\'s row resolution'),
-    # 0.24.17: the D2 shadow's pass computes engine A's values in pure core (no game, no slot
-    # state, no learner) from const views of the live run; its host test names them too.
-    ('src/core/LegacyShadowPass.h', 'the D2 shadow pass: engine A\'s mu, ranks and stateless pages, pure core, const inputs'),
-    ('tests/core/ShadowCompareTests.cpp', 'the D2 shadow pass\'s host test'),
     # The R7 slot math states slot scores as utilities through the bridge: the golden snapshot
     # format (utility tokens), the Debug capture harness and the host slot tests. The bridge's
-    # definitions (core/SlotScoreMath.h) and ScoredCandidate.h hold live ranking code (RanksBefore,
+    # definition (core/SlotScoreMath.h) and ScoredCandidate.h hold live ranking code (RanksBefore,
     # operator<, SlotScore()), so they are patterned budgets below, not whole-file allows.
     ('src/core/SlotSnapshotIO.*', 'the R7 golden snapshot format: utility tokens bridged on load'),
     ('src/slot/SlotCapture.cpp', 'the R7 capture harness (Debug, test mode): synthetic scores as utilities'),
     ('tests/core/SlotScoreMathTests.cpp', 'the bridge\'s host test'),
     ('tests/core/SlotAlloc*', 'host slot tests: synthetic scores as utilities'),
-    ('tests/core/LegacySlotPolicy.h', 'host slot tests: the R7 legacy slot policy (utility order)'),
+    ('tests/core/LegacySlotPolicy.h', 'host slot tests: the R7 slot policy that orders by utility'),
 ]
 
 # Files allowed a fixed number of LEGACY lines. With patterns, EVERY LEGACY line in the file
 # must match one of them: the exact form each kept use takes. A new use anywhere in the file
-# fails on the count, a changed one on the pattern. A budget is the file's footprint at R8.4;
-# shrinking is fine, growing needs this table edited, with a reason. Comment lines (COMMENT)
-# count against the budget like code.
-COMMENT = r'^\s*//'
+# fails on the count, a changed one on the pattern. Shrinking is fine, growing needs this table
+# edited, with a reason. Comment lines count against the budget like code. A budget of 0 names
+# a live file that must stay clean, for the message.
 BUDGET = {
-    # The live pipeline (PipelineCoordinator): the legacy pass and everything it reads off it.
-    # 0.24.20: 60: the favourites flag written onto OldScore is a LEGACY line (`.old.<member>`).
-    # 0.24.21: 62: the [Recs] lm note's floors flag, and the weights latch read split in two.
-    'src/pipeline/PipelineCoordinator.cpp': (62, [
-        COMMENT,
-        # CaptureEligible's floor cross-check (the one read of lg.floor)
-        r'^\s*if \(static_cast<uint8_t>\(lg\.floor\) != row\.old\.floor\) \+\+floorMismatch;$',
-        # the pass (or its skip with the switch off), and the switch
-        r'^\s*ctx\.legacy = Scoring::Legacy::LegacyPass\(',
-        r'^\s*ctx\.legacy\.Skip\(candidates\.size\(\)\);$',
-        # 0.24.21: whether the floors ran, for the [Recs] lines' lm note (log text only)
-        r'^\s*ctx\.recsFloors = !ctx\.legacy\.ran\s+\? Scoring::RecsFloors::none$',
-        r'^\s*const bool legacyOn = Scoring::Legacy::Enabled\(\);$',
-        # 0.24.17: the D2 shadow's switch (B live, the choice score ranking)
-        r'^\s*const bool shadowOn = !legacyOn && ctx\.choiceLive && Scoring::Legacy::ShadowEnabled\(\);$',
-        # the fallback ranking (no bootstrap): built in the legacy module
-        r'^\s*ctx\.scoredCandidates = ctx\.legacy\.FallbackRanking\(\);$',
-        # the old learner's weights-changed latch: a trained pick moves lm, so the run re-scores
-        r'^\s*Scoring::Legacy::ClearWeightsChanged\(\);$',
-        # 0.24.21: only while a run reads the old learner (A live, D2 in shadow, the fallback)
-        r'^\s*const bool oldLearnerRead = Scoring::Legacy::Enabled\(\) \|\| Scoring::Legacy::ShadowEnabled\(\) \|\| '
-        r'!choiceLive;$',
-        r'^\s*return \(oldLearnerRead && Scoring::Legacy::WeightsChanged\(\)\) \|\|$',
-        # RankOnChoice: the D2 feature per candidate, and the kept row's old parts copied for
-        # the v2 log (they rank nothing)
-        # 0.24.17: the D2 shadow. Engine A's values exist in this file only under legacyShadow*
-        # names, every line naming one in an exact form here: the pass's include, the feature
-        # vector A reads (the live call with the switch on), the pure pass's two calls, the
-        # allocation-input hand-back, and the copy onto the eligible rows (the v3 log).
-        r'^#include "core/LegacyShadowPass\.h"',
-        r'^\s*const bool shadowA = !legacyOn && ctx\.legacy\.ran;$',
-        r'^\s*std::vector<C::LegacyValues> legacyShadowFeat\(shadowA \? rows : 0\);$',
-        r'^\s*if \(shadowA\) legacyShadowFeat\[i\] = C::LegacyFeature\(true, lg\.Scored\(\), '
-        r'static_cast<double>\(lg\.lnLearnMult\)\);$',
-        r'^\s*Core::LegacyShadow::ScoreMu\(model, tick, attrs, extras, gateRows, atLimit \? outIdx : SIZE_MAX, '
-        r'leftOut, rows,$',
-        r'^\s*legacyShadowFeat, ctx\.legacyShadow\);$',
-        r'^\s*Core::SlotAlloc::Input\* const legacyShadowInput = ctx\.legacyShadow\.ran \? '
-        r'&ctx\.legacyShadowAllocInput : nullptr;$',
-        r'^\s*if \(legacyShadowInput\) \{$',
-        r'^\s*\*legacyShadowInput = \{\};\s+// ',
-        # 0.24.29: or ',' -- the memoryless page's out-parameter follows on its own line.
-        r'^\s*&wildcardRequest, &wildcardResult, legacyShadowInput(\);|,)$',
-        r'^\s*ctx\.haveAllocInput = legacyShadowInput != nullptr && !ctx\.legacyShadowAllocInput\.slots\.empty\(\) &&$',
-        r'^\s*ctx\.legacyShadowAllocInput\.candidates\.size\(\) == ctx\.pageRunRows\.size\(\);$',
-        r'^\s*Core::SlotAlloc::Input\* const legacyShadowPageInput = ctx\.haveAllocInput \? '
-        r'&ctx\.legacyShadowAllocInput : nullptr;$',
-        r'^\s*ctx\.legacyShadowAllocInput = \{\};$',
-        # 0.24.17: the switch as this run read it, and its two readers (REQUIRED below pins them too)
-        r'^\s*ctx\.legacyLive = legacyOn;$',
-        r'^\s*const bool legacyOn = ctx\.legacyLive;$',
-        r'^\s*if \(ctx\.legacyLive\) \{$',
-        r'^\s*row\.utilMissing = lg\.utilMissing \? 1 : 0;$',
-        r'^\s*if \(!ctx\.legacyShadow\.ran\) return;$',
-        r'^\s*Core::LegacyShadow::RanksAndPages\(liveOrder, liveMu, tie, legacyShadowPageInput, ctx\.pageRunRows, '
-        r'ctx\.legacyShadow(?:, builtB, ctx\.statelessBOrder)?\);$',   # 0.24.29: page B built by the allocator in combat
-        r'^\s*if \(ctx\.eligible\.size\(\) == ctx\.legacyShadow\.mu\.size\(\) && '
-        r'ctx\.legacyShadow\.keyA\.size\(\) == ctx\.eligible\.size\(\)\) \{$',
-        r'^\s*e\.legacyShadowMu = static_cast<float>\(ctx\.legacyShadow\.mu\[r\]\);$',
-        r'^\s*e\.legacyShadow(?:RankA = ctx\.legacyShadow\.rankA|RankB = ctx\.legacyShadow\.rankB'
-        r'|KeyA = ctx\.legacyShadow\.keyA|KeyB0 = ctx\.legacyShadow\.keyB0)\[r\];$',
-        r'^\s*const Scoring::Legacy::Row lg = ctx\.legacy\.RowFor\(i\);$',
-        r'^\s*if \(const auto\* L = ctx\.legacy\.KeptFor\(i\)\) \{$',
-        r'^\s*sc\.utility = L->utility;$',
-        r'^\s*sc\.breakdown = L->breakdown;$',
-        r'^\s*sc\.isColdStartBoosted = L->isColdStartBoosted;$',
-        r'^\s*sc\.legacyScored = true;$',
-        r'^\s*C::SetLegacy\(x\.feat, C::LegacyFeature\(legacyOn, lg\.Scored\(\), '
-        r'static_cast<double>\(lg\.lnLearnMult\)\)\);$',
-        # the favourites mode for the favorite_suppressed filter's input (HardGateInputs): the
-        # one read of Suppress (R8.1's skips are that filter now)
+    # The favorite_suppressed filter's input: the one read of FavoritesMode::Suppress (with its
+    # comment line).
+    'src/pipeline/PipelineCoordinator.cpp': (2, [
+        r'^\s*// favourites mode \(Suppress favourites are left out\)\.$',
         r'^\s*g_utilityScorer->GetConfig\(\)\.favoritesMode == Scoring::FavoritesMode::Suppress\);$',
-        # the Debug widget's cold-start count
-        r'^\s*if \(sc\.isColdStartBoosted\) \+\+coldStartCount;$',
-        # the v3 log: the OldScore capture, the shadow rows' D2 feature, the v2 row's utility
-        r'^\s*const Scoring::Legacy::OldScoreCapture capture\(ctx\.legacy, ',
-        r'^\s*const bool haveLegacy = ctx\.legacy\.ran && ctx\.legacy\.rows\.size\(\) == candidates\.size\(\) &&$',
-        r'^\s*ctx\.legacy\.rowOf\.size\(\) == candidates\.size\(\);$',
-        r'^\s*const auto lg = ctx\.legacy\.RowFor\(ci\);$',
-        r'^\s*row\.utility = it->second->utility;$',
-        # CaptureEligible: the v3 rows' `scored` keeps its old meaning (the floors kept the row),
-        # the OldRun head's kept count, and the v3 row's lm off a kept row
-        r'^\s*if \(sc\.legacyScored\) scoredByKey\.try_emplace\(key, &sc\);$',
-        r'^\s*\[\]\(const Scoring::ScoredCandidate& sc\) \{ return sc\.legacyScored && !sc\.isRememberedOnly; \}\)\)\);$',
-        r'^\s*row\.lnLearnMult = lg\.Scored\(\) \? lg\.lnLearnMult : 0\.0f;$',
-        # 0.24.20: CaptureEligible's favourites flag for a row with no OldScore capture (the v3
-        # Favorite flag reads it; IsFavorited, not an old-engine judgement)
-        r'^\s*row\.old\.favorite = Candidate::IsFavorited\(c\);\s+// the v3 Favorite flag reads it$',
-    ], 'the legacy pass, the switch, the fallback, the weights latch, the D2 feature per candidate, '
-       'the v2 / v3 log copies, the Suppress filter input, the Debug widget cold-start count; 0.24.17: the '
-       'D2 shadow (its switch, engine A\'s feature and mu, the allocation input hand-back, the ranks and '
-       'page keys onto the eligible rows)'),
-    'src/pipeline/PipelineCoordinator.h': (16, [
-        COMMENT,
-        r'^\s*#include "learning/legacy/LegacyRun\.h"',
-        r'^\s*Scoring::Legacy::Run legacy;$',
-        r'^\s*legacy\.Clear\(\);$',
-        # 0.24.17: the D2 shadow's run (engine A's mu, ranks, page keys; core/LegacyShadowPass.h)
-        r'^#include "core/LegacyShadowPass\.h"',
-        r'^\s*Core::LegacyShadow::Run legacyShadow;$',
-        r'^\s*legacyShadow\.Clear\(\);$',
-        r'^\s*Core::SlotAlloc::Input legacyShadowAllocInput;$',
-        r'^\s*legacyShadowAllocInput = \{\};$',
-        # 0.24.17: the switch as the run read it: its default and its Reset (REQUIRED too)
-        r'^\s*bool legacyLive = false;$',
-        r'^\s*legacyLive = false;$',
-    ], 'the run context\'s handle on the legacy pass, and (0.24.17) the D2 shadow\'s run'),
-    # The old learner's clock and forget sweep: they run whatever bLegacyLearnFeature says, so
-    # BNDW keeps ageing and stays bounded.
-    'src/UpdateLoop.cpp': (4, [
-        r'^\s*#include "learning/legacy/LegacyRun\.h"',
-        r'^\s*if \(Scoring::Legacy::HasLearner\(\)\) \{$',
-        r'^\s*Scoring::Legacy::AdvancePlayTime\(deltaSeconds\);$',
-        r'^\s*Scoring::Legacy::MaybeForgetFaded\(\);$',
-    ], 'the old learner\'s play clock and forget sweep (BNDW ages while the switch is off)'),
-    # The [Soak] heartbeat's old-learner counts: the soak's check that the forget sweep keeps the
-    # BNDW record bounded (items, trains, forgot). Off the lm / um path; reads only.
-    'src/telemetry/SoakMetrics.cpp': (10, [
-        r'^\s*#include "learning/legacy/LegacyRun\.h"',
-        r'^\s*const auto oldLearner = Scoring::Legacy::Counts\(\);$',
-        # 0.24.17: the shadowA field says moot / off from the two switches
-        r'^\s*const bool shadowMoot = Scoring::Legacy::Enabled\(\);$',
-        r'^\s*const bool shadowOn = Scoring::Legacy::ShadowEnabled\(\);$',
-        # 0.24.17: the window's D2 shadow tally, taken and printed (A-derived counts, prefixed)
-        r'^\s*Core::ShadowCompare::Tally legacyShadowTally;$',
-        r'^\s*legacyShadowTally = legacyShadowWindowTally;$',
-        r'^\s*legacyShadowWindowTally = \{\};$',
-        r'^\s*legacyShadowTally\.(?:keys|reach|reachAOnly), legacyShadowTally\.\w+, legacyShadowTally\.\w+(?:,|\);)$',
-    ], 'the [Soak] heartbeat\'s old-learner counts (BNDW bounded by the forget sweep), and (0.24.17) the '
-       'shadowA field\'s two switches'),
-    # 0.24.17: the [Soak] D2 shadow tally (A-derived counts) is legacyShadow-prefixed: its record
-    # call and member, in their exact forms; nothing else in the header may name it.
-    'src/telemetry/SoakMetrics.h': (4, [
-        r'^\s*void RecordShadowPick\(const Core::ShadowCompare::Pick& legacyShadowPick\)$',
-        r'^\s*if \(legacyShadowPick\.kind == Core::ShadowCompare::PickKind::None\) return;$',
-        r'^\s*legacyShadowWindowTally\.Add\(legacyShadowPick\);$',
-        r'^\s*Core::ShadowCompare::Tally legacyShadowWindowTally;$',
-    ], 'the [Soak] D2 shadow tally (0.24.17)'),
-    # The live scorer that ranks (sort, wildcards, envelopes): no old engine, but its [Recs]
-    # lines log lm's inputs (hg recs detail) and the fallback's line.
-    'src/learning/UtilityScorer.h': (0, None, 'the live scorer: no old engine'),
-    'src/learning/UtilityScorer.cpp': (7, [
-        # 0.24.21: the lm note, only when the floors ran (RecsFloors), naming whose lm it is
-        r'^\s*if \(!scored\.legacyScored\) legacy = fmt::format\(" \| \{\}: under the old floors", whose\);$',
-        r'^\s*const auto& bd = scored\.breakdown;$',
-        r'^\s*else if \(detail\) legacy = fmt::format\(" \| \{\} from \{\}", whose, bd\.ToDetailString\(\)\);$',
-        r'^\s*scored\.score, scored\.utility,$',
-        r'^\s*detail \? bd\.ToDetailString\(\) : bd\.ToCompactString\(\),$',
-        r'^\s*scored\.isColdStartBoosted \? " \[COLD\]" : ""\);$',
-    ], 'the live scorer: only [Recs] lines log the old parts (lm\'s inputs; the fallback line)'),
-    # The v2 selection log's cached rows (PipelineStateCache feeds SelectionLog.cpp).
-    'src/learning/PipelineStateCache.h': (11, [
-        r'^\s*\.utility = sc\.utility,$',
-        r'^\s*\.breakdown = sc\.breakdown,$',
-        r'^\s*bool isColdStartBoosted = false;$',
-        r'^\s*\.isColdStartBoosted = sc\.isColdStartBoosted,$',
-        # 0.24.19: the floors' keep, copied for the v2 log's writer (it writes only the kept rows)
-        r'^\s*bool legacyScored = false;$',
-        r'^\s*\.legacyScored = sc\.legacyScored,$',
-        # 0.24.17: the eligible row's copy of the D2 shadow, for the v3 log
-        r'^\s*float legacyShadowMu = std::numeric_limits<float>::quiet_NaN\(\);$',
-        r'^\s*int16_t legacyShadowRank[AB] = 0;$',
-        r'^\s*int8_t legacyShadowKey(?:A|B0) = -2;$',
-    ], 'the v2 selection log\'s cached rows and their keep flag (0.24.19); the eligible rows\' D2 shadow '
-       'fields (0.24.17)'),
-    # 0.24.17: the v3 Row's D2 shadow fields (logged only; ChoiceLearner, which reads the Row,
-    # names none: its budget is 0).
-    'src/core/DecisionLog.h': (5, [
-        r'^\s*float legacyShadowMu = kNone;$',
-        r'^\s*std::int16_t legacyShadowRank[AB] = 0;$',
-        r'^\s*std::int8_t legacyShadowKey(?:A|B0) = kNoShadowKey;$',
-    ], 'the v3 row\'s D2 shadow columns (amu, ar, br, ak, bk)'),
-    # The Debug widget's cold-start badge (reads the legacy pass's flag; ranks nothing).
-    'src/ui/UtilityScorerDebugWidget.cpp': (1, [r'^\s*if \(candidate\.isColdStartBoosted\) \{$'],
-                                            'the Debug widget cold-start badge'),
-    # ScoredCandidate holds live ranking code (operator<, SlotScore()), so it is budgeted, not
-    # allowed: only the old utility's fields, the cold-start flag and RankOnUtility (the bridge
-    # for the fallback and the slot harness). A bare `utility` in its code is tagged (FILE_PATTERNS).
-    'src/learning/ScoredCandidate.h': (11, [
-        COMMENT,
-        r'^\s*float utility = 0\.0f;$',
-        r'^\s*ScoreBreakdown breakdown;\s+// ',
-        r'^\s*bool isColdStartBoosted = false;\s+// ',
-        r'^\s*bool legacyScored = false;$',
+    ], 'the favorite_suppressed filter\'s input (HardGateInputs)'),
+    # The bridge on a candidate, for the slot harness (SlotCapture, the Debug suite's slot tests).
+    'src/learning/ScoredCandidate.h': (2, [
         r'^\s*void RankOnUtility\(float u\) noexcept \{$',
-        r'^\s*utility = u;$',
         r'^\s*score = Core::BridgeScore\(u\);$',
-    ], 'the old utility fields, the cold-start flag, the floors\' keep flag and RankOnUtility (the bridge of the fallback)'),
-    # The R7 slot math (RanksBefore, BucketLogRatio) is live: only the bridge's two definitions.
+    ], 'RankOnUtility, the bridge for the slot harness (nothing live ranks on a utility)'),
     'src/core/SlotScoreMath.h': (1, [
         r'^\s*\[\[nodiscard\]\] inline SlotScore BridgeScore\(float utility\) noexcept$',
     ], 'the bridge: the BridgeScore definition'),
-    # BuildAllocInput, the live allocation's input (SlotAllocator calls it on every allocation):
-    # it carries the old utility as the CandidateRec's token for the R7 capture and the host legacy
-    # slot policy. No live core reads CandidateRec::utility; the slots rank on c.score.
-    'src/slot/SlotSnapshot.cpp': (1, [r'^\s*c\.utility = sc\.utility;$'],
-                                  'the live alloc input: the utility token for the R7 capture and the '
-                                  'host legacy slot policy (no live core reads it)'),
-    # The live learner's path. ChoiceSubscriber feeds ChoiceLearner::OnPick: no old engine.
+    # The in-game Debug suite's slot tests state their synthetic scores as utilities.
+    'src/Tests.cpp': (15, [r'\bRankOnUtility\(', r'\bBridgeScore\('],
+                      'the Debug suite\'s slot tests: synthetic scores as utilities through the bridge'),
+    'src/learning/UtilityScorer.h': (0, None, 'the live scorer: no old engine'),
+    'src/learning/UtilityScorer.cpp': (0, None, 'the live scorer: no old engine'),
     'src/learning/ChoiceSubscriber.h': (0, None, 'the live learner\'s subscriber: no old engine'),
-    # ChoiceLearner trains on the v3 rows. 0.24.17: no old-engine line at all -- util missing and
-    # ln learn mult come from the row's um / lm (what the live score read), no longer from whether
-    # the old floors set `util` (they do on B's rows too while the D2 shadow runs), and it names
-    # none of the D2 shadow's columns.
-    'src/learning/ChoiceLearner.cpp': (0, None, 'the live learner: no old engine, no D2 shadow'),
-    # SelectionLogV3 builds the v3 Decision rows the live learner trains on (util, lm): only the
-    # row's old-utility copy and the OldScore columns' learner fill, each in its exact form.
-    # 0.24.20: 31: the OldScore member reads (`.old.<member>`) are LEGACY lines now.
-    'src/learning/SelectionLogV3.cpp': (31, [
-        r'^#include "FeatureBanditLearner\.h"$',
-        r'^#include "UsageMemory\.h"$',
-        # EligibleToRow: the row's utility and Scored flag, copied as the run left them
-        r'^\s*r\.flags = Flag::Eligible \| \(std::isfinite\(e\.utility\) \? Flag::Scored : 0\);$',
-        r'^\s*r\.util = e\.utility;$',
-        # FillLearner: the OldScore columns (est, alpha, trains, ucb, rec) of rows the run missed
-        r'^\s*if \(!old\.run\.valid \|\| old\.run\.phi\.size\(\) != Learning::StateFeatures::NUM_FEATURES\) return;$',
-        r'^\s*if \(!g_featureBanditLearner \|\| !g_usageMemory\) return;$',
-        r'^\s*std::array<float, Learning::StateFeatures::NUM_FEATURES> phi\{\};$',
-        r'^\s*const auto learner = g_featureBanditLearner->AcquireReader\(\);$',
-        r'^\s*const auto usage = g_usageMemory->AcquireReader\(old\.stateHash\);$',
-        r'^\s*r\.old\.est = m\.rewardEstimate;$',
-        r'^\s*r\.old\.(?:alpha = m\.confidence|trains = m\.trains|ucb = m\.ucb|rec = usage\.GetRecencyBoost\(r\.form\));$',
-        r'^\s*return \(r\.flags & \(Flag::Held \| Flag::Eligible\)\) && !r\.old\.HasLearner\(\);$',
-        r'^\s*if \(!\(r\.flags & \(Flag::Held \| Flag::Eligible\)\) \|\| r\.old\.HasLearner\(\)\) continue;$',
-        # the added row's FillLearner reads the decision's OldRun head (the state features)
-        r'^\s*if \(d\.ctx->old\.valid\) \{$',
-        # Annotate: a filter drop's OldScore columns, with no floor (it never reached the floors)
-        r'^\s*r\.old\.floor = Core::DecisionLog::kNoFloor;\s+// not eligible: no floor$',
-        # EligibleToRow and Annotate: the favourites flag rides on OldScore (IsFavorited, not an
-        # old-engine judgement) into the v3 Favorite flag
-        r'^\s*if \(e\.old\.favorite\) r\.flags \|= Flag::Favorite;$',
-        r'^\s*// eligible row\'s bit is set from e\.old\.favorite\.$',
-        # 0.24.17: EligibleToRow copies the D2 shadow's columns; the [Soak] tally reads A's page key
-        r'^\s*r\.legacyShadow(Mu|RankA|RankB|KeyA|KeyB0) = e\.legacyShadow\1;$',
-        r'^\s*if \(r\.legacyShadowKeyA != Core::DecisionLog::kNoShadowKey\) \{$',
-        r'^\s*const std::int8_t legacyShadowChosen(A|B0) = chosen \? chosen->legacyShadowKey\1 : '
-        r'Core::DecisionLog::kNoShadowKey;$',
-        r'^\s*chosen != nullptr, legacyShadowChosenA, legacyShadowChosenB0\);$',
-        r'^\s*const auto legacyShadowPick = Core::ShadowCompare::ClassifyPick\(d\.outcome == Outcome::Nothing, d\.repeat,$',
-        r'^\s*Telemetry::SoakMetrics::GetSingleton\(\)\.RecordShadowPick\(legacyShadowPick\);$',
-    ], 'the v3 rows the live learner trains on: the utility copy and the OldScore learner fill; the D2 '
-       'shadow\'s columns and the [Soak] tally\'s read of them (0.24.17); the OldScore columns of a filter '
-       'drop and the favourites flag they carry (0.24.20)'),
-    # `ln_util`: its enum line, the bootstrap's refusal (REQUIRED below keeps it whole) and the
-    # refusal's host test.
-    'src/core/ChoiceScore.h': (1, [r'^\s*ln_util,$'], 'the format v1 feature enum: `ln util`\'s slot'),
-    'src/core/Bootstrap.cpp': (1, [r'^\s*if \(static_cast<Choice::Feature>\(i\) == Choice::Feature::ln_util\) \{$'],
-                               'the ln util refusal'),
-    'tests/core/BootstrapTests.cpp': (1, [r'^\s*CHECK\(m\.model\.w\[static_cast<std::size_t>\(C::Feature::ln_util\)\] == 0\.0\);$'],
-                                      'the ln util refusal\'s host test'),
-    # Construction, settings and the legacy commands and tests (counted, not whole-file).
-    # R11: 31, down from 34: the per-type dumps and their train-count columns went.
-    # 0.24.17: 32: hg status names the D2 shadow's switch beside the feature's.
-    # 0.24.28: 31: 0.24.22 dropped hg reset's "not initialized" line and left the slack, so
-    # the probe's planted line fit the budget.
-    'src/console/ConsoleCommands.cpp': (31, None, 'hg weights, hg dump weights, hg status counts and the '
-                                                   'switches, hg reset'),
-    # 0.24.17: 25: the D2 shadow's switch set at load.
-    'src/Main.cpp': (25, None, 'construction, the equip-bus registration and the switches'),
-    'src/Globals.h': (9, None, 'construction'),
-    'src/Globals.cpp': (6, None, 'construction and the reset'),
-    # 0.24.17: 10: the D2 shadow's switch hot-reloaded.
-    'src/settings/SettingsReloader.cpp': (10, None, 'settings loader: hot reload, the switches and the dMenu reset'),
-    'src/settings/SettingsReloader.h': (2, None, 'settings loader: the reset-weights doc comment'),
-    'src/Tests.cpp': (282, None, 'the in-game Debug suite\'s legacy and slot-harness tests'),
+    'src/learning/ChoiceLearner.cpp': (0, None, 'the live learner: no old engine'),
+    'src/learning/SelectionLogV3.cpp': (0, None, 'the rows the live learner trains on: no old engine (v4)'),
 }
 
-
 # ---------------------------------------------------------------------------------------------
-# CLASSIFIER (R11): the old classifiers' judgements, confined to their own files and D2's inputs.
+# CLASSIFIER (R11; 0.24.57): what survives of the old classifiers, confined to their own files.
 # ---------------------------------------------------------------------------------------------
 CLASSIFIER = [
-    # the classifiers and their override loaders (Huginn_Overrides.ini: type/tag corrections)
+    # The classifiers: since 0.24.57 they read only live fields (a spell's school, cost, range and
+    # concentration flag; an item's form kind and magnitude; a scroll's school, magnitude and cost),
+    # which the registries, the candidates and the Debug views carry. The tags they also produced
+    # are PRUNED.
     'SpellClassifier', 'ItemClassifier', 'ScrollClassifier', 'ClassifySpell', 'ClassifyItem', 'ClassifyScroll',
-    'ClassifySoulGem', 'SpellOverrides', 'ItemOverrides',
-    # the tag and type vocabulary they produce
-    'SpellTag', 'SpellTagExt', 'ItemTag', 'ItemTagExt', 'WeaponTag', 'ScrollTag', 'ScrollTagExt',
-    'HasTag', 'HasTagExt', 'ItemType', 'ScrollType', 'ElementType',
-    'SpellTypeToString', 'ItemTypeToString', 'ElementTypeToString',
-    # the registries' views by classifier type
-    'GetItemsByType', 'GetSpellCountByType',
+    'ClassifySoulGem',
+    # ItemType: the item's form kind (potion, poison, food, soul gem, ...), which routes an item to its
+    # candidate source and splits soul gems off; the effect catalog's facets answer what it does.
+    'ItemType', 'ItemTypeToString',
 ]
 # C++ patterns (code only): the spell type enum (not the game's RE::MagicSystem::SpellType), and a
-# member read of a candidate's or a registry entry's classifier fields. `.element` is not looked
-# for in src/core (the effect mapper's own `raw.element`; core cannot see the candidate types).
+# member read of a candidate's or a registry entry's tag fields, all gone since 0.24.57 and allowed
+# nowhere live. `.element` is not looked for in src/core (the effect mapper's own `raw.element`;
+# core cannot see the candidate types).
 CLASSIFIER_CPP_PATTERNS = {
     'SpellType': r'(?<!MagicSystem::)(?<![A-Za-z0-9_])SpellType(?![A-Za-z0-9_])',
     '.tags': r'(?:\.|->)\s*(?:tags|tagsExt)\b',
     '.element': r'(?:\.|->)\s*element\b',
-    # The registries' and ItemData's own views by classifier type or tag: a call from a live file
-    # reads the classifiers through an allowlisted file's member function (how the override
-    # finders kept reading tags through ItemData::HasHarmfulSideEffects).
+    # The registries' and ItemData's old views by classifier type or tag (0.24.57: deleted): a call
+    # from a live file would read the classifiers through an allowlisted file's member function (how
+    # the override finders kept reading tags through ItemData::HasHarmfulSideEffects).
     'potion views': r'\bGet(?:Best)?(?:Health|Magicka|Stamina|Resist(?:Fire|Frost|Shock|Poison|Magic)|'
                     r'Cure(?:Disease|Poison)|Fortify(?:School|Combat|Utility)|Invisibility|Waterbreathing)'
                     r'Potions?(?:ByMagnitude)?\b|\bGetItemsWithTag\b|\bIsFortify(?:Destruction|Smithing)\b',
-    # ScrollRegistry's views by ScrollType or element (today only the Debug registry widget calls
-    # them): the same way round through src/scroll/*.
+    # ScrollRegistry's old views by ScrollType or element (0.24.57: deleted).
     'scroll views': r'\bGet(?:Best)?(?:Damage|Healing|Defensive|Utility|Summon|Fire|Frost|Shock)Scrolls?\b'
                     r'|\bGetScrollsByType\b',
 }
 CLASSIFIER_ALLOW = [
-    ('src/spell/*', 'the spell classifier, its data, overrides and registry (the D2 inputs\' producer)'),
-    ('src/learning/item/*', 'the item classifier, its data, overrides and registry'),
-    ('src/scroll/*', 'the scroll classifier, its data and registry'),
-    ('src/weapon/*', 'the weapon classifier, its data and registry (WeaponTag)'),
-    ('src/candidate/CandidateTypes.*', 'the candidates\' copies of the classifier fields (the legacy pass reads them)'),
-    ('src/context/ContextWeightForCandidate.*', 'D2: the old context weight per candidate (the floors\' input)'),
-    ('src/context/ContextRuleEngine.*', 'D2: the old context rules'),
-    ('src/learning/CorrelationBooster.*', 'D2: the old correlations'),
-    ('src/learning/PotionDiscriminator.*', 'D2: the old potion multiplier'),
-    ('src/learning/PriorCalculator.*', 'D2: the old prior'),
-    ('src/learning/legacy/*', 'D2: the legacy module'),
-    ('src/IniLoad.h', 'the Huginn_Overrides.ini section parser the classifiers\' override loaders share'),
-    ('src/ui/RegistryDebugWidget.cpp', 'the Debug registry widget: shows the registries\' classifier fields, places nothing'),
+    ('src/spell/*', 'the spell classifier and registry (school, cost, range, concentration)'),
+    ('src/learning/item/*', 'the item classifier and registry (ItemType: the form kind; magnitude)'),
+    ('src/scroll/*', 'the scroll classifier and registry (school, magnitude, cost)'),
+    ('src/weapon/*', 'the weapon classifier and registry (its type, charge and enchantment)'),
+    ('src/candidate/CandidateTypes.*', 'the candidates\' copies of those fields (an item candidate\'s ItemType)'),
+    ('src/ui/RegistryDebugWidget.cpp', 'the Debug registry widget: shows the registries\' fields, places nothing'),
 ]
 # Files allowed a fixed number of CLASSIFIER lines (code only), each in one of its exact forms.
 CLASSIFIER_BUDGET = {
@@ -763,15 +502,12 @@ CLASSIFIER_BUDGET = {
         r'^\s*if \(invItem\.data\.type == Item::ItemType::SoulGem\) \{$',
         r'^\s*if \(item\.data\.type != Item::ItemType::SoulGem\) return;$',
     ], 'the soul gem split (the registry\'s form kind)'),
-    # The in-game Debug suite: the classifier and D2 tests, the synthetic candidates stated in the
-    # old vocabulary, and their facet resolver (InstallSyntheticFacetResolver). Counted. 179:
-    # 153 plus the 25 lines of the item registry's own tests that call its potion views, less
-    # the healingSpell SpellTag local that went out of RunMultiplicativeScoringTests' Test 1,
-    # plus 2 for 0.24.29's lock_out_of_reach test: its synthetic unlock spell's and scroll's
-    # tags and the resolver's Unlock line, 3 lines, one of them in the slack the budget had.
-    'src/Tests.cpp': (179, None, 'the Debug suite: classifier and D2 tests, synthetic candidates and their resolver'),
+    # The in-game Debug suite: the item classifier's own test (RunItemClassifierTests: the form
+    # kind of the load order's potions), the item registry's health-potion test and the synthetic
+    # items the slot tests build with a form kind. Counted (0.24.57: 179 -> 29, the tag tests and
+    # the tag-stated synthetic candidates gone).
+    'src/Tests.cpp': (29, None, 'the Debug suite: the item classifier\'s test and synthetic items\' form kind'),
 }
-
 
 def strip_comments(text):
     """C++ text without // and /* */ comments (line count kept; string literals not parsed)."""
@@ -826,7 +562,7 @@ def check_classifier(tree, out, verbose=False):
             continue
         violations += fh
     if violations:
-        out(f'CLASSIFIER: {len(violations)} hit(s) of the retired classifiers outside their files and D2\'s inputs:')
+        out(f'CLASSIFIER: {len(violations)} hit(s) of the classifiers outside their files:')
         for path, i, tags, line in violations:
             out(f'  {path}:{i}: [{", ".join(tags)}] {line.strip()[:160]}')
     else:
@@ -907,27 +643,33 @@ def check(tree, ini, verbose=False, out=print):
 
     # --- PRUNED ---
     rx = word_rx(list(PRUNED), prefixed=True)
+    rx_cpp = word_rx(list(PRUNED_CPP), prefixed=True)
     hits = []
     for path, text in tree.items():
+        cpp = matches(path, CPP_ROOTS, CPP_GLOBS)
         scoped = [w for w, g, _ in PRUNED_SCOPED if fnmatch.fnmatch(path, g)]
         rx_s = word_rx(scoped, prefixed=True) if scoped else None
         for i, line in enumerate(text.splitlines(), 1):
             words = [m.group(0) for m in rx.finditer(line)]
+            if cpp:
+                words += [m.group(0) for m in rx_cpp.finditer(line)]
             if rx_s:
                 words += [m.group(0) for m in rx_s.finditer(line)]
             if words:
                 hits.append((path, i, sorted(set(words)), line))
     if hits:
-        out(f'PRUNED: {len(hits)} hit(s) of symbols R8 removed:')
+        out(f'PRUNED: {len(hits)} hit(s) of removed symbols:')
         for path, i, words, line in sorted(hits):
             out(f'  {path}:{i}: [{", ".join(words)}] {line.strip()[:160]}')
         bad += len(hits)
         bad_paths += [h[0] for h in hits]
     else:
-        out(f'PRUNED: 0 hits ({len(PRUNED) + len(PRUNED_SCOPED)} symbols: {len(PRUNED)} over '
-            f'{", ".join(ROOTS)}, {len(PRUNED_SCOPED)} scoped to their files; code and comments)')
+        out(f'PRUNED: 0 hits ({len(PRUNED) + len(PRUNED_CPP) + len(PRUNED_SCOPED)} symbols: {len(PRUNED)} over '
+            f'{", ".join(ROOTS)}, {len(PRUNED_CPP)} over the C++, {len(PRUNED_SCOPED)} scoped to their files; '
+            f'code and comments)')
 
     ini_hits = []
+    ini_rx = re.compile(r'\b(' + '|'.join(re.escape(k) for k in PRUNED_INI_KEYS) + r')\b')
     for f, text in ini.items():
         if text is None:
             # A moved or renamed file would let a pruned key back in unseen: a violation.
@@ -936,9 +678,8 @@ def check(tree, ini, verbose=False, out=print):
             bad_paths.append(f)
             continue
         for i, line in enumerate(text.splitlines(), 1):
-            for k in PRUNED_INI_KEYS:
-                if re.search(rf'\b{k}\b', line):
-                    ini_hits.append((f, i, k, line.strip()))
+            for m in ini_rx.finditer(line):
+                ini_hits.append((f, i, m.group(1), line.strip()))
     if ini_hits:
         out(f'PRUNED INI keys: {len(ini_hits)} hit(s):')
         for f, i, k, line in ini_hits:
@@ -946,7 +687,7 @@ def check(tree, ini, verbose=False, out=print):
         bad += len(ini_hits)
         bad_paths += [h[0] for h in ini_hits]
     else:
-        out(f'PRUNED INI keys: 0 hits ({", ".join(PRUNED_INI_KEYS)} in {len(ini)} files: '
+        out(f'PRUNED INI keys: 0 hits ({len(PRUNED_INI_KEYS)} keys in {len(ini)} files: '
             f'configs/**/*.ini and the dMenu JSON)')
 
     # --- STALE: comments that describe a pruned behaviour (two lines at a time, so a sentence
@@ -986,7 +727,6 @@ def check(tree, ini, verbose=False, out=print):
 
     # --- LEGACY ---
     rx_words = word_rx(LEGACY, prefixed=True)
-    rx_cpp_words = word_rx(LEGACY_CPP, prefixed=True)
     rx_pats = [(name, re.compile(p)) for name, p in LEGACY_CPP_PATTERNS.items()]
     per_file = defaultdict(list)
     for path, text in tree.items():
@@ -995,7 +735,6 @@ def check(tree, ini, verbose=False, out=print):
         for i, line in enumerate(text.splitlines(), 1):
             tags = [m.group(0) for m in rx_words.finditer(line)]
             if cpp:
-                tags += [m.group(0) for m in rx_cpp_words.finditer(line)]
                 tags += [name for name, prx in rx_pats if prx.search(line)]
             tags += [name for name, prx in file_pats if prx.search(line)]
             if tags:
@@ -1026,13 +765,13 @@ def check(tree, ini, verbose=False, out=print):
         if path not in per_file:
             allowed_counts[path] = (0, f'budget {n}; {why}')
     if violations:
-        out(f'LEGACY: {len(violations)} hit(s) outside the D2 allowlist:')
+        out(f'LEGACY: {len(violations)} hit(s) outside the slot harness:')
         for path, i, tags, line in violations:
             out(f'  {path}:{i}: [{", ".join(tags)}] {line.strip()[:160]}')
         bad += len(violations)
         bad_paths += [v[0] for v in violations]
     else:
-        out(f'LEGACY: 0 hits outside the allowlist ({len(LEGACY) + len(LEGACY_CPP)} symbols and '
+        out(f'LEGACY: 0 hits outside the allowlist ({len(LEGACY)} symbols and '
             f'{len(LEGACY_CPP_PATTERNS)} patterns; {sum(c for c, _ in allowed_counts.values())} allowed lines '
             f'in {len(allowed_counts)} files, {len(BUDGET)} of them budgeted)')
     if verbose:

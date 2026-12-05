@@ -407,7 +407,7 @@ namespace
     //
     // The magnitude dedupe uses a default ItemClassifier, not the registry's
     // own (that one is private); both read the same game data (0.24.57: the
-    // Huginn_Overrides.ini corrections retired with the old engine).
+    // old classifiers' corrections file retired with the old engine).
     void SupplyHealthPotionsForTest(RE::PlayerCharacter* player, std::vector<float> magnitudes,
         size_t needed, std::vector<RE::AlchemyItem*>& supplied)
     {
@@ -1533,8 +1533,8 @@ void RunUnitTests()
     }
 
     // Test 15: Deduplicated logic stays in sync — IsFavorited single source of
-    // truth (the fortify-school and resist parity checks retired with
-    // CorrelationBooster, 0.24.57).
+    // truth (the fortify-school and resist parity checks retired with the
+    // old engine's correlations, 0.24.57).
     {
         logger::info("TEST: Dedup equivalence (IsFavorited)..."sv);
 

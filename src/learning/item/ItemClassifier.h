@@ -7,8 +7,8 @@ namespace Huginn::Item
    // ItemClassifier reads alchemy items (potions, poisons, food) and soul gems
    // into ItemData: the game's type, magnitude, duration and value, and a soul
    // gem's soul. 0.24.57: the tags, element and fortify skills, and the
-   // Huginn_Overrides.ini corrections to them, fed only the old engine (D2)
-   // and retired with it.
+   // corrections file for them, fed only the old engine (D2) and retired
+   // with it.
    class ItemClassifier
    {
    public:

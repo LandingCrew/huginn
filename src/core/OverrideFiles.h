@@ -28,9 +28,8 @@
 //   - the vocabulary is the effects.csv column ids (`hg dump all`'s
 //     effectColumn); `iFormatVersion` absent reads as 1, the first format.
 //
-// (Huginn_Overrides.ini, the old classifiers' type / tag corrections, was a
-// different file; it fed only the old engine (D2) and retired with it,
-// 0.24.57.)
+// (The old classifiers' type / tag corrections file was a different file;
+// it fed only the old engine (D2) and retired with it, 0.24.57.)
 //
 // Pure: standard library only (src/core/README.md). The game side
 // (effect/EffectCatalog.cpp) lists and reads the files and asks which

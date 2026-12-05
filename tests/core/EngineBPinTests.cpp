@@ -2,7 +2,7 @@
 // live score by a bit.
 //
 // Until 0.24.57 every row engine B ranked carried format v1's D2 feature as
-// 0 / 1 -- ln learn mult 0, util missing 1 (bLegacyLearnFeature off, the
+// 0 / 1 -- ln learn mult 0, util missing 1 (the D2 switch off, the
 // default since 0.24.17) -- so mu held w(util missing) x 1 on every row and
 // w(ln learn mult) x 0. 0.24.57 deleted that machinery and reads the util
 // missing weight as the constant every row's mu carries (Model::rowConst).

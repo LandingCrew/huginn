@@ -34,7 +34,8 @@ R11_OFF = R9 + ' | drift off'
 SHADOW = R11 + (' | shadowA keys=3 keysOnA=2 keysOnB0=3 reach=4 reachOnA=1 reachOnB0=0 reachAonly=1 '
                 'reachB0only=0 nodata=0')
 SHADOW_OFF = R11 + ' | shadowA off'
-SHADOW_MOOT = R11 + ' | shadowA moot (bLegacyLearnFeature on: A is live)'
+# (The plugin named the D2 switch inside the parentheses; the reader skips that free text.)
+SHADOW_MOOT = R11 + ' | shadowA moot (the D2 switch on: A is live)'
 # 0.24.57: the old engine retired: no learn section (the old learner's items, trains, forgot)
 # and no shadowA field.
 V0_24_57 = R11.replace(' | learn items=1', '')

@@ -200,7 +200,7 @@ namespace Huginn::Item
 
       // 0.24.57: the potion views by the old classifier's type and tags (the
       // restore, resist, cure, fortify, invisibility and waterbreathing lists,
-      // the best-of-type picks, GetItemsByType) fed only the debug window and
+      // the best-of-type picks, the list by type) fed only the debug window and
       // the in-game tests, and retired with the old engine.
 
       // =============================================================================

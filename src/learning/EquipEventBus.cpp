@@ -63,7 +63,7 @@ namespace Huginn::Learning
 
         // Evaluate state once for all subscribers: the discretized GameState
         // ([Reach] reads whether the press was in a fight). 0.24.57: the old
-        // learner's press-time features (StateFeatures) retired with it.
+        // learner's press-time feature vector retired with it.
         auto& stateMgr = State::StateManager::GetSingleton();
         auto player = stateMgr.GetPlayerState();
         auto targets = stateMgr.GetTargets();

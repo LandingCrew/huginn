@@ -28,8 +28,8 @@ namespace Huginn::Spell
 
    // Spell metadata: what the live engine reads of a spell (its name, school,
    // cost, casting and range). 0.24.57: the old classifier's judgements --
-   // SpellType, SpellTag / SpellTagExt, ElementType, TypeEvidence -- fed only
-   // the old engine (D2) and retired with it; what an effect does is the
+   // the spell's type, tags, element and type evidence -- fed only the old
+   // engine (D2) and retired with it; what an effect does is the
    // effect catalog's (cap(i), core/CapFacets.h).
    struct SpellData
    {

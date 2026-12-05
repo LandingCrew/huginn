@@ -12,8 +12,8 @@ namespace Huginn::Learning
     // =========================================================================
     // CHOICE SUBSCRIBER - the learner (R8.2; ChoiceLearner)
     // =========================================================================
-    // The bus's one subscriber since the old learner's two (BanditSubscriber,
-    // UsageMemorySubscriber) retired with it (0.24.57).
+    // The bus's one subscriber since the old learner's two (its weights and
+    // its recency) retired with it (0.24.57).
     // Its input is the decision the selection log v3 recorded for the pick
     // (EquipEvent::v3Decision, set at confirmation just before the dispatch):
     // the context, its rows (the page -- everything visible, wildcard,

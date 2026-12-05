@@ -982,7 +982,7 @@ def row_features(S, spec):
                Engine A's reading, from `util`: the old floors set it whichever engine was
                live (from 0.24.17 the D2 shadow runs them under engine B too).
       learn_live (0.24.19) the same two columns as the live score read them: the v3 row's
-               `lm` / `um` (logged from 0.23.56). Under engine B (bLegacyLearnFeature = 0, the
+               `lm` / `um` (logged from 0.23.56). Under engine B (the D2 switch off, the
                default from 0.24.17) they are 0 / 1 on every row, whatever the floors kept;
                under A, learn's values. A row logged before 0.23.56 has none and reads as
                'learn'. A fit of B reads this, not 'learn' (README, 'Logs from 0.24.17 on').

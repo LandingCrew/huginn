@@ -7,8 +7,8 @@ namespace Huginn::Spell
    // SpellClassifier reads what the live engine needs of a spell from the game:
    // its name, school, base cost, casting type and range (SpellData). 0.24.57:
    // its judgements of what a spell is FOR -- the type, tags and element, and
-   // the Huginn_Overrides.ini corrections to them -- fed only the old engine
-   // (D2) and retired with it; the effect catalog answers that now (cap(i),
+   // the corrections file for them -- fed only the old engine (D2) and
+   // retired with it; the effect catalog answers that now (cap(i),
    // core/CapFacets.h). The name is kept (no rename while the engine settles).
    class SpellClassifier
    {

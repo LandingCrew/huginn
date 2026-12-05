@@ -42,9 +42,8 @@ namespace Huginn::Item
       {
       data.type = DetermineItemType(item);  // API-based
       // Neither food, poison nor medicine to the game: survival food by its
-      // effects. Until 0.24.57 the old classifier's tags decided this tail
-      // (DeriveItemTypeFromTags); its hunger and warmth tests are kept here,
-      // without the tags.
+      // effects. Until 0.24.57 the old classifier's tags decided this tail;
+      // its hunger and warmth tests are kept here, without the tags.
       if (data.type == ItemType::Unknown && HasSurvivalFoodEffect(item)) {
         data.type = ItemType::Food;
       }
@@ -77,8 +76,9 @@ namespace Huginn::Item
       // wearing soul gem keywords, never by a real TESSoulGem (ClassifySoulGem
       // handles those and reads the soul actually held). There is no soul data
       // to read here at all, so capacity stands in for it: a rough proxy, and
-      // the best available. (The capacity bits, ItemTagExt, retired with the
-      // old engine, 0.24.57: only the soul-gem views of the registry read them.)
+      // the best available. (The capacity bits among the old tags retired
+      // with the old engine, 0.24.57: only the registry's soul-gem views read
+      // them.)
       //
       // Black is 5, not 6: SOUL_LEVEL tops out at kGrand=5, so a 6 would rank
       // these fallback items above anything the real API can produce.

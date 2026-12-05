@@ -13,7 +13,7 @@ namespace Huginn::Persist
    //         boost's sets (persist/ChoiceSerializer.h)
    // 0.24.57: BNDW, the old learner's record, retired with the old engine:
    // no longer written, and an old save's BNDW is skipped (one info line).
-   // Moved here from persist/BanditSerializer.cpp, which it retired with.
+   // Moved here from the BNDW record's serializer, which retired with it.
    // =========================================================================
 
    inline constexpr uint32_t kUniqueID = 'QCNO';   // 'ONCQ' on disk
