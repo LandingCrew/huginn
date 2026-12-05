@@ -113,9 +113,9 @@ namespace Huginn::State
 
       // R8.3: no elemental window accessor for the outer skip gate any more;
       // the need signature (fire/frost/shock_damage_rate decay with time,
-      // NeedEvaluator) opens that gate. The enrichment itself
-      // (PipelineCoordinator::EnrichElementalDamage) stays: the legacy
-      // context rules read isOnFire and the like.
+      // NeedEvaluator) opens that gate. The pipeline's elemental enrichment
+      // (EnrichElementalDamage) went with the old context rules (0.24.57); the
+      // health-tracking poll still feeds the need vector's damage rates.
 
       // =============================================================================
       // COMBAT STATE

@@ -388,19 +388,23 @@ namespace Huginn::Item
           arch == Arch::kSlowTime) {
         return true;
       }
-      if (arch != Arch::kValueModifier && arch != Arch::kPeakValueModifier) continue;
-      if (mgef->IsHostile()) {
-        if (av == RE::ActorValue::kHealth || av == RE::ActorValue::kMagicka ||
-            av == RE::ActorValue::kStamina || av == RE::ActorValue::kSpeedMult) {
-           return true;
-        }
-        continue;
-      }
-      if (IsResistAV(av)) return true;
       const int vital = av == RE::ActorValue::kHealth    ? 0
                         : av == RE::ActorValue::kMagicka ? 1
                         : av == RE::ActorValue::kStamina ? 2
                                                          : -1;
+      // A beneficial dual-value modifier on a vital fortifies it, and cancels
+      // a restore of the same vital, as the old FortifyHealth tag did.
+      if (arch == Arch::kDualValueModifier) {
+        if (!mgef->IsHostile() && vital >= 0) fortifies[vital] = true;
+        continue;
+      }
+      if (arch != Arch::kValueModifier && arch != Arch::kPeakValueModifier) continue;
+      if (mgef->IsHostile()) {
+        if (vital >= 0 || av == RE::ActorValue::kSpeedMult) return true;
+        continue;
+      }
+      // A resistance, by the actor value it changes or by its resistVariable
+      if (IsResistAV(av) || IsResistAV(mgef->data.resistVariable)) return true;
       if (vital < 0) continue;
       if (ClassifyVitalEffect(mgef, av) == VitalEffect::Fortify) {
         fortifies[vital] = true;
