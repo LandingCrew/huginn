@@ -20,7 +20,6 @@ namespace Huginn::Scroll
    {
       RE::FormID formID;
       std::string name;
-      ScrollType type;
       int32_t delta;  // Positive = acquired, Negative = consumed
 
       [[nodiscard]] bool IsConsumption() const noexcept { return delta < 0; }
@@ -99,21 +98,6 @@ namespace Huginn::Scroll
       // =============================================================================
       // ACCESSORS
       // =============================================================================
-
-      /** @brief Get all scrolls of a specific type (count > 0) */
-      [[nodiscard]] std::vector<const InventoryScroll*> GetScrollsByType(ScrollType type) const;
-
-      // Type-based accessors (sorted by magnitude descending, top-K). topK 0 = all.
-      [[nodiscard]] std::vector<const InventoryScroll*> GetDamageScrolls(size_t topK = 3) const;
-      [[nodiscard]] std::vector<const InventoryScroll*> GetHealingScrolls(size_t topK = 3) const;
-      [[nodiscard]] std::vector<const InventoryScroll*> GetDefensiveScrolls(size_t topK = 3) const;
-      [[nodiscard]] std::vector<const InventoryScroll*> GetUtilityScrolls() const;
-      [[nodiscard]] std::vector<const InventoryScroll*> GetSummonScrolls() const;
-
-      // Element-based accessors (sorted by magnitude descending, top-K).
-      [[nodiscard]] std::vector<const InventoryScroll*> GetFireScrolls(size_t topK = 3) const;
-      [[nodiscard]] std::vector<const InventoryScroll*> GetFrostScrolls(size_t topK = 3) const;
-      [[nodiscard]] std::vector<const InventoryScroll*> GetShockScrolls(size_t topK = 3) const;
 
       // Thin forwarders keeping the historical public names (zero call-site churn).
       [[nodiscard]] size_t GetScrollCount() const noexcept { return EntryCount(); }

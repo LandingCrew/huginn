@@ -384,17 +384,6 @@ namespace Huginn::Weapon
         invWeapon.data.currentCharge = chargePercent;
         invWeapon.data.maxCharge = sw.maxCharge;
 
-        // Update NeedsCharge tag only when crossing threshold (avoids repeated bitfield ops)
-        bool wasLow = HasTag(invWeapon.data.tags, WeaponTag::NeedsCharge);
-        bool isLow = chargePercent < Config::WEAPON_CHARGE_LOW_THRESHOLD;
-        if (wasLow != isLow) {
-           if (isLow) {
-            invWeapon.data.tags |= WeaponTag::NeedsCharge;
-           } else {
-            invWeapon.data.tags &= ~WeaponTag::NeedsCharge;
-           }
-        }
-
         // Log significant charge changes
         if (std::abs(invWeapon.data.currentCharge - invWeapon.previousCharge) > 0.05f) {
            logger::trace("[WeaponRegistry] Charge changed: {} {:.0f}% -> {:.0f}%"sv,
@@ -665,17 +654,6 @@ namespace Huginn::Weapon
            invWeapon.previousCharge = invWeapon.data.currentCharge;
            invWeapon.data.currentCharge = chargePercent;
            invWeapon.data.maxCharge = sw.maxCharge;
-
-           // Update NeedsCharge tag only when crossing threshold (avoids repeated bitfield ops)
-           bool wasLow = HasTag(invWeapon.data.tags, WeaponTag::NeedsCharge);
-           bool isLow = chargePercent < Config::WEAPON_CHARGE_LOW_THRESHOLD;
-           if (wasLow != isLow) {
-            if (isLow) {
-              invWeapon.data.tags |= WeaponTag::NeedsCharge;
-            } else {
-              invWeapon.data.tags &= ~WeaponTag::NeedsCharge;
-            }
-           }
         }
       }
       }
@@ -813,41 +791,6 @@ namespace Huginn::Weapon
    // WeaponRegistry keeps its own storage + mutex, so it locks then queries.
    // Weapons are all-tracked (no per-entry count), so predicates omit count>0.
 
-   std::vector<const InventoryWeapon*> WeaponRegistry::GetMeleeWeapons() const
-   {
-      std::shared_lock lock(m_mutex);
-      return Registry::CollectLocked(m_weapons,
-      [](const InventoryWeapon& w) { return HasTag(w.data.tags, WeaponTag::Melee); });
-   }
-
-   std::vector<const InventoryWeapon*> WeaponRegistry::GetRangedWeapons() const
-   {
-      std::shared_lock lock(m_mutex);
-      return Registry::CollectLocked(m_weapons,
-      [](const InventoryWeapon& w) { return HasTag(w.data.tags, WeaponTag::Ranged); });
-   }
-
-   std::vector<const InventoryWeapon*> WeaponRegistry::GetOneHandedWeapons() const
-   {
-      std::shared_lock lock(m_mutex);
-      return Registry::CollectLocked(m_weapons,
-      [](const InventoryWeapon& w) { return HasTag(w.data.tags, WeaponTag::OneHanded); });
-   }
-
-   std::vector<const InventoryWeapon*> WeaponRegistry::GetTwoHandedWeapons() const
-   {
-      std::shared_lock lock(m_mutex);
-      return Registry::CollectLocked(m_weapons,
-      [](const InventoryWeapon& w) { return HasTag(w.data.tags, WeaponTag::TwoHanded); });
-   }
-
-   std::vector<const InventoryWeapon*> WeaponRegistry::GetSilveredWeapons() const
-   {
-      std::shared_lock lock(m_mutex);
-      return Registry::CollectLocked(m_weapons,
-      [](const InventoryWeapon& w) { return HasTag(w.data.tags, WeaponTag::Silver); });
-   }
-
    std::vector<const InventoryWeapon*> WeaponRegistry::GetEnchantedWeapons() const
    {
       std::shared_lock lock(m_mutex);
@@ -859,27 +802,10 @@ namespace Huginn::Weapon
    {
       std::shared_lock lock(m_mutex);
       return Registry::CollectLocked(m_weapons,
-      [](const InventoryWeapon& w) { return HasTag(w.data.tags, WeaponTag::NeedsCharge); });
-   }
-
-   // =============================================================================
-   // CONVENIENCE "BEST" ACCESSORS
-   // =============================================================================
-
-   const InventoryWeapon* WeaponRegistry::GetBestMeleeWeapon() const noexcept
-   {
-      std::shared_lock lock(m_mutex);
-      return Registry::FindBestLocked(m_weapons,
-      [](const InventoryWeapon& w) { return HasTag(w.data.tags, WeaponTag::Melee); },
-      [](const InventoryWeapon& w) { return w.data.damage; });
-   }
-
-   const InventoryWeapon* WeaponRegistry::GetBestRangedWeapon() const noexcept
-   {
-      std::shared_lock lock(m_mutex);
-      return Registry::FindBestLocked(m_weapons,
-      [](const InventoryWeapon& w) { return HasTag(w.data.tags, WeaponTag::Ranged); },
-      [](const InventoryWeapon& w) { return w.data.damage; });
+      [](const InventoryWeapon& w) {
+        return w.data.hasEnchantment && w.data.maxCharge > 0.0f &&
+               w.data.currentCharge < Config::WEAPON_CHARGE_LOW_THRESHOLD;
+      });
    }
 
    // =============================================================================
@@ -954,7 +880,7 @@ namespace Huginn::Weapon
       // before this became one number, and the gap between them is the
       // skill/perk term. `[modelled]` means the game did not answer and that
       // product is what is stored.
-      logger::info("  {} ({:08X}/uid{}): dmg={:.1f}{} (base {:.1f} x{:.2f}), tags={:08X}, fav={}, eq={}, charge={:.0f}%"sv,
+      logger::info("  {} ({:08X}/uid{}): dmg={:.1f}{} (base {:.1f} x{:.2f}), fav={}, eq={}, charge={:.0f}%"sv,
         weapon.data.name,
         weapon.data.formID,
         weapon.data.uniqueID,
@@ -962,7 +888,6 @@ namespace Huginn::Weapon
         weapon.data.displayDamage > 0.0f ? ""sv : " [modelled]"sv,
         weapon.data.baseDamage,
         weapon.data.temperFactor,
-        std::to_underlying(weapon.data.tags),
         weapon.isFavorited,
         weapon.isEquipped,
         weapon.data.currentCharge * 100.0f);
@@ -1411,10 +1336,6 @@ namespace Huginn::Weapon
       if (data.hasEnchantment && sw.maxCharge > 0.0f) {
       data.currentCharge = sw.currentCharge / sw.maxCharge;
       data.maxCharge = sw.maxCharge;
-
-      if (data.currentCharge < Config::WEAPON_CHARGE_LOW_THRESHOLD) {
-        data.tags |= WeaponTag::NeedsCharge;
-      }
       }
 
       // Create inventory wrapper

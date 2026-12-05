@@ -174,19 +174,17 @@ namespace Huginn::UI
       // Display in 2-column layout (wider columns for readability)
       constexpr float COL_WIDTH = 130.0f;
 
-      ImGui::TextColored(Colors::SPELL_DAMAGE, "Damage: %zu", m_spellCache.damageCount);
+      ImGui::TextColored(Colors::SPELL_DAMAGE, "Destruction: %zu", m_spellCache.destructionCount);
       ImGui::SameLine(COL_WIDTH);
-      ImGui::TextColored(Colors::SPELL_HEALING, "Healing: %zu", m_spellCache.healingCount);
+      ImGui::TextColored(Colors::SPELL_HEALING, "Restoration: %zu", m_spellCache.restorationCount);
 
-      ImGui::TextColored(Colors::SPELL_DEFENSIVE, "Defensive: %zu", m_spellCache.defensiveCount);
+      ImGui::TextColored(Colors::SPELL_DEFENSIVE, "Alteration: %zu", m_spellCache.alterationCount);
       ImGui::SameLine(COL_WIDTH);
-      ImGui::TextColored(Colors::SPELL_UTILITY, "Utility: %zu", m_spellCache.utilityCount);
+      ImGui::TextColored(Colors::SPELL_UTILITY, "Illusion: %zu", m_spellCache.illusionCount);
 
-      ImGui::TextColored(Colors::SPELL_SUMMON, "Summon: %zu", m_spellCache.summonCount);
+      ImGui::TextColored(Colors::SPELL_SUMMON, "Conjuration: %zu", m_spellCache.conjurationCount);
       ImGui::SameLine(COL_WIDTH);
-      ImGui::TextColored(Colors::SPELL_BUFF, "Buff: %zu", m_spellCache.buffCount);
-
-      ImGui::TextColored(Colors::SPELL_DEBUFF, "Debuff: %zu", m_spellCache.debuffCount);
+      ImGui::TextColored(Colors::SPELL_BUFF, "Other: %zu", m_spellCache.otherCount);
 
       // Favorited spells (v0.7.8) - equipped/active spells
       if (m_spellCache.favoritedCount > 0) {
@@ -227,84 +225,18 @@ namespace Huginn::UI
       return;
       }
 
-      // FIX (v0.7.18): Only fetch detailed item data when section is expanded
-      // These calls return vectors and are expensive - don't call every frame
-      if (ImGui::TreeNode("Item Details")) {
-      // Count by type using PotionScanner accessors
-      auto healthPotions = registry->GetHealthPotionsByMagnitude();
-      auto magickaPotions = registry->GetMagickaPotionsByMagnitude();
-      auto staminaPotions = registry->GetStaminaPotionsByMagnitude();
-      auto poisons = registry->GetItemsByType(Item::ItemType::Poison);
-      auto food = registry->GetItemsByType(Item::ItemType::Food);
-      auto buffPotions = registry->GetItemsByType(Item::ItemType::BuffPotion);
-
-      // Resist potion breakdown
-      auto resistFire = registry->GetResistFirePotions();
-      auto resistFrost = registry->GetResistFrostPotions();
-      auto resistShock = registry->GetResistShockPotions();
-      auto resistPoison = registry->GetResistPoisonPotions();
-      auto resistMagic = registry->GetResistMagicPotions();
-
-      // Cure potions
-      auto cureDisease = registry->GetCureDiseasePotions();
-      auto curePoison = registry->GetCurePoisonPotions();
-
-      // Potions summary (2-column layout)
-      ImGui::TextColored(Colors::HEADER_YELLOW, "Potions:");
-      ImGui::Text("  HP: %zu  MP: %zu  SP: %zu",
-        healthPotions.size(), magickaPotions.size(), staminaPotions.size());
-      ImGui::Text("  Buff: %zu  Poison: %zu  Food: %zu",
-        buffPotions.size(), poisons.size(), food.size());
-
-      // Resist breakdown
-      ImGui::TextColored(Colors::HEADER_YELLOW, "Resist:");
-      ImGui::Text("  Fire: %zu  Frost: %zu  Shock: %zu",
-        resistFire.size(), resistFrost.size(), resistShock.size());
-      ImGui::Text("  Poison: %zu  Magic: %zu",
-        resistPoison.size(), resistMagic.size());
-
-      // Cure breakdown
-      ImGui::TextColored(Colors::HEADER_YELLOW, "Cures:");
-      ImGui::Text("  Disease: %zu  Poison: %zu",
-        cureDisease.size(), curePoison.size());
-
-      // Soul Gems (v0.7.8)
+      // Soul Gems (v0.7.8). 0.24.57: the potion breakdowns by the old
+      // classifier's type and tags retired with the old engine.
       ImGui::TextColored(Colors::HEADER_YELLOW, "Soul Gems:");
-      auto soulGems = registry->GetSoulGems();
-      ImGui::Text("  Total: %zu", soulGems.size());
+      ImGui::Text("  Total: %zu", registry->GetSoulGems(0).size());
 
-      // Show best soul gem if available (cached copy — see UpdateItemCache)
+      // Best soul gem (cached copy — see UpdateItemCache)
       if (m_itemCache.bestSoulGem.valid) {
-        ImGui::Text("  Best: %s (%.0f)",
-           m_itemCache.bestSoulGem.name.c_str(),
-           m_itemCache.bestSoulGem.value);
+      ImGui::Text("  Best: %s (%.0f) x%d",
+        m_itemCache.bestSoulGem.name.c_str(),
+        m_itemCache.bestSoulGem.value,
+        m_itemCache.bestSoulGem.count);
       }
-
-      ImGui::TreePop();  // Close "Item Details" TreeNode
-      }
-
-      ImGui::Separator();
-
-      // Show best potions from the 250ms snapshot (owned copies — render thread
-      // must never dereference registry-internal pointers, see UpdateItemCache)
-      ImGui::TextColored(Colors::HEADER_YELLOW, "Best Potions:");
-
-      auto showBestPotion = [](const char* label, const BestEntrySnap& best, ImVec4 color) {
-      if (!best.valid) {
-        ImGui::TextDisabled("  %s: None", label);
-        return;
-      }
-      ImGui::TextColored(color, "  %s:", label);
-      ImGui::SameLine();
-      ImGui::Text("%s (%.0f) x%d", best.name.c_str(), best.value, best.count);
-      };
-
-      showBestPotion("HP", m_itemCache.bestHealth, Colors::HEALTH_LOW);
-      showBestPotion("MP", m_itemCache.bestMagicka, Colors::MAGICKA_LOW);
-      showBestPotion("SP", m_itemCache.bestStamina, Colors::STAMINA_LOW);
-      showBestPotion("R.Fire", m_itemCache.bestResistFire, Colors::SPELL_DAMAGE);
-      showBestPotion("R.Frost", m_itemCache.bestResistFrost, Colors::SPELL_DEFENSIVE);
-      showBestPotion("R.Shock", m_itemCache.bestResistShock, Colors::ACTIVE_INDICATOR);
 
       ImGui::Unindent(8.0f);
    }
@@ -350,22 +282,11 @@ namespace Huginn::UI
       // Weapon breakdown - FIX (v0.7.18): Only fetch data when section is expanded
       // These calls return vectors and are expensive - don't call every frame
       if (m_weaponCache.weaponCount > 0 && ImGui::TreeNode("Weapon Details")) {
-      auto meleeWeapons = registry->GetMeleeWeapons();
-      auto rangedWeapons = registry->GetRangedWeapons();
-      auto silverWeapons = registry->GetSilveredWeapons();
       auto enchantedWeapons = registry->GetEnchantedWeapons();
       auto lowChargeWeapons = registry->GetWeaponsNeedingCharge();
 
-      constexpr float COL_WIDTH = 130.0f;
-
       ImGui::TextColored(Colors::HEADER_YELLOW, "Weapons:");
-      ImGui::TextColored(Colors::WEAPON_MELEE, "  Melee: %zu", meleeWeapons.size());
-      ImGui::SameLine(COL_WIDTH);
-      ImGui::TextColored(Colors::WEAPON_RANGED, "Ranged: %zu", rangedWeapons.size());
-
-      ImGui::TextColored(Colors::WEAPON_SILVER, "  Silver: %zu", silverWeapons.size());
-      ImGui::SameLine(COL_WIDTH);
-      ImGui::TextColored(Colors::WEAPON_ENCHANTED, "Enchanted: %zu", enchantedWeapons.size());
+      ImGui::TextColored(Colors::WEAPON_ENCHANTED, "  Enchanted: %zu", enchantedWeapons.size());
 
       if (!lowChargeWeapons.empty()) {
         ImGui::TextColored(Colors::HEALTH_LOW, "  Low Charge: %zu", lowChargeWeapons.size());
@@ -395,10 +316,6 @@ namespace Huginn::UI
 
       showBestWeapon("Melee", m_weaponCache.bestMelee, Colors::WEAPON_MELEE);
       showBestWeapon("Ranged", m_weaponCache.bestRanged, Colors::WEAPON_RANGED);
-
-      if (m_weaponCache.bestSilver.valid) {
-        showBestWeapon("Silver", m_weaponCache.bestSilver, Colors::WEAPON_SILVER);
-      }
 
       ImGui::TreePop();  // Close "Weapon Details" TreeNode
       }
@@ -460,49 +377,9 @@ namespace Huginn::UI
       return;
       }
 
-      // FIX (v0.7.18): Only fetch detailed scroll data when section is expanded
-      // These calls return vectors and are expensive - don't call every frame
-      if (ImGui::TreeNode("Scroll Details")) {
-      // Count by type
-      auto damageScrolls = registry->GetDamageScrolls();
-      auto healingScrolls = registry->GetHealingScrolls();
-      auto defensiveScrolls = registry->GetDefensiveScrolls();
-      auto utilityScrolls = registry->GetUtilityScrolls();
-      auto summonScrolls = registry->GetSummonScrolls();
-
-      // Count by element
-      auto fireScrolls = registry->GetFireScrolls();
-      auto frostScrolls = registry->GetFrostScrolls();
-      auto shockScrolls = registry->GetShockScrolls();
-
-      // Type breakdown
-      constexpr float COL_WIDTH = 130.0f;
-
-      ImGui::TextColored(Colors::HEADER_YELLOW, "By Type:");
-      ImGui::TextColored(Colors::SPELL_DAMAGE, "  Damage: %zu", damageScrolls.size());
-      ImGui::SameLine(COL_WIDTH);
-      ImGui::TextColored(Colors::SPELL_HEALING, "Healing: %zu", healingScrolls.size());
-
-      ImGui::TextColored(Colors::SPELL_DEFENSIVE, "  Defensive: %zu", defensiveScrolls.size());
-      ImGui::SameLine(COL_WIDTH);
-      ImGui::TextColored(Colors::SPELL_UTILITY, "Utility: %zu", utilityScrolls.size());
-
-      ImGui::TextColored(Colors::SPELL_SUMMON, "  Summon: %zu", summonScrolls.size());
-
-      // Element breakdown
-      ImGui::TextColored(Colors::HEADER_YELLOW, "By Element:");
-      ImGui::TextColored(Colors::ELEMENT_FIRE, "  Fire: %zu", fireScrolls.size());
-      ImGui::SameLine(COL_WIDTH);
-      ImGui::TextColored(Colors::ELEMENT_FROST, "Frost: %zu", frostScrolls.size());
-
-      ImGui::TextColored(Colors::ELEMENT_SHOCK, "  Shock: %zu", shockScrolls.size());
-
-      ImGui::TreePop();  // Close "Scroll Details" TreeNode
-      }
-
       // Best scrolls from the 250ms snapshot (owned copies — see UpdateScrollCache)
       ImGui::Separator();
-      ImGui::TextColored(Colors::HEADER_YELLOW, "Best Scrolls:");
+      ImGui::TextColored(Colors::HEADER_YELLOW, "Best Scroll:");
 
       auto showBestScroll = [](const char* label, const BestEntrySnap& best, ImVec4 color) {
       if (!best.valid) {
@@ -517,11 +394,7 @@ namespace Huginn::UI
         best.count);
       };
 
-      showBestScroll("Damage", m_scrollCache.bestDamage, Colors::SPELL_DAMAGE);
-      showBestScroll("Healing", m_scrollCache.bestHealing, Colors::SPELL_HEALING);
-      showBestScroll("Fire", m_scrollCache.bestFire, Colors::ELEMENT_FIRE);
-      showBestScroll("Frost", m_scrollCache.bestFrost, Colors::ELEMENT_FROST);
-      showBestScroll("Shock", m_scrollCache.bestShock, Colors::ELEMENT_SHOCK);
+      showBestScroll("Magnitude", m_scrollCache.best, Colors::SPELL_DAMAGE);
 
       ImGui::Unindent(8.0f);
    }
@@ -549,13 +422,16 @@ namespace Huginn::UI
       }
 
       m_spellCache.totalSpells = registry->GetSpellCount();
-      m_spellCache.damageCount = registry->GetSpellCountByType(Spell::SpellType::Damage);
-      m_spellCache.healingCount = registry->GetSpellCountByType(Spell::SpellType::Healing);
-      m_spellCache.defensiveCount = registry->GetSpellCountByType(Spell::SpellType::Defensive);
-      m_spellCache.utilityCount = registry->GetSpellCountByType(Spell::SpellType::Utility);
-      m_spellCache.summonCount = registry->GetSpellCountByType(Spell::SpellType::Summon);
-      m_spellCache.buffCount = registry->GetSpellCountByType(Spell::SpellType::Buff);
-      m_spellCache.debuffCount = registry->GetSpellCountByType(Spell::SpellType::Debuff);
+      using Spell::MagicSchool;
+      auto bySchool = [registry](MagicSchool school) {
+      return registry->CountMatching([school](const Spell::SpellData& spell) { return spell.school == school; });
+      };
+      m_spellCache.destructionCount = bySchool(MagicSchool::Destruction);
+      m_spellCache.restorationCount = bySchool(MagicSchool::Restoration);
+      m_spellCache.alterationCount = bySchool(MagicSchool::Alteration);
+      m_spellCache.illusionCount = bySchool(MagicSchool::Illusion);
+      m_spellCache.conjurationCount = bySchool(MagicSchool::Conjuration);
+      m_spellCache.otherCount = bySchool(MagicSchool::Unknown);
       m_spellCache.favoritedCount = registry->GetFavoritedSpells().size();
    }
 
@@ -572,7 +448,8 @@ namespace Huginn::UI
       // Single pass per container under the registry lock (ForEach* holds it):
       // favorited count + best picks copied by value, so the render path never
       // reads registry-internal pointers. Selection mirrors
-      // WeaponRegistry::GetBestMeleeWeapon/RangedWeapon/SilveredWeapon/Arrow/Bolt.
+      // the weapon types (0.24.57: the old classifier's melee / ranged / silver
+      // tags retired) and WeaponRegistry::GetBestArrow/Bolt.
       registry->ForEachWeapon([&fresh](const Weapon::InventoryWeapon& weapon) {
       if (weapon.isFavorited) {
         ++fresh.favoritedCount;
@@ -586,14 +463,23 @@ namespace Huginn::UI
            slot.charge = weapon.data.currentCharge;
         }
       };
-      if (HasTag(weapon.data.tags, Weapon::WeaponTag::Melee)) {
+      using Weapon::WeaponType;
+      switch (weapon.data.type) {
+      case WeaponType::OneHandSword:
+      case WeaponType::OneHandAxe:
+      case WeaponType::OneHandMace:
+      case WeaponType::OneHandDagger:
+      case WeaponType::TwoHandSword:
+      case WeaponType::TwoHandAxe:
         consider(fresh.bestMelee);
-      }
-      if (HasTag(weapon.data.tags, Weapon::WeaponTag::Ranged)) {
+        break;
+      case WeaponType::Bow:
+      case WeaponType::Crossbow:
+      case WeaponType::Staff:
         consider(fresh.bestRanged);
-      }
-      if (HasTag(weapon.data.tags, Weapon::WeaponTag::Silver)) {
-        consider(fresh.bestSilver);
+        break;
+      default:
+        break;
       }
       });
 
@@ -627,8 +513,7 @@ namespace Huginn::UI
 
       // Single pass under the registry lock (ForEachItem holds it): best picks
       // copied by value for render-thread display. Selection mirrors
-      // ItemRegistry::GetBest*Potion (max magnitude, count > 0) and
-      // GetBestSoulGem (filled only).
+      // ItemRegistry::GetBestSoulGem (filled only, the largest soul).
       ItemCacheData fresh;
       registry->ForEachItem([&fresh](const Item::InventoryItem& item) {
       if (item.count <= 0) {
@@ -642,32 +527,8 @@ namespace Huginn::UI
            slot.count = item.count;
         }
       };
-      switch (item.data.type) {
-      case Item::ItemType::HealthPotion:
-        consider(fresh.bestHealth);
-        break;
-      case Item::ItemType::MagickaPotion:
-        consider(fresh.bestMagicka);
-        break;
-      case Item::ItemType::StaminaPotion:
-        consider(fresh.bestStamina);
-        break;
-      case Item::ItemType::SoulGem:
-        if (item.data.isFilled) {
-           consider(fresh.bestSoulGem);
-        }
-        break;
-      default:
-        break;
-      }
-      if (HasTag(item.data.tags, Item::ItemTag::ResistFire)) {
-        consider(fresh.bestResistFire);
-      }
-      if (HasTag(item.data.tags, Item::ItemTag::ResistFrost)) {
-        consider(fresh.bestResistFrost);
-      }
-      if (HasTag(item.data.tags, Item::ItemTag::ResistShock)) {
-        consider(fresh.bestResistShock);
+      if (item.data.type == Item::ItemType::SoulGem && item.data.isFilled) {
+        consider(fresh.bestSoulGem);
       }
       });
 
@@ -681,8 +542,8 @@ namespace Huginn::UI
       }
 
       // Single pass under the registry lock (ForEachScroll holds it): best picks
-      // copied by value for render-thread display. Selection mirrors
-      // ScrollRegistry::GetBest* (max magnitude, count > 0).
+      // copied by value for render-thread display: the largest magnitude
+      // held (count > 0).
       ScrollCacheData fresh;
       registry->ForEachScroll([&fresh](const Scroll::InventoryScroll& scroll) {
       if (scroll.count <= 0) {
@@ -696,20 +557,7 @@ namespace Huginn::UI
            slot.count = scroll.count;
         }
       };
-      if (scroll.data.type == Scroll::ScrollType::Damage) {
-        consider(fresh.bestDamage);
-      } else if (scroll.data.type == Scroll::ScrollType::Healing) {
-        consider(fresh.bestHealing);
-      }
-      if (HasTag(scroll.data.tags, Scroll::ScrollTag::Fire)) {
-        consider(fresh.bestFire);
-      }
-      if (HasTag(scroll.data.tags, Scroll::ScrollTag::Frost)) {
-        consider(fresh.bestFrost);
-      }
-      if (HasTag(scroll.data.tags, Scroll::ScrollTag::Shock)) {
-        consider(fresh.bestShock);
-      }
+      consider(fresh.best);
       });
 
       m_scrollCache = std::move(fresh);

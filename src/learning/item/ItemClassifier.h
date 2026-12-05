@@ -1,26 +1,22 @@
 #pragma once
 
 #include "ItemData.h"
-#include "ItemOverrides.h"
 
 namespace Huginn::Item
 {
-   // ItemClassifier analyzes alchemy items (potions, poisons, food) and classifies them
-   // by type and tags for use in the contextual bandit recommendation system.
-   // Mirrors SpellClassifier API-first, tag-fallback pattern.
+   // ItemClassifier reads alchemy items (potions, poisons, food) and soul gems
+   // into ItemData: the game's type, magnitude, duration and value, and a soul
+   // gem's soul. 0.24.57: the tags, element and fortify skills, and the
+   // Huginn_Overrides.ini corrections to them, fed only the old engine (D2)
+   // and retired with it.
    class ItemClassifier
    {
    public:
       ItemClassifier() = default;
       ~ItemClassifier() = default;
 
-      // Load item classification overrides from INI file
-      // Should be called once during initialization
-      void LoadOverrides(const std::filesystem::path& iniPath);
-
       // Classify an alchemy item from its SKSE object
-      // Returns ItemData with detected type, tags, and metadata
-      // Will use override data if available, otherwise auto-classify
+      // Returns ItemData with the detected type and metadata
       [[nodiscard]] ItemData ClassifyItem(RE::AlchemyItem* item) const;
 
       // Classify a soul gem from its SKSE object (v0.7.10)
@@ -36,16 +32,9 @@ namespace Huginn::Item
       // Determine primary item type using API-first approach
       [[nodiscard]] static ItemType DetermineItemType(RE::AlchemyItem* item) noexcept;
 
-      // Derive ItemType from computed ItemTag bitflags (fallback when API fails)
-      [[nodiscard]] static ItemType DeriveItemTypeFromTags(ItemTag tags) noexcept;
-
-      // v0.8: Populate all tag fields based on effects and keywords
-      // Populates: data.tags, data.tagsExt, data.school, data.combatSkill, data.utilitySkill, data.element
-      void PopulateItemTags(RE::AlchemyItem* item, ItemData& data) const;
-
-      // v0.8: Map ActorValue to appropriate grouped fortify tag + specific skill enum
-      // Called from PopulateItemTags when a fortify skill effect is detected
-      static void DetermineFortifySkillType(RE::ActorValue av, ItemData& data) noexcept;
+      // Survival food by its effects or keywords (CC Survival, SunHelm,
+      // Frostfall / CACO / OCF): the type's fallback when the API says nothing
+      [[nodiscard]] static bool HasSurvivalFoodEffect(const RE::AlchemyItem* item) noexcept;
 
       // Get the effect with the highest magicka cost (primary/defining effect)
       [[nodiscard]] static RE::Effect* GetCostliestEffect(const RE::AlchemyItem* item) noexcept;
@@ -55,15 +44,6 @@ namespace Huginn::Item
 
       // Get duration of the costliest effect
       [[nodiscard]] static float GetPrimaryDuration(const RE::AlchemyItem* item) noexcept;
-
-      // Check if item has any effect with the specified archetype
-      [[nodiscard]] static bool HasArchetype(const RE::AlchemyItem* item, RE::EffectSetting::Archetype archetype) noexcept;
-
-      // Check if item affects the specified actor value
-      [[nodiscard]] static bool AffectsActorValue(const RE::AlchemyItem* item, RE::ActorValue av) noexcept;
-
-      // Check if item has a resistance effect for the specified actor value
-      [[nodiscard]] static bool HasResistEffect(const RE::AlchemyItem* item, RE::ActorValue resistAV) noexcept;
 
       // Check if a food item is actually an alcoholic beverage
       // Two-tier detection: keyword check (mod support), then name fallback
@@ -91,8 +71,5 @@ namespace Huginn::Item
 
       // Helper: Check if item is a soul gem (v0.7.8)
       [[nodiscard]] static bool HasSoulGemKeyword(const RE::AlchemyItem* item) noexcept;
-
-      // Item overrides loaded from INI file
-      ItemOverrides m_overrides;
    };
 }

@@ -490,7 +490,6 @@ static void InitializeGameSystems(bool isNewGame, bool loadSucceeded = true)
         HUGINN_RUN_SUITE(RunItemClassifierTests);
         HUGINN_RUN_SUITE(RunItemRegistryTests);
         HUGINN_RUN_SUITE(RunWeaponRegistryTests);
-        HUGINN_RUN_SUITE(RunOverrideNamespaceTests);      // Huginn_Overrides.ini section namespacing
         HUGINN_RUN_SUITE(RunSlotLockerResetTest);         // THROWAWAY (0.19.21): Reset() field completeness
         HUGINN_RUN_SUITE(RunSlotLockerInstanceLockTest);  // THROWAWAY (0.20.28): per-stack lock breaking
         HUGINN_RUN_SUITE(RunSlotLockerOverrideScopeTest); // 0.23.37: override scope, combat lock

@@ -47,88 +47,6 @@ namespace Huginn::Weapon
    };
 
    // =============================================================================
-   // WEAPON TAG (v0.7.6)
-   // =============================================================================
-   // Bitflags for weapon properties and contextual matching.
-   // Enables fast filtering: GetSilveredWeapons(), GetEnchantedWeapons(), etc.
-   // =============================================================================
-
-   enum class WeaponTag : uint32_t
-   {
-      None = 0,
-
-      // Combat style
-      Melee       = 1 << 0,
-      Ranged      = 1 << 1,
-      OneHanded   = 1 << 2,
-      TwoHanded   = 1 << 3,
-
-      // Material properties (for contextual bonuses)
-      Silver      = 1 << 4,    // Bonus vs undead/werewolves
-      Daedric     = 1 << 5,    // High-tier material
-      Bound       = 1 << 6,    // Conjured weapons
-
-      // Enchantment presence
-      Enchanted   = 1 << 7,
-
-      // Enchantment elements (mutually exclusive in most cases)
-      EnchantFire         = 1 << 8,
-      EnchantFrost        = 1 << 9,
-      EnchantShock        = 1 << 10,
-
-      // Special enchantment effects
-      EnchantAbsorbHealth     = 1 << 11,
-      EnchantAbsorbMagicka    = 1 << 12,
-      EnchantAbsorbStamina    = 1 << 13,
-      EnchantSoulTrap         = 1 << 14,
-      EnchantParalyze         = 1 << 15,
-      EnchantFear             = 1 << 16,
-      EnchantTurnUndead       = 1 << 17,
-      EnchantBanish           = 1 << 18,
-      // 1 << 19 was EnchantSilence: no writer and no reader, removed in 0.22.8.
-
-      // Weapon state
-      NeedsCharge = 1 << 20,   // Enchanted weapon with low charge
-
-      // Ammo-specific tags
-      MagicAmmo   = 1 << 21    // Enchanted arrows/bolts
-   };
-
-   // Enable bitwise operations on WeaponTag
-   // Using constexpr noexcept for compile-time evaluation and optimization
-   inline constexpr WeaponTag operator|(WeaponTag a, WeaponTag b) noexcept
-   {
-      return static_cast<WeaponTag>(std::to_underlying(a) | std::to_underlying(b));
-   }
-
-   inline constexpr WeaponTag operator&(WeaponTag a, WeaponTag b) noexcept
-   {
-      return static_cast<WeaponTag>(std::to_underlying(a) & std::to_underlying(b));
-   }
-
-   inline constexpr WeaponTag& operator|=(WeaponTag& a, WeaponTag b) noexcept
-   {
-      a = a | b;
-      return a;
-   }
-
-   inline constexpr WeaponTag& operator&=(WeaponTag& a, WeaponTag b) noexcept
-   {
-      a = a & b;
-      return a;
-   }
-
-   inline constexpr WeaponTag operator~(WeaponTag a) noexcept
-   {
-      return static_cast<WeaponTag>(~std::to_underlying(a));
-   }
-
-   inline constexpr bool HasTag(WeaponTag tags, WeaponTag check) noexcept
-   {
-      return std::to_underlying(tags & check) != 0;
-   }
-
-   // =============================================================================
    // STRING CONVERSION HELPERS
    // =============================================================================
 
@@ -170,7 +88,6 @@ namespace Huginn::Weapon
       uint16_t uniqueID = 0;       // ExtraUniqueID of THIS inventory stack (0 if it has none)
       std::string name;            // Display name - the stack's own if it was tempered or renamed
       WeaponType type = WeaponType::Unknown;   // Primary type classification
-      WeaponTag tags = WeaponTag::None;        // Contextual tags (bitflags)
 
       // Combat stats
       //
@@ -241,12 +158,11 @@ namespace Huginn::Weapon
       [[nodiscard]] std::string ToString() const
       {
       return std::format(
-        "WeaponData[id={:08X}/uid={}, name='{}', type={}, tags={:08X}, dmg={:.1f} (base {:.1f} x{:.2f}), spd={:.2f}, ench={}, charge={:.0f}%]",
+        "WeaponData[id={:08X}/uid={}, name='{}', type={}, dmg={:.1f} (base {:.1f} x{:.2f}), spd={:.2f}, ench={}, charge={:.0f}%]",
         formID,
         uniqueID,
         name,
         WeaponTypeToString(type),
-        std::to_underlying(tags),
         damage,
         baseDamage,
         temperFactor,
@@ -271,7 +187,6 @@ namespace Huginn::Weapon
       RE::FormID formID = 0;       // Unique ammo form ID
       std::string name;            // Ammo name for display
       AmmoType type = AmmoType::Unknown;       // Arrow or Bolt
-      WeaponTag tags = WeaponTag::None;        // Enchantment tags (reuse WeaponTag)
 
       // Combat stats
       float baseDamage = 0.0f;     // Base damage bonus
@@ -283,11 +198,10 @@ namespace Huginn::Weapon
       [[nodiscard]] std::string ToString() const
       {
       return std::format(
-        "AmmoData[id={:08X}, name='{}', type={}, tags={:08X}, dmg={:.1f}, ench={}]",
+        "AmmoData[id={:08X}, name='{}', type={}, dmg={:.1f}, ench={}]",
         formID,
         name,
         AmmoTypeToString(type),
-        std::to_underlying(tags),
         baseDamage,
         hasEnchantment);
       }

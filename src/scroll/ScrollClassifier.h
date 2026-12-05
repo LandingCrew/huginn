@@ -8,8 +8,9 @@ namespace Huginn::Scroll
    // =============================================================================
    // SCROLL CLASSIFIER (v0.7.7)
    // =============================================================================
-   // ScrollClassifier analyzes scroll FormIDs from the game and classifies them
-   // by type and tags for use in the contextual bandit recommendation system.
+   // ScrollClassifier reads scroll FormIDs from the game into ScrollData (its
+   // school, cost, magnitude and duration; 0.24.57: the type and tags retired
+   // with the old engine).
    //
    // ARCHITECTURE:
    // - Scrolls are consumable spell casts with no magicka cost
@@ -29,7 +30,7 @@ namespace Huginn::Scroll
       ~ScrollClassifier() = default;
 
       // Classify a scroll from its SKSE scroll object
-      // Returns ScrollData with detected type, tags, and metadata
+      // Returns ScrollData with the scroll's metadata
       // Delegates effect analysis to SpellClassifier
       //
       // CONTRACT: for non-null input the result always carries the scroll's real

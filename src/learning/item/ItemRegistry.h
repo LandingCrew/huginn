@@ -138,13 +138,6 @@ namespace Huginn::Item
       // LIFECYCLE
       // =============================================================================
 
-      /**
-       * @brief Load item classification overrides from INI file
-       * @param iniPath Path to overrides INI file
-       * @note Should be called before RebuildRegistry()
-       */
-      void LoadOverrides(const std::filesystem::path& iniPath);
-
 
       /**
        * @brief Full inventory scan and rebuild on game load
@@ -205,156 +198,10 @@ namespace Huginn::Item
        */
       [[nodiscard]] const InventoryItem* GetItem(RE::FormID formID) const;
 
-      /**
-       * @brief Get all items of a specific type
-       * @param type ItemType to filter by
-       * @return Vector of pointers to matching items
-       */
-      [[nodiscard]] std::vector<const InventoryItem*> GetItemsByType(ItemType type) const;
-
-      /**
-       * @brief Get health potions sorted by magnitude (highest first)
-       * @param topK Maximum number of results (default 3, 0 = all)
-       * @return Vector of pointers to health potions, sorted by magnitude descending
-       * @note OPTIMIZATION (v0.7.20 H4): Uses partial_sort for O(n log k) vs O(n log n)
-       */
-      [[nodiscard]] std::vector<const InventoryItem*> GetHealthPotionsByMagnitude(size_t topK = 3) const;
-
-      /**
-       * @brief Get magicka potions sorted by magnitude (highest first)
-       * @param topK Maximum number of results (default 3, 0 = all)
-       * @return Vector of pointers to magicka potions, sorted by magnitude descending
-       * @note OPTIMIZATION (v0.7.20 H4): Uses partial_sort for O(n log k) vs O(n log n)
-       */
-      [[nodiscard]] std::vector<const InventoryItem*> GetMagickaPotionsByMagnitude(size_t topK = 3) const;
-
-      /**
-       * @brief Get stamina potions sorted by magnitude (highest first)
-       * @param topK Maximum number of results (default 3, 0 = all)
-       * @return Vector of pointers to stamina potions, sorted by magnitude descending
-       * @note OPTIMIZATION (v0.7.20 H4): Uses partial_sort for O(n log k) vs O(n log n)
-       */
-      [[nodiscard]] std::vector<const InventoryItem*> GetStaminaPotionsByMagnitude(size_t topK = 3) const;
-
-      // =============================================================================
-      // RESIST POTION ACCESSORS (PotionScanner v0.7.5)
-      // =============================================================================
-
-      /**
-       * @brief Get resist fire potions sorted by magnitude (highest first)
-       * @param topK Maximum number of results (default 3, 0 = all)
-       * @return Vector of pointers to resist fire potions
-       * @note OPTIMIZATION (v0.7.20 H4): Uses partial_sort for O(n log k) vs O(n log n)
-       */
-      [[nodiscard]] std::vector<const InventoryItem*> GetResistFirePotions(size_t topK = 3) const;
-
-      /**
-       * @brief Get resist frost potions sorted by magnitude (highest first)
-       * @param topK Maximum number of results (default 3, 0 = all)
-       * @return Vector of pointers to resist frost potions
-       * @note OPTIMIZATION (v0.7.20 H4): Uses partial_sort for O(n log k) vs O(n log n)
-       */
-      [[nodiscard]] std::vector<const InventoryItem*> GetResistFrostPotions(size_t topK = 3) const;
-
-      /**
-       * @brief Get resist shock potions sorted by magnitude (highest first)
-       * @param topK Maximum number of results (default 3, 0 = all)
-       * @return Vector of pointers to resist shock potions
-       * @note OPTIMIZATION (v0.7.20 H4): Uses partial_sort for O(n log k) vs O(n log n)
-       */
-      [[nodiscard]] std::vector<const InventoryItem*> GetResistShockPotions(size_t topK = 3) const;
-
-      /**
-       * @brief Get resist poison potions sorted by magnitude (highest first)
-       * @param topK Maximum number of results (default 3, 0 = all)
-       * @return Vector of pointers to resist poison potions
-       * @note OPTIMIZATION (v0.7.20 H4): Uses partial_sort for O(n log k) vs O(n log n)
-       */
-      [[nodiscard]] std::vector<const InventoryItem*> GetResistPoisonPotions(size_t topK = 3) const;
-
-      /**
-       * @brief Get resist magic potions sorted by magnitude (highest first)
-       * @param topK Maximum number of results (default 3, 0 = all)
-       * @return Vector of pointers to resist magic potions
-       * @note OPTIMIZATION (v0.7.20 H4): Uses partial_sort for O(n log k) vs O(n log n)
-       */
-      [[nodiscard]] std::vector<const InventoryItem*> GetResistMagicPotions(size_t topK = 3) const;
-
-      // =============================================================================
-      // CURE POTION ACCESSORS (PotionScanner v0.7.5)
-      // =============================================================================
-
-      /**
-       * @brief Get cure disease potions
-       * @return Vector of pointers to cure disease potions
-       */
-      [[nodiscard]] std::vector<const InventoryItem*> GetCureDiseasePotions() const;
-
-      /**
-       * @brief Get cure poison potions
-       * @return Vector of pointers to cure poison potions
-       */
-      [[nodiscard]] std::vector<const InventoryItem*> GetCurePoisonPotions() const;
-
-      // =============================================================================
-      // BUFF/FORTIFY POTION ACCESSORS (PotionScanner v0.7.5, refactored v0.8)
-      // =============================================================================
-
-      /**
-       * @brief Get fortify magic school potions (Alteration, Conjuration, Destruction, etc.)
-       * @param school Optional: Filter to specific school, or None for all schools
-       * @param topK Maximum number of results (default 3, 0 = all)
-       * @return Vector of pointers to fortify school potions, sorted by magnitude descending
-       * @note v0.8: Split from GetFortifySkillPotions for grouped tag support
-       */
-      [[nodiscard]] std::vector<const InventoryItem*> GetFortifySchoolPotions(MagicSchool school = MagicSchool::None, size_t topK = 3) const;
-
-      /**
-       * @brief Get fortify combat skill potions (OneHanded, TwoHanded, Archery, Smithing, etc.)
-       * @param skill Optional: Filter to specific skill, or None for all combat skills
-       * @param topK Maximum number of results (default 3, 0 = all)
-       * @return Vector of pointers to fortify combat potions, sorted by magnitude descending
-       * @note v0.8: Split from GetFortifySkillPotions for grouped tag support
-       */
-      [[nodiscard]] std::vector<const InventoryItem*> GetFortifyCombatPotions(CombatSkill skill = CombatSkill::None, size_t topK = 3) const;
-
-      /**
-       * @brief Get fortify utility skill potions (Sneak, Lockpicking, Pickpocket, Speech, Alchemy)
-       * @param skill Optional: Filter to specific skill, or None for all utility skills
-       * @param topK Maximum number of results (default 3, 0 = all)
-       * @return Vector of pointers to fortify utility potions, sorted by magnitude descending
-       * @note v0.8: Split from GetFortifySkillPotions for grouped tag support
-       */
-      [[nodiscard]] std::vector<const InventoryItem*> GetFortifyUtilityPotions(UtilitySkill skill = UtilitySkill::None, size_t topK = 3) const;
-
-      /**
-       * @brief Get invisibility potions
-       * @param topK Maximum number of results (default 3, 0 = all)
-       * @return Vector of pointers to invisibility potions, sorted by duration descending
-       * @note OPTIMIZATION (v0.7.20 H4): Uses partial_sort for O(n log k) vs O(n log n)
-       */
-      [[nodiscard]] std::vector<const InventoryItem*> GetInvisibilityPotions(size_t topK = 3) const;
-
-      /**
-       * @brief Get waterbreathing potions
-       * @param topK Maximum number of results (default 3, 0 = all)
-       * @return Vector of pointers to waterbreathing potions, sorted by duration descending
-       * @note OPTIMIZATION (v0.7.20 H4): Uses partial_sort for O(n log k) vs O(n log n)
-       */
-      [[nodiscard]] std::vector<const InventoryItem*> GetWaterbreathingPotions(size_t topK = 3) const;
-
-      // =============================================================================
-      // CONVENIENCE "BEST" ACCESSORS (PotionScanner v0.7.5)
-      // =============================================================================
-      // These return the single best potion for quick slot allocation.
-      // Returns nullptr if no potions of that type are available.
-      //
-      // PERFORMANCE: O(n) single-pass max-find instead of O(n log n) sort.
-      // These are called frequently in the recommendation pipeline hot path.
-
-      [[nodiscard]] const InventoryItem* GetBestHealthPotion() const noexcept;
-      [[nodiscard]] const InventoryItem* GetBestMagickaPotion() const noexcept;
-      [[nodiscard]] const InventoryItem* GetBestStaminaPotion() const noexcept;
+      // 0.24.57: the potion views by the old classifier's type and tags (the
+      // restore, resist, cure, fortify, invisibility and waterbreathing lists,
+      // the best-of-type picks, GetItemsByType) fed only the debug window and
+      // the in-game tests, and retired with the old engine.
 
       // =============================================================================
       // SOUL GEM ACCESSORS (SoulGemScanner v0.7.8)
@@ -367,14 +214,6 @@ namespace Huginn::Item
        * @note OPTIMIZATION (v0.7.20 H4): Uses partial_sort for O(n log k) vs O(n log n)
        */
       [[nodiscard]] std::vector<const InventoryItem*> GetSoulGems(size_t topK = 3) const;
-
-      /**
-       * @brief Get soul gems by minimum CAPACITY (the size of the gem itself)
-       * @param minCapacity Minimum capacity tag (ItemTagExt::SoulGemPetty ... SoulGemGrand)
-       * @param topK Maximum number of results (default 3, 0 = all)
-       * @return Vector of pointers to gems of at least that capacity, sorted by soul held
-       */
-      [[nodiscard]] std::vector<const InventoryItem*> GetSoulGemsByCapacity(ItemTagExt minCapacity, size_t topK = 3) const;
 
       /**
        * @brief Get best soul gem for recharge (largest soul HELD, filled only)
@@ -405,12 +244,6 @@ namespace Huginn::Item
       void LogAllItems() const;
 
    private:
-      /// Path the overrides came from, retained so RebuildRegistry() can re-load
-      /// them without a game restart (mirrors SpellRegistry::m_overridesPath,
-      /// which is likewise private — a public path would let any caller change
-      /// what the registry silently reloads on every rebuild).
-      std::filesystem::path m_overridesPath;
-
       // =============================================================================
       // INTERNAL HELPERS
       // =============================================================================

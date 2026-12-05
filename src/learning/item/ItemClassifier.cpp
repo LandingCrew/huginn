@@ -1,5 +1,4 @@
 #include "ItemClassifier.h"
-#include "apparel/ApparelData.h"   // CraftSkillForActorValue - one AV vocabulary, two callers
 #include "util/NameMatch.h"
 
 namespace Huginn::Item
@@ -20,26 +19,6 @@ namespace Huginn::Item
         return false;
       }
       }
-
-      // Tag a beneficial resist effect by the actor value it concerns.
-      // Returns false when `av` is not a resistance.
-      bool TagResist(RE::ActorValue av, ItemData& data) noexcept
-      {
-      switch (av) {
-      case RE::ActorValue::kResistFire:    data.tags |= ItemTag::ResistFire;    data.element = ElementType::Fire;    return true;
-      case RE::ActorValue::kResistFrost:   data.tags |= ItemTag::ResistFrost;   data.element = ElementType::Frost;   return true;
-      case RE::ActorValue::kResistShock:   data.tags |= ItemTag::ResistShock;   data.element = ElementType::Shock;   return true;
-      case RE::ActorValue::kPoisonResist:  data.tags |= ItemTag::ResistPoison;  data.element = ElementType::Poison;  return true;
-      case RE::ActorValue::kResistMagic:   data.tags |= ItemTag::ResistMagic;   data.element = ElementType::Magic;   return true;
-      case RE::ActorValue::kResistDisease: data.tags |= ItemTag::ResistDisease; data.element = ElementType::Disease; return true;
-      default:                             return false;
-      }
-      }
-   }
-
-   void ItemClassifier::LoadOverrides(const std::filesystem::path& iniPath)
-   {
-      m_overrides.LoadFromFile(iniPath);
    }
 
    ItemData ItemClassifier::ClassifyItem(RE::AlchemyItem* item) const
@@ -56,40 +35,22 @@ namespace Huginn::Item
       data.value = item->GetGoldValue();
       data.isHostile = item->IsPoison();
 
-      // Check for overrides first (by FormID, then by name)
-      std::optional<ItemOverride> override;
-
-      if (m_overrides.HasOverride(data.formID)) {
-      override = m_overrides.GetOverride(data.formID);
-      logger::debug("Using FormID override for: {} ({:08X})"sv, data.name, data.formID);
-      } else if (m_overrides.HasOverride(data.name)) {
-      override = m_overrides.GetOverride(data.name);
-      logger::debug("Using name override for: {}"sv, data.name);
-      }
-
-      // STEP 1: Compute tags FIRST (single source of matching)
-      // v0.8: PopulateItemTags now populates tags, tagsExt, school, combatSkill, utilitySkill, element
-      if (override && override->tags) {
-      data.tags = *override->tags;
-      } else {
-      PopulateItemTags(item, data);
-      }
-
-      // STEP 2: Determine type - API first, then derive from tags
-      if (override && override->type) {
-      data.type = *override->type;
-      } else {
+      // The type: the game's own flags and the primary effect first
+      // (DetermineItemType). It routes the candidate's source (potion, food or
+      // soul gem) and the soul gem split; nothing else reads it since the old
+      // engine retired (0.24.57).
+      {
       data.type = DetermineItemType(item);  // API-based
-      if (data.type == ItemType::Unknown) {
-        data.type = DeriveItemTypeFromTags(data.tags);  // Tag-based fallback
+      // Neither food, poison nor medicine to the game: survival food by its
+      // effects. Until 0.24.57 the old classifier's tags decided this tail
+      // (DeriveItemTypeFromTags); its hunger and warmth tests are kept here,
+      // without the tags.
+      if (data.type == ItemType::Unknown && HasSurvivalFoodEffect(item)) {
+        data.type = ItemType::Food;
       }
       // Last resort: a potion the game itself marks beneficial but whose
-      // effect no tag rule knows -- Apothecary's Potion of the Defender
-      // (armor rating, AV 39) and Potion of the Barbarian (power attacks,
-      // AV 114). Unknown matches no potion slot, and gets no legacy context
-      // weight (so the old floors drop it: no D2 feature), so these were
-      // invisible; as untagged buffs they take the buff baseline like
-      // Fortify Jump does (ContextWeightForCandidate).
+      // effect no rule knows -- Apothecary's Potion of the Defender (armor
+      // rating, AV 39) and Potion of the Barbarian (power attacks, AV 114).
       if (data.type == ItemType::Unknown && !item->IsPoison()) {
         const bool beneficial = std::any_of(item->effects.begin(), item->effects.end(),
           [](const auto* effect) {
@@ -116,18 +77,19 @@ namespace Huginn::Item
       // wearing soul gem keywords, never by a real TESSoulGem (ClassifySoulGem
       // handles those and reads the soul actually held). There is no soul data
       // to read here at all, so capacity stands in for it: a rough proxy, and
-      // the best available. The tagsExt bits are the durable part.
+      // the best available. (The capacity bits, ItemTagExt, retired with the
+      // old engine, 0.24.57: only the soul-gem views of the registry read them.)
       //
       // Black is 5, not 6: SOUL_LEVEL tops out at kGrand=5, so a 6 would rank
       // these fallback items above anything the real API can produce.
       if (data.type == ItemType::SoulGem) {
       auto* keywordForm = item->As<RE::BGSKeywordForm>();
-      if      (HasKeyword(keywordForm, "SoulGemBlack"))   { data.magnitude = 5.0f; data.tagsExt |= ItemTagExt::SoulGemBlack; }
-      else if (HasKeyword(keywordForm, "SoulGemGrand"))   { data.magnitude = 5.0f; data.tagsExt |= ItemTagExt::SoulGemGrand; }
-      else if (HasKeyword(keywordForm, "SoulGemGreater")) { data.magnitude = 4.0f; data.tagsExt |= ItemTagExt::SoulGemGreater; }
-      else if (HasKeyword(keywordForm, "SoulGemCommon"))  { data.magnitude = 3.0f; data.tagsExt |= ItemTagExt::SoulGemCommon; }
-      else if (HasKeyword(keywordForm, "SoulGemLesser"))  { data.magnitude = 2.0f; data.tagsExt |= ItemTagExt::SoulGemLesser; }
-      else if (HasKeyword(keywordForm, "SoulGemPetty"))   { data.magnitude = 1.0f; data.tagsExt |= ItemTagExt::SoulGemPetty; }
+      if      (HasKeyword(keywordForm, "SoulGemBlack"))   data.magnitude = 5.0f;
+      else if (HasKeyword(keywordForm, "SoulGemGrand"))   data.magnitude = 5.0f;
+      else if (HasKeyword(keywordForm, "SoulGemGreater")) data.magnitude = 4.0f;
+      else if (HasKeyword(keywordForm, "SoulGemCommon"))  data.magnitude = 3.0f;
+      else if (HasKeyword(keywordForm, "SoulGemLesser"))  data.magnitude = 2.0f;
+      else if (HasKeyword(keywordForm, "SoulGemPetty"))   data.magnitude = 1.0f;
       else data.magnitude = 0.0f;  // Unknown soul gem
       }
 
@@ -145,7 +107,6 @@ namespace Huginn::Item
       data.formID = soulGem->GetFormID();
       data.name = soulGem->GetName();
       data.type = ItemType::SoulGem;
-      data.tags = ItemTag::None;  // Tags not used for soul gems
       data.value = soulGem->GetGoldValue();
       data.isHostile = false;
       data.duration = 0.0f;
@@ -165,26 +126,6 @@ namespace Huginn::Item
       // Player-filled gems keep theirs in ExtraSoul, which is per-instance and
       // invisible here — ItemRegistry's scan reads that and overrides.
       data.magnitude = static_cast<float>(soulGem->GetContainedSoul());
-
-      // Capacity moves to tagsExt rather than being dropped. It stopped being
-      // the magnitude above, and nothing else in the system recorded it, so
-      // "how big is this gem" became unanswerable — including for the black
-      // gem query, which asked magnitude >= 6 and could no longer ever be true.
-      // The AlchemyItem fallback path already sets these same bits from
-      // keywords; this makes real TESSoulGem forms agree with it.
-      switch (soulGem->GetMaximumCapacity()) {
-         case RE::SOUL_LEVEL::kPetty:   data.tagsExt |= ItemTagExt::SoulGemPetty;   break;
-         case RE::SOUL_LEVEL::kLesser:  data.tagsExt |= ItemTagExt::SoulGemLesser;  break;
-         case RE::SOUL_LEVEL::kCommon:  data.tagsExt |= ItemTagExt::SoulGemCommon;  break;
-         case RE::SOUL_LEVEL::kGreater: data.tagsExt |= ItemTagExt::SoulGemGreater; break;
-         case RE::SOUL_LEVEL::kGrand:   data.tagsExt |= ItemTagExt::SoulGemGrand;   break;
-         default: break;
-      }
-      // Black is a record flag, not a capacity — a black gem is a grand-capacity
-      // gem that may also hold NPC souls, so it carries both bits.
-      if (soulGem->CanHoldNPCSoul()) {
-         data.tagsExt |= ItemTagExt::SoulGemBlack;
-      }
 
       logger::trace("Classified soul gem: {} (soul={:.0f}, capacity={})"sv,
       data.name, data.magnitude, static_cast<int>(soulGem->GetMaximumCapacity()));
@@ -209,7 +150,7 @@ namespace Huginn::Item
       }
 
       // Not food, poison or medicine: Unknown, and the caller falls back to
-      // the tags (DeriveItemTypeFromTags).
+      // the survival food tests (HasSurvivalFoodEffect).
       if (!item->IsMedicine()) {
       return ItemType::Unknown;
       }
@@ -325,214 +266,6 @@ namespace Huginn::Item
       return ItemType::BuffPotion;
    }
 
-   ItemType ItemClassifier::DeriveItemTypeFromTags(ItemTag tags) noexcept
-   {
-      // Priority order matters - check most specific first
-
-      // Cures (highest priority - specific function)
-      if (HasTag(tags, ItemTag::CureDisease) || HasTag(tags, ItemTag::CurePoison)) {
-      return ItemType::CurePotion;
-      }
-
-      // Restore vitals. A potion tagged BOTH restore and fortify for the same
-      // vital is a fortify that the effect scan could not tell apart -- the
-      // name fallback adds the Fortify tag. That was LoreRim's Fortify Health
-      // (0x201), typed a health potion and offered by the CRITICAL health
-      // override as a heal (2026-09-25). It falls through to the buff check.
-      if (HasTag(tags, ItemTag::RestoreHealth) && !HasTag(tags, ItemTag::FortifyHealth)) return ItemType::HealthPotion;
-      if (HasTag(tags, ItemTag::RestoreMagicka) && !HasTag(tags, ItemTag::FortifyMagicka)) return ItemType::MagickaPotion;
-      if (HasTag(tags, ItemTag::RestoreStamina) && !HasTag(tags, ItemTag::FortifyStamina)) return ItemType::StaminaPotion;
-
-      // Resistances
-      if (HasTag(tags, ItemTag::ResistFire) || HasTag(tags, ItemTag::ResistFrost) ||
-          HasTag(tags, ItemTag::ResistShock) || HasTag(tags, ItemTag::ResistMagic) ||
-          HasTag(tags, ItemTag::ResistPoison) || HasTag(tags, ItemTag::ResistDisease)) {
-      return ItemType::ResistPotion;
-      }
-
-      // Poison effects (hostile)
-      // NOTE (v0.8): Lingering moved to ItemTagExt, checked separately if needed
-      if (HasTag(tags, ItemTag::DamageHealth) || HasTag(tags, ItemTag::DamageMagicka) ||
-          HasTag(tags, ItemTag::DamageStamina) || HasTag(tags, ItemTag::Paralyze) ||
-          HasTag(tags, ItemTag::Slow) || HasTag(tags, ItemTag::Frenzy) ||
-          HasTag(tags, ItemTag::Fear)) {
-      return ItemType::Poison;
-      }
-
-      // Food (survival mode)
-      if (HasTag(tags, ItemTag::SatisfiesHunger) || HasTag(tags, ItemTag::SatisfiesCold)) {
-      return ItemType::Food;
-      }
-
-      // Buffs (fortify, regen, special effects)
-      // v0.8: FortifySkill split into FortifyMagicSchool, FortifyCombatSkill, FortifyUtilitySkill
-      if (HasTag(tags, ItemTag::FortifyHealth) || HasTag(tags, ItemTag::FortifyMagicka) ||
-          HasTag(tags, ItemTag::FortifyStamina) ||
-          HasTag(tags, ItemTag::FortifyMagicSchool) || HasTag(tags, ItemTag::FortifyCombatSkill) ||
-          HasTag(tags, ItemTag::FortifyUtilitySkill) || HasTag(tags, ItemTag::FortifyCarryWeight) ||
-          HasTag(tags, ItemTag::RegenHealth) || HasTag(tags, ItemTag::RegenMagicka) ||
-          HasTag(tags, ItemTag::RegenStamina) ||
-          HasTag(tags, ItemTag::Invisibility) || HasTag(tags, ItemTag::Waterbreathing)) {
-      return ItemType::BuffPotion;
-      }
-
-      return ItemType::Unknown;
-   }
-
-   // =============================================================================
-   // FORTIFY SKILL TYPE DETERMINATION (v0.8)
-   // =============================================================================
-   // Maps ActorValue → appropriate grouped tag + specific enum field
-   // Called from PopulateItemTags when a fortify skill effect is detected
-   // =============================================================================
-   void ItemClassifier::DetermineFortifySkillType(RE::ActorValue av, ItemData& data) noexcept
-   {
-      // DEBUG v0.8: Log which AV we're trying to classify
-      logger::debug("[DetermineFortifySkillType] {} - AV={}"sv, data.name, static_cast<int>(av));
-
-      // Craft skills come first, through the shared vocabulary in ApparelData.h.
-      // They used to be three groups in the switch below, hand-maintained
-      // against a second copy in ApparelClassifier, and the two had drifted:
-      // this side never learned the "Modifier" series that apparel enchantments
-      // use, so a potion carrying kAlchemyModifier fell to the default and was
-      // never tagged. That is the same omission that made #65 inert on its
-      // first play-test, still live here.
-      //
-      // Each craft keeps the destination it always had — Alchemy is a utility
-      // skill, Smithing a combat skill, Enchanting a magic school. Sharing the
-      // question does not mean sharing the answer.
-      if (const auto craft = Apparel::CraftSkillForActorValue(av);
-          craft != Apparel::CraftSkill::None) {
-         switch (craft) {
-         case Apparel::CraftSkill::Alchemy:
-            data.tags |= ItemTag::FortifyUtilitySkill;
-            data.utilitySkill = UtilitySkill::Alchemy;
-            return;
-         case Apparel::CraftSkill::Smithing:
-            data.tags |= ItemTag::FortifyCombatSkill;
-            data.combatSkill = CombatSkill::Smithing;
-            return;
-         case Apparel::CraftSkill::Enchanting:
-            data.tags |= ItemTag::FortifyMagicSchool;
-            data.school = MagicSchool::Enchanting;
-            return;
-         case Apparel::CraftSkill::None:
-            break;
-         }
-      }
-
-      switch (av) {
-      // Magic Schools
-      // Magic schools take the PowerModifier series too, for the same reason
-      // every other group below already does: LoreRim expresses fortify
-      // effects that way, and StateManager_MagicEffects.cpp:251+ has handled
-      // all five variants for as long as it has existed. Without them a
-      // Fortify Destruction potion on that list falls to default, never gets
-      // FortifyMagicSchool, and DeriveItemTypeFromTags answers Unknown rather
-      // than BuffPotion -- the state layer sees the buff while the item layer
-      // cannot recommend the potion that produces it. Same failure shape as
-      // the craft drift above, one switch group over.
-      case RE::ActorValue::kAlteration:
-      case RE::ActorValue::kAlterationPowerModifier:   // LORERIM (148)
-      data.tags |= ItemTag::FortifyMagicSchool;
-      data.school = MagicSchool::Alteration;
-      logger::debug("[DetermineFortifySkillType] {} -> FortifyMagicSchool, school=Alteration"sv, data.name);
-      break;
-      case RE::ActorValue::kConjuration:
-      case RE::ActorValue::kConjurationPowerModifier:  // LORERIM (149)
-      data.tags |= ItemTag::FortifyMagicSchool;
-      data.school = MagicSchool::Conjuration;
-      break;
-      case RE::ActorValue::kDestruction:
-      case RE::ActorValue::kDestructionPowerModifier:  // LORERIM (150)
-      data.tags |= ItemTag::FortifyMagicSchool;
-      data.school = MagicSchool::Destruction;
-      break;
-      case RE::ActorValue::kIllusion:
-      case RE::ActorValue::kIllusionPowerModifier:     // LORERIM (151)
-      data.tags |= ItemTag::FortifyMagicSchool;
-      data.school = MagicSchool::Illusion;
-      break;
-      case RE::ActorValue::kRestoration:
-      case RE::ActorValue::kRestorationPowerModifier:  // LORERIM (153)
-      data.tags |= ItemTag::FortifyMagicSchool;
-      data.school = MagicSchool::Restoration;
-      break;
-      // Combat Skills (base + PowerModifier variants for LORERIM compatibility)
-      case RE::ActorValue::kOneHanded:
-      case RE::ActorValue::kOneHandedPowerModifier:   // LORERIM (135)
-      data.tags |= ItemTag::FortifyCombatSkill;
-      data.combatSkill = CombatSkill::OneHanded;
-      break;
-      case RE::ActorValue::kTwoHanded:
-      case RE::ActorValue::kTwoHandedPowerModifier:   // LORERIM (136)
-      data.tags |= ItemTag::FortifyCombatSkill;
-      data.combatSkill = CombatSkill::TwoHanded;
-      break;
-      case RE::ActorValue::kArchery:
-      case RE::ActorValue::kMarksmanPowerModifier:    // LORERIM (137)
-      data.tags |= ItemTag::FortifyCombatSkill;
-      data.combatSkill = CombatSkill::Marksman;
-      break;
-      case RE::ActorValue::kBlock:
-      case RE::ActorValue::kBlockPowerModifier:       // LORERIM (138)
-      data.tags |= ItemTag::FortifyCombatSkill;
-      data.combatSkill = CombatSkill::Block;
-      break;
-      case RE::ActorValue::kHeavyArmor:
-      case RE::ActorValue::kHeavyArmorPowerModifier:  // LORERIM (139)
-      data.tags |= ItemTag::FortifyCombatSkill;
-      data.combatSkill = CombatSkill::HeavyArmor;
-      break;
-      case RE::ActorValue::kLightArmor:
-      case RE::ActorValue::kLightArmorPowerModifier:  // LORERIM (140)
-      data.tags |= ItemTag::FortifyCombatSkill;
-      data.combatSkill = CombatSkill::LightArmor;
-      break;
-      case RE::ActorValue::kUnarmedDamage:            // LORERIM Fortify Unarmed (35)
-      data.tags |= ItemTag::FortifyCombatSkill;
-      data.combatSkill = CombatSkill::OneHanded;  // Map to OneHanded (closest combat skill)
-      break;
-
-      // Utility Skills (base + PowerModifier variants for LORERIM compatibility)
-      case RE::ActorValue::kSneak:
-      case RE::ActorValue::kSneakingPowerModifier:    // LORERIM (144)
-      data.tags |= ItemTag::FortifyUtilitySkill;
-      data.utilitySkill = UtilitySkill::Sneak;
-      break;
-      case RE::ActorValue::kLockpicking:
-      case RE::ActorValue::kLockpickingPowerModifier: // LORERIM (145)
-      data.tags |= ItemTag::FortifyUtilitySkill;
-      data.utilitySkill = UtilitySkill::Lockpicking;
-      break;
-      case RE::ActorValue::kPickpocket:
-      case RE::ActorValue::kPickpocketPowerModifier:  // LORERIM (146)
-      data.tags |= ItemTag::FortifyUtilitySkill;
-      data.utilitySkill = UtilitySkill::Pickpocket;
-      break;
-      case RE::ActorValue::kSpeech:
-      case RE::ActorValue::kSpeechcraftPowerModifier: // LORERIM (147)
-      data.tags |= ItemTag::FortifyUtilitySkill;
-      data.utilitySkill = UtilitySkill::Speech;
-      break;
-      // Special cases
-      case RE::ActorValue::kCarryWeight:
-      data.tags |= ItemTag::FortifyCarryWeight;
-      break;
-      case RE::ActorValue::kSpeedMult:                // Fortify Speed (30)
-      // Speed is a movement/utility buff - classify as utility skill
-      // No specific skill enum, but tag ensures BuffPotion classification
-      data.tags |= ItemTag::FortifyUtilitySkill;
-      // utilitySkill stays None - this is a generic utility buff
-      break;
-
-      default:
-      // Unknown fortify effect - log for debugging
-      logger::trace("Unknown fortify skill ActorValue: {}"sv, static_cast<int>(av));
-      break;
-      }
-   }
-
    namespace
    {
       // Update.esm survival food effects, resolved once. Zero when Update.esm
@@ -563,6 +296,7 @@ namespace Huginn::Item
       }
    }
 
+
    bool ItemClassifier::IsSurvivalHungerEffect(const RE::EffectSetting* effect) noexcept
    {
       if (!effect) return false;
@@ -582,385 +316,55 @@ namespace Huginn::Item
              (e.fortifyWarmth != 0 && id == e.fortifyWarmth);
    }
 
-   void ItemClassifier::PopulateItemTags(RE::AlchemyItem* item, ItemData& data) const
+   bool ItemClassifier::HasSurvivalFoodEffect(const RE::AlchemyItem* item) noexcept
    {
-      if (!item) return;
-
-      data.tags = ItemTag::None;
-      data.tagsExt = ItemTagExt::None;
-      const std::string_view name = item->GetName();
-
-      // =============================================================================
-      // EFFECT-BASED TAGS (Primary - most reliable)
-      // =============================================================================
-
+      // The hunger and warmth tests the old classifier's SatisfiesHunger /
+      // SatisfiesCold tags were set by (retired 0.24.57), as one answer.
+      if (!item) return false;
       for (auto* effect : item->effects) {
       if (!effect || !effect->baseEffect) continue;
-
-      auto arch = effect->baseEffect->GetArchetype();
-      auto primaryAV = effect->baseEffect->data.primaryAV;
-      auto secondaryAV = effect->baseEffect->data.secondaryAV;
-      auto resistAV = effect->baseEffect->data.resistVariable;
-      bool isHostile = effect->baseEffect->IsHostile();
-
-      // DEBUG v0.8: Log effect details to diagnose classification issues
-      std::string keywords;
-      for (uint32_t k = 0; k < effect->baseEffect->GetNumKeywords(); ++k) {
-        if (auto kw = effect->baseEffect->GetKeywordAt(k); kw && *kw) {
-           if (!keywords.empty()) keywords += ',';
-           keywords += (*kw)->GetFormEditorID();
-        }
-      }
-      const std::string_view effectEdid = effect->baseEffect->GetFormEditorID();
-      const char* effectFull = effect->baseEffect->GetFullName();
-      const std::string_view effectName = effectFull ? effectFull : "";
-      logger::debug("[PopulateItemTags] {} - Effect: {} '{}' arch={}, primaryAV={}, secondaryAV={}, hostile={}, recover={}, kw=[{}]"sv,
-        name,
-        effectEdid,
-        effectName,
-        static_cast<int>(arch),
-        static_cast<int>(primaryAV),
-        static_cast<int>(secondaryAV),
-        isHostile,
-        effect->baseEffect->data.flags.all(RE::EffectSetting::EffectSettingData::Flag::kRecover),
-        keywords);
-
+      const auto* mgef = effect->baseEffect;
       // Vanilla CC Survival's food effects are fixed forms in Update.esm, and
-      // the only reliable handle on them: no keyword, and no editor ID
-      // without po3 Tweaks. Hunger 0x2EE1-0x2EE4 (VerySmall..Large), Restore
-      // Cold 0x2EE5, Fortify Warmth 0x2EE6 -- the same lookups Survival Mode
-      // Improved makes. Only the "Hot ..." dishes carry the last two -- 16 on
-      // vanilla: Survival Mode's 12 and the Fishing creation's 4 (a stew, a
-      // chowder, two bisques); a plain Vegetable Soup does not warm (UESP,
-      // Survival Mode Items).
-      if (IsSurvivalHungerEffect(effect->baseEffect)) {
-        data.tags |= ItemTag::SatisfiesHunger;
+      // the only reliable handle on them: Hunger 0x2EE1-0x2EE4, Restore Cold
+      // 0x2EE5, Fortify Warmth 0x2EE6.
+      if (IsSurvivalHungerEffect(mgef) || IsSurvivalColdEffect(mgef)) return true;
+      // The effect's editor ID (with po3 Tweaks) or its display name (without)
+      const std::string_view edid = mgef->GetFormEditorID();
+      const char* full = mgef->GetFullName();
+      const std::string_view effectName = full ? full : "";
+      if (edid.find("RestoreHunger") != std::string_view::npos ||
+          edid.find("RestoreCold") != std::string_view::npos ||
+          edid.find("FoodWarm") != std::string_view::npos ||
+          edid.find("FortifyWarmth") != std::string_view::npos) {
+        return true;
       }
-      if (IsSurvivalColdEffect(effect->baseEffect)) {
-        data.tags |= ItemTag::SatisfiesCold;
-      }
-
-      // Vanilla CC Survival names the effect itself and gives it no keyword:
-      // Cabbage's hunger effect is primaryAV 4 with kw=[] on simonrim
-      // (2026-09-29). Match the effect's editor ID the way the keywords are
-      // matched below.
-      if (effectEdid.find("RestoreHunger") != std::string_view::npos) {
-        data.tags |= ItemTag::SatisfiesHunger;
-      }
-      // ...and without po3 Tweaks the editor ID is EMPTY (simonrim, every
-      // food). The effect's display name survives: "Restore Hunger".
-      if (Util::NameContainsWord(effectName, "hunger") && !effect->baseEffect->IsHostile()) {
-        data.tags |= ItemTag::SatisfiesHunger;
-      }
-      if (!effect->baseEffect->IsHostile() &&
-          (Util::NameContainsWord(effectName, "warmth") ||
+      if (!mgef->IsHostile() &&
+          (Util::NameContainsWord(effectName, "hunger") || Util::NameContainsWord(effectName, "warmth") ||
            (Util::NameContainsWord(effectName, "restore") && Util::NameContainsWord(effectName, "cold")))) {
-        data.tags |= ItemTag::SatisfiesCold;
+        return true;
       }
-      if (effectEdid.find("RestoreCold") != std::string_view::npos ||
-          effectEdid.find("FoodWarm") != std::string_view::npos ||
-          effectEdid.find("FortifyWarmth") != std::string_view::npos) {
-        data.tags |= ItemTag::SatisfiesCold;
-      }
-
-      // Survival food, by EFFECT keyword. The item-keyword scan further down
-      // matched nothing on LoreRim, whose foods carry the survival meaning on
-      // their effects instead: CCSM_RestoreHunger{Tiny,Small,Medium,...},
-      // CCSM_RestoreCold and CCSM_FortifyWarmth /
-      // Survival_MagicAlchFortifyWarmth (2026-09-29). Prefixes, because the
-      // size suffix varies by author.
-      for (uint32_t k = 0; k < effect->baseEffect->GetNumKeywords(); ++k) {
-        auto kw = effect->baseEffect->GetKeywordAt(k);
+      // Survival food by effect keyword (LoreRim: CCSM_RestoreHunger*, ...)
+      for (uint32_t k = 0; k < mgef->GetNumKeywords(); ++k) {
+        auto kw = mgef->GetKeywordAt(k);
         if (!kw || !*kw) continue;
-        const std::string_view edid = (*kw)->GetFormEditorID();
-        if (edid.starts_with("CCSM_RestoreHunger") ||
-            edid.starts_with("Survival_FoodRestoreHunger")) {
-          data.tags |= ItemTag::SatisfiesHunger;
-        }
-        if (edid.starts_with("CCSM_RestoreCold") ||
-            edid.starts_with("CCSM_FortifyWarmth") ||
-            edid.starts_with("Survival_MagicAlchFortifyWarmth") ||
-            edid.starts_with("Survival_FoodWarm")) {
-          data.tags |= ItemTag::SatisfiesCold;
+        const std::string_view kwid = (*kw)->GetFormEditorID();
+        if (kwid.starts_with("CCSM_RestoreHunger") || kwid.starts_with("Survival_FoodRestoreHunger") ||
+            kwid.starts_with("CCSM_RestoreCold") || kwid.starts_with("CCSM_FortifyWarmth") ||
+            kwid.starts_with("Survival_MagicAlchFortifyWarmth") || kwid.starts_with("Survival_FoodWarm")) {
+           return true;
         }
       }
-
-      // Cure effects
-      if (arch == RE::EffectSetting::Archetype::kCureDisease) {
-        data.tags |= ItemTag::CureDisease;
       }
-      if (arch == RE::EffectSetting::Archetype::kCurePoison) {
-        data.tags |= ItemTag::CurePoison;
+      // ...and by the item's own keywords (Survival Mode, SunHelm, Frostfall / CACO / OCF)
+      const auto* keywordForm = item->As<RE::BGSKeywordForm>();
+      for (const std::string_view kw : { "Survival_FoodRestoreHunger"sv, "Survival_FoodRestoreHungerSmall"sv,
+                                         "Survival_FoodRestoreHungerMedium"sv, "Survival_FoodRestoreHungerLarge"sv,
+                                         "_SH_LightFoodKeyword"sv, "_SH_MediumFoodKeyword"sv, "_SH_HeavyFoodKeyword"sv,
+                                         "Survival_FoodWarm"sv, "Survival_FoodWarmSmall"sv, "Survival_FoodWarmMedium"sv,
+                                         "Survival_FoodWarmLarge"sv, "FrostfallWarmFoodDrinkKeyword"sv, "_SH_SoupKeyword"sv }) {
+      if (HasKeyword(keywordForm, kw)) return true;
       }
-
-      // Invisibility
-      if (arch == RE::EffectSetting::Archetype::kInvisibility) {
-        data.tags |= ItemTag::Invisibility;
-      }
-
-      // Paralysis
-      if (arch == RE::EffectSetting::Archetype::kParalysis) {
-        data.tags |= ItemTag::Paralyze;
-      }
-
-      // Frenzy
-      if (arch == RE::EffectSetting::Archetype::kFrenzy) {
-        data.tags |= ItemTag::Frenzy;
-      }
-
-      // Fear/Demoralize (v0.8: NEW - crowd control poison)
-      // Note: kDemoralize is the archetype name in CommonLibSSE for fear effects
-      if (arch == RE::EffectSetting::Archetype::kDemoralize) {
-        data.tags |= ItemTag::Fear;
-      }
-
-      // Slow (check for slow archetype or movement speed reduction)
-      if (arch == RE::EffectSetting::Archetype::kSlowTime) {
-        data.tags |= ItemTag::Slow;
-      }
-
-      // Value modifiers (restore/damage/fortify)
-      if (arch == RE::EffectSetting::Archetype::kValueModifier ||
-          arch == RE::EffectSetting::Archetype::kPeakValueModifier) {
-        if (!isHostile) {
-           // Restore unless the effect's keyword says fortify -- see
-           // ClassifyVitalEffect for why the archetype cannot decide this.
-           const bool fortifies =
-               ClassifyVitalEffect(effect->baseEffect, primaryAV) == VitalEffect::Fortify;
-           switch (primaryAV) {
-           case RE::ActorValue::kHealth:
-            data.tags |= fortifies ? ItemTag::FortifyHealth : ItemTag::RestoreHealth;
-            break;
-           case RE::ActorValue::kMagicka:
-            data.tags |= fortifies ? ItemTag::FortifyMagicka : ItemTag::RestoreMagicka;
-            break;
-           case RE::ActorValue::kStamina:
-            data.tags |= fortifies ? ItemTag::FortifyStamina : ItemTag::RestoreStamina;
-            break;
-           case RE::ActorValue::kHealRate:
-           case RE::ActorValue::kHealRateMult:
-            data.tags |= ItemTag::RegenHealth;
-            break;
-           case RE::ActorValue::kMagickaRate:
-           case RE::ActorValue::kMagickaRateMult:
-            data.tags |= ItemTag::RegenMagicka;
-            break;
-           // v0.8: NEW - stamina regen detection
-           case RE::ActorValue::kStaminaRate:
-           case RE::ActorValue::kStaminaRateMult:
-            data.tags |= ItemTag::RegenStamina;
-            break;
-           default:
-            // A resist potion that modifies the resistance itself (Apothecary:
-            // Peak modifier, primaryAV = kResistFrost). The resistVariable
-            // check below never sees these, so they were classified by name
-            // alone -- and "Potion of Resist Cold" matched no name, so it
-            // came out Unknown.
-            if (TagResist(primaryAV, data)) {
-              break;
-            }
-            // v0.8 FIX: Fortify skill potions use kValueModifier, not just kDualValueModifier
-            // Call DetermineFortifySkillType to handle Fortify Alteration, Fortify Marksman, etc.
-            DetermineFortifySkillType(primaryAV, data);
-            break;
-           }
-        } else {
-           // Damage effects (hostile). A Ravage (a damage that recovers when
-           // it ends) keeps its Damage* tag. (0.24.5: the Ravage, regen-drain
-           // and weakness ext bits had no reader and are gone; R11: the
-           // override finders ask the catalog's self_harm facet.)
-           switch (primaryAV) {
-           case RE::ActorValue::kHealth:
-            data.tags |= ItemTag::DamageHealth;
-            break;
-           case RE::ActorValue::kMagicka:
-            data.tags |= ItemTag::DamageMagicka;
-            break;
-           case RE::ActorValue::kStamina:
-            data.tags |= ItemTag::DamageStamina;
-            break;
-           case RE::ActorValue::kSpeedMult:
-            data.tags |= ItemTag::Slow;
-            break;
-           default:
-            break;
-           }
-
-           // v0.8: Weakness effects detection (hostile + resistVariable set)
-           // This detects "Weakness to Fire" style poisons. A weakness that
-           // modifies the resistance ITSELF (Apothecary's Weak Aversion to
-           // Frost: Peak modifier, primaryAV = kResistFrost) has no
-           // resistVariable -- the same gap resist potions had -- so fall
-           // back to the primary AV.
-           const auto weaknessAV = resistAV != RE::ActorValue::kNone ? resistAV : primaryAV;
-           const bool isWeakness =
-               resistAV != RE::ActorValue::kNone ||
-               primaryAV == RE::ActorValue::kResistFire || primaryAV == RE::ActorValue::kResistFrost ||
-               primaryAV == RE::ActorValue::kResistShock || primaryAV == RE::ActorValue::kResistMagic ||
-               primaryAV == RE::ActorValue::kPoisonResist;
-           if (isWeakness) {
-            switch (weaknessAV) {
-            case RE::ActorValue::kResistFire:
-              data.element = ElementType::Fire;
-              break;
-            case RE::ActorValue::kResistFrost:
-              data.element = ElementType::Frost;
-              break;
-            case RE::ActorValue::kResistShock:
-              data.element = ElementType::Shock;
-              break;
-            case RE::ActorValue::kResistMagic:
-              data.element = ElementType::Magic;
-              break;
-            case RE::ActorValue::kPoisonResist:
-              data.element = ElementType::Poison;
-              break;
-            default:
-              break;
-            }
-           }
-        }
-
-        // Resistance effects (from resistVariable) - non-hostile only
-        if (!isHostile) {
-           TagResist(resistAV, data);
-        }
-      }
-
-      // Dual value modifiers (fortify + secondary effect)
-      if (arch == RE::EffectSetting::Archetype::kDualValueModifier && !isHostile) {
-        // Check for fortify vitals
-        switch (primaryAV) {
-        case RE::ActorValue::kHealth:
-           data.tags |= ItemTag::FortifyHealth;
-           break;
-        case RE::ActorValue::kMagicka:
-           data.tags |= ItemTag::FortifyMagicka;
-           break;
-        case RE::ActorValue::kStamina:
-           data.tags |= ItemTag::FortifyStamina;
-           break;
-        default:
-           // v0.8: Use grouped skill fortification with specific skill tracking
-           DetermineFortifySkillType(primaryAV, data);
-           break;
-        }
-
-        // Check secondary AV for regen
-        switch (secondaryAV) {
-        case RE::ActorValue::kHealRate:
-        case RE::ActorValue::kHealRateMult:
-           data.tags |= ItemTag::RegenHealth;
-           break;
-        case RE::ActorValue::kMagickaRate:
-        case RE::ActorValue::kMagickaRateMult:
-           data.tags |= ItemTag::RegenMagicka;
-           break;
-        // v0.8: NEW - stamina regen from secondary AV
-        case RE::ActorValue::kStaminaRate:
-        case RE::ActorValue::kStaminaRateMult:
-           data.tags |= ItemTag::RegenStamina;
-           break;
-        default:
-           break;
-        }
-      }
-
-      // Waterbreathing (detected via actor value, not archetype)
-      if (primaryAV == RE::ActorValue::kWaterBreathing) {
-        data.tags |= ItemTag::Waterbreathing;
-      }
-      }
-
-      // =============================================================================
-      // KEYWORD-BASED TAGS (CC Survival Mode)
-      // Direct keyword scans — allocation-free, early-exit per check
-      // (items carry 1-5 keywords, so scanning beats building a hash set)
-      // NOTE (v0.8): Soul gem tags moved to ItemTagExt, handled in ClassifyItem
-      // =============================================================================
-
-      auto* keywordForm = item->As<RE::BGSKeywordForm>();
-
-      // Survival mode food keywords
-      if (HasKeyword(keywordForm, "Survival_FoodRestoreHunger") ||
-          HasKeyword(keywordForm, "Survival_FoodRestoreHungerSmall") ||
-          HasKeyword(keywordForm, "Survival_FoodRestoreHungerMedium") ||
-          HasKeyword(keywordForm, "Survival_FoodRestoreHungerLarge") ||
-          // SunHelm's food tiers
-          HasKeyword(keywordForm, "_SH_LightFoodKeyword") ||
-          HasKeyword(keywordForm, "_SH_MediumFoodKeyword") ||
-          HasKeyword(keywordForm, "_SH_HeavyFoodKeyword")) {
-      data.tags |= ItemTag::SatisfiesHunger;
-      }
-
-      if (HasKeyword(keywordForm, "Survival_FoodWarm") ||
-          HasKeyword(keywordForm, "Survival_FoodWarmSmall") ||
-          HasKeyword(keywordForm, "Survival_FoodWarmMedium") ||
-          HasKeyword(keywordForm, "Survival_FoodWarmLarge") ||
-          // The cross-mod "warm food" convention (Frostfall, CACO, OCF) and
-          // SunHelm's soups
-          HasKeyword(keywordForm, "FrostfallWarmFoodDrinkKeyword") ||
-          HasKeyword(keywordForm, "_SH_SoupKeyword")) {
-      data.tags |= ItemTag::SatisfiesCold;
-      }
-
-      // =============================================================================
-      // NAME-BASED TAGS (Fallback for edge cases)
-      // =============================================================================
-
-      // v0.8: Lingering poison detection → ItemTagExt
-      if (NameContains(name, "lingering")) {
-      data.tagsExt |= ItemTagExt::Lingering;
-      }
-
-      // Resist potions (name fallback)
-      if (NameContains(name, "resist fire") || NameContains(name, "fire resistance")) {
-      data.tags |= ItemTag::ResistFire;
-      data.element = ElementType::Fire;
-      }
-      if (NameContains(name, "resist frost") || NameContains(name, "frost resistance")) {
-      data.tags |= ItemTag::ResistFrost;
-      data.element = ElementType::Frost;
-      }
-      if (NameContains(name, "resist shock") || NameContains(name, "shock resistance")) {
-      data.tags |= ItemTag::ResistShock;
-      data.element = ElementType::Shock;
-      }
-      if (NameContains(name, "resist magic") || NameContains(name, "magic resistance")) {
-      data.tags |= ItemTag::ResistMagic;
-      data.element = ElementType::Magic;
-      }
-      if (NameContains(name, "resist poison") || NameContains(name, "poison resistance")) {
-      data.tags |= ItemTag::ResistPoison;
-      data.element = ElementType::Poison;
-      }
-
-      // Cure potions (name fallback)
-      if (NameContains(name, "cure disease")) {
-      data.tags |= ItemTag::CureDisease;
-      }
-      if (NameContains(name, "cure poison")) {
-      data.tags |= ItemTag::CurePoison;
-      }
-
-      // Fortify potions (name fallback)
-      if (NameContains(name, "fortify health") && !NameContains(name, "damage")) {
-      data.tags |= ItemTag::FortifyHealth;
-      }
-      if (NameContains(name, "fortify magicka") && !NameContains(name, "damage")) {
-      data.tags |= ItemTag::FortifyMagicka;
-      }
-      if (NameContains(name, "fortify stamina") && !NameContains(name, "damage")) {
-      data.tags |= ItemTag::FortifyStamina;
-      }
-
-      // Invisibility and waterbreathing (name fallback)
-      if (NameContains(name, "invisibility")) {
-      data.tags |= ItemTag::Invisibility;
-      }
-      if (NameContains(name, "waterbreathing") || NameContains(name, "water breathing")) {
-      data.tags |= ItemTag::Waterbreathing;
-      }
+      return false;
    }
 
    RE::Effect* ItemClassifier::GetCostliestEffect(const RE::AlchemyItem* item) noexcept
@@ -1007,40 +411,6 @@ namespace Huginn::Item
       return effect ? static_cast<float>(effect->effectItem.duration) : 0.0f;
    }
 
-   bool ItemClassifier::HasArchetype(const RE::AlchemyItem* item, RE::EffectSetting::Archetype archetype) noexcept
-   {
-      if (!item) return false;
-
-      return std::any_of(item->effects.begin(), item->effects.end(),
-      [archetype](const auto* effect) {
-        return effect && effect->baseEffect &&
-               effect->baseEffect->GetArchetype() == archetype;
-      });
-   }
-
-   bool ItemClassifier::AffectsActorValue(const RE::AlchemyItem* item, RE::ActorValue av) noexcept
-   {
-      if (!item) return false;
-
-      return std::any_of(item->effects.begin(), item->effects.end(),
-      [av](const auto* effect) {
-        return effect && effect->baseEffect &&
-               (effect->baseEffect->data.primaryAV == av ||
-                effect->baseEffect->data.secondaryAV == av);
-      });
-   }
-
-   bool ItemClassifier::HasResistEffect(const RE::AlchemyItem* item, RE::ActorValue resistAV) noexcept
-   {
-      if (!item) return false;
-
-      return std::any_of(item->effects.begin(), item->effects.end(),
-      [resistAV](const auto* effect) {
-        return effect && effect->baseEffect &&
-               effect->baseEffect->data.resistVariable == resistAV;
-      });
-   }
-
    bool ItemClassifier::NameContains(std::string_view name, std::string_view keyword) noexcept
    {
       // Case-insensitive search using std::search - no heap allocations
@@ -1060,13 +430,6 @@ namespace Huginn::Item
       return HasKeyword(item->As<RE::BGSKeywordForm>(), keywordEditorID);
    }
 
-   // Restore or fortify? The archetype cannot say: vanilla fortifies with a
-   // Peak modifier, but LoreRim's Restore Health is a Peak modifier too --
-   // arch=34, primaryAV=24 for both it and Fortify Health (2026-09-25) -- so
-   // reading Peak as "fortify" turned every LoreRim heal into a buff and left
-   // the health override with nothing to offer. The vanilla alchemy keywords
-   // name the intent directly; when they are absent, say so and let the
-   // caller keep its old behaviour rather than guess.
    ItemClassifier::VitalEffect ItemClassifier::ClassifyVitalEffect(
       const RE::EffectSetting* mgef, RE::ActorValue av) noexcept
    {

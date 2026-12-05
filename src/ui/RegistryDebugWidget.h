@@ -94,13 +94,13 @@ namespace Huginn::UI
       // Cached spell registry data
       struct SpellCacheData {
       size_t totalSpells = 0;
-      size_t damageCount = 0;
-      size_t healingCount = 0;
-      size_t defensiveCount = 0;
-      size_t utilityCount = 0;
-      size_t summonCount = 0;
-      size_t buffCount = 0;
-      size_t debuffCount = 0;
+      // By school (0.24.57: the old classifier's spell types retired)
+      size_t destructionCount = 0;
+      size_t restorationCount = 0;
+      size_t alterationCount = 0;
+      size_t illusionCount = 0;
+      size_t conjurationCount = 0;
+      size_t otherCount = 0;
       size_t favoritedCount = 0;
       } m_spellCache;
 
@@ -122,31 +122,23 @@ namespace Huginn::UI
       size_t weaponCount = 0;
       size_t ammoCount = 0;
       size_t favoritedCount = 0;
-      BestEntrySnap bestMelee;
+      BestEntrySnap bestMelee;      // by WeaponType (0.24.57: the tags retired)
       BestEntrySnap bestRanged;
-      BestEntrySnap bestSilver;
       BestEntrySnap bestArrow;
       BestEntrySnap bestBolt;
       } m_weaponCache;
 
-      // Cached item registry data (best-potion display)
+      // Cached item registry data. 0.24.57: the potion picks by the old
+      // classifier's type and tags retired; what a potion does is the effect
+      // catalog's (`hg cap`, `hg dump all`).
       struct ItemCacheData {
-      BestEntrySnap bestHealth;
-      BestEntrySnap bestMagicka;
-      BestEntrySnap bestStamina;
-      BestEntrySnap bestResistFire;
-      BestEntrySnap bestResistFrost;
-      BestEntrySnap bestResistShock;
       BestEntrySnap bestSoulGem;
       } m_itemCache;
 
-      // Cached scroll registry data (best-scroll display)
+      // Cached scroll registry data (best-scroll display: the largest
+      // magnitude; 0.24.57: the picks by type and element retired)
       struct ScrollCacheData {
-      BestEntrySnap bestDamage;
-      BestEntrySnap bestHealing;
-      BestEntrySnap bestFire;
-      BestEntrySnap bestFrost;
-      BestEntrySnap bestShock;
+      BestEntrySnap best;
       } m_scrollCache;
    };
 }

@@ -117,8 +117,7 @@ void ResetPipelineSubsystems();
 
 // Settings INIs are parsed through Settings::LoadMainIni / LoadDMenuIni
 // (settings/ShippedDefaults.h): the shipped file, then the player's over it.
-// LoadIniFile (IniLoad.h) is for the other files (Huginn_Overrides.ini, the
-// test harness's INI).
+// LoadIniFile (IniLoad.h) is for the other files (the test harness's INI).
 
 /// @brief Load [Candidates] section settings from an already-parsed INI into g_candidateConfig.
 void LoadCandidateConfigFromINI(const CSimpleIniA& ini);

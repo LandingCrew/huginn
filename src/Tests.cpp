@@ -13,7 +13,6 @@
 #include "apparel/ApparelClassifier.h"   // #65: test 6k
 #include "learning/UtilityScorer.h"
 #include "learning/ScoredCandidate.h"
-#include "learning/ScorerSettings.h"   // MINIMUM_UTILITY — the floor test 6i is about
 #include "candidate/CandidateGenerator.h"
 #include "update/UpdateHandler.h"   // RunExclusive: test 3a runs the generator under the tick mutex
 #include "learning/PipelineStateCache.h"
@@ -24,7 +23,6 @@
 #include "context/ReasonHold.h"
 #include "display/ExplanationLabel.h"
 #include "effect/Facets.h"             // R11: the synthetic candidates' facets (InstallSyntheticFacetResolver)
-#include "IniLoad.h"                   // MatchOverrideSection (override namespacing tests)
 #include "slot/SlotLocker.h"          // THROWAWAY: RunSlotLockerResetTest (0.19.21)
 #include "slot/SlotAllocator.h"       // THROWAWAY: RunSlotSeatingTest (0.20.30)
 #include "slot/SlotClassCap.h"
@@ -41,24 +39,38 @@
 #include <cstring>
 #include <set>
 #include <thread>
+#include <mutex>
+#include <unordered_map>
 
 using namespace Huginn;
 
 // =============================================================================
-// SYNTHETIC CANDIDATES' FACETS (R11)
+// SYNTHETIC CANDIDATES' FACETS (R11; 0.24.57)
 // =============================================================================
-// The suites below build candidates with made-up FormIDs (0x0BAD....) and
-// state what they are in the old classifiers' vocabulary (a spell typed
-// Healing, a potion tagged RestoreHealth). Since R11 the slot classes, the
-// filters, the override finders and the label read the effect catalog's
-// facets (core/CapFacets.h), which has no entry for a made-up form. This
-// resolver answers for such a candidate from its legacy fields, the way the
-// catalog would read the real item, so each suite keeps testing what it was
-// written for. Tests only: the plugin never reads the legacy fields for this
-// (tools/prune/r8_check.py). Installed around the suite runs (Main.cpp).
+// The suites below build candidates with made-up FormIDs (0x0BAD....). Since
+// R11 the slot classes, the filters, the override finders and the label read
+// the effect catalog's facets (core/CapFacets.h), which has no entry for a
+// made-up form. This resolver answers for such a candidate the way the
+// catalog would read the real item: a potion, food or soul gem by its game
+// type (ItemType), and anything else by what the suite stated with
+// SynthesizeSpell / SynthesizeFacets, by FormID. Until 0.24.57 the suites
+// stated it in the old classifiers' vocabulary (a spell typed Healing, a
+// potion tagged RestoreHealth), which retired with the old engine; SynSpell
+// keeps the spell types' names so each suite still reads as it was written.
+// Installed around the suite runs (Main.cpp).
 namespace
 {
 #ifndef NDEBUG
+    std::mutex g_synthMutex;
+    std::unordered_map<RE::FormID, std::vector<Core::Facets::F>> g_synthFacets;
+
+    std::vector<Core::Facets::F> StatedFacets(RE::FormID id)
+    {
+        std::lock_guard lock(g_synthMutex);
+        const auto it = g_synthFacets.find(id);
+        return it == g_synthFacets.end() ? std::vector<Core::Facets::F>{} : it->second;
+    }
+
     std::optional<Effect::FormFacets> SyntheticFacets(const Candidate::CandidateVariant& v)
     {
         using F = Core::Facets::F;
@@ -66,54 +78,16 @@ namespace
         Effect::FormFacets ff;
         ff.known = true;
         auto& f = ff.facets;
-        const auto spellLike = [&f](Spell::SpellType type, Spell::SpellTag tags, Spell::SpellTagExt ext) {
-            using ST = Spell::SpellType;
-            using T = Spell::SpellTag;
-            using X = Spell::SpellTagExt;
-            const auto has = [tags](T t) { return Spell::HasTag(tags, t); };
-            const auto hasX = [ext](X t) { return Spell::HasTagExt(ext, t); };
-            if (type == ST::Damage) { f.Add(F::Damage); f.Add(F::Hostile); }
-            if (type == ST::Healing || has(T::RestoreHealth)) f.Add(F::RestoreHealth);
-            if (has(T::RestoreMagicka)) f.Add(F::RestoreMagicka);
-            if (has(T::RestoreStamina)) f.Add(F::RestoreStamina);
-            if (type == ST::Buff) f.Add(F::Fortify);
-            if (type == ST::Defensive) f.Add(F::Defense);
-            if (type == ST::Debuff) f.Add(F::Hostile);
-            if (type == ST::Summon || has(T::SummonDaedra) || has(T::SummonUndead) || has(T::SummonCreature) ||
-                has(T::BoundWeapon)) {
-                f.Add(F::Summon);
-            }
-            if (type == ST::Utility || has(T::Telekinesis) || hasX(X::Unlock)) f.Add(F::Utility);
-            if (hasX(X::Unlock)) f.Add(F::Unlock);
-            if (has(T::Light) || has(T::DetectLife) || hasX(X::DarkVision)) f.Add(F::Vision);
-            if (has(T::Ward)) { f.Add(F::Ward); f.Add(F::Defense); }
-            if (has(T::Armor)) { f.Add(F::ArmorBuff); f.Add(F::Defense); }
-            if (has(T::Invisibility)) { f.Add(F::Invisibility); f.Add(F::Stealth); }
-            if (has(T::Muffle)) { f.Add(F::Muffle); f.Add(F::Stealth); }
-            if (hasX(X::Waterbreathing)) { f.Add(F::Waterbreathing); f.Add(F::Utility); }
-            if (hasX(X::SlowFall)) f.Add(F::Movement);
-            if (hasX(X::Warming)) f.Add(F::Warming);
-            if (hasX(X::TargetsOthers)) f.Add(F::TargetsOthers);
-            if (hasX(X::HealsOverTime)) f.Add(F::HealsOverTime);
-        };
         bool handled = std::visit([&](const auto& c) -> bool {
             using T = std::decay_t<decltype(c)>;
-            if constexpr (std::is_same_v<T, Candidate::SpellCandidate>) {
-                ff.kind = K::Spell;
-                spellLike(c.type, c.tags, c.tagsExt);
-                if (f.Has(F::Unlock)) ff.unlockReach = Core::Lock::ReachFromText(c.name);   // 0.24.29
-                return true;
-            }
-            else if constexpr (std::is_same_v<T, Candidate::ScrollCandidate>) {
-                ff.kind = K::Scroll;
-                spellLike(c.type, c.tags, c.tagsExt);
+            if constexpr (std::is_same_v<T, Candidate::SpellCandidate> || std::is_same_v<T, Candidate::ScrollCandidate>) {
+                ff.kind = std::is_same_v<T, Candidate::SpellCandidate> ? K::Spell : K::Scroll;
+                for (const auto facet : StatedFacets(c.formID)) f.Add(facet);
                 if (f.Has(F::Unlock)) ff.unlockReach = Core::Lock::ReachFromText(c.name);   // 0.24.29
                 return true;
             }
             else if constexpr (std::is_same_v<T, Candidate::ItemCandidate>) {
                 using IT = Item::ItemType;
-                using G = Item::ItemTag;
-                const auto has = [&c](G t) { return Item::HasTag(c.tags, t); };
                 switch (c.type) {
                     case IT::Poison: ff.kind = K::Poison; f.Add(F::Damage); f.Add(F::Hostile); break;
                     case IT::Food: ff.kind = K::Food; break;
@@ -121,30 +95,13 @@ namespace
                     case IT::SoulGem: ff.kind = K::SoulGem; break;
                     default: ff.kind = c.sourceType == Candidate::SourceType::Food ? K::Food : K::Potion; break;
                 }
-                if (c.type == IT::HealthPotion || has(G::RestoreHealth)) f.Add(F::RestoreHealth);
-                if (c.type == IT::MagickaPotion || has(G::RestoreMagicka)) f.Add(F::RestoreMagicka);
-                if (c.type == IT::StaminaPotion || has(G::RestoreStamina)) f.Add(F::RestoreStamina);
+                if (c.type == IT::HealthPotion) f.Add(F::RestoreHealth);
+                if (c.type == IT::MagickaPotion) f.Add(F::RestoreMagicka);
+                if (c.type == IT::StaminaPotion) f.Add(F::RestoreStamina);
                 if (c.type == IT::ResistPotion) f.Add(F::Resist);
-                if (c.type == IT::BuffPotion || has(G::FortifyHealth) || has(G::FortifyMagicka) || has(G::FortifyStamina) ||
-                    has(G::FortifyMagicSchool) || has(G::FortifyCombatSkill) || has(G::FortifyUtilitySkill)) {
-                    f.Add(F::Fortify);
-                }
+                if (c.type == IT::BuffPotion) f.Add(F::Fortify);
                 if (c.type == IT::CurePotion) f.Add(F::Cure);
-                const std::pair<G, F> resists[] = { { G::ResistFire, F::ResistFire }, { G::ResistFrost, F::ResistFrost },
-                    { G::ResistShock, F::ResistShock }, { G::ResistPoison, F::ResistPoison }, { G::ResistMagic, F::ResistMagic } };
-                for (const auto& [tag, facet] : resists) {
-                    if (has(tag)) { f.Add(F::Resist); f.Add(facet); }
-                }
-                if (has(G::ResistDisease)) f.Add(F::Resist);
-                if (has(G::RegenHealth)) { f.Add(F::Regen); f.Add(F::RegenHealth); }
-                if (has(G::RegenMagicka) || has(G::RegenStamina)) f.Add(F::Regen);
-                if (has(G::CureDisease)) { f.Add(F::Cure); f.Add(F::CureDisease); }
-                if (has(G::CurePoison)) { f.Add(F::Cure); f.Add(F::CurePoison); }
-                if (has(G::Invisibility)) { f.Add(F::Invisibility); f.Add(F::Stealth); }
-                if (has(G::Waterbreathing)) { f.Add(F::Waterbreathing); f.Add(F::Utility); }
-                if (has(G::FortifyCarryWeight)) f.Add(F::Utility);
-                if (has(G::SatisfiesCold)) f.Add(F::Warming);
-                if (has(G::DamageHealth) || has(G::DamageMagicka) || has(G::DamageStamina)) f.Add(F::Damage);
+                for (const auto facet : StatedFacets(c.formID)) f.Add(facet);
                 return true;
             }
             else {
@@ -156,6 +113,33 @@ namespace
     }
 #endif
 }
+
+#ifndef NDEBUG
+// What a synthetic candidate does, in the catalog's facets (by FormID).
+static void SynthesizeFacets(RE::FormID id, std::initializer_list<Core::Facets::F> facets)
+{
+    std::lock_guard lock(g_synthMutex);
+    g_synthFacets[id] = facets;
+}
+
+// The old spell types the suites were written in, as the facets they meant.
+enum class SynSpell : uint8_t { Unknown, Healing, Damage, Defensive, Utility, Summon, Buff, Debuff };
+
+static void SynthesizeSpell(RE::FormID id, SynSpell type)
+{
+    using F = Core::Facets::F;
+    switch (type) {
+        case SynSpell::Damage:    SynthesizeFacets(id, { F::Damage, F::Hostile }); break;
+        case SynSpell::Healing:   SynthesizeFacets(id, { F::RestoreHealth }); break;
+        case SynSpell::Buff:      SynthesizeFacets(id, { F::Fortify }); break;
+        case SynSpell::Defensive: SynthesizeFacets(id, { F::Defense }); break;
+        case SynSpell::Debuff:    SynthesizeFacets(id, { F::Hostile }); break;
+        case SynSpell::Summon:    SynthesizeFacets(id, { F::Summon }); break;
+        case SynSpell::Utility:   SynthesizeFacets(id, { F::Utility }); break;
+        default:                  SynthesizeFacets(id, {}); break;
+    }
+}
+#endif
 
 void InstallSyntheticFacetResolver()
 {
@@ -260,15 +244,16 @@ void RunSpellRegistryTests()
         logger::info("TEST PASS: ReconcileSpells maintains spell count when no player changes"sv);
     }
 
-    // Test 5: Verify spell classification
+    // Test 5: Verify the spell reader (0.24.57: the spell type retired; the
+    // school is what it still judges)
     if (initialCount > 0) {
         const auto& allSpells = g_spellRegistry->GetAllSpells();
         bool hasClassifiedSpell = false;
         for (const auto& spell : allSpells) {
-            if (spell.type != Huginn::Spell::SpellType::Unknown) {
+            if (spell.school != Huginn::Spell::MagicSchool::Unknown) {
                 hasClassifiedSpell = true;
-                logger::info("TEST INFO: Found classified spell: {} (type: {})"sv,
-                    spell.name, SpellTypeToString(spell.type));
+                logger::info("TEST INFO: Found a spell with a school: {} ({})"sv,
+                    spell.name, Huginn::Spell::MagicSchoolToString(spell.school));
                 break;
             }
         }
@@ -348,10 +333,9 @@ void RunItemClassifierTests()
         auto itemData = classifier.ClassifyItem(alchemyItem);
 
         // Log classification result
-        logger::info("  {} | Type: {} | Tags: {:08X} | Mag: {:.1f} | Qty: {}",
+        logger::info("  {} | Type: {} | Mag: {:.1f} | Qty: {}",
             itemData.name,
             Item::ItemTypeToString(itemData.type),
-            std::to_underlying(itemData.tags),
             itemData.magnitude,
             count);
 
@@ -422,10 +406,8 @@ namespace
     // one even if something later throws.
     //
     // The magnitude dedupe uses a default ItemClassifier, not the registry's
-    // own (that one is private and carries Huginn_Overrides.ini). An override
-    // that reclassifies a supplied potion only means the registry may still
-    // see fewer than two, and the check then skips honestly; it cannot make it
-    // pass falsely.
+    // own (that one is private); both read the same game data (0.24.57: the
+    // Huginn_Overrides.ini corrections retired with the old engine).
     void SupplyHealthPotionsForTest(RE::PlayerCharacter* player, std::vector<float> magnitudes,
         size_t needed, std::vector<RE::AlchemyItem*>& supplied)
     {
@@ -506,19 +488,16 @@ void RunItemRegistryTests()
     }
     logger::info("TEST PASS: GetItem returns nullptr for invalid FormID"sv);
 
-    // Test 4: Verify GetItemsByType works
-    auto healthPotions = g_itemRegistry->GetItemsByType(Item::ItemType::HealthPotion);
-    logger::info("TEST INFO: Found {} health potions"sv, healthPotions.size());
+    // The healing potions, largest first: FormRegistry's top-K query by the
+    // game's type (0.24.57: ItemRegistry's potion views by the old
+    // classifier's type and tags retired with the old engine).
+    const auto healthPotionsByMagnitude = [] {
+        return g_itemRegistry->QueryTopK(
+            [](const Item::InventoryItem& i) { return i.data.type == Item::ItemType::HealthPotion && i.count > 0; },
+            [](const Item::InventoryItem& i) { return i.data.magnitude; }, 3);
+    };
 
-    auto magickaPotions = g_itemRegistry->GetItemsByType(Item::ItemType::MagickaPotion);
-    logger::info("TEST INFO: Found {} magicka potions"sv, magickaPotions.size());
-
-    auto staminaPotions = g_itemRegistry->GetItemsByType(Item::ItemType::StaminaPotion);
-    logger::info("TEST INFO: Found {} stamina potions"sv, staminaPotions.size());
-
-    logger::info("TEST PASS: GetItemsByType works"sv);
-
-    // Test 5: Verify GetHealthPotionsByMagnitude returns sorted results.
+    // Test 5: Verify the top-K query returns sorted results.
     // In test mode a save short of healing potions gets two (see
     // SupplyHealthPotionsForTest); in a normal session the check is skipped.
     // The supplied potions are taken back when this function returns (the
@@ -552,7 +531,7 @@ void RunItemRegistryTests()
         }
     } takeBack{ suppliedPotions, testPlayer };
     if (TestHarness::Active()) {
-        const auto held = g_itemRegistry->GetHealthPotionsByMagnitude();
+        const auto held = healthPotionsByMagnitude();
         if (held.size() < 2) {
             std::vector<float> heldMagnitudes;
             for (const auto* h : held) heldMagnitudes.push_back(h->data.magnitude);
@@ -560,7 +539,7 @@ void RunItemRegistryTests()
             g_itemRegistry->ReconcileItems();
         }
     }
-    auto sortedHealthPotions = g_itemRegistry->GetHealthPotionsByMagnitude();
+    auto sortedHealthPotions = healthPotionsByMagnitude();
     if (sortedHealthPotions.size() >= 2) {
         bool isSorted = true;
         for (size_t i = 1; i < sortedHealthPotions.size(); ++i) {
@@ -570,9 +549,9 @@ void RunItemRegistryTests()
             }
         }
         if (isSorted) {
-            logger::info("TEST PASS: GetHealthPotionsByMagnitude returns sorted results"sv);
+            logger::info("TEST PASS: the health potion top-K returns sorted results"sv);
         } else {
-            logger::error("TEST FAIL: GetHealthPotionsByMagnitude not sorted by magnitude"sv);
+            logger::error("TEST FAIL: the health potion top-K not sorted by magnitude"sv);
         }
     } else {
         logger::info("TEST SKIP: Not enough health potions to test sorting ({} found)"sv,
@@ -584,76 +563,6 @@ void RunItemRegistryTests()
     auto changes = g_itemRegistry->RefreshCounts();
     logger::info("TEST INFO: RefreshCounts returned {} changes (expected 0 on immediate retest)"sv,
         changes.size());
-
-    // ==========================================================================
-    // PotionScanner Tests (v0.7.5)
-    // ==========================================================================
-
-    logger::info("--- PotionScanner Tests ---"sv);
-
-    // Test 7: Verify magicka/stamina potion accessors
-    auto sortedMagickaPotions = g_itemRegistry->GetMagickaPotionsByMagnitude();
-    auto sortedStaminaPotions = g_itemRegistry->GetStaminaPotionsByMagnitude();
-    logger::info("TEST INFO: Found {} magicka potions, {} stamina potions (sorted)"sv,
-        sortedMagickaPotions.size(), sortedStaminaPotions.size());
-
-    // Test 8: Verify resist potion accessors
-    auto resistFire = g_itemRegistry->GetResistFirePotions();
-    auto resistFrost = g_itemRegistry->GetResistFrostPotions();
-    auto resistShock = g_itemRegistry->GetResistShockPotions();
-    auto resistPoison = g_itemRegistry->GetResistPoisonPotions();
-    auto resistMagic = g_itemRegistry->GetResistMagicPotions();
-    logger::info("TEST INFO: Resist potions - Fire:{} Frost:{} Shock:{} Poison:{} Magic:{}"sv,
-        resistFire.size(), resistFrost.size(), resistShock.size(),
-        resistPoison.size(), resistMagic.size());
-
-    // Test 9: Verify cure potion accessors
-    auto cureDisease = g_itemRegistry->GetCureDiseasePotions();
-    auto curePoison = g_itemRegistry->GetCurePoisonPotions();
-    logger::info("TEST INFO: Cure potions - Disease:{} Poison:{}"sv,
-        cureDisease.size(), curePoison.size());
-
-    // Test 10: Verify buff potion accessors (v0.8: Split fortify into 3 categories)
-    auto fortifySchool = g_itemRegistry->GetFortifySchoolPotions();
-    auto fortifyCombat = g_itemRegistry->GetFortifyCombatPotions();
-    auto fortifyUtility = g_itemRegistry->GetFortifyUtilityPotions();
-    auto invisibility = g_itemRegistry->GetInvisibilityPotions();
-    auto waterbreathing = g_itemRegistry->GetWaterbreathingPotions();
-    logger::info("TEST INFO: Buff potions - FortifySchool:{} FortifyCombat:{} FortifyUtility:{} Invis:{} Waterbreath:{}"sv,
-        fortifySchool.size(), fortifyCombat.size(), fortifyUtility.size(),
-        invisibility.size(), waterbreathing.size());
-
-    // Test 10b: Log specific fortify potions with their skill/school
-    for (const auto* potion : fortifySchool) {
-        logger::info("  FortifySchool: {} (school={}, mag={:.0f})"sv,
-            potion->data.name, Item::MagicSchoolToString(potion->data.school), potion->data.magnitude);
-    }
-    for (const auto* potion : fortifyCombat) {
-        logger::info("  FortifyCombat: {} (skill={}, mag={:.0f})"sv,
-            potion->data.name, Item::CombatSkillToString(potion->data.combatSkill), potion->data.magnitude);
-    }
-    for (const auto* potion : fortifyUtility) {
-        logger::info("  FortifyUtility: {} (skill={}, mag={:.0f})"sv,
-            potion->data.name, Item::UtilitySkillToString(potion->data.utilitySkill), potion->data.magnitude);
-    }
-
-    // Test 11: Verify GetBest* accessors return correct results
-    auto* bestHP = g_itemRegistry->GetBestHealthPotion();
-    auto* bestMP = g_itemRegistry->GetBestMagickaPotion();
-    auto* bestSP = g_itemRegistry->GetBestStaminaPotion();
-
-    if (bestHP) {
-        logger::info("TEST INFO: Best HP potion: {} (mag={:.0f})"sv,
-            bestHP->data.name, bestHP->data.magnitude);
-    }
-    if (bestMP) {
-        logger::info("TEST INFO: Best MP potion: {} (mag={:.0f})"sv,
-            bestMP->data.name, bestMP->data.magnitude);
-    }
-    if (bestSP) {
-        logger::info("TEST INFO: Best SP potion: {} (mag={:.0f})"sv,
-            bestSP->data.name, bestSP->data.magnitude);
-    }
 
     // Test 11b: RestoredWithin compares instant and heal-over-time potions.
     // Numbers are the real ones from 2026-09-25: LoreRim Restore Health
@@ -670,33 +579,6 @@ void RunItemRegistryTests()
         check("zero window", Item::RestoredWithin(8.0f, 20.0f, 0.0f), 8.0f);
         logger::info("TEST PASS: RestoredWithin (instant vs heal-over-time) ran"sv);
     }
-
-    // Test 12: Verify GetBest returns same as sorted[0]
-    if (!sortedHealthPotions.empty() && bestHP) {
-        if (sortedHealthPotions.front()->data.formID == bestHP->data.formID) {
-            logger::info("TEST PASS: GetBestHealthPotion matches sorted[0]"sv);
-        } else {
-            logger::error("TEST FAIL: GetBestHealthPotion doesn't match sorted[0]"sv);
-        }
-    }
-
-    // Test 13: Verify resist potion sorting (if we have multiple)
-    if (resistFire.size() >= 2) {
-        bool isSorted = true;
-        for (size_t i = 1; i < resistFire.size(); ++i) {
-            if (resistFire[i-1]->data.magnitude < resistFire[i]->data.magnitude) {
-                isSorted = false;
-                break;
-            }
-        }
-        if (isSorted) {
-            logger::info("TEST PASS: GetResistFirePotions returns sorted results"sv);
-        } else {
-            logger::error("TEST FAIL: GetResistFirePotions not sorted by magnitude"sv);
-        }
-    }
-
-    logger::info("TEST PASS: PotionScanner accessors work correctly"sv);
 
     // Test 14: Log all items for manual verification
     g_itemRegistry->LogAllItems();
@@ -756,64 +638,20 @@ void RunWeaponRegistryTests()
     }
     logger::info("TEST PASS: GetWeapon returns nullptr for invalid FormID"sv);
 
-    // Test 4: Verify melee/ranged weapon accessors
-    auto meleeWeapons = g_weaponRegistry->GetMeleeWeapons();
-    auto rangedWeapons = g_weaponRegistry->GetRangedWeapons();
-    logger::info("TEST INFO: Found {} melee weapons, {} ranged weapons"sv,
-        meleeWeapons.size(), rangedWeapons.size());
-
-    // Test 5: Verify one-handed/two-handed weapon accessors
-    auto oneHandedWeapons = g_weaponRegistry->GetOneHandedWeapons();
-    auto twoHandedWeapons = g_weaponRegistry->GetTwoHandedWeapons();
-    logger::info("TEST INFO: Found {} one-handed weapons, {} two-handed weapons"sv,
-        oneHandedWeapons.size(), twoHandedWeapons.size());
-
-    // Test 6: Verify silver weapon detection
-    auto silverWeapons = g_weaponRegistry->GetSilveredWeapons();
-    logger::info("TEST INFO: Found {} silver weapons"sv, silverWeapons.size());
-
-    for (const auto* weapon : silverWeapons) {
-        logger::debug("  Silver weapon: {} (dmg={:.1f})"sv,
-            weapon->data.name, weapon->data.damage);
-    }
+    // Tests 4-6 retired (0.24.57): the melee / ranged / one- and two-handed /
+    // silver views read the old classifier's weapon tags.
 
     // Test 7: Verify enchanted weapon detection
     auto enchantedWeapons = g_weaponRegistry->GetEnchantedWeapons();
     logger::info("TEST INFO: Found {} enchanted weapons"sv, enchantedWeapons.size());
 
     for (const auto* weapon : enchantedWeapons) {
-        logger::debug("  Enchanted weapon: {} (charge={:.0f}%, tags={:08X})"sv,
+        logger::debug("  Enchanted weapon: {} (charge={:.0f}%)"sv,
             weapon->data.name,
-            weapon->data.currentCharge * 100.0f,
-            std::to_underlying(weapon->data.tags));
+            weapon->data.currentCharge * 100.0f);
     }
 
-    // Test 8: Verify GetBestMeleeWeapon returns highest damage
-    auto* bestMelee = g_weaponRegistry->GetBestMeleeWeapon();
-    if (bestMelee) {
-        logger::info("TEST INFO: Best melee weapon: {} (dmg={:.1f})"sv,
-            bestMelee->data.name, bestMelee->data.damage);
-
-        // Verify it's actually the highest
-        bool isHighest = true;
-        for (const auto* weapon : meleeWeapons) {
-            if (weapon->data.damage > bestMelee->data.damage) {
-                isHighest = false;
-                logger::error("TEST FAIL: Found melee weapon with higher damage than GetBestMeleeWeapon"sv);
-                break;
-            }
-        }
-        if (isHighest) {
-            logger::info("TEST PASS: GetBestMeleeWeapon returns highest damage weapon"sv);
-        }
-    }
-
-    // Test 9: Verify GetBestRangedWeapon
-    auto* bestRanged = g_weaponRegistry->GetBestRangedWeapon();
-    if (bestRanged) {
-        logger::info("TEST INFO: Best ranged weapon: {} (dmg={:.1f})"sv,
-            bestRanged->data.name, bestRanged->data.damage);
-    }
+    // Tests 8-9 retired with the tags (the best melee / ranged pick).
 
     // Test 10: Verify ammo accessors
     auto arrows = g_weaponRegistry->GetArrows();
@@ -852,12 +690,11 @@ void RunWeaponRegistryTests()
 
     // Test 13: Verify weapon type classification
     for (const auto& weapon : g_weaponRegistry->GetAllWeapons()) {
-        logger::debug("  Weapon: {} ({:08X}/uid{}) type={} tags={:08X} dmg={:.1f}"sv,
+        logger::debug("  Weapon: {} ({:08X}/uid{}) type={} dmg={:.1f}"sv,
             weapon.data.name,
             weapon.data.formID,
             weapon.data.uniqueID,
             Weapon::WeaponTypeToString(weapon.data.type),
-            std::to_underlying(weapon.data.tags),
             weapon.data.damage);
     }
 
@@ -1786,8 +1623,9 @@ void RunUnitTests()
             Slot::SlotAssignment plain{};
             Scoring::ScoredCandidate plainScored{};
             Candidate::ItemCandidate plainPotion{};
+            plainPotion.formID = 0x0BADE001;
             plainPotion.name = "Potion of Minor Healing";
-            plainPotion.tags = Item::ItemTag::RestoreHealth;
+            SynthesizeFacets(plainPotion.formID, { Core::Facets::F::RestoreHealth });
             plainScored.candidate = plainPotion;
             plainScored.explainedReason = Context::ContextReason::LowHealth;
             plain.candidate = plainScored;
@@ -1861,9 +1699,9 @@ void RunUnitTests()
 
             // ...while the potion the enchanter context does rank still wears it.
             Candidate::ItemCandidate enchantingPotion{};
+            enchantingPotion.formID = 0x0BADE002;
             enchantingPotion.name = "Potion of Enchanting";
-            enchantingPotion.tags = Item::ItemTag::FortifyMagicSchool;
-            enchantingPotion.school = Item::MagicSchool::Enchanting;
+            SynthesizeFacets(enchantingPotion.formID, { Core::Facets::F::Fortify });
             if (const auto label = labelFor(enchantingPotion, Context::ContextReason::AtEnchanter,
                                         Context::ContextReason::AtEnchanter);
                 label != "At Enchanter") {
@@ -1874,8 +1712,9 @@ void RunUnitTests()
             // Every candidate type gets a positive case — an ItemCandidate-only
             // suite would miss a regression in the spell, scroll or ammo arm.
             Candidate::SpellCandidate healingCase{};
+            healingCase.formID = 0x0BADE003;
             healingCase.name = "Healing";
-            healingCase.tags = Spell::SpellTag::RestoreHealth;
+            SynthesizeFacets(healingCase.formID, { Core::Facets::F::RestoreHealth });
             if (const auto label = labelFor(healingCase, Context::ContextReason::LowHealth, Context::ContextReason::LowHealth);
                 label != "Low HP") {
                 logger::error("TEST FAIL: LowHealth should label a healing spell, got '{}'", label);
@@ -1883,8 +1722,9 @@ void RunUnitTests()
             }
 
             Candidate::ScrollCandidate turnUndead{};
+            turnUndead.formID = 0x0BADE004;
             turnUndead.name = "Scroll of Turn Undead";
-            turnUndead.tags = Scroll::ScrollTag::AntiUndead;
+            SynthesizeFacets(turnUndead.formID, {});   // the old AntiUndead tag stated no facet
             if (const auto label = labelFor(turnUndead, Context::ContextReason::TargetUndead, Context::ContextReason::TargetUndead);
                 label != "Undead") {
                 logger::error("TEST FAIL: TargetUndead should label an anti-undead scroll, got '{}'",
@@ -1909,8 +1749,9 @@ void RunUnitTests()
             // Combat shape: "Fire Damage" marks the resist potion, not the
             // greatsword beside it.
             Candidate::ItemCandidate fireResist{};
+            fireResist.formID = 0x0BADE005;
             fireResist.name = "Potion of Resist Fire";
-            fireResist.tags = Item::ItemTag::ResistFire;
+            SynthesizeFacets(fireResist.formID, { Core::Facets::F::Resist, Core::Facets::F::ResistFire });
             if (const auto label = labelFor(fireResist, Context::ContextReason::OnFire, Context::ContextReason::OnFire);
                 label != "Fire Damage") {
                 logger::error("TEST FAIL: OnFire should label a resist-fire potion, got '{}'", label);
@@ -1972,129 +1813,6 @@ void RunUnitTests()
     // wildcard logs a [Wildcard] info line and counts in the [Soak] heartbeat.
 
     logger::info("=== All unit tests passed! ==="sv);
-#endif
-}
-
-// =============================================================================
-// OVERRIDE SECTION NAMESPACING (0.19.22)
-// =============================================================================
-// Huginn_Overrides.ini is shared by SpellOverrides and ItemOverrides. Sections
-// may be namespaced [Spell:X] / [Item:X] so each is visible to exactly one
-// loader; unprefixed sections stay visible to both for backward compatibility.
-// MatchOverrideSection is the single place that decides, so it is worth pinning
-// directly — the alternative is inferring prefix handling from classifier
-// output two layers up.
-void RunOverrideNamespaceTests()
-{
-#ifndef NDEBUG
-    logger::info("Running override-section namespacing tests..."sv);
-
-    int failures = 0;
-    int cases = 0;  // counted, not hardcoded — the pass line is cited as coverage
-    const auto check = [&](std::string_view section, OverrideDomain domain,
-                           bool wantBelongs, bool wantPrefixed, std::string_view wantName,
-                           std::string_view what) {
-        ++cases;
-        const auto m = MatchOverrideSection(section, domain);
-        if (m.belongs != wantBelongs || m.prefixed != wantPrefixed || m.name != wantName) {
-            logger::error("TEST FAIL: [{}] {} — got (belongs={}, prefixed={}, name='{}'), "
-                          "expected ({}, {}, '{}')"sv,
-                section, what, m.belongs, m.prefixed, m.name,
-                wantBelongs, wantPrefixed, wantName);
-            ++failures;
-        }
-    };
-
-    // Prefixed sections are visible to their own domain only. This is the whole
-    // point of the change: before it, both of these registered in both loaders.
-    check("Spell:Fireball", OverrideDomain::Spell, true, true, "Fireball", "spell sees own prefix");
-    check("Spell:Fireball", OverrideDomain::Item, false, true, "Fireball", "item ignores spell prefix");
-    check("Item:Potion of Healing", OverrideDomain::Item, true, true, "Potion of Healing", "item sees own prefix");
-    check("Item:Potion of Healing", OverrideDomain::Spell, false, true, "Potion of Healing", "spell ignores item prefix");
-
-    // Unprefixed: legacy shared behaviour, visible to both, reported as such.
-    check("Healing", OverrideDomain::Spell, true, false, "Healing", "legacy shared (spell)");
-    check("Healing", OverrideDomain::Item, true, false, "Healing", "legacy shared (item)");
-
-    // Case-insensitive, and tolerant of spaces around the colon — an INI a human
-    // typed should not fail silently over capitalisation.
-    check("spell:Fireball", OverrideDomain::Spell, true, true, "Fireball", "lowercase prefix");
-    check("SPELL:Fireball", OverrideDomain::Spell, true, true, "Fireball", "uppercase prefix");
-    check("Spell: Fireball", OverrideDomain::Spell, true, true, "Fireball", "space after colon");
-    check("  Item:Foo  ", OverrideDomain::Item, true, true, "Foo", "outer whitespace trimmed");
-
-    // A prefix with no name behind it must register in NEITHER domain — storing
-    // it would create an empty-named override that matches every unnamed form.
-    check("Spell:", OverrideDomain::Spell, false, true, "", "bare prefix, own domain");
-    check("Spell:", OverrideDomain::Item, false, true, "", "bare prefix, other domain");
-    check("Item:   ", OverrideDomain::Item, false, true, "", "prefix + whitespace only");
-
-    // FormID sections survive prefixing: the 8-char hex test downstream runs on
-    // the STRIPPED name, so [Item:00012FCD] must yield exactly "00012FCD".
-    check("Item:00012FCD", OverrideDomain::Item, true, true, "00012FCD", "prefixed FormID");
-    check("00012FCD", OverrideDomain::Spell, true, false, "00012FCD", "unprefixed FormID");
-
-    // A name that merely CONTAINS a colon is not a prefix — a modded item called
-    // "Potion: Extra Strong" must stay an ordinary unprefixed section.
-    check("Potion: Extra Strong", OverrideDomain::Item, true, false, "Potion: Extra Strong",
-        "colon in name is not a prefix");
-
-    // Ambiguous `type` tokens: these parse in BOTH vocabularies, which is why an
-    // unprefixed section carrying one warns. Pins the pair IsAmbiguousTypeToken
-    // hardcodes against the two ParseXType functions it must stay in sync with.
-    const auto checkAmbig = [&](std::string_view token, bool want) {
-        ++cases;
-        if (IsAmbiguousTypeToken(token) != want) {
-            logger::error("TEST FAIL: IsAmbiguousTypeToken('{}') should be {}"sv, token, want);
-            ++failures;
-        }
-    };
-    checkAmbig("buff", true);
-    checkAmbig("unknown", true);
-    checkAmbig("BUFF", true);              // case-insensitive
-    checkAmbig("HealthPotion", false);     // item-only
-    checkAmbig("Summon", false);           // spell-only
-
-    // Ambiguous TAG tokens -- the wider half of the overlap (7 vs 2). Pins the
-    // set IsAmbiguousTagToken hardcodes against both ParseSingleTag arms.
-    const auto checkTag = [&](std::string_view list, bool want) {
-        ++cases;
-        if (AnyAmbiguousTagToken(list) != want) {
-            logger::error("TEST FAIL: AnyAmbiguousTagToken('{}') should be {}"sv, list, want);
-            ++failures;
-        }
-    };
-    checkTag("RestoreHealth", true);
-    checkTag("Paralysis", true);              // item alias for Paralyze, spell tag proper
-    checkTag("Fire,Ranged", false);           // spell-only
-    checkTag("SatisfiesHunger,SatisfiesCold", false);  // item-only
-    checkTag("Fire, Invisibility ", true);    // ambiguous token mid-list, spaced
-    checkTag("", false);
-
-    // Strict FormID parse: std::stoul stopped at the first invalid character, so
-    // a name whose leading chars are hex used to register as a FormID.
-    const auto checkForm = [&](std::string_view name, bool wantParsed, std::uint32_t wantVal) {
-        ++cases;
-        const auto got = TryParseFormID(name);
-        if (got.has_value() != wantParsed || (wantParsed && *got != wantVal)) {
-            logger::error("TEST FAIL: TryParseFormID('{}') parsed={} value={:08X}, expected parsed={}"sv,
-                name, got.has_value(), got.value_or(0), wantParsed);
-            ++failures;
-        }
-    };
-    checkForm("00012FCD", true, 0x00012FCD);
-    checkForm("0x00012FCD", true, 0x00012FCD);
-    checkForm("Deadwood", false, 0);   // 8 chars, leading hex -- used to become 0x0000DEAD
-    checkForm("0xNotHex", false, 0);   // used to become FormID 0
-    checkForm("Fireball", false, 0);
-    checkForm("", false, 0);
-
-
-    if (failures == 0) {
-        logger::info("  TEST PASS: override namespacing ({} cases)"sv, cases);
-    } else {
-        logger::error("TEST FAIL: {} override-namespacing case(s) failed"sv, failures);
-    }
 #endif
 }
 
@@ -3248,8 +2966,7 @@ void RunSlotSeatingTest()
             Candidate::SpellCandidate spell{};
             spell.name = "SeatProbe";  // per-name dedup: must differ, set below
             spell.formID = kProbeBase + static_cast<RE::FormID>(i);
-            spell.type = Spell::SpellType::Damage;
-            spell.tags = Spell::SpellTag::None;
+            SynthesizeSpell(spell.formID, SynSpell::Damage);
 
             Scoring::ScoredCandidate sc{};
             sc.candidate = spell;
@@ -3357,13 +3074,12 @@ void RunFillJobKeysTest()
     auto weapon = [] {
         Candidate::WeaponCandidate w{};
         w.formID = 0x0BADF100; w.name = "FillProbeSword";
-        w.tags = Weapon::WeaponTag::Melee;
         Scoring::ScoredCandidate sc{}; sc.candidate = w; sc.RankOnUtility(3.0f);
         return sc;
     }();
-    auto spell = [](RE::FormID id, std::string_view name, Spell::SpellType type) {
+    auto spell = [](RE::FormID id, std::string_view name, SynSpell type) {
         Candidate::SpellCandidate s{};
-        s.formID = id; s.name = name; s.type = type;
+        s.formID = id; s.name = name; SynthesizeSpell(id, type);
         Scoring::ScoredCandidate sc{}; sc.candidate = s; sc.RankOnUtility(2.0f);
         return sc;
     };
@@ -3372,9 +3088,9 @@ void RunFillJobKeysTest()
     for (size_t i = 0; i < configs.size(); ++i) a.push_back(SlotAssignment::Empty(i, configs[i].classification));
     a[1] = SlotAssignment::FromCandidate(1, configs[1].classification, weapon);
     a[2] = SlotAssignment::FromCandidate(2, configs[2].classification,
-        spell(0x0BADF101, "FillProbeFlames", Spell::SpellType::Damage));
+        spell(0x0BADF101, "FillProbeFlames", SynSpell::Damage));
     a[4] = SlotAssignment::FromCandidate(4, configs[4].classification,
-        spell(0x0BADF102, "FillProbeHeal", Spell::SpellType::Healing), AssignmentType::Remembered);
+        spell(0x0BADF102, "FillProbeHeal", SynSpell::Healing), AssignmentType::Remembered);
 
     std::array<size_t, MAX_SLOTS_PER_PAGE> order{ 0, 1, 2, 3, 4 };
     SlotAllocator::GetSingleton().PullIntoEmptyJobKeys(configs, a, nullptr, order, configs.size());
@@ -3416,9 +3132,9 @@ void RunSlotClassCapTest()
     for (size_t i = 0; i < names.size(); ++i) {
         names[i] = "SlotClassCapProbe" + std::to_string(i);
     }
-    auto spell = [](size_t i, Spell::SpellType type, float utility) {
+    auto spell = [](size_t i, SynSpell type, float utility) {
         Candidate::SpellCandidate s{};
-        s.formID = 0x0BADF200 + static_cast<RE::FormID>(i); s.name = names[i]; s.type = type;
+        s.formID = 0x0BADF200 + static_cast<RE::FormID>(i); s.name = names[i]; SynthesizeSpell(s.formID, type);
         Scoring::ScoredCandidate sc{}; sc.candidate = s; sc.RankOnUtility(utility);
         return sc;
     };
@@ -3441,8 +3157,8 @@ void RunSlotClassCapTest()
     expect(Core::ClassCapTerm(0.5f, 3, 4) == 2.0 * std::log(0.5), "the 5th item of a class does not pay 2 ln 0.5");
     expect(Core::ClassCapTerm(1.0f, 3, 6) == 0.0, "fClassRepeatDiscount = 1.0 still discounts");
     {
-        const auto heal4 = spell(4, Spell::SpellType::Healing, 2.0f);
-        const auto flames = spell(5, Spell::SpellType::Damage, 1.1f);
+        const auto heal4 = spell(4, SynSpell::Healing, 2.0f);
+        const auto flames = spell(5, SynSpell::Damage, 1.1f);
         expect(heal4.SlotScore() + Core::ClassCapTerm(0.5f, 3, 3) < flames.SlotScore(),
             "the 4th healing spell (2.0 x0.5) still beats a damage spell at 1.1");
         // The reason for R7: a negative score must go DOWN under the cap
@@ -3471,12 +3187,12 @@ void RunSlotClassCapTest()
         }
         Scoring::ScoredCandidateList list;
         for (uint32_t k = 0; k < free; ++k) {
-            list.push_back(spell(6 + k, Spell::SpellType::Healing, 3.0f));
+            list.push_back(spell(6 + k, SynSpell::Healing, 3.0f));
         }
         const float between = static_cast<float>(std::exp(
             Core::BridgeScore(2.0f) + 0.5 * Core::ClassCapTerm(discount, free, free)));
-        list.push_back(spell(4, Spell::SpellType::Healing, 2.0f));
-        list.push_back(spell(5, Spell::SpellType::Damage, between));
+        list.push_back(spell(4, SynSpell::Healing, 2.0f));
+        list.push_back(spell(5, SynSpell::Damage, between));
 
         auto& allocator = SlotAllocator::GetSingleton();
         allocator.Reset();
@@ -3538,16 +3254,15 @@ void RunSlotClassCapHoldTest()
     for (size_t i = 0; i < names.size(); ++i) {
         names[i] = "SlotClassCapHoldProbe" + std::to_string(i);
     }
-    auto spell = [](size_t i, Spell::SpellType type, float utility) {
+    auto spell = [](size_t i, SynSpell type, float utility) {
         Candidate::SpellCandidate s{};
-        s.formID = 0x0BADF300 + static_cast<RE::FormID>(i); s.name = names[i]; s.type = type;
+        s.formID = 0x0BADF300 + static_cast<RE::FormID>(i); s.name = names[i]; SynthesizeSpell(s.formID, type);
         Scoring::ScoredCandidate sc{}; sc.candidate = s; sc.RankOnUtility(utility);
         return sc;
     };
     auto weapon = [](size_t i, float utility) {
         Candidate::WeaponCandidate w{};
         w.formID = 0x0BADF300 + static_cast<RE::FormID>(i); w.name = names[i];
-        w.tags = Weapon::WeaponTag::Melee;
         Scoring::ScoredCandidate sc{}; sc.candidate = w; sc.RankOnUtility(utility);
         return sc;
     };
@@ -3561,21 +3276,20 @@ void RunSlotClassCapHoldTest()
         0.5 * Core::ClassCapTerm(discount, settings.ClassFreeSlots(), settings.ClassFreeSlots()) -
         Core::LogHoldMargin(margin)));
 
-    using SpellType = Spell::SpellType;
     const Scoring::ScoredCandidateList first = {
-        spell(0, SpellType::Healing, 1.0f),   // slot 0
+        spell(0, SynSpell::Healing, 1.0f),   // slot 0
         weapon(1, 0.44f), weapon(2, 0.43f),
-        spell(3, SpellType::Buff, 0.40f),
+        spell(3, SynSpell::Buff, 0.40f),
         weapon(4, 0.33f),                      // three weapons held
-        spell(5, SpellType::Defensive, 0.28f), spell(6, SpellType::Summon, 0.27f),
-        spell(7, SpellType::Utility, 0.26f),
+        spell(5, SynSpell::Defensive, 0.28f), spell(6, SynSpell::Summon, 0.27f),
+        spell(7, SynSpell::Utility, 0.26f),
     };
     Scoring::ScoredCandidateList second = {
         first[1], first[2], first[3], first[4],
         weapon(8, kAxe),                       // the 4th weapon
         first[5], first[6], first[7],
-        spell(0, SpellType::Healing, weakened),
-        spell(9, SpellType::Damage, weakened),
+        spell(0, SynSpell::Healing, weakened),
+        spell(9, SynSpell::Damage, weakened),
     };
 
     auto& allocator = SlotAllocator::GetSingleton();
@@ -3664,34 +3378,32 @@ void RunHomeKeyTest()
         names[i] = "HomeKeyProbe" + std::to_string(i);
     }
     constexpr RE::FormID kBase = 0x0BADF400;
-    auto spell = [](size_t i, Spell::SpellType type, float utility) {
+    auto spell = [](size_t i, SynSpell type, float utility) {
         Candidate::SpellCandidate s{};
-        s.formID = kBase + static_cast<RE::FormID>(i); s.name = names[i]; s.type = type;
+        s.formID = kBase + static_cast<RE::FormID>(i); s.name = names[i]; SynthesizeSpell(s.formID, type);
         Scoring::ScoredCandidate sc{}; sc.candidate = s; sc.RankOnUtility(utility);
         return sc;
     };
     auto weapon = [](size_t i, float utility) {
         Candidate::WeaponCandidate w{};
         w.formID = kBase + static_cast<RE::FormID>(i); w.name = names[i];
-        w.tags = Weapon::WeaponTag::Melee;
         Scoring::ScoredCandidate sc{}; sc.candidate = w; sc.RankOnUtility(utility);
         return sc;
     };
 
-    using SpellType = Spell::SpellType;
     // 0 = A (the returner), 1-6 = B..G, 7 = H (weakest), 8 = N (the newcomer).
-    const auto B = spell(1, SpellType::Damage, 0.9f), C = spell(2, SpellType::Defensive, 0.8f),
-               D = spell(3, SpellType::Utility, 0.7f), E = spell(4, SpellType::Summon, 0.6f),
-               F = spell(5, SpellType::Buff, 0.5f),    G = spell(6, SpellType::Debuff, 0.4f),
+    const auto B = spell(1, SynSpell::Damage, 0.9f), C = spell(2, SynSpell::Defensive, 0.8f),
+               D = spell(3, SynSpell::Utility, 0.7f), E = spell(4, SynSpell::Summon, 0.6f),
+               F = spell(5, SynSpell::Buff, 0.5f),    G = spell(6, SynSpell::Debuff, 0.4f),
                H = weapon(7, 0.3f), N = weapon(8, 0.35f);
     // Back, A beats H by the margin but not N: the hold puts it on slot 7.
     // Halfway between them in score, plus ln m (the hold is a difference of
     // scores since R7, not a ratio of utilities).
     const float returned = static_cast<float>(std::exp(
         0.5 * (Core::BridgeScore(0.3f) + Core::BridgeScore(0.35f)) + Core::LogHoldMargin(margin)));
-    const Scoring::ScoredCandidateList pass1 = { spell(0, SpellType::Healing, 1.0f), B, C, D, E, F, G, H };
+    const Scoring::ScoredCandidateList pass1 = { spell(0, SynSpell::Healing, 1.0f), B, C, D, E, F, G, H };
     const Scoring::ScoredCandidateList pass2 = { B, C, D, E, F, G, N, H };
-    const Scoring::ScoredCandidateList pass3 = { B, C, D, E, F, G, spell(0, SpellType::Healing, returned), N, H };
+    const Scoring::ScoredCandidateList pass3 = { B, C, D, E, F, G, spell(0, SynSpell::Healing, returned), N, H };
 
     auto& allocator = SlotAllocator::GetSingleton();
     allocator.Reset();
@@ -3744,10 +3456,10 @@ void RunHomeKeyTest()
     allocator.Reset();
     (void)allocator.AllocateForTest(0, kGeneration, configs, pass1);
     const Scoring::ScoredCandidateList outranked = {
-        spell(10, SpellType::Damage, 2.0f), B, C, D, E, F, G, H, spell(0, SpellType::Healing, 0.2f) };
+        spell(10, SynSpell::Damage, 2.0f), B, C, D, E, F, G, H, spell(0, SynSpell::Healing, 0.2f) };
     const auto beaten = allocator.AllocateForTest(0, kGeneration, configs, outranked);
     const Scoring::ScoredCandidateList outrankedBack = {
-        spell(10, SpellType::Damage, 2.0f), B, C, D, E, F, G, spell(0, SpellType::Healing, returned), H };
+        spell(10, SynSpell::Damage, 2.0f), B, C, D, E, F, G, spell(0, SynSpell::Healing, returned), H };
     const auto backAfterBeaten = allocator.AllocateForTest(0, kGeneration, configs, outrankedBack);
     allocator.Reset();
 
@@ -3773,7 +3485,7 @@ void RunHomeKeyTest()
         drowning.activeOverrides.push_back(std::move(result));
     }
     const Scoring::ScoredCandidateList markGap = { B, C, D, E, F, G, potionScored, H };
-    const Scoring::ScoredCandidateList markBack = { B, C, D, E, F, G, spell(0, SpellType::Healing, returned), potionScored, H };
+    const Scoring::ScoredCandidateList markBack = { B, C, D, E, F, G, spell(0, SynSpell::Healing, returned), potionScored, H };
     allocator.Reset();
     (void)allocator.AllocateForTest(0, kGeneration, marking, pass1);
     const auto markFilled = allocator.AllocateForTest(0, kGeneration, marking, markGap);

@@ -8,13 +8,7 @@
 
 namespace Huginn::Spell
 {
-   SpellRegistry::SpellRegistry()
-   {
-      // Constructor - load overrides from default location.
-      // Path is retained so RebuildRegistry() can re-load on demand (hot-reload).
-      m_overridesPath = std::filesystem::path("Data/SKSE/Plugins/Huginn_Overrides.ini");
-      LoadOverrides(m_overridesPath);
-   }
+   SpellRegistry::SpellRegistry() = default;
 
    RE::BSEventNotifyControl SpellRegistry::ProcessEvent(const RE::TESEquipEvent* event, RE::BSTEventSource<RE::TESEquipEvent>*)
    {
@@ -65,26 +59,11 @@ namespace Huginn::Spell
       return RE::BSEventNotifyControl::kContinue;
    }
 
-   void SpellRegistry::LoadOverrides(const std::filesystem::path& iniPath)
-   {
-      // Remember the path RebuildRegistry() will re-load from. Without this a
-      // caller passing a custom path had it silently discarded on the first
-      // rebuild, which fell back to the constructor's hardcoded default.
-      m_overridesPath = iniPath;
-      m_classifier.LoadOverrides(iniPath);
-   }
-
    void SpellRegistry::RebuildRegistry()
    {
       logger::info("Rebuilding spell registry..."sv);
       m_isLoading = true;
       Util::AtomicBoolGuard loadingGuard{ m_isLoading, false };
-
-      // Re-load classification overrides so edits to the INI are picked up on
-      // `hg rebuild` / `hg reset all` without a game restart. Cheap (small file).
-      if (!m_overridesPath.empty()) {
-      m_classifier.LoadOverrides(m_overridesPath);
-      }
 
       // Scan favorites and player spells BEFORE acquiring lock (SKSE API calls)
       auto favoritedSpells = ScanSpellFavorites();
@@ -117,62 +96,6 @@ namespace Huginn::Spell
 
       logger::info("Spell registry built: {} spells registered ({} favorited)"sv,
       m_entries.size(), favoritedCount);
-
-      // Reconcile the override file against what was just classified. This is
-      // the only feedback an author gets: a misspelled name or a stale FormID
-      // loads fine and matches nothing, and the load line would still say the
-      // full count. Runs here rather than at load because "did it match" can
-      // only be answered after a classification pass.
-      //
-      // It sees the PLAYER'S spells, so an override on a spell they have not
-      // learned reads as unmatched. Nothing classifies the whole load order any
-      // more (R11 deleted `hg dump spells` with the other per-type dumps), so a
-      // character who knows the spell is the only complete check.
-      m_classifier.ReportOverrideUsage("after rebuild"sv);
-
-      ReportWeakClassificationsLocked();
-   }
-
-   void SpellRegistry::ReportWeakClassificationsLocked() const
-   {
-      // Say which answers are guesses.
-      //
-      // Some spells cannot be classified from effect data at all: their
-      // behaviour lives in a Papyrus script, so there is no archetype and no
-      // actor value to read, and Huginn falls back to the name or to tags that
-      // are themselves name matches. That is best effort, and it is fine -- but
-      // a wrong answer nobody is told about is one the player can only discover
-      // by noticing a spell rank oddly and never learning why.
-      //
-      // The pair to ReportUsage above: that one says which override entries
-      // matched nothing, this one says which spells could use an entry.
-      std::vector<const SpellData*> weak;
-      for (const auto& entry : m_entries) {
-      if (IsWeakEvidence(entry.typeEvidence)) {
-        weak.push_back(&entry);
-      }
-      }
-
-      if (weak.empty()) {
-      return;  // nothing to say, so say nothing
-      }
-
-      logger::info("[SpellRegistry] {} of {} spell(s) classified on weak evidence "
-                   "-- best effort. If one of them ranks oddly, an override in "
-                   "Huginn_Overrides.ini will fix it. Full list at debug level"sv,
-      weak.size(), m_entries.size());
-
-      // The list itself is per-spell and belongs at debug: it is a reference to
-      // work through once, not something to reprint every rebuild in a release
-      // log.
-      std::sort(weak.begin(), weak.end(), [](const SpellData* a, const SpellData* b) {
-      return a->name < b->name;
-      });
-      for (const auto* entry : weak) {
-      logger::debug("[SpellRegistry]   {:08X} {:<34} {:<9} (from {})"sv,
-        entry->formID, entry->name, SpellTypeToString(entry->type),
-        TypeEvidenceToString(entry->typeEvidence));
-      }
    }
 
    bool SpellRegistry::AddNewSpell(RE::SpellItem* spell)
@@ -430,11 +353,6 @@ namespace Huginn::Spell
       return std::exchange(m_newlyLearned, {});
    }
 
-   size_t SpellRegistry::GetSpellCountByType(SpellType type) const
-   {
-      return CountMatching([type](const SpellData& spell) { return spell.type == type; });
-   }
-
    std::vector<const SpellData*> SpellRegistry::GetFavoritedSpells() const
    {
       return Collect([](const SpellData& spell) { return spell.isFavorited; });
@@ -451,14 +369,14 @@ namespace Huginn::Spell
       std::shared_lock lock(m_mutex);  // v0.7.12 - thread safety
       logger::info("=== Spell Registry ({} spells) ==="sv, m_entries.size());
 
-      // Group spells by type for organized logging
-      std::map<SpellType, std::vector<const SpellData*>> spellsByType;
+      // Grouped by school (0.24.57: the classifier's spell type retired)
+      std::map<MagicSchool, std::vector<const SpellData*>> spellsBySchool;
       for (const auto& spell : m_entries) {
-      spellsByType[spell.type].push_back(&spell);
+      spellsBySchool[spell.school].push_back(&spell);
       }
 
-      for (const auto& [type, spells] : spellsByType) {
-      logger::info("--- {} ({} spells) ---"sv, SpellTypeToString(type), spells.size());
+      for (const auto& [school, spells] : spellsBySchool) {
+      logger::info("--- {} ({} spells) ---"sv, MagicSchoolToString(school), spells.size());
       for (const auto* spell : spells) {
         logger::debug("  {}"sv, spell->ToString());
       }

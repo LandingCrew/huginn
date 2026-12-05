@@ -358,10 +358,10 @@ TEST_CASE("Source guard: every settings INI read goes through the shipped-defaul
         "a dMenu INI path outside the overlay's callers");
 
     // The plain parse front door is for the files that are not settings:
-    // Huginn_Overrides.ini (read by the spell and item override loaders, in
-    // their folders) and the test harness's INI.
+    // the test harness's INI (0.24.57: Huginn_Overrides.ini and its spell and
+    // item loaders retired with the old engine).
     RequireOnlyIn(std::regex(R"(\bLoadIniFile\s*\()"),
-        { "src/IniLoad.h", "src/Globals.cpp", "src/learning/item/", "src/spell/", "src/TestHarness.cpp" },
+        { "src/IniLoad.h", "src/Globals.cpp", "src/TestHarness.cpp" },
         "LoadIniFile on a settings file");
 
     // SimpleIni's own loaders: the overlay, LoadIniFile, and the effect

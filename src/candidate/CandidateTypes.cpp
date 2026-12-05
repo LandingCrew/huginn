@@ -14,11 +14,7 @@ namespace Huginn::Candidate
         candidate.name = data.name;
         candidate.sourceType = SourceType::Spell;
 
-        candidate.type = data.type;
-        candidate.tags = data.tags;
-        candidate.tagsExt = data.tagsExt;
         candidate.school = data.school;
-        candidate.element = data.element;
         candidate.baseCost = data.baseCost;
         candidate.isConcentration = data.isConcentration;
         candidate.range = data.range;
@@ -60,11 +56,6 @@ namespace Huginn::Candidate
         }
 
         candidate.type = data.type;
-        candidate.tags = data.tags;
-        candidate.tagsExt = data.tagsExt;  // v0.8: Extended tags
-        candidate.school = data.school;
-        candidate.combatSkill = data.combatSkill;
-        candidate.utilitySkill = data.utilitySkill;
         candidate.magnitude = data.magnitude;
         candidate.duration = data.duration;
         candidate.value = data.value;
@@ -96,7 +87,6 @@ namespace Huginn::Candidate
         }
 
         candidate.type = data.type;
-        candidate.tags = data.tags;
         candidate.damage = data.damage;
         candidate.speed = data.speed;
         candidate.hasEnchantment = data.hasEnchantment;
@@ -125,7 +115,6 @@ namespace Huginn::Candidate
         candidate.sourceType = SourceType::Ammo;
 
         candidate.type = data.type;
-        candidate.tags = data.tags;
         candidate.baseDamage = data.baseDamage;
         candidate.hasEnchantment = data.hasEnchantment;
         candidate.count = inventoryCount;
@@ -150,11 +139,7 @@ namespace Huginn::Candidate
         candidate.name = data.name;
         candidate.sourceType = SourceType::Scroll;
 
-        candidate.type = data.type;
-        candidate.tags = data.tags;
-        candidate.tagsExt = data.tagsExt;
         candidate.school = data.school;
-        candidate.element = data.element;
         candidate.magnitude = data.magnitude;
         candidate.duration = data.duration;
         candidate.count = inventoryCount;
