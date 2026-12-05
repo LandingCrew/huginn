@@ -1,4 +1,4 @@
-"""Self-test for churn_per_press.py: R8-, R9- and R11-format heartbeats.
+"""Self-test for churn_per_press.py: R8-, R9-, R11- and 0.24.57-format heartbeats.
 
 usage:  python -I tools/soak/test_churn_per_press.py
 """
@@ -35,6 +35,9 @@ SHADOW = R11 + (' | shadowA keys=3 keysOnA=2 keysOnB0=3 reach=4 reachOnA=1 reach
                 'reachB0only=0 nodata=0')
 SHADOW_OFF = R11 + ' | shadowA off'
 SHADOW_MOOT = R11 + ' | shadowA moot (bLegacyLearnFeature on: A is live)'
+# 0.24.57: the old engine retired: no learn section (the old learner's items, trains, forgot)
+# and no shadowA field.
+V0_24_57 = R11.replace(' | learn items=1', '')
 
 
 def check(cond, what):
@@ -61,7 +64,8 @@ def main():
 
     # R11: the drift suffix changes nothing the tally reads.
     for line, what in ((R11, 'R11'), (R11_OFF, 'R11 drift off'), (SHADOW, '0.24.17 shadowA'),
-                       (SHADOW_OFF, '0.24.17 shadowA off'), (SHADOW_MOOT, '0.24.17 shadowA moot')):
+                       (SHADOW_OFF, '0.24.17 shadowA off'), (SHADOW_MOOT, '0.24.17 shadowA moot'),
+                       (V0_24_57, '0.24.57 no learn, no shadowA')):
         launches, whole = cpp.read([line])
         check(whole.windows == 1 and whole.churn == 4 and whole.presses == 8,
               '%s churn %d presses %d' % (what, whole.churn, whole.presses))

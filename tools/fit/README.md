@@ -442,9 +442,24 @@ way the switch stood. A row logged before 0.23.56 has none and reads as
 `learn`. On logs from B alone the
 two columns read 0 / 1 on nearly every row, and a constant cancels within a
 choice set, so their weights stay near the prior; they matter when the data
-spans both engines. The shadow's own columns (`amu ar br ak bk`) are for
-tools/shadow/shadow_compare.py, which reads `ar br ak bk`; no fit reads them,
-and no script reads `amu`, the head's `bootstrap` object or `refreshPriorSec`.
+spans both engines. The shadow's own columns (`amu ar br ak bk`) were for
+tools/shadow/shadow_compare.py (retired with the shadow, 0.24.57); no fit reads
+them, and no script reads `amu`, the head's `bootstrap` object or
+`refreshPriorSec`.
+
+## Version 4 (0.24.57)
+
+The old engine (D2) retired in 0.24.57, and the log's head writes version 4:
+the row columns `util`, `est`..`wu`, `lm`, `um` and `amu`..`bk`, the `scored`
+flag, the head's `floors`, a context's `old` and a decision's `rid` are gone.
+`v3load.py` and `tools/replay` read every row column by the head's `row` names,
+so version 3 and version 4 files (and a run across the update, one of each)
+read alike: a v4 row's tuple keeps its shape, with `UTIL`, `OLD` (but for the
+hotkey `hk`) and `SHADOW_A` None and `lm` / `um` None in `SHADOW`. What the
+fit trains on (the need vector, cap(i), the cross-features, the flags, the
+outcome) is unchanged; on v4 rows the `learn` / `learn_live` features read
+NaN, as on rows logged before them. The fit still reads the old v2 log
+(`Huginn_Selections.jsonl`) for its baselines; 0.24.57 stopped writing it.
 
 ## The v2 log from 0.24.0 to 0.24.18: dropped rows
 
@@ -456,7 +471,8 @@ engine scored it", so those rows gave a zero context weight (the `ctx` and
 `cheap` baselines) and a zero learner state that hid the carried-forward one
 (`learner`, L1). From 0.24.19 the writer logs only the rows the floors kept, as
 before 0.24.0. A v2 record names no build, so both readers skip the rows by
-their values (`fitlib.v2_unscored`, `replay.v2_unscored`): `util`, `ctx` and
+their values (`fitlib.v2_unscored`; `replay.v2_unscored` until 0.24.57 retired
+tools/replay's v2 path): `util`, `ctx` and
 `corr` all 0. `corr` is a multiplier the old scorer starts at 1, so no row it
 scored reads 0 and no record of another build loses a row.
 
@@ -467,7 +483,11 @@ scored reads 0 and no record of another build loses a row.
 lacks at the effects.csv prior, the recent rows appended as needs, b per form
 through the form map, kappa, the spec's feature weights; the curve needs re-read
 through the file's curves; theta_covered 0). The C++ core reproduces them
-(`tests/core/ChoiceReplayTests.cpp`).
+(`tests/core/ChoiceReplayTests.cpp`). Since 0.24.57 the build gives every row
+what engine B gave it (`ln learn mult` 0, `util missing` 1): the test moves
+fitlib's numbers by the D2 spec's `w(ln learn mult) x lm + w(util missing) x
+(um - 1)` per row before comparing, and the `--compare` output of a real log
+reads the same way.
 
 ```sh
 python export_scores.py --synthetic --write-fixture      # the checked-in fixture (tests/core/fixtures/choice/)

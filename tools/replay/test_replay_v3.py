@@ -1,11 +1,13 @@
-"""Round-trip tests for the selection log v3 reader in replay.py (R4).
+"""Round-trip tests for the selection log v3 / v4 reader in replay.py (R4).
 
 Two checks, so neither end of the format is tested only against itself:
 
 1. The C++ encoder's golden file (tests/core/fixtures/decisions/
-   synthetic_v3.jsonl, pinned byte for byte by DecisionLogTests.cpp) decodes
-   to the values the C++ test wrote -- every number below is copied from
-   tests/core/DecisionLogTests.cpp, not from the file.
+   synthetic_v3.jsonl, pinned byte for byte by DecisionLogTests.cpp; version 4
+   since 0.24.57) decodes to the values the C++ test wrote -- every number
+   below is copied from tests/core/DecisionLogTests.cpp, not from the file. The
+   last version 3 file (synthetic_v3_0.24.56.jsonl) keeps its own checks, the
+   old engine's columns included.
 2. A synthetic session written by an encoder in this file (separate from the
    C++ one, from the schema doc) decodes back to what was written, including
    context sharing, cap reuse, a second segment and a gzip file; malformed
@@ -52,9 +54,15 @@ GOLDEN_0_24_28 = REPO / "tests" / "core" / "fixtures" / "decisions" / "synthetic
 # The golden file as 0.24.31-0.24.42 wrote it: 22 filters, before 0.24.43
 # appended unlock_overreach.
 GOLDEN_0_24_42 = REPO / "tests" / "core" / "fixtures" / "decisions" / "synthetic_v3_0.24.42.jsonl"
+# The golden file as 0.24.43-0.24.56 wrote it: version 3, the last with the old
+# engine's columns (util, est..wu, lm, um, amu..bk), ctx.old and dec.rid; 0.24.57
+# dropped them and wrote version 4.
+GOLDEN_0_24_56 = REPO / "tests" / "core" / "fixtures" / "decisions" / "synthetic_v3_0.24.56.jsonl"
 OLD_KEYS = ("est", "a", "n", "ucb", "rec", "prior", "cw", "fl", "wu", "hk")
 SHADOW_KEYS = ("mu", "sd", "lm", "um", "ex")
 SHADOW_A_KEYS = ("amu", "ar", "br", "ak", "bk")   # 0.24.17
+# the row columns a head may or may not name (util and the appended ones)
+ROW_KEYS = ("util", "fb", "cr") + OLD_KEYS + SHADOW_KEYS + SHADOW_A_KEYS
 
 # python -I leaves the script's folder off sys.path: load replay.py by path
 # (and write no __pycache__ into the tree).
@@ -70,11 +78,12 @@ def close(a, b, rel=1e-3):
 
 
 class GoldenFile(unittest.TestCase):
-    """What the C++ encoder wrote (DecisionLogTests.cpp, struct Synthetic)."""
+    """What the C++ encoder wrote (DecisionLogTests.cpp, struct Synthetic) as
+    0.24.56 wrote it: version 3, the old engine's columns included."""
 
     @classmethod
     def setUpClass(cls):
-        cls.decs = replay.load_v3([GOLDEN])
+        cls.decs = replay.load_v3([GOLDEN_0_24_56])
 
     def test_count_and_order(self):
         self.assertEqual([d["seq"] for d in self.decs], [1, 2, 3, 4, 5, 6, 7])
@@ -320,6 +329,73 @@ class GoldenFile(unittest.TestCase):
             self.assertEqual(tuple(rows[i][k] for k in SHADOW_A_KEYS), (None,) * 5, i)
 
 
+V4_ROW = ["form", "uid", "kind", "src", "cap", "flags", "slot", "x", "wp", "fb", "cr", "hk", "mu", "sd", "ex"]
+SCORED = 2   # v3's "scored" flag bit, gone in v4
+
+
+class GoldenFileV4(unittest.TestCase):
+    """What the C++ encoder writes since 0.24.57 (version 4): the same session
+    as the version 3 file, without the old engine's columns."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.decs = replay.load_v3([GOLDEN])
+        cls.v3 = replay.load_v3([GOLDEN_0_24_56])
+
+    def test_head(self):
+        h = self.decs[0]["head"]
+        self.assertEqual(h["v"], 4)
+        self.assertEqual(h["row"], V4_ROW)
+        self.assertNotIn("floors", h)
+        self.assertNotIn("scored", h["flags"])
+        self.assertEqual(h["flags"]["favorite"], 512)
+        self.assertEqual(len(h["filters"]), 23)
+        self.assertTrue(h["bootstrap"]["sha256"].startswith("0011"))
+        for d in self.decs:
+            self.assertEqual(d["v"], 4)
+            self.assertNotIn("rid", d)
+            if d["ctx"]:
+                self.assertNotIn("old", d["ctx"])
+
+    def test_old_engine_columns_read_none(self):
+        for d in self.decs:
+            for r in d["rows"]:
+                self.assertIsNone(r["util"])
+                self.assertEqual(tuple(r[k] for k in OLD_KEYS[:-1]), (None,) * 9)   # hk stays
+                self.assertEqual((r["lm"], r["um"]), (None, None))
+                self.assertEqual(tuple(r[k] for k in SHADOW_A_KEYS), (None,) * 5)
+                self.assertEqual(r["flags"] & SCORED, 0)
+
+    def test_values(self):
+        # every number from DecisionLogTests.cpp
+        rows = self.decs[0]["ctx"]["rows"]
+        c = self.decs[0]["chosen"]
+        self.assertEqual((c["form"], c["kind"], c["src"], c["slot"]), ("0003EADE", "Potion", "Potion", 2))
+        self.assertEqual(c["flags"], 1 | 4 | 16)
+        self.assertTrue(close(c["cap"]["restore_health"], 0.62))
+        self.assertTrue(close(c["x"]["stack_count"], 0.4553))
+        self.assertTrue(close(rows[0]["mu"], 1.25))
+        self.assertTrue(close(rows[0]["sd"], 0.4))
+        self.assertEqual(rows[0]["ex"], ("health_deficit", "restore_health"))
+        self.assertTrue(close(rows[1]["wp"], 0.0825))
+        self.assertEqual((rows[1]["hk"], rows[1]["flags"] & 512), (2, 512))
+        self.assertTrue(close(rows[3]["mu"], -0.5))
+        self.assertEqual(rows[3]["ex"], "learned")
+        self.assertEqual((rows[4]["hk"], rows[4]["flags"]), (7, 4 | 512))
+        self.assertEqual((rows[5]["fb"], rows[5]["cr"]), ("summon_limit", 8))
+        self.assertTrue(close(rows[5]["x"]["covered"], 0.8176))
+
+    def test_same_session_as_v3(self):
+        # Every column v4 kept decodes as the version 3 file's (the scored
+        # flag aside); the decisions are the same.
+        keep = ("form", "uid", "kind", "src", "cap", "slot", "x", "wp", "fb", "cr", "hk", "mu", "sd", "ex")
+        rows = lambda decs: [tuple(r[k] for k in keep) + (r["flags"] & ~SCORED,) for d in decs for r in d["rows"]]
+        self.assertEqual(rows(self.decs), rows(self.v3))
+        dec_keys = ("seq", "out", "form", "row", "learned", "skip", "ctxAgeMs", "ep", "open", "confirmMs")
+        self.assertEqual([tuple(d[k] for k in dec_keys) for d in self.decs],
+                         [tuple(d[k] for k in dec_keys) for d in self.v3])
+
+
 class GoldenFile0_24_16(unittest.TestCase):
     """The same session as 0.24.16 wrote it (before 0.24.17): every row reads
     the D2 shadow's columns as None; the rest as before."""
@@ -345,7 +421,7 @@ class GoldenFile0_24_28(unittest.TestCase):
 
     def test_same_session(self):
         old = replay.load_v3([GOLDEN_0_24_28])
-        new = replay.load_v3([GOLDEN])
+        new = replay.load_v3([GOLDEN_0_24_56])
         self.assertEqual(len(old[0]["head"]["filters"]), 19)
         self.assertEqual(new[0]["head"]["filters"][:19], old[0]["head"]["filters"])
         rows = lambda decs: [(r["form"], r["fb"], r["flags"]) for d in decs for r in d["rows"]]
@@ -360,7 +436,7 @@ class GoldenFile0_24_42(unittest.TestCase):
 
     def test_same_session(self):
         old = replay.load_v3([GOLDEN_0_24_42])
-        new = replay.load_v3([GOLDEN])
+        new = replay.load_v3([GOLDEN_0_24_56])
         self.assertEqual(len(old[0]["head"]["filters"]), 22)
         self.assertEqual(new[0]["head"]["filters"][:22], old[0]["head"]["filters"])
         rows = lambda decs: [(r["form"], r["fb"], r["flags"]) for d in decs for r in d["rows"]]
@@ -494,26 +570,31 @@ def encode(segments):
             return cap_ids[key]
 
         def row(r):
-            x = [[head["cross"].index(k), v] for k, v in r["x"].items()]
-            out = [r["form"], r["uid"], None if r["kind"] is None else head["kinds"].index(r["kind"]),
-                   None if r["src"] is None else head["src"].index(r["src"]), cap_id(r["cap"]),
-                   r["flags"], r["slot"], r["util"], x, r["wp"]]
-            if "fb" in head.get("row", []):   # 0.23.46 heads: the two appended columns
-                out += [None if r.get("fb") is None else head["filters"].index(r["fb"]), r.get("cr")]
-            if "est" in head.get("row", []):   # 0.23.53 heads: up to the last one set
-                keys = OLD_KEYS + (SHADOW_KEYS if "mu" in head.get("row", []) else ()) \
-                    + (SHADOW_A_KEYS if "amu" in head.get("row", []) else ())   # 0.23.56, 0.24.17
-                tail = []
-                for k in keys:
-                    v = r.get(k)
-                    if k == "fl" and v is not None:
-                        v = head["floors"].index(v)
-                    elif k == "ex" and isinstance(v, tuple):
-                        v = [head["needs"].index(v[0]), head["cols"].index(v[1])]
-                    tail.append(v)
-                while tail and tail[-1] is None:
-                    tail.pop()
-                out += tail
+            # Every column by the head's `row` name (v3's first ten when it
+            # names none); the columns after cr (after wp before 0.23.46)
+            # written up to the last one set, as the C++ encoder does.
+            names = head.get("row") or ["form", "uid", "kind", "src", "cap", "flags", "slot", "util", "x", "wp"]
+            out = []
+            for k in names:
+                v = r.get(k)
+                if k == "kind":
+                    v = None if v is None else head["kinds"].index(v)
+                elif k == "src":
+                    v = None if v is None else head["src"].index(v)
+                elif k == "cap":
+                    v = cap_id(r["cap"])
+                elif k == "x":
+                    v = [[head["cross"].index(c), xv] for c, xv in r["x"].items()]
+                elif k == "fb":
+                    v = None if v is None else head["filters"].index(v)
+                elif k == "fl" and v is not None:
+                    v = head["floors"].index(v)
+                elif k == "ex" and isinstance(v, tuple):
+                    v = [head["needs"].index(v[0]), head["cols"].index(v[1])]
+                out.append(v)
+            fixed = names.index("cr") + 1 if "cr" in names else len(names)
+            while len(out) > fixed and out[-1] is None:
+                out.pop()
             return out
 
         for d in decs:
@@ -528,18 +609,19 @@ def encode(segments):
                     "pipe": ctx["pipe"], "race": ctx["race"], "wc": ctx["wc"],
                     **({"env": ctx["env"]} if "env" in ctx else {}), "rows": rows}))
             rec = {k: v for k, v in d.items() if k not in ("ctx", "add")}
-            rec.update({"t": "dec", "v": 3, "ctx": ctx["id"], "add": [row(r) for r in d["add"]]})
+            rec.update({"t": "dec", "v": head["v"], "ctx": ctx["id"], "add": [row(r) for r in d["add"]]})
             lines.append(json.dumps(rec))
     return "\n".join(lines) + "\n"
 
 
-def make_head():
-    golden_head = json.loads(GOLDEN.read_text(encoding="utf-8").splitlines()[0])
+def make_head(v4=False):
+    """The golden file's head: version 4 (this build), or the last version 3."""
+    golden_head = json.loads((GOLDEN if v4 else GOLDEN_0_24_56).read_text(encoding="utf-8").splitlines()[0])
     return golden_head
 
 
-def make_session():
-    head = make_head()
+def make_session(v4=False):
+    head = make_head(v4)
     sword = {"weapon_damage": 0.75, "weapon_type_sword": 1}
     potion = {"restore": 0.33, "restore_magicka": 0.33}
 
@@ -606,6 +688,15 @@ class PythonRoundTrip(unittest.TestCase):
         self.assertEqual(len(decs), 4)
         src = seg1 + seg2
         for got, want in zip(decs, src):
+            # a column the segment's head does not name reads None (v4: util
+            # and the old engine's columns)
+            names = set(got["head"]["row"])
+            want = dict(want)
+            want_ctx_rows = [{k: (v if k in names or k not in ROW_KEYS else None) for k, v in r.items()}
+                             for r in want["ctx"]["rows"]]
+            want_add = [{k: (v if k in names or k not in ROW_KEYS else None) for k, v in r.items()} for r in want["add"]]
+            want["ctx"] = dict(want["ctx"], rows=want_ctx_rows)
+            want["add"] = want_add
             for k in ("seq", "out", "form", "row", "learned", "skip", "ctxAgeMs", "ep"):
                 self.assertEqual(got[k], want[k], k)
             want_rows = want["ctx"]["rows"] + want["add"]
@@ -627,6 +718,25 @@ class PythonRoundTrip(unittest.TestCase):
         text = encode([(head, seg1), (head, seg2)])
         self.check(self.roundtrip(text), seg1, seg2)
         self.check(self.roundtrip(text, ".jsonl.gz"), seg1, seg2)
+
+    def test_plain_and_gzip_v4(self):
+        # 0.24.57: version 4, every column by name; and a file holding a
+        # version 3 segment then a version 4 one (a log across the update).
+        head, seg1, seg2 = make_session(v4=True)
+        text = encode([(head, seg1), (head, seg2)])
+        self.check(self.roundtrip(text), seg1, seg2)
+        self.check(self.roundtrip(text, ".jsonl.gz"), seg1, seg2)
+        decs = self.roundtrip(text)
+        self.assertEqual({d["head"]["v"] for d in decs}, {4})
+        self.assertIsNone(decs[0]["chosen"]["util"])
+        self.assertTrue(close(decs[0]["chosen"]["mu"], 0.875))
+        v3head = make_head()
+        mixed = encode([(v3head, seg1), (head, seg2)])
+        decs = self.roundtrip(mixed)
+        self.assertEqual([d["head"]["v"] for d in decs], [3, 3, 3, 4])
+        self.assertTrue(close(decs[0]["chosen"]["util"], 2.5))
+        self.assertIsNone(decs[3]["rows"][0]["util"])
+        self.assertEqual(decs[3]["chosen"]["hk"], 0)
 
     def test_old_head_rows_default_the_new_columns(self):
         # A pre-0.23.46 head: ten row columns, no filters, no covered. The rows
@@ -669,7 +779,11 @@ class PythonRoundTrip(unittest.TestCase):
         no_head = "\n".join(lines[1:]) + "\n"
         with self.assertRaises(replay.V3FormatError):
             self.roundtrip(no_head)
-        bad_v = text.replace('"v": 3', '"v": 4', 1)
+        bad_v = text.replace('"v": 3', '"v": 5', 1)
+        with self.assertRaises(replay.V3FormatError):
+            self.roundtrip(bad_v)
+        # a decision of another version than its head
+        bad_v = text.replace('"t": "dec", "v": 3', '"t": "dec", "v": 4', 1)
         with self.assertRaises(replay.V3FormatError):
             self.roundtrip(bad_v)
 
@@ -775,7 +889,7 @@ class PythonRoundTrip(unittest.TestCase):
     def test_record_that_parses_but_is_incomplete(self):
         lines, heads = self.golden_lines()
         dec0 = next(i for i, l in enumerate(lines) if l.startswith(b'{"t":"dec"'))
-        data = b"\n".join(lines[:dec0] + [b'{"t":"dec","v":3}'] + lines[dec0 + 1:]) + b"\n"
+        data = b"\n".join(lines[:dec0] + [b'{"t":"dec","v":4}'] + lines[dec0 + 1:]) + b"\n"
         decs, stats = self._read_bytes(data)
         self.assertEqual(stats["bad_lines"], 1)
         self.assertEqual(len(decs), 6)
@@ -800,29 +914,6 @@ class PythonRoundTrip(unittest.TestCase):
         self.assertIn("key=2", out)
         self.assertIn("nothing=2", out)
         self.assertIn("nothing: 1 ended episode(s), 1 lapped stretch(es)", out)
-
-
-class V2Load(unittest.TestCase):
-    """The v2 replay's reader (replay.load). 0.24.0..0.24.18 wrote every ranked candidate into
-    the v2 record, the ones the old floors dropped with ScoreBreakdown's defaults (util, ctx,
-    corr 0); load() skips them, so the policies see only the rows the old engine scored."""
-    COLS = ["form", "type", "need", "rank", "util", "ctx", "est", "prior", "ucb", "alpha",
-            "learn", "lambda", "rec", "corr", "potion", "fav", "wildcard", "coldStart", "pred"]
-
-    def test_dropped_rows_are_skipped(self):
-        scored = ["0003EAE3", "Potion", "HealthAny", 1, 0.6, 0.5, 0, 0, 0, 0, 0.2, 1, 0, 1.2, 1, 1, 0, 0, 0]
-        dropped = ["00012EB7", "Weapon", "Melee", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0]
-        # util and ctx 0 but corr set: the old scorer wrote it (corr starts at 1), so it stays
-        zero_ctx = ["0001397D", "Ammo", "Ammo", 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0]
-        rec = {"v": 2, "utc": "2026-10-30 12:00:00.000", "launch": "20261030-110000", "char": "C",
-               "form": "0003EAE3", "src": "Huginn", "phi": [0.0], "shown": [],
-               "cols": self.COLS, "cands": [dropped, scored, zero_ctx]}
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "Huginn_Selections.jsonl"
-            path.write_text(json.dumps(rec) + "\n", encoding="utf-8")
-            recs = replay.load(path, "C", None)
-        self.assertEqual([c["form"] for c in recs[0]["_cands"]], ["0003EAE3", "0001397D"])
-        self.assertTrue(replay.v2_unscored(dict(zip(self.COLS, dropped))))
 
 
 if __name__ == "__main__":

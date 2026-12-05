@@ -636,10 +636,11 @@ class HardGateDrops(TempWork):
 
 class FloorCheck(TempWork):
     """v3load.floor_check: each row's old-engine floor (fl) against the tests the floor pass
-    applies. The C++ encoder's golden session (whose floors the legacy module's capture
-    gives) passes; rows edited to break each rule are caught, and a value logged equal to its
-    floor is not judged."""
-    GOLDEN = HERE.parents[1] / 'tests' / 'core' / 'fixtures' / 'decisions' / 'synthetic_v3.jsonl'
+    applies. The C++ encoder's golden session as 0.24.56 wrote it (version 3, the last with
+    the old engine's columns; its floors the legacy module's capture gave) passes; rows edited
+    to break each rule are caught, and a value logged equal to its floor is not judged. A
+    version 4 file (0.24.57) has no floors: nothing to check."""
+    GOLDEN = HERE.parents[1] / 'tests' / 'core' / 'fixtures' / 'decisions' / 'synthetic_v3_0.24.56.jsonl'
     # row columns of the 0.23.53 head (DecisionLog.cpp): flags 5, cw 18, fl 19, wu 20
     FLAGS, CW, FL, WU = 5, 18, 19, 20
     FLOORS = ['pass', 'cold', 'ctx', 'util', 'suppressed']
@@ -656,6 +657,12 @@ class FloorCheck(TempWork):
         p = self.GOLDEN.parent / 'synthetic_v3_0.23.52.jsonl'
         bad, checked, _ = v3load.floor_check(v3load.load([p]))
         self.assertEqual((dict(bad), checked), ({}, 0))
+
+    def test_v4_has_none(self):
+        p = self.GOLDEN.parent / 'synthetic_v3.jsonl'
+        bad, checked, _ = v3load.floor_check(v3load.load([p]))
+        self.assertEqual((dict(bad), checked), ({}, 0))
+
 
     def test_violations(self):
         def breaks(r):               # context 1 (the second segment writes it again)
@@ -692,6 +699,55 @@ class FloorCheck(TempWork):
         self.assertEqual(ex['pass_below_ctx'][0][2], '00099997')
         _, out = self.quiet(v3load.main, [str(self.write('v3b.jsonl', edit_lines(self.golden(), lambda r: None)))])
         self.assertIn('no violations', out)
+
+
+class Version4(TempWork):
+    """0.24.57: version 4, the old engine's columns gone (util, est..wu, lm, um, amu..bk, the
+    scored flag, ctx.old, dec.rid). v3load reads every row column by the head's names, so a v4
+    row's tuple keeps its shape -- UTIL, OLD and SHADOW_A None, SHADOW (mu, sd, None, None,
+    ex) -- and everything the fit trains on reads as the version 3 file's: the same session
+    builds the same choice sets."""
+    DEC = HERE.parents[1] / 'tests' / 'core' / 'fixtures' / 'decisions'
+
+    def test_rows(self):
+        v4 = v3load.load([self.DEC / 'synthetic_v3.jsonl'])
+        v3 = v3load.load([self.DEC / 'synthetic_v3_0.24.56.jsonl'])
+        self.assertEqual(len(v4['decs']), len(v3['decs']))
+        for key in v3['ctxs']:
+            r4, r3 = v4['ctxs'][key]['rows'], v3['ctxs'][key]['rows']
+            self.assertEqual(len(r4), len(r3))
+            for a, b in zip(r4, r3):
+                self.assertEqual(len(a), 15)
+                self.assertIsNone(a[common.UTIL])
+                # OLD keeps hk, the favourites hotkey (a v4 column); the old engine's parts read None
+                hk3 = b[common.OLD][common.O_HK] if b[common.OLD] else None
+                self.assertEqual(a[common.OLD], None if hk3 is None else (None,) * common.O_HK + (hk3,))
+                self.assertIsNone(a[common.SHADOW_A])
+                self.assertEqual(a[common.FLAGS], b[common.FLAGS] & ~common.F['scored'])
+                for i in (common.FORM, common.UID, common.KIND, common.SRC, common.CAP, common.SLOT, common.X,
+                          common.WP, common.FB, common.CR):
+                    self.assertEqual(a[i], b[i], i)
+                if b[common.SHADOW] is None:
+                    self.assertIsNone(a[common.SHADOW])
+                else:
+                    sh = b[common.SHADOW]
+                    self.assertEqual(a[common.SHADOW], (sh[common.S_MU], sh[common.S_SD], None, None, sh[common.S_EX]))
+            self.assertIsNone(v4['ctxs'][key]['old'])
+        self.assertTrue(all(d['rid'] is None for d in v4['decs']))
+        keys = ('out', 'form', 'row', 'learned', 'skip', 'ep', 'open', 'confirmMs', 'ctxkey')
+        self.assertEqual([tuple(d[k] for k in keys) for d in v4['decs']], [tuple(d[k] for k in keys) for d in v3['decs']])
+
+    def test_build_same_sets(self):
+        built = {}
+        for name in ('synthetic_v3_0.24.56.jsonl', 'synthetic_v3.jsonl'):
+            self.quiet(v3load.main, [str(self.DEC / name)])
+            built[name] = fitlib.build(common.load(), include_nothing=True)
+        a, b = built['synthetic_v3_0.24.56.jsonl'], built['synthetic_v3.jsonl']
+        self.assertGreater(len(a['meta']), 0)
+        self.assertEqual(len(a['meta']), len(b['meta']))
+        for key in ('N', 'Y'):
+            if key in a and isinstance(a[key], np.ndarray):
+                self.assertTrue(np.array_equal(a[key], b[key]), key)
 
 
 def lap_session(launch, char, build):
