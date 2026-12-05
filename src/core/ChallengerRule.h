@@ -34,8 +34,9 @@
 // Settings ([SlotLocker], SlotSettings): fChallengerConfidence = tau (0.8, the
 // doc's starting value; z = 0.8416) and fChallengerMinGap = ln m (0: confidence
 // alone, doc 9 "m = 1"). The fixed margin fChallengerMargin stays for the rows
-// that carry no belief: the FALLBACK ranking (no bootstrap: ln utility, no
-// sigma) and the golden snapshots, which state their scores as utilities.
+// that carry no belief: a Remembrance-only row (SlotSnapshot.cpp) and the
+// golden snapshots, which state their scores as utilities. (The FALLBACK
+// ranking, ln utility with no sigma, retired with the old engine, 0.24.57.)
 //
 // NO SWAP-BACK ON FIXED BELIEFS. With ln m >= 0 and z >= 0 (both clamped so),
 // the threshold is >= 0 and symmetric in the pair (sigma_Delta(c, i) =
@@ -145,7 +146,7 @@ namespace Huginn::Core::Challenger
         Below2,     // 1-2
         Below4,     // 2-4
         Above4,     // 4 or more; also a certain gap (sigma_Delta 0, Delta > 0) and an unranked incumbent
-        NoSd,       // no belief for the pair (the fallback ranking, or rows of different runs)
+        NoSd,       // no belief for the pair (a remembered-only row, or rows of different runs)
         Count
     };
 

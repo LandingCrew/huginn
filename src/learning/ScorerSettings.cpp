@@ -6,96 +6,25 @@ namespace Huginn::Scoring
 {
     void ScorerSettings::LoadFromIni(const CSimpleIniA& ini)
     {
-        // =====================================================================
-        // [Scoring] section
-        // =====================================================================
-        const char* section = "Scoring";
-
-        // Core
-        lambdaMin = ReadClampedFloat(ini, section, "fLambdaMin", ScorerDefaults::LAMBDA_MIN, 0.0f, 1000.0f, "ScorerSettings"sv);
-        lambdaMax = ReadClampedFloat(ini, section, "fLambdaMax", ScorerDefaults::LAMBDA_MAX, 0.0f, 1000.0f, "ScorerSettings"sv);
-        explorationWeight = ReadClampedFloat(ini, section, "fExplorationWeight", ScorerDefaults::EXPLORATION_WEIGHT, 0.0f, 1000.0f, "ScorerSettings"sv);
-
-        // Correlation bonuses
-        bowArrowBonus = ReadClampedFloat(ini, section, "fBowArrowBonus", ScorerDefaults::BOW_ARROW_BONUS, 0.0f, 1000.0f, "ScorerSettings"sv);
-        crossbowBoltBonus = ReadClampedFloat(ini, section, "fCrossbowBoltBonus", ScorerDefaults::CROSSBOW_BOLT_BONUS, 0.0f, 1000.0f, "ScorerSettings"sv);
-        meleeDefensiveBonus = ReadClampedFloat(ini, section, "fMeleeDefensiveBonus", ScorerDefaults::MELEE_DEFENSIVE_BONUS, 0.0f, 1000.0f, "ScorerSettings"sv);
-        silverUndeadBonus = ReadClampedFloat(ini, section, "fSilverUndeadBonus", ScorerDefaults::SILVER_UNDEAD_BONUS, 0.0f, 1000.0f, "ScorerSettings"sv);
-        fortifySchoolBonus = ReadClampedFloat(ini, section, "fFortifySchoolBonus", ScorerDefaults::FORTIFY_SCHOOL_BONUS, 0.0f, 1000.0f, "ScorerSettings"sv);
-        staffLowMagickaBonus = ReadClampedFloat(ini, section, "fStaffLowMagickaBonus", ScorerDefaults::STAFF_LOW_MAGICKA_BONUS, 0.0f, 1000.0f, "ScorerSettings"sv);
-        twoHandedDefensiveBonus = ReadClampedFloat(ini, section, "fTwoHandedDefensiveBonus", ScorerDefaults::TWO_HANDED_DEFENSIVE_BONUS, 0.0f, 1000.0f, "ScorerSettings"sv);
-
-        // Potion discrimination
-        combatStartWindow = ReadClampedFloat(ini, section, "fCombatStartWindow", ScorerDefaults::COMBAT_START_WINDOW, 0.0f, 1000.0f, "ScorerSettings"sv);
-        regenPotionCombatStartMult = ReadClampedFloat(ini, section, "fRegenPotionCombatStartMult", ScorerDefaults::REGEN_POTION_COMBAT_START_MULT, 0.0f, 1000.0f, "ScorerSettings"sv);
-        flatRestoreLowResourceMult = ReadClampedFloat(ini, section, "fFlatRestoreLowResourceMult", ScorerDefaults::FLAT_RESTORE_LOW_RESOURCE_MULT, 0.0f, 1000.0f, "ScorerSettings"sv);
-
-        // Thresholds
-        minimumUtility = ReadClampedFloat(ini, section, "fMinimumUtility", ScorerDefaults::MINIMUM_UTILITY, 0.0f, 1000.0f, "ScorerSettings"sv);
-        minimumContextWeight = ReadClampedFloat(ini, section, "fMinimumContextWeight", ScorerDefaults::MINIMUM_CONTEXT_WEIGHT, 0.0f, 1000.0f, "ScorerSettings"sv);
-        coldStartUCBBoost = ReadClampedFloat(ini, section, "fColdStartUCBBoost", ScorerDefaults::COLD_START_UCB_BOOST, 0.0f, 1000.0f, "ScorerSettings"sv);
-
-        // Performance
-        topNCandidates = static_cast<size_t>(
-            ini.GetLongValue(section, "iTopNCandidates", static_cast<long>(ScorerDefaults::TOP_N_CANDIDATES)));
-
         // Refresh pass (R8.1): pushed to the state layer, which computes the
         // active-buff filters' refresh bits on its next magic-effects poll.
-        refreshPriorSec = ReadClampedFloat(ini, section, "fRefreshPriorSec", ScorerDefaults::REFRESH_PRIOR_SEC,
+        refreshPriorSec = ReadClampedFloat(ini, "Scoring", "fRefreshPriorSec", ScorerDefaults::REFRESH_PRIOR_SEC,
             0.0f, ScorerDefaults::REFRESH_PRIOR_SEC_MAX, "ScorerSettings"sv);
         State::StateManager::GetSingleton().SetRefreshPriorSec(refreshPriorSec);
 
-        // =====================================================================
-        // [Favorites] section
-        // =====================================================================
-        const char* favSection = "Favorites";
-
-        const char* modeStr = ini.GetValue(favSection, "sFavoritesMode", ScorerDefaults::FAVORITES_MODE);
+        const char* modeStr = ini.GetValue("Favorites", "sFavoritesMode", ScorerDefaults::FAVORITES_MODE);
         favoritesMode = ParseFavoritesMode(modeStr);
 
-        favoritesBoostMax = ReadClampedFloat(ini, favSection, "fFavoritesBoostMax", ScorerDefaults::FAVORITES_BOOST_MAX, 0.0f, 1000.0f, "ScorerSettings"sv);
-
-        logger::info("[ScorerSettings] Loaded: λMin={:.2f}, λMax={:.2f}, "
-            "exploration={:.2f}, favorites={}, boost={:.1f}, "
-            "minUtility={:.2f}, minCtxWeight={:.2f}, coldStart={:.2f}, topN={}, "
-            "refreshPrior={:.1f}s",
-            lambdaMin, lambdaMax, explorationWeight,
+        logger::info("[ScorerSettings] Loaded: favorites={}, refreshPrior={:.1f}s",
             favoritesMode == FavoritesMode::Boost ? "Boost" :
                 favoritesMode == FavoritesMode::Off ? "Off" : "Suppress",
-            favoritesBoostMax,
-            minimumUtility, minimumContextWeight, coldStartUCBBoost, topNCandidates,
             refreshPriorSec);
     }
 
     ScorerConfig ScorerSettings::BuildConfig() const
     {
         ScorerConfig cfg;
-
-        cfg.lambdaMin = lambdaMin;
-        cfg.lambdaMax = lambdaMax;
-        cfg.explorationWeight = explorationWeight;
-
-        cfg.bowArrowBonus = bowArrowBonus;
-        cfg.crossbowBoltBonus = crossbowBoltBonus;
-        cfg.meleeDefensiveBonus = meleeDefensiveBonus;
-        cfg.silverUndeadBonus = silverUndeadBonus;
-        cfg.fortifySchoolBonus = fortifySchoolBonus;
-        cfg.staffLowMagickaBonus = staffLowMagickaBonus;
-        cfg.twoHandedDefensiveBonus = twoHandedDefensiveBonus;
-
-        cfg.combatStartWindow = combatStartWindow;
-        cfg.regenPotionCombatStartMult = regenPotionCombatStartMult;
-        cfg.flatRestoreLowResourceMult = flatRestoreLowResourceMult;
-
-        cfg.minimumUtility = minimumUtility;
-        cfg.minimumContextWeight = minimumContextWeight;
-        cfg.coldStartUCBBoost = coldStartUCBBoost;
-
-        cfg.topNCandidates = topNCandidates;
-
         cfg.favoritesMode = favoritesMode;
-        cfg.favoritesBoostMax = favoritesBoostMax;
-
         return cfg;
     }
 

@@ -102,8 +102,9 @@ namespace Huginn::Slot
         // R9: the ranking run's beliefs for the challenger rule. Every row of
         // one list comes from one run (RankOnChoice; the wildcard pass only
         // reorders it), so the first table found is the list's; a row of any
-        // other table, and every row in the fallback ranking (no table), gets
-        // no belief row, and the hold uses the fixed margin for it. The list
+        // other table, and a Remembrance-only row, gets no belief row, and the
+        // hold uses the fixed margin for it (0.24.57: the fallback ranking,
+        // which had no table, retired with the old engine). The list
         // holds the table alive for the allocation.
         const Core::Choice::BeliefTable* beliefs = nullptr;
         for (const auto& sc : candidates) {

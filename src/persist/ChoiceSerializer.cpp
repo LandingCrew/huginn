@@ -141,10 +141,11 @@ namespace Huginn::Persist
    {
       SaveDiscovery(a_intfc);
       if (!g_choiceLearner || !g_choiceLearner->Ready()) {
-         // Fallback ranking (no bootstrap): no theta lives in memory. Write
-         // back what the load read, unchanged (or emptied by a reset), so the
-         // next load with the bootstrap restored finds the learning this
-         // session could not use.
+         // No model (neither the bootstrap on disk nor the copy built into
+         // the DLL read; 0.24.57: the fallback ranking is gone, so nothing
+         // ranks either): no theta lives in memory. Write back what the load
+         // read, unchanged (or emptied by a reset), so the next load with a
+         // bootstrap finds the learning this session could not use.
          std::lock_guard lock(s_carriedMutex);
          const bool theta = s_carriedTheta && WriteTheta(a_intfc, *s_carriedTheta);
          const bool bias = s_carriedBias && WriteBias(a_intfc, *s_carriedBias);
