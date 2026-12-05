@@ -136,10 +136,10 @@ namespace Huginn::Core::Gate
     /// wants its challenger for 1.5 s without a break):
     ///  - an ally stays "looked at" for kAllyAimHoldSec after the crosshair
     ///    leaves them (AllyAimHeld);
-    ///  - a heal (restore health) for someone else passes while a teammate is
-    ///    down or badly hurt (`allyDown`, AllyNeedsHeal), crosshair or not:
-    ///    that ally is who it is for. A resist or another buff for someone
-    ///    else still waits for the look.
+    ///  - a heal (restore health) for someone else passes while a teammate in
+    ///    heal reach is down or badly hurt (`allyDown`, AllyNeedsHealInReach),
+    ///    crosshair or not: that ally is who it is for. A resist or another
+    ///    buff for someone else still waits for the look.
     [[nodiscard]] constexpr bool NotAtAlly(bool targetsOthers, bool allyInCrosshair, bool healsHealth = false,
                                            bool allyDown = false) noexcept
     {
@@ -158,6 +158,40 @@ namespace Huginn::Core::Gate
     [[nodiscard]] constexpr bool AllyNeedsHeal(bool bleedout, float healthMissing) noexcept
     {
         return bleedout || healthMissing >= kAllyBadlyHurtMissing;
+    }
+
+    /// 0.24.56: how far past the reach the pass holds once open, as a share
+    /// of the reach. Without it a hurt follower strafing at the edge flipped
+    /// `allyDown` every poll, and the heal joined and left the candidates
+    /// mid-fight (/code-review #278).
+    inline constexpr float kAllyHealReachRelease = 1.1f;
+
+    /// 0.24.56: whether one teammate opens `allyDown` -- a teammate a heal can
+    /// work on (the caller rules out the undead) who needs one
+    /// (AllyNeedsHeal) within `reach`, or within reach x kAllyHealReachRelease
+    /// while the pass was open (`wasOpen`). The reach is the follower-heal
+    /// override's (fCriticalAllyHealthMaxDistance), so the gate and the
+    /// override agree on who can be healed. Before, the gate read every
+    /// teammate the target poll keeps, at any distance: on 2026-11-30
+    /// 19:00:52 the override ended with the follower out of reach (value
+    /// 1.00) while the gate still passed Healing Hands for them, and a combat
+    /// upsert put it on a key labelled "Ally Hurt" for 4 s. ally_injured
+    /// still reads every teammate: how hurt they are is a need whatever the
+    /// distance; whether a heal can reach them is the gate's.
+    [[nodiscard]] constexpr bool AllyNeedsHealInReach(bool bleedout, float healthMissing, float distance,
+                                                      float reach, bool wasOpen) noexcept
+    {
+        const float limit = wasOpen ? reach * kAllyHealReachRelease : reach;
+        return distance <= limit && AllyNeedsHeal(bleedout, healthMissing);
+    }
+
+    /// The reach the gate uses: `configured` when it is a positive number,
+    /// else `fallback` (the shipped default). A reach of 0 or below would
+    /// shut the heal's pass for good, with nothing in the setting's name
+    /// saying so (/code-review #278).
+    [[nodiscard]] constexpr float AllyHealReach(float configured, float fallback) noexcept
+    {
+        return configured > 0.0f ? configured : fallback;
     }
 
     /// How long an ally stays "looked at" after the crosshair (with its 0.3 s
