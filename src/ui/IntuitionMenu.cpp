@@ -843,9 +843,7 @@ namespace Huginn::UI
         // largest theta n cap term, need x column), or "learned" when no need
         // term is positive; the old engine's context / estimate / prior
         // breakdown is gone. An override shows no score (pinned); a row the
-        // Remembrance hold placed was never ranked (no score); the fallback
-        // ranking (no bootstrap) shows its s = ln u, labelled s, with no
-        // explanation.
+        // Remembrance hold placed was never ranked (no score).
         if (mode == DisplayMode::Verbose && !assignment.IsOverride() && !scored.isRememberedOnly) {
             const auto& t = scored.choice.top[0];
             // The assignment's score, not the held candidate's. The two differ
@@ -855,9 +853,7 @@ namespace Huginn::UI
             // the pre-filter lookup replaces only the item data). Display only.
             const double s = assignment.score;
             std::string scores;
-            if (scored.fallbackRanked) {
-                scores = std::format("s:{:+.1f} fallback", s);
-            } else if (t.need >= 0) {
+            if (t.need >= 0) {
                 const auto ni = static_cast<size_t>(t.need);
                 const auto ci = static_cast<size_t>(t.col);
                 scores = std::format("mu:{:+.1f} {}x{}", s,

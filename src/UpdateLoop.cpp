@@ -17,7 +17,6 @@
 #include "learning/SelectionTracker.h"
 #include "learning/SelectionLogV3.h"
 #include "learning/DiscoveryListener.h"
-#include "learning/legacy/LegacyRun.h"   // the old learner's clock and sweep (D2, R8.4)
 #include "util/ScopedTimer.h"
 #include "util/InventoryUtil.h"
 #include "weapon/WeaponRegistry.h"
@@ -705,19 +704,14 @@ void OnUpdate(float deltaSeconds)
     // The learner's play clock (memory with a useful life): loaded, unpaused
     // play only -- an open inventory or journal does not age what was learned.
     // deltaSeconds is already clamped to 1 s after an alt-tab.
-    if (Scoring::Legacy::HasLearner()) {
+    // R8.2: it drives the choice learner's b battery.
+    if (g_choiceLearner) {
         auto* ui = RE::UI::GetSingleton();
         if (ui && !ui->GameIsPaused()) {
-            Scoring::Legacy::AdvancePlayTime(deltaSeconds);
-            // R8.2: the same play clock drives the new learner's b battery.
-            if (g_choiceLearner) g_choiceLearner->AdvancePlayTime(deltaSeconds);
+            g_choiceLearner->AdvancePlayTime(deltaSeconds);
         }
     }
-    // Both forget sweeps run here, at most once a minute of play each. The old
-    // learner's left UtilityScorer's legacy pass in R8.3, which does not run
-    // with bLegacyLearnFeature and bShadowLegacy both off (0.24.17), so BNDW
-    // would grow while they are.
-    Scoring::Legacy::MaybeForgetFaded();
+    // The forget sweep runs here, at most once a minute of play.
     if (g_choiceLearner) g_choiceLearner->MaybeForgetFaded();
 
     float deltaMs = deltaSeconds * 1000.0f;

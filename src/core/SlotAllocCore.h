@@ -96,7 +96,7 @@ namespace Huginn::Core::SlotAlloc
         std::uint16_t uniqueID = 0;
         std::uint64_t dedupKey = 0;
         std::string name;
-        float utility = 0.0f;             // the old engine's value (the legacy policy, logs)
+        float utility = 0.0f;             // the R7 harness's utility (its fixtures, the legacy policy); 0 in captures since 0.24.57
         SlotScore score = 0.0;            // what the slot code ranks on
         float tieBreak = 0.0f;            // ScoredCandidate::TieBreakDps (the scorer's sort only)
         double sd = 0.0;                  // the score's sd (choice posterior; 0 in the fallback): the wildcard draw (R10)

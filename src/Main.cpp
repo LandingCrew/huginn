@@ -18,10 +18,7 @@
 #include "util/ExtraListStability.h"
 #include "scroll/ScrollRegistry.h"
 #include "learning/DiscoveryListener.h"
-#include "learning/FeatureBanditLearner.h"
-#include "learning/StateFeatures.h"
 #include "learning/UtilityScorer.h"
-#include "learning/legacy/LegacyScorer.h"   // g_legacyScorer (R8.4)
 #include "update/UpdateHandler.h"
 #include "input/InputHandler.h"
 #include "input/KeybindingSettings.h"
@@ -59,19 +56,17 @@
 #include "weapon/WeaponDepartureListener.h"
 #include "learning/ExternalEquipLearner.h"
 #include "learning/SelectionLogV3.h"
-#include "context/ContextWeightSettings.h"
-#include "context/ContextWeightConfig.h"
 #include "settings/SettingsReloader.h"
 #include "settings/ShippedDefaults.h"
 #include "console/ConsoleCommands.h"
 #include "effect/EffectCatalog.h"
-#include "persist/BanditSerializer.h"
+#include "persist/CosaveCallbacks.h"
 #include "persist/CharacterRecord.h"
+#include "persist/ChoiceSerializer.h"
 #include "learning/EquipEventBus.h"
 #include "learning/EquipSourceTracker.h"  // MarkHuginnEquip (Wheeler environment)
 #include "learning/SelectionTracker.h"
 #include "learning/PlayerInputGate.h"
-#include "learning/EquipSubscribers.h"
 #include "learning/ChoiceSubscriber.h"
 #include "needs/NeedSettings.h"
 #include "state/DropAheadProbe.h"
@@ -290,68 +285,27 @@ static void InitializeGameSystems(bool isNewGame, bool loadSucceeded = true)
         candidateGen.RefreshConfigFromGlobal();
     }
 
-    // ── 5. FeatureBanditLearner + UtilityScorer + ScorerSettings ──────────────
-    if (!g_featureBanditLearner) {
-        g_featureBanditLearner = std::make_unique<Huginn::Learning::FeatureBanditLearner>(&g_learningClock);
-        logger::info("FeatureBanditLearner initialized"sv);
-    }
-
+    // ── 5. The load's decision + UtilityScorer + ScorerSettings ───────────────
     // What the learning becomes: fresh for a new game, the in-memory learning
     // for a reload of the same character, the save's for anything else, by
     // the save's character ID and learning clock (persist/CharacterRecord.h;
-    // core/LearningClock.h DecideLoad, which names no learner). The old
-    // learner follows it here, the choice learner at step 6c. CommitLoad sets
-    // the clock after the old learner's Clear (which ticks); nothing at step
-    // 6c ticks.
+    // core/LearningClock.h DecideLoad, which names no learner). CommitLoad
+    // sets the clock; the choice learner follows the decision at step 6c,
+    // where nothing ticks.
     const auto characterLoad = Persist::DecideCharacterLoad(isNewGame, loadSucceeded);
     const auto loadDecision = characterLoad.verdict.decision;
-    Persist::ResolveLoadedLearner(*g_featureBanditLearner, loadDecision);
     Persist::CommitLoad(characterLoad);
-
-    if (!g_usageMemory) {
-        g_usageMemory = std::make_unique<Huginn::Learning::UsageMemory>();
-        logger::info("UsageMemory initialized"sv);
-    }
-
-    // ── 5b. EquipEventBus subscribers (once-only registration) ────────
-    {
-        // Cooldown is not a subscriber any more: it follows the count drop,
-        // selection or not (UpdateLoop's ProcessInventoryChanges).
-        static std::optional<Learning::BanditSubscriber> s_banditSub;
-        static std::optional<Learning::UsageMemorySubscriber> s_usageMemSub;
-
-        if (!s_banditSub.has_value()) {
-            s_banditSub.emplace(*g_featureBanditLearner);
-            s_usageMemSub.emplace(*g_usageMemory);
-            auto& bus = Learning::EquipEventBus::GetSingleton();
-            bus.Subscribe(&*s_banditSub);
-            bus.Subscribe(&*s_usageMemSub);
-            logger::info("EquipEventBus subscribers registered"sv);
-        }
-    }
 
     if (!g_utilityScorer) {
         g_utilityScorer = std::make_unique<Huginn::Scoring::UtilityScorer>();
         logger::info("UtilityScorer initialized"sv);
     }
-    // R8.4: the legacy scorer (D2's input), split out of UtilityScorer. It
-    // holds references to the old learner and UsageMemory, which are built
-    // once above and never replaced.
-    if (!g_legacyScorer) {
-        g_legacyScorer = std::make_unique<Huginn::Scoring::Legacy::LegacyScorer>(*g_featureBanditLearner, *g_usageMemory);
-    }
-
     {
         auto& scorerSettings = Scoring::ScorerSettings::GetSingleton();
         scorerSettings.LoadFromIni(mainIni);
         const auto scorerConfig = scorerSettings.BuildConfig();
         g_utilityScorer->SetConfig(scorerConfig);
-        g_legacyScorer->SetConfig(scorerConfig);
     }
-
-    // ── 6. ContextWeightSettings + WildcardConfig ──────────────────────
-    State::ContextWeightSettings::GetSingleton().LoadFromIni(mainIni);
-    g_legacyScorer->SetContextWeightConfig(State::ContextWeightSettings::GetSingleton().BuildConfig());
 
     // ── 6a. NeedSettings (the [Needs] response curves; the choice score reads
     //    the need vector; the bootstrap's curves replace their lines at step 6c)
@@ -361,7 +315,6 @@ static void InitializeGameSystems(bool isNewGame, bool loadSucceeded = true)
     Learning::LearningSettings::GetSingleton().LoadFromIni(mainIni);
     Learning::ExternalEquipLearner::GetSingleton().SetConfig(
         Learning::LearningSettings::GetSingleton().BuildConfig());
-    g_featureBanditLearner->SetMemoryLife(Learning::LearningSettings::GetSingleton().BuildConfig().memory);
 
     // Composition root: the learner declares which live values it needs, this
     // wires who answers. Keeps learning/ from including slot/ and wheeler/
@@ -388,14 +341,12 @@ static void InitializeGameSystems(bool isNewGame, bool loadSucceeded = true)
     // ── 6c. ChoiceLearner (R8.3: the ranking's model) ─────────────────
     // Created, and the bootstrap file read, once (the first load): its
     // items resolve through TESDataHandler::LookupForm. A missing or invalid
-    // file logs one error and the pipeline ranks on the old utility (the
-    // fallback; `hg status` says so). Then the load's cosave (THTA / BIAS)
+    // file logs one error and the copy compiled into the DLL is read instead
+    // (0.24.57; `hg status` names the source). Then the load's cosave (THTA / BIAS)
     // under the decision step 5 made (persist/ChoiceSerializer.h); not in
     // ResetPipelineSubsystems, which would wipe what the save restored.
     {
         const auto choiceSettings = Learning::ChoiceSettings::FromIni(mainIni);
-        Scoring::Legacy::SetEnabled(choiceSettings.legacyLearnFeature);
-        Scoring::Legacy::SetShadowEnabled(choiceSettings.shadowLegacy);
         const bool firstTime = !g_choiceLearner;
         if (firstTime) g_choiceLearner = std::make_unique<Learning::ChoiceLearner>(&g_learningClock);
         g_choiceLearner->SetSettings(choiceSettings);
@@ -406,12 +357,9 @@ static void InitializeGameSystems(bool isNewGame, bool loadSucceeded = true)
             static std::optional<Learning::ChoiceSubscriber> s_choiceSub;
             s_choiceSub.emplace(*g_choiceLearner);
             Learning::EquipEventBus::GetSingleton().Subscribe(&*s_choiceSub);
-            logger::info("[Choice] bLegacyLearnFeature = {} ({}), bShadowLegacy = {}, "
-                         "fCoveredPrior = {:.3g}, fThetaProcessNoise = {:.3g}, fFavoriteLifeMult = {:.3g}, sBootstrapBias = {}, "
+            logger::info("[Choice] fCoveredPrior = {:.3g}, fThetaProcessNoise = {:.3g}, fFavoriteLifeMult = {:.3g}, sBootstrapBias = {}, "
                          "bDiscoveryBoost = {} (x{:.3g}, half-life {:.0f} s)"sv,
-                choiceSettings.legacyLearnFeature,
-                choiceSettings.legacyLearnFeature ? "D2 live, engine A" : "engine B live, no D2 feature",
-                choiceSettings.shadowLegacy, choiceSettings.coveredPrior, choiceSettings.thetaProcessNoise,
+                choiceSettings.coveredPrior, choiceSettings.thetaProcessNoise,
                 choiceSettings.favoriteLifeMult, Core::Bootstrap::BiasModeName(choiceSettings.biasMode),
                 choiceSettings.discovery.enabled, choiceSettings.discovery.varMult, choiceSettings.discovery.halfLifeSec);
             // R8.3: the bootstrap's curves replace the [Needs] lines of the
@@ -542,11 +490,6 @@ static void InitializeGameSystems(bool isNewGame, bool loadSucceeded = true)
         HUGINN_RUN_SUITE(RunItemClassifierTests);
         HUGINN_RUN_SUITE(RunItemRegistryTests);
         HUGINN_RUN_SUITE(RunWeaponRegistryTests);
-        HUGINN_RUN_SUITE(RunMultiplicativeScoringTests);  // Stage 2d: Test multiplicative scoring formula
-        HUGINN_RUN_SUITE(RunRegressionTests);             // Regression suite for v1.0 refactor validation
-        HUGINN_RUN_SUITE(RunCosaveTests);                 // FeatureBanditLearner serialization round-trip
-        HUGINN_RUN_SUITE(RunStateFeaturesTests);          // Phase 3.5a: StateFeatures extraction tests
-        HUGINN_RUN_SUITE(RunFeatureBanditLearnerTests);   // Phase 3.5b: Feature-based bandit learner tests
         HUGINN_RUN_SUITE(RunOverrideNamespaceTests);      // Huginn_Overrides.ini section namespacing
         HUGINN_RUN_SUITE(RunSlotLockerResetTest);         // THROWAWAY (0.19.21): Reset() field completeness
         HUGINN_RUN_SUITE(RunSlotLockerInstanceLockTest);  // THROWAWAY (0.20.28): per-stack lock breaking
@@ -556,7 +499,6 @@ static void InitializeGameSystems(bool isNewGame, bool loadSucceeded = true)
         HUGINN_RUN_SUITE(RunSlotClassCapTest);            // [SlotLocker] class cap
         HUGINN_RUN_SUITE(RunSlotClassCapHoldTest);        // ...through the slot hold
         HUGINN_RUN_SUITE(RunHomeKeyTest);                 // [SlotLocker] home keys
-        HUGINN_RUN_SUITE(RunBuffElementResistTest);       // THROWAWAY (0.20.63): buff element != resist
         HUGINN_RUN_SUITE(RunNeedVectorTests);             // R3: the need vector on the live game
         RemoveSyntheticFacetResolver();
         logger::info("Debug load suites done"sv);

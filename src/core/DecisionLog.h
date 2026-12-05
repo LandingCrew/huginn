@@ -33,12 +33,11 @@
 //         "nothing" records of needs that started on one tick share the onset's)
 //   dec   one decision, referring to its context by id
 //
-// 0.23.53: every held or eligible row also carries the old engine's score
-// parts whatever its floors (OldScore.h: the learner's est, confidence,
-// evidence and UCB, the recency boost, the prior, the context weight, the
-// floor, an unscored candidate's would-be utility), the favourite bit and the
-// vanilla hotkey; a context the run's scorer parameters and state features
-// ("old"); a pick the id of its v2 record ("rid").
+// 0.23.53: every held or eligible row also carries the favourite bit and the
+// vanilla hotkey. (0.23.53 to 0.24.56 also logged the old engine's score
+// parts -- the row columns util, est..wu, fl, lm, um and the D2 shadow's
+// amu..bk, a context's "old", a pick's v2 record id "rid"; version 4, 0.24.57,
+// dropped them with the old engine. The readers take both by column name.)
 //
 // This file is the pure part: the plain records, the encoder that turns them
 // into lines (tracking which caps and contexts the current segment has
@@ -52,7 +51,6 @@
 #include "EffectMapper.h"
 #include "FilterReason.h"
 #include "NeedEvaluator.h"
-#include "OldScore.h"
 
 #include <array>
 #include <cstddef>
@@ -67,7 +65,9 @@
 
 namespace Huginn::Core::DecisionLog
 {
-    inline constexpr int kVersion = 3;
+    /// 4 since 0.24.57 (the old engine's columns gone); the file is still
+    /// Huginn_Selections_v3.jsonl.
+    inline constexpr int kVersion = 4;
 
     enum class Outcome : std::uint8_t { Key, Wheel, Menu, Nothing };
     [[nodiscard]] std::string_view OutcomeName(Outcome o) noexcept;
@@ -101,8 +101,8 @@ namespace Huginn::Core::DecisionLog
     // --- A row's flags --------------------------------------------------------
     namespace Flag
     {
-        inline constexpr std::uint16_t Eligible = 1;       // a candidate of the last pipeline run (no floor)
-        inline constexpr std::uint16_t Scored = 2;         // ...that also passed the old engine's floors (util set)
+        inline constexpr std::uint16_t Eligible = 1;       // a candidate of the last pipeline run
+        // 2: "scored" until 0.24.56 (the old engine's floors kept the row); not reused
         inline constexpr std::uint16_t Held = 4;           // carried, or a spell the player knows
         inline constexpr std::uint16_t Equipped = 8;       // in a hand, worn, or the nocked ammo
         inline constexpr std::uint16_t Shown = 16;         // on the page the player saw (slot = its key)
@@ -111,18 +111,17 @@ namespace Huginn::Core::DecisionLog
         inline constexpr std::uint16_t Remembered = 128;   // shown by a Remembrance hold
         inline constexpr std::uint16_t AddedAtPick = 256;  // the chosen item, missing from the context
         /// 0.23.53: in the player's favourites (an item's ExtraHotkey, a spell
-        /// in MagicFavorites), or a candidate the old engine read as favourited.
+        /// in MagicFavorites), or a candidate the pipeline read as favourited.
         inline constexpr std::uint16_t Favorite = 512;
     }
 
     inline constexpr std::uint8_t kNoKind = 255;    // not in the effect catalog
-    inline constexpr std::uint8_t kNoSource = 255;  // not a candidate of the old engine
+    inline constexpr std::uint8_t kNoSource = 255;  // not a candidate of the pipeline
     inline constexpr std::uint8_t kNoFilter = 255;  // not dropped by a candidate filter
     inline constexpr float kNone = std::numeric_limits<float>::quiet_NaN();
     inline constexpr std::int8_t kNoHotkey = -1;
     inline constexpr std::int16_t kExNone = -2;     // no shadow score on the row
     inline constexpr std::int16_t kExLearned = -1;  // a shadow score with no positive need term
-    inline constexpr std::int8_t kNoShadowKey = -2; // 0.24.17: no D2 shadow page key on the row (-1 = off that page)
 
     /// One item the player could have chosen.
     struct Row
@@ -130,10 +129,9 @@ namespace Huginn::Core::DecisionLog
         std::uint32_t form = 0;
         std::uint16_t uid = 0;              // the stack's ExtraUniqueID (weapons, armour), else 0
         std::uint8_t kind = kNoKind;        // Effect::Kind
-        std::uint8_t src = kNoSource;       // the old engine's candidate source type (names in the head)
+        std::uint8_t src = kNoSource;       // the candidate's source type (names in the head)
         std::uint16_t flags = 0;
         std::int8_t slot = -1;              // the key it was shown on, -1 = off the page
-        float util = kNone;                 // the old engine's utility (Scored rows), else none
         std::array<float, kCrossCount> cross{};
         float wildcardP = kNone;            // P(this item was rolled as the wildcard it is shown as)
         /// 0.23.46, row column "fb": the candidate filter that dropped the item
@@ -144,37 +142,19 @@ namespace Huginn::Core::DecisionLog
         /// gave `covered` (Coverage::Result::remaining; -1 = no timer); none
         /// when the row is not covered.
         float coveredSec = kNone;
-        /// 0.23.53: the old engine's score parts (row columns est..wu, fl).
-        OldScore old;
         /// 0.23.53, row column "hk": the vanilla favourites hotkey bound to
         /// the item (0-7 = keys 1-8), kNoHotkey when none.
         std::int8_t hotkey = kNoHotkey;
-        /// 0.23.56 (R8.2), row columns "mu", "sd", "lm", "um", "ex": the new
-        /// model (core/ChoiceScore.h), in shadow at 0.23.56; from 0.24.0
-        /// (R8.3) the live ranking's values.
-        /// mu and sd the row's score and its sd under the diagonal posterior
-        /// (no kappa); lm the D2 legacy feature ln learn mult (0 off the
-        /// floors) and um util missing (0/1), for a candidate of the run;
-        /// ex the explanation: the (need, column) of the largest
-        /// theta n cap term, kExLearned when none is positive ("learned").
+        /// 0.23.56 (R8.2), row columns "mu", "sd", "ex": the new model
+        /// (core/ChoiceScore.h), in shadow at 0.23.56; from 0.24.0 (R8.3) the
+        /// live ranking's values. mu and sd the row's score and its sd under
+        /// the diagonal posterior (no kappa); ex the explanation: the (need,
+        /// column) of the largest theta n cap term, kExLearned when none is
+        /// positive ("learned").
         float mu = kNone;
         float sd = kNone;
-        float lm = kNone;
-        std::int8_t um = -1;                 // -1 = none
         std::int16_t exNeed = kExNone;
         std::int16_t exCol = -1;
-        /// 0.24.17, row columns "amu", "ar", "br", "ak", "bk": the D2 engine
-        /// in shadow beside the live one (core/ShadowCompare.h), on a
-        /// candidate of a run the shadow ran on: engine A's mu; the row's
-        /// rank under A and under the live ranking (1 = first, 0 = none); its
-        /// key on A's stateless page and on the live ranking's stateless page
-        /// (core/SlotAllocStateless.h; -1 off, kNoShadowKey none). Logged
-        /// only: the live learner does not read them (tools/prune/r8_check.py).
-        float legacyShadowMu = kNone;
-        std::int16_t legacyShadowRankA = 0;
-        std::int16_t legacyShadowRankB = 0;
-        std::int8_t legacyShadowKeyA = kNoShadowKey;
-        std::int8_t legacyShadowKeyB0 = kNoShadowKey;
         /// cap(i): without capOwner, an entry that lives for the process (the
         /// record's, or a late one: immutable, so the encoder keys it by
         /// address); with it, a copy or per-instance entry capOwner keeps
@@ -229,9 +209,6 @@ namespace Huginn::Core::DecisionLog
             float limit = 1.0f;               // the commanded-actor limit (perk entry point)
             std::vector<Coverage::CommandedActor> list;
         } summon;
-        /// The old engine's run behind the eligible rows (0.23.53, OldScore.h);
-        /// written as "old" when valid.
-        OldRun old;
         /// 0.23.55 (R8.1): the left(r) centre ([Scoring] fRefreshPriorSec)
         /// the rows' covered(i) was computed with, read when the context was
         /// taken. Not written: the writer starts a new segment when it differs
@@ -262,7 +239,7 @@ namespace Huginn::Core::DecisionLog
         std::string kind;           // "consume" / "equip"
         float confirmMs = 0.0f;     // press -> confirmation
         bool repeat = false;        // the same item equipped again within the repeat window
-        bool learned = true;        // the frozen learner took it
+        bool learned = true;        // it went through the equip bus (false: a pick the external path skipped)
         std::string skip;           // why it did not: "stale", "disabled", "armour"
         std::shared_ptr<const Context> ctx;
         float ctxAgeMs = 0.0f;      // press time minus the context's time
@@ -274,10 +251,6 @@ namespace Huginn::Core::DecisionLog
         /// before the press (hands and nocked ammo; 0 for anything else, which
         /// an equip event shows was not worn).
         bool preEquipped = false;
-        /// 0.23.53: the record id shared with this pick's v2 record
-        /// (Huginn_Selections.jsonl "rid", per launch: join on launch + rid).
-        /// 0 = no v2 record (nothing, a pick the frozen learner skipped, test mode).
-        std::uint64_t rid = 0;
         // nothing only. A record stands for one STRETCH of a need episode
         // (core/NeedEpisodes.h "lap", 0.23.51): the whole episode when it
         // never lapped.
@@ -295,7 +268,7 @@ namespace Huginn::Core::DecisionLog
         std::string launch;
         std::string list;
         std::string build;                        // "0.23.15 (sha)"
-        std::vector<std::string> sourceNames;     // the old engine's source types, by index
+        std::vector<std::string> sourceNames;     // the candidates' source types, by index
         float onset = 0.5f, expiry = 0.25f;       // the episode thresholds in force
         double minSec = 1.0, graceSec = 4.0, answerSlackSec = 0.5;
         // 0.23.16: a death drops the open episodes and those in their grace

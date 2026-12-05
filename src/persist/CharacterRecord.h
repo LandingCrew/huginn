@@ -8,20 +8,19 @@
 namespace Huginn::Persist
 {
    // =========================================================================
-   // SKSE Cosave -- HCID: which character, and its learning clock (0.24.22:
-   // moved out of BanditSerializer, which R12 retires with the old learner)
+   // SKSE Cosave -- HCID: which character, and its learning clock (0.24.22)
    // =========================================================================
-   // Written and read inside BanditSerializer's callbacks (one SKSE unique ID
-   // per plugin, 'QCNO'), beside THTA / BIAS / DISC and BNDW -- so R12, which
-   // retires BanditSerializer, has to move that registration out of it first:
+   // Written and read inside the cosave callbacks (persist/CosaveCallbacks.h;
+   // one SKSE unique ID per plugin, 'QCNO'), beside THTA / BIAS / DISC:
    //   v2: [characterID: uint64] [learning clock: uint64]
    // The ID is random at new game; a save without the record is treated as a
    // different character and given a new one. Lets a load tell "the same
    // character, reloaded" from "a different character", and "this save is
    // behind what is in memory" from "this save is ahead" (core/
-   // LearningClock.h DecideLoad). The clock is g_learningClock, which both
-   // learners and the resets tick (0.24.22; the old learner's own count
-   // before); the format did not change, so older saves load as they are.
+   // LearningClock.h DecideLoad). The clock is g_learningClock, which the
+   // choice learner and the resets tick (0.24.22; the old learner's own
+   // count before, and with them until it retired, 0.24.57); the format did
+   // not change, so older saves load as they are.
    // Older Huginn versions skip the record with one warning.
    // =========================================================================
    inline constexpr uint32_t kRecordType_CharacterID = 'DICH';  // 'HCID' on disk
@@ -49,12 +48,11 @@ namespace Huginn::Persist
    };
 
    /// kNewGame / kPostLoadGame, step 5: decide what the learning becomes.
-   /// Consumes the buffered HCID and changes nothing else; the learners
-   /// follow the decision, then CommitLoad.
+   /// Consumes the buffered HCID and changes nothing else; CommitLoad, then
+   /// the choice learner follows the decision (step 6c).
    [[nodiscard]] CharacterLoad DecideCharacterLoad(bool isNewGame, bool loadSucceeded);
 
    /// Set the learning clock and the active character to the decision's, and
-   /// log it. AFTER the old learner followed it (its Clear ticks the clock);
-   /// the choice learner's load steps (step 6c) do not tick.
+   /// log it. The choice learner's load steps (step 6c) do not tick.
    void CommitLoad(const CharacterLoad& load);
 }

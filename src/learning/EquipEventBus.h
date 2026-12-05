@@ -16,7 +16,8 @@ namespace Huginn::Learning
         virtual ~IEquipSubscriber() = default;
         virtual void OnEquipEvent(const EquipEvent& event) = 0;
         /// Called every update tick (SelectionTracker::Update), for work a
-        /// subscriber defers -- the learner's delayed passed-over updates.
+        /// subscriber defers (none since the old learner's delayed
+        /// passed-over updates retired, 0.24.57).
         virtual void OnTick(std::chrono::steady_clock::time_point /*now*/) {}
         /// Called on a game load and on `hg reset`: drop anything deferred.
         virtual void OnReset() {}
@@ -33,7 +34,7 @@ namespace Huginn::Learning
     // Lock ordering (must be respected to avoid deadlocks):
     //   StateManager shared locks (acquired in Capture)
     //   → m_mutex (acquired to snapshot the subscriber list)
-    //   → subscriber internal locks (each learner's m_mutex, the recency memory's, etc.)
+    //   → subscriber internal locks (the choice learner's)
     //
     // Capture takes no bus lock; Dispatch calls subscribers outside m_mutex.
     // =========================================================================

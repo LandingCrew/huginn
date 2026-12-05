@@ -61,12 +61,12 @@ namespace Huginn::Settings
         ///   RunExclusive themselves (the mutex is not re-entrant; a caller-side
         ///   wrap deadlocks). ModCallbackEvent senders (dMenu) may dispatch from
         ///   any thread, so the callee-side lock is load-bearing, not belt-and-braces.
-        /// - POD settings singletons (ScorerSettings, ContextWeightSettings) read without locks
+        /// - POD settings singletons (ScorerSettings) read without locks
         /// - SlotSettings uses shared_mutex internally for safe concurrent access
         /// - Side effects are ordered to prevent inconsistent state
         void ReloadAllSettings(const std::filesystem::path& iniPath);
 
-        /// Clear the FeatureBanditLearner AND reset SlotLocker, under the update mutex.
+        /// Reset the choice learner AND SlotLocker, under the update mutex.
         ///
         /// Single source of truth shared by `hg reset weights` and the dMenu
         /// "reset learning data" button — both must reset SlotLocker too, or
@@ -78,15 +78,14 @@ namespace Huginn::Settings
         /// records carried from the load emptied.
         ///
         /// Ticks the learning clock (core/LearningClock.h, 0.24.22), so a
-        /// reload of an older save keeps the reset: once at the reset, and
-        /// once more in the old learner's Clear while it exists (until R12).
+        /// reload of an older save keeps the reset: once, at the reset,
+        /// before the learner is reset (0.24.57).
         ///
-        /// @return The old learner's items cleared and what the choice reset
-        ///         did (for the player's message), or nullopt before the first
-        ///         game load (no learner exists: nothing was reset).
+        /// @return What the choice reset did (for the player's message), or
+        ///         nullopt before the first game load (no learner exists:
+        ///         nothing was reset).
         struct LearningReset
         {
-            size_t learnerItems = 0;
             const char* choice = "";
         };
         static std::optional<LearningReset> ResetLearningData();

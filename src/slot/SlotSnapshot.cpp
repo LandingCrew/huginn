@@ -122,14 +122,12 @@ namespace Huginn::Slot
             c.uniqueID = sc.GetUniqueID();
             c.dedupKey = base.GetDeduplicationKey();
             c.name = std::string(sc.GetName());
-            c.utility = sc.utility;
             c.score = sc.SlotScore();
             c.tieBreak = sc.TieBreakDps();
-            // R10: the score's sd for the wildcard draw (core/WildcardPick.h);
-            // none in the fallback ranking (no posterior: the draw is uniform).
+            // R10: the score's sd for the wildcard draw (core/WildcardPick.h).
             // 0.24.14: with b's variance x the discovery boost for a newly
             // gained item (core/DiscoveryBoost.h; 1 for every other row).
-            c.sd = sc.fallbackRanked ? 0.0 : std::sqrt(std::max(sc.choice.WildcardVar(), 0.0));
+            c.sd = std::sqrt(std::max(sc.choice.WildcardVar(), 0.0));
             c.isRememberedOnly = sc.isRememberedOnly;
             c.isEquipped = base.isEquipped;
             c.playerEquipped = player && player->IsItemEquipped(base.formID);

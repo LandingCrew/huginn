@@ -17,7 +17,7 @@ namespace Huginn::Learning
     void EquipEventBus::Dispatch(const EquipEvent& event)
     {
         // Snapshot subscriber list under m_mutex, then dispatch OUTSIDE it.
-        // Subscribers acquire their own internal locks (learner m_mutex, UsageMemory::m_mutex),
+        // Subscribers acquire their own internal locks (the choice learner's m_mutex),
         // so dispatching under m_mutex would create a lock-inversion risk if any code path
         // ever holds those locks and calls Dispatch() or Subscribe().
         std::vector<IEquipSubscriber*> snapshot;
@@ -61,19 +61,12 @@ namespace Huginn::Learning
         event.formID = formID;
         event.source = source;
 
-        // Evaluate state once for all subscribers. StateFeatures are extracted
-        // directly (continuous features for the learner); GameState is the discretized
-        // version (for UsageMemory context hashing). Both derive from the SAME
-        // player/targets copies below, so features and gameState can't disagree.
-        // NOTE: each accessor takes its own shared_lock — this is NOT one atomic
-        // StateManager snapshot, and world (fetched later) can skew slightly
-        // relative to player/targets. That's acceptable; the invariant that
-        // matters here is features/gameState consistency.
+        // Evaluate state once for all subscribers: the discretized GameState
+        // ([Reach] reads whether the press was in a fight). 0.24.57: the old
+        // learner's press-time features (StateFeatures) retired with it.
         auto& stateMgr = State::StateManager::GetSingleton();
         auto player = stateMgr.GetPlayerState();
         auto targets = stateMgr.GetTargets();
-
-        event.features = StateFeatures::FromState(player, targets);
 
         if (auto* evaluator = Huginn::GetStateEvaluator()) {
             event.gameState = evaluator->EvaluateCurrentState(player, targets);

@@ -108,7 +108,7 @@ TEST_CASE("hard gates: not_dark -- daylight, a light already up, a torch already
     CHECK(Gate::NotDark(Gate::DarknessApplies(true, false, true, false)));
 }
 
-TEST_CASE("hard gates: the light threshold boundary ([ContextWeights] fDarkLightLevel)")
+TEST_CASE("hard gates: the light threshold boundary ([Candidates] fDarkLightLevel)")
 {
     constexpr float enter = 0.35f;   // the shipped fDarkLightLevel
     constexpr float gap = 0.10f;

@@ -104,7 +104,6 @@ namespace
     /// flag, and before 0.24.57 the D2 feature at 0 / 1).
     void EngineB(C::Features& f, bool eligible)
     {
-        C::SetLegacy(f, C::LegacyFeature(false, true, 0.75));
         if (eligible) f[static_cast<std::size_t>(C::Feature::eligible)] = 1.0;
     }
 

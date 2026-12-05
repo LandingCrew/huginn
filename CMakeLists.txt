@@ -81,7 +81,19 @@ add_custom_command(
    DEPENDS "${HUGINN_SHIPPED_MAIN_INI}" "${HUGINN_SHIPPED_DMENU_JSON}" "${PROJECT_SOURCE_DIR}/cmake/EmbedShipped.cmake"
    COMMENT "Embedding the shipped Huginn.ini and dMenu descriptor"
    VERBATIM)
-add_custom_target(huginn_shipped_files DEPENDS "${HUGINN_SHIPPED_HEADER}")
+# 0.24.57: the shipped bootstrap too (cmake/EmbedBootstrap.cmake), in a header
+# of its own: the choice learner reads it when Data/SKSE/Plugins/
+# Huginn_Bootstrap.json is missing or invalid.
+set(HUGINN_SHIPPED_BOOTSTRAP_HEADER "${HUGINN_GENERATED_DIR}/huginn/ShippedBootstrap.h")
+set(HUGINN_SHIPPED_BOOTSTRAP "${PROJECT_SOURCE_DIR}/configs/Huginn_Bootstrap.json")
+add_custom_command(
+   OUTPUT "${HUGINN_SHIPPED_BOOTSTRAP_HEADER}"
+   COMMAND "${CMAKE_COMMAND}" "-DBOOTSTRAP=${HUGINN_SHIPPED_BOOTSTRAP}" "-DOUT=${HUGINN_SHIPPED_BOOTSTRAP_HEADER}"
+           -P "${PROJECT_SOURCE_DIR}/cmake/EmbedBootstrap.cmake"
+   DEPENDS "${HUGINN_SHIPPED_BOOTSTRAP}" "${PROJECT_SOURCE_DIR}/cmake/EmbedBootstrap.cmake"
+   COMMENT "Embedding the shipped bootstrap"
+   VERBATIM)
+add_custom_target(huginn_shipped_files DEPENDS "${HUGINN_SHIPPED_HEADER}" "${HUGINN_SHIPPED_BOOTSTRAP_HEADER}")
 
 add_subdirectory(src)
 

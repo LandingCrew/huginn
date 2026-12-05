@@ -3,6 +3,7 @@
 #include "core/ChoiceLive.h"
 #include "core/Coverage.h"
 #include "core/Sha256.h"
+#include "huginn/ShippedBootstrap.h"   // 0.24.57: the copy read when the file is missing or invalid
 
 #include <algorithm>
 #include <cctype>
@@ -65,25 +66,13 @@ namespace Huginn::Learning
             return false;
         }
 
-        /// The extra features a logged row carries (format v1's list); the old
-        /// engine's per-row multipliers (ln fav / corr / potion, ln learner) are
-        /// not in the row and read 0. R8.4: `ln util` reads 0 too (the build
-        /// refuses a weight on it, core/Bootstrap.cpp), as in the live ranking.
-        /// The D2 feature is the one the live score read: the row's um and lm
-        /// (0.24.17). Until 0.24.10 it was read off whether the old floors
-        /// scored the row (a finite `util`), which was the same thing while the
-        /// legacy pass ran only for the live score; from 0.24.17 it also runs
-        /// for the D2 shadow with the live score reading 0 / 1, and `util` is
-        /// then set on rows whose score read um 1. A row with no um (held,
-        /// never a candidate) reads 1, as it did (its util was never set).
+        /// The extra features a logged row carries (format v1's list): its
+        /// key on the page and the eligible flag. The old engine's row
+        /// features read 0 since it retired (0.24.57; `util missing` is the
+        /// model's constant, Model::rowConst), as in the live ranking.
         C::Features RowFeatures(const DL::Row& r)
         {
             C::Features f{};
-            const bool scored = r.um == 0;
-            f[static_cast<std::size_t>(C::Feature::util_missing)] = scored ? 0.0 : 1.0;
-            if (scored) {
-                if (std::isfinite(r.lm)) f[static_cast<std::size_t>(C::Feature::ln_learn_mult)] = r.lm;
-            }
             if ((r.flags & DL::Flag::Shown) && r.slot >= 0 && r.slot < 8) {
                 f[static_cast<std::size_t>(C::Feature::slot0) + static_cast<std::size_t>(r.slot)] = 1.0;
             }
@@ -113,8 +102,6 @@ namespace Huginn::Learning
         auto finiteOr = [](double v, double fallback) { return std::isfinite(v) ? v : fallback; };
         s.coveredPrior = std::clamp(
             finiteOr(ini.GetDoubleValue("Scoring", "fCoveredPrior", s.coveredPrior), s.coveredPrior), -10.0, 10.0);
-        s.legacyLearnFeature = ini.GetBoolValue("Scoring", "bLegacyLearnFeature", s.legacyLearnFeature);
-        s.shadowLegacy = ini.GetBoolValue("Scoring", "bShadowLegacy", s.shadowLegacy);
         s.favoriteLifeMult = std::clamp(ini.GetDoubleValue("Favorites", "fFavoriteLifeMult", s.favoriteLifeMult), 1.0, 100.0);
         s.discovery.enabled = ini.GetBoolValue("Learning", "bDiscoveryBoost", s.discovery.enabled);
         s.discovery.varMult = ini.GetDoubleValue("Learning", "fDiscoveryBoostVarMult", s.discovery.varMult);
@@ -153,28 +140,45 @@ namespace Huginn::Learning
     bool ChoiceLearner::LoadBootstrap(const std::filesystem::path& path)
     {
         const auto t0 = std::chrono::steady_clock::now();
+        // The file on disk wins when it is there and valid; otherwise the copy
+        // compiled into the DLL (0.24.57: no fallback ranking any more).
         std::string text;
+        std::string source = "file";
+        std::optional<Core::Bootstrap::ReadResult> fileRead;
         {
             std::ifstream in(path, std::ios::binary);
-            if (!in) {
-                logger::error("[Choice] {} not found: the choice model is off and the pipeline ranks on the old "
-                              "utility (FALLBACK; `hg status` says so)"sv, path.string());
-                m_ready.store(false, std::memory_order_release);
-                return false;
+            if (in) {
+                std::ostringstream ss;
+                ss << in.rdbuf();
+                text = ss.str();
+                fileRead = Core::Bootstrap::Read(text);
             }
-            std::ostringstream ss;
-            ss << in.rdbuf();
-            text = ss.str();
+            else {
+                logger::error("[Choice] {} not found: reading the bootstrap compiled into Huginn.dll instead "
+                              "(`hg status` says so)"sv, path.string());
+                source = "embedded (the file is missing)";
+            }
         }
-        auto read = Core::Bootstrap::Read(text);
+        if (fileRead && !fileRead->Ok()) {
+            std::string why;
+            for (std::size_t i = 0; i < fileRead->errors.size() && i < 3; ++i) {
+                why += (i ? "; " : "") + fileRead->errors[i];
+            }
+            if (fileRead->errors.size() > 3) why += std::format("; ... ({} problems)", fileRead->errors.size());
+            logger::error("[Choice] {} is not a valid bootstrap (format version 1): {} -- reading the bootstrap "
+                          "compiled into Huginn.dll instead (`hg status` says so)"sv,
+                path.string(), why);
+            source = "embedded (the file is invalid)";
+            fileRead.reset();
+        }
+        if (!fileRead) text.assign(Shipped::BootstrapText());
+        auto read = fileRead ? std::move(*fileRead) : Core::Bootstrap::Read(text);
         const double parseMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
         if (!read.Ok()) {
-            std::string why;
-            for (std::size_t i = 0; i < read.errors.size() && i < 3; ++i) why += (i ? "; " : "") + read.errors[i];
-            if (read.errors.size() > 3) why += std::format("; ... ({} problems)", read.errors.size());
-            logger::error("[Choice] {} is not a valid bootstrap (format version 1): {} -- the choice model is off and "
-                          "the pipeline ranks on the old utility (FALLBACK; `hg status` says so)"sv,
-                path.string(), why);
+            // The embedded copy is configs/Huginn_Bootstrap.json, which the
+            // host tests read (BootstrapTests.cpp): this is a broken build.
+            logger::critical("[Choice] The bootstrap compiled into Huginn.dll does not read ({}): nothing ranks "
+                             "(a broken build)"sv, read.errors.empty() ? std::string("?") : read.errors[0]);
             m_ready.store(false, std::memory_order_release);
             return false;
         }
@@ -197,18 +201,20 @@ namespace Huginn::Learning
         }
         const double totalMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
 
-        // Features the file weighs that a logged row cannot supply (R8.2: lm,
-        // um, slot N and eligible are supplied; R8.4: ln util is refused, below).
-        std::string unsupplied;
+        // The old engine's features the file weighs (0.24.57: every row reads
+        // them as 0, core/Bootstrap.cpp; `util missing` is the row constant).
+        std::string retired;
         for (const auto& [name, w] : read.doc->features) {
-            if (name == "ln fav" || name == "ln corr" || name == "ln potion" || name == "ln learner") {
-                unsupplied += (unsupplied.empty() ? "" : ", ") + name;
-            }
+            if (w == 0.0 || name == C::kUtilMissingName) continue;
+            if (std::find(C::kRetiredFeatureNames.begin(), C::kRetiredFeatureNames.end(), name) ==
+                C::kRetiredFeatureNames.end()) continue;
+            retired += (retired.empty() ? "" : ", ") + name;
         }
         {
             std::unique_lock lock(m_mutex);
             m_createdUtc = read.doc->createdUtc;
             m_sha256 = Core::Sha256Hex(text);
+            m_source = source;
             m_bootModel = std::move(mapped.model);
             // covered starts at fCoveredPrior (MapToBuild read it outside the
             // lock; a reload may have moved it since): the boot model holds
@@ -229,26 +235,24 @@ namespace Huginn::Learning
         }
         const auto& rep = mapped.report;
         const auto& d = *m_doc;
-        logger::info("[Choice] Bootstrap '{}' read in {:.1f} ms ({:.1f} ms with items): {} {}, created {}, sha256 {}; "
+        logger::info("[Choice] Bootstrap '{}' ({}) read in {:.1f} ms ({:.1f} ms with items): {} {}, created {}, sha256 {}; "
                      "needs {} mapped, {} unknown (skipped), {} at the prior; columns {} mapped, {} unknown, {} at the prior; "
-                     "recent {} from the file, {} at the prior (tau {}); kappa {:.4g}; {} feature weight(s); curves {}; "
+                     "recent {} from the file, {} at the prior (tau {}); kappa {:.4g}; {} feature weight(s), row constant "
+                     "{:+.4g}; curves {}; "
                      "items {} resolved of {} ({} gone, {} not a catalog kind, {} name differs, {} duplicate); "
                      "b from the file: {} (sBootstrapBias = {}, file character {}){}"sv,
-            d.spec, parseMs, totalMs, d.outcomes,
+            d.spec, source, parseMs, totalMs, d.outcomes,
             d.grading == C::Grading::Graded ? "graded" : d.grading == C::Grading::Presence ? "presence" : "presence+strength",
             d.createdUtc.empty() ? "?" : d.createdUtc, m_sha256.substr(0, 16),
             rep.needsMapped, rep.needsUnknown.size(), rep.needsPrior, rep.colsMapped, rep.colsUnknown.size(), rep.colsPrior,
-            rep.recentMapped, rep.recentPrior, d.taus.size(), d.kappa, rep.featuresWeighted, rep.curvesMapped,
+            rep.recentMapped, rep.recentPrior, d.taus.size(), d.kappa, rep.featuresWeighted, m_bootModel.rowConst,
+            rep.curvesMapped,
             irep.resolved, d.items.size(), irep.unresolved, irep.kindMismatch, irep.nameMismatch, irep.duplicateForm,
             settings.biasMode == Core::Bootstrap::BiasMode::Always  ? "always"
             : settings.biasMode == Core::Bootstrap::BiasMode::Never ? "never"
                                                                     : "when the save is that character",
             Core::Bootstrap::BiasModeName(settings.biasMode), d.sourceChar.empty() ? "several" : d.sourceChar,
-            unsupplied.empty() ? "" : std::format("; WARNING: weighs {} which a row does not supply (read 0)", unsupplied));
-        if (rep.featuresRefused > 0) {
-            logger::warn("[Choice] The bootstrap weighs 'ln util': refused, read as 0 (R8.4: the old utility does not "
-                         "rank; D2 reads only 'ln learn mult' and 'util missing')"sv);
-        }
+            retired.empty() ? "" : std::format("; the old engine's {} read as 0 (retired in 0.24.57)", retired));
         if (C::WeighsSlots(m_bootModel)) {
             // core/ChoiceLive.h: a position is the allocation's output, so the
             // ranking cannot read it; only the logged mu and logit do.
@@ -265,6 +269,12 @@ namespace Huginn::Learning
         m_settings = s;
         Touch();
         Note(ClockEvent::Settings);
+    }
+
+    std::string ChoiceLearner::BootstrapSource() const
+    {
+        std::shared_lock lock(m_mutex);
+        return m_source;
     }
 
     ChoiceSettings ChoiceLearner::GetSettings() const
@@ -442,7 +452,7 @@ namespace Huginn::Learning
         const bool nothing = d.outcome == DL::Outcome::Nothing;
         // The item's first pick ends its discovery boost (core/DiscoveryBoost.h),
         // whether or not the update can use the decision, and with the model
-        // off too (the fallback ranking still has picks): the player found it.
+        // off too: the player found it.
         bool boostEnded = false;
         {
             std::unique_lock lock(m_mutex);

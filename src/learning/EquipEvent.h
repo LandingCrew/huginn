@@ -2,7 +2,6 @@
 
 #include "Config.h"
 #include "DecisionCapture.h"
-#include "StateFeatures.h"
 #include "PipelineStateCache.h"
 #include "state/GameState.h"
 #include <RE/Skyrim.h>
@@ -48,21 +47,13 @@ namespace Huginn::Learning
         return kind == SelectionKind::Consumable ? "consume" : "equip";
     }
 
-    /// One confirmed selection, one target (BanditSubscriber, SelectionLog).
-    /// The same for every kind since the choice target (0.23.0); the kind
-    /// stays a parameter for the log.
-    [[nodiscard]] inline constexpr float RewardFor(SelectionKind /*kind*/) noexcept
-    {
-        return Config::CHOICE_TARGET;
-    }
-
     // =========================================================================
     // EQUIP EVENT - one CONFIRMED player selection, dispatched to subscribers
     // =========================================================================
     // Everything here is captured when the player CHOSE (SelectionTracker::
-    // Select), not when the choice was confirmed: the state the learner
-    // trains on is the state the player acted in, and the bar is what the
-    // player was looking at.
+    // Select), not when the choice was confirmed: the decision the learner
+    // trains on is the one the player made, and the bar is what the player
+    // was looking at.
     // =========================================================================
     struct EquipEvent
     {
@@ -77,8 +68,9 @@ namespace Huginn::Learning
         // above is unchanged.
         std::string_view notCandidate;
 
-        // Press-time state (EquipEventBus::Capture)
-        StateFeatures   features{};
+        // Press-time state (EquipEventBus::Capture): the discretized game
+        // state ([Reach]'s in-a-fight; 0.24.57: the old learner's press-time
+        // features retired with it).
         State::GameState gameState{};
 
         // Press-time pipeline view, for the selection log
@@ -87,7 +79,7 @@ namespace Huginn::Learning
         float           confirmMs = 0.0f;    // Press -> confirmation
         // The same item EQUIPPED again within REPEAT_PICK_WINDOW_SEC: the same
         // decision. Set by SelectionTracker::Confirm; every subscriber honours
-        // it (no learner update, no recency record). Logged regardless.
+        // it (no learner update). Logged regardless.
         bool            repeatPick = false;
 
         // R4: the selection log v3's capture at the press (logging only).

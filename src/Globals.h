@@ -16,18 +16,11 @@
 #include "weapon/WeaponRegistry.h"
 #include "scroll/ScrollRegistry.h"
 #include "apparel/ApparelRegistry.h"
-#include "learning/FeatureBanditLearner.h"
-#include "learning/UsageMemory.h"
 #include "learning/ChoiceLearner.h"
 #include "learning/UtilityScorer.h"
 #include "slot/SlotLocker.h"
 #include "util/IntervalTimer.h"
 #include "core/LearningClock.h"
-
-namespace Huginn::Scoring::Legacy
-{
-    class LegacyScorer;   // learning/legacy/LegacyScorer.h (R8.4)
-}
 
 // =============================================================================
 // GLOBAL INSTANCES - Declared here, defined in Globals.cpp
@@ -38,13 +31,9 @@ extern std::chrono::high_resolution_clock::time_point g_pluginLoadStart;  // SKS
 // Core system instances
 extern std::unique_ptr<Huginn::State::StateEvaluator> g_stateEvaluator;
 extern std::unique_ptr<Huginn::Spell::SpellRegistry> g_spellRegistry;
-extern std::unique_ptr<Huginn::Learning::FeatureBanditLearner> g_featureBanditLearner;
-extern std::unique_ptr<Huginn::Learning::UsageMemory> g_usageMemory;
 // R8.2, live from R8.3: the choice learner the pipeline ranks with (learning/ChoiceLearner.h); null until the first game load.
 extern std::unique_ptr<Huginn::Learning::ChoiceLearner> g_choiceLearner;
 extern std::unique_ptr<Huginn::Scoring::UtilityScorer> g_utilityScorer;
-// R8.4: the old engine's per-candidate score, kept for D2 only (learning/legacy/LegacyScorer.h)
-extern std::unique_ptr<Huginn::Scoring::Legacy::LegacyScorer> g_legacyScorer;
 extern std::unique_ptr<Huginn::Item::ItemRegistry> g_itemRegistry;
 extern std::unique_ptr<Huginn::Weapon::WeaponRegistry> g_weaponRegistry;
 extern std::unique_ptr<Huginn::Scroll::ScrollRegistry> g_scrollRegistry;
@@ -99,7 +88,7 @@ extern std::atomic<bool> g_updateSystemFailed;
 /// @brief Reset all stateful pipeline subsystems to a clean state.
 /// @details Shared by InitializeGameSystems() and Cmd_ResetAll to prevent
 /// the reset and init sequences from silently diverging.
-/// Resets: UtilityScorer, UsageMemory, OverrideManager, CandidateGenerator,
+/// Resets: UtilityScorer, OverrideManager, CandidateGenerator,
 ///         SlotAllocator, SlotLocker (the locks; its config is the caller's),
 ///         StateManager tracking.
 void ResetPipelineSubsystems();
