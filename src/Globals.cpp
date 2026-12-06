@@ -12,6 +12,7 @@
 #include "learning/SelectionLogV3.h"
 #include "pipeline/PipelineCoordinator.h"
 #include "IniLoad.h"   // ReadClampedFloat ([Candidates] fDarkLightLevel)
+#include "core/DarkLevel.h"  // its range and default, shared with the darkness need
 #include "core/WildcardGate.h"   // GateSettings: the [Wildcards] clocks' defaults
 #include "core/WildcardPick.h"   // Params: the [Wildcards] odds' defaults
 #include "core/ChallengerRule.h"   // the combat upsert confidence range (0.24.13)
@@ -215,11 +216,19 @@ void LoadCandidateConfigFromINI(const CSimpleIniA& ini) {
     pick == "all" ? Candidate::ResistPotionPick::All : Candidate::ResistPotionPick::Greedy;
 
   // 0.24.57 (was [ContextWeights], which retired with the old engine): how
-  // dark counts as dark -- the darkness need's and the not_dark gate's state
-  // threshold (StateManager's dark gate). Hot-reloadable.
+  // dark counts as dark -- the not_dark gate's state threshold (StateManager's
+  // dark gate); NeedSettings reads the same key for the darkness need's centre
+  // (core/DarkLevel.h, 0.24.58). Hot-reloadable.
+  static_assert(State::LightLevel::DARK_THRESHOLD == Core::Needs::kDarkLevelDefault);
   const float darkLightLevel = ReadClampedFloat(ini, section, "fDarkLightLevel", State::LightLevel::DARK_THRESHOLD,
-    0.05f, 0.95f, "CandidateConfig"sv);
+    Core::Needs::kDarkLevelMin, Core::Needs::kDarkLevelMax, "CandidateConfig"sv);
   State::StateManager::GetSingleton().SetDarkLightLevel(darkLightLevel);
+  // 0.24.58: the old section is not read; a value left there is the player's
+  // own and was silently ignored (2026-12-06: 0.88 set there did nothing).
+  if (const char* old = ini.GetValue("ContextWeights", "fDarkLightLevel", nullptr)) {
+    logger::warn("[CandidateConfig] [ContextWeights] fDarkLightLevel = {} is not read since 0.24.57: "
+      "move it under [Candidates] (reading {:.2f})", old, darkLightLevel);
+  }
 
   logger::info("[CandidateConfig] Uncastable spell policy: {}, soul gem recharge: {}, resist potions: {}, dark below light {:.2f}",
     Candidate::ToString(Candidate::g_candidateConfig.uncastableSpellPolicy),

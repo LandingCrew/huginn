@@ -1,5 +1,7 @@
 #include "NeedSettings.h"
 
+#include "core/DarkLevel.h"
+
 namespace Huginn::Needs
 {
    void NeedSettings::LoadFromIni(const CSimpleIniA& ini)
@@ -35,14 +37,46 @@ namespace Huginn::Needs
                Core::Needs::FormatCurve(info.curve));
          }
       }
+      // 0.24.58: the darkness need's centre follows [Candidates] fDarkLightLevel
+      // (core/DarkLevel.h), unless the player's own [Needs] darkness line
+      // changes the curve. Out of range is clamped here quietly: the
+      // [CandidateConfig] reader logs it.
+      constexpr auto kDark = static_cast<std::size_t>(Core::Needs::NeedId::darkness);
+      const float darkLevel = static_cast<float>(
+         ini.GetDoubleValue("Candidates", "fDarkLightLevel", Core::Needs::kDarkLevelDefault));
+      const auto darkCurve = Core::Needs::DarknessCurve(curves[kDark], Core::Needs::kNeeds[kDark].curve, darkLevel);
+      const float darkShown = std::isfinite(darkLevel)
+         ? std::clamp(darkLevel, Core::Needs::kDarkLevelMin, Core::Needs::kDarkLevelMax)
+         : Core::Needs::kDarkLevelDefault;
+      std::string darkNote;
+      if (darkCurve != curves[kDark]) {
+         curves[kDark] = darkCurve;
+         source[kDark] = Source::DarkLevel;
+         ++overridden;
+         darkNote = fmt::format("; darkness = {} (from [Candidates] fDarkLightLevel {:.2f})",
+            Core::Needs::FormatCurve(darkCurve), darkShown);
+      } else if (source[kDark] == Source::Ini && darkShown != Core::Needs::kDarkLevelDefault) {
+         // The player's own [Needs] darkness line wins over the setting (an
+         // older note told bright load orders to lower its centre): say so,
+         // or the gate and the need split again with nothing in the log.
+         logger::warn("[NeedSettings] [Needs] darkness = {} overrides [Candidates] fDarkLightLevel {:.2f} for the "
+                      "darkness need (the torch gate still reads the setting): delete the line to let the setting "
+                      "set the need's centre"sv, Core::Needs::FormatCurve(curves[kDark]), darkShown);
+      }
       std::size_t fromBootstrap = 0;
       {
          std::lock_guard lock(m_mutex);
          m_curves = curves;
          m_source = source;
          fromBootstrap = m_bootstrap.size();
+         // A bootstrap curve for darkness (none today) is laid on top in
+         // GetCurves: the note would name a curve not in force.
+         for (const auto& b : m_bootstrap) {
+            if (b.first == kDark && !darkNote.empty()) darkNote += " but the bootstrap's curve is in force";
+         }
       }
-      logger::info("[NeedSettings] Loaded: {} curve(s) differ from the defaults, {} rejected{}"sv, overridden, rejected,
+      logger::info("[NeedSettings] Loaded: {} curve(s) differ from the defaults, {} rejected{}{}"sv, overridden, rejected,
+         darkNote,
          fromBootstrap ? fmt::format("; {} need(s) keep the bootstrap's curve over their line", fromBootstrap)
                        : std::string{});
    }
@@ -99,6 +133,7 @@ namespace Huginn::Needs
       case Source::Default: return "default";
       case Source::Ini: return "[Needs]";
       case Source::Bootstrap: return "bootstrap";
+      case Source::DarkLevel: return "fDarkLightLevel";
       }
       return "?";
    }

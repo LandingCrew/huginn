@@ -413,7 +413,7 @@ Huginn estiamtes how  dark it is from the light reported by game itself (measure
 
 Lighting mods change that value, so how often this happens depends on your load order. With a dark lighting setup, caves and moonless nights count as dark. With a bright one, or the vanilla game, the light may never fall low enough and Night Eye will not be suggested for darkness.
 
-If your setup is bright and Night Eye never comes up, raise `fDarkLightLevel` under `[ContextWeights]` (default `0.35`; the debug panel shows the light level where you stand). To turn or disable the darkness suggestions off entirely, set `fWeightDarkness = 0` under `[ContextWeights]`.
+If your setup is bright and Night Eye never comes up, raise `fDarkLightLevel` under `[Candidates]` (default `0.35`; a bright load order may need about `0.55`; the debug panel shows the light level where you stand). It moves the darkness need, which brings Night Eye, light spells and torches forward, and the check that keeps torches off your keys in the light. If you edited the `darkness` line under `[Needs]` before, delete it: your own line wins over `fDarkLightLevel`. To turn the darkness suggestions off entirely, set `darkness = step 2 0` under `[Needs]` (a curve that never rises).
 
 ### Survival Mode
 
