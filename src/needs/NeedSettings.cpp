@@ -1,5 +1,7 @@
 #include "NeedSettings.h"
 
+#include "core/DarkLevel.h"
+
 namespace Huginn::Needs
 {
    void NeedSettings::LoadFromIni(const CSimpleIniA& ini)
@@ -35,6 +37,21 @@ namespace Huginn::Needs
                Core::Needs::FormatCurve(info.curve));
          }
       }
+      // 0.24.58: the darkness need's centre follows [Candidates] fDarkLightLevel
+      // (core/DarkLevel.h), unless the player's own [Needs] darkness line
+      // changes the curve. Out of range is clamped here quietly: the
+      // [CandidateConfig] reader logs it.
+      constexpr auto kDark = static_cast<std::size_t>(Core::Needs::NeedId::darkness);
+      const float darkLevel = static_cast<float>(
+         ini.GetDoubleValue("Candidates", "fDarkLightLevel", Core::Needs::kDarkLevelDefault));
+      const auto darkCurve = Core::Needs::DarknessCurve(curves[kDark], Core::Needs::kNeeds[kDark].curve, darkLevel);
+      std::string darkNote;
+      if (darkCurve != curves[kDark]) {
+         curves[kDark] = darkCurve;
+         source[kDark] = Source::DarkLevel;
+         darkNote = fmt::format("; darkness = {} (from [Candidates] fDarkLightLevel {:.2f})",
+            Core::Needs::FormatCurve(darkCurve), std::clamp(darkLevel, Core::Needs::kDarkLevelMin, Core::Needs::kDarkLevelMax));
+      }
       std::size_t fromBootstrap = 0;
       {
          std::lock_guard lock(m_mutex);
@@ -42,7 +59,8 @@ namespace Huginn::Needs
          m_source = source;
          fromBootstrap = m_bootstrap.size();
       }
-      logger::info("[NeedSettings] Loaded: {} curve(s) differ from the defaults, {} rejected{}"sv, overridden, rejected,
+      logger::info("[NeedSettings] Loaded: {} curve(s) differ from the defaults, {} rejected{}{}"sv, overridden, rejected,
+         darkNote,
          fromBootstrap ? fmt::format("; {} need(s) keep the bootstrap's curve over their line", fromBootstrap)
                        : std::string{});
    }
@@ -99,6 +117,7 @@ namespace Huginn::Needs
       case Source::Default: return "default";
       case Source::Ini: return "[Needs]";
       case Source::Bootstrap: return "bootstrap";
+      case Source::DarkLevel: return "fDarkLightLevel";
       }
       return "?";
    }

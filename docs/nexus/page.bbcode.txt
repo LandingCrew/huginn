@@ -415,7 +415,7 @@ Huginn estimates how dark it is from the light level the game itself reports (me
 
 Lighting mods change that value, so how often this happens depends on your load order. With a dark lighting setup, caves and moonless nights count as dark. With a bright one, or the vanilla game, the light may never fall low enough and Night Eye will not be suggested for darkness.
 
-Two settings decide what counts as dark. For torches it is [font=Courier New]fDarkLightLevel[/font] under [font=Courier New][Candidates][/font] (0.35 suits dark lighting mods; a bright load order may need about 0.55). For Night Eye and light spells it is the curve of the darkness need, [font=Courier New]darkness = logistic 0.65 15[/font] under [font=Courier New][Needs][/font]: its first number is how dark (1 minus the light level) counts as half way; lower it for a bright load order. To turn the darkness suggestions off entirely, set [font=Courier New]darkness = step 2 0[/font] (a curve that never rises).
+One setting decides what counts as dark: [font=Courier New]fDarkLightLevel[/font] under [font=Courier New][Candidates][/font] (0.35 suits dark lighting mods; a bright load order may need about 0.55; the debug panel shows the light level where you stand). It moves the torch and light-spell gate and the darkness need together. To turn the darkness suggestions off entirely, set [font=Courier New]darkness = step 2 0[/font] (a curve that never rises).
 
 [line]
 [size=4][b]Source Code[/b][/size]

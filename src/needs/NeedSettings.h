@@ -17,6 +17,10 @@
 // (R6: encumbrance = logistic 0.988677 73.4157). Set once when the bootstrap
 // is read (logged once), kept across hot reloads; `hg needs` marks where
 // each curve came from (CurveSource).
+//
+// 0.24.58: the darkness need's centre is 1 - [Candidates] fDarkLightLevel
+// (core/DarkLevel.h), so the one setting moves the need and the not_dark gate
+// together; a [Needs] darkness line that changes the csv curve wins.
 // =============================================================================
 
 #include "core/Bootstrap.h"
@@ -47,7 +51,10 @@ namespace Huginn::Needs
       /// INI's, with the bootstrap's on top).
       [[nodiscard]] Core::Needs::CurveTable GetCurves() const;
 
-      enum class Source : uint8_t { Default, Ini, Bootstrap };
+      // DarkLevel (0.24.58): darkness's centre from [Candidates] fDarkLightLevel
+      // (core/DarkLevel.h), when that is not the default and no [Needs]
+      // darkness line of the player's changes the curve.
+      enum class Source : uint8_t { Default, Ini, Bootstrap, DarkLevel };
       [[nodiscard]] Source CurveSource(std::size_t need) const;
       [[nodiscard]] static const char* SourceName(Source s) noexcept;
 

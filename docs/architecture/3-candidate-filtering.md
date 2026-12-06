@@ -211,7 +211,9 @@ The old `fMinimumUtility`, `fMinimumContextWeight`, `fColdStartUCBBoost`,
 `iTopNCandidates` and `fFavoritesBoostMax` retired with the old engine
 (0.24.57). Favourite Suppress is a hard filter; Boost extends the choice
 learner's item-bias lifetime through `fFavoriteLifeMult`. The darkness gate's
-`fDarkLightLevel` is read from `[Candidates]` since 0.24.57.
+`fDarkLightLevel` is read from `[Candidates]` since 0.24.57; since 0.24.58 it
+also sets the darkness need's curve centre (1 - the level, `core/DarkLevel.h`),
+so the gate and the need turn dark at the same light.
 
 ## 5. Verification
 

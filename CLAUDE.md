@@ -87,7 +87,7 @@ See [docs/README.md](docs/README.md) for the full system design.
 - `[Wheeler]`: Wheeler integration; `[Subtexts]`: Wheeler's entry labels (v2 API)
 - `[Keybindings]`: the slot keys and page keys (main INI since 0.19.0)
 - `[Equip]` (0.24.26): `bRedrawAfterHandEquip` (default on, hot-reloadable): after a key equips a spell, scroll, weapon or staff while drawn (weapon state kDrawn) and with both casters idle, `DrawWeaponMagicHands(true)`, as Wheeler-Refined does. Not settings: a hand equip waits for a casting hand and goes when it is released, never interrupting the cast (`input/HandEquipGate`, `core/HandEquipGate.h`; still casting after 3 s drops the press; caster states 7-9 are waited on 250 ms; game clock; shields wait as left-hand items), and the slot keys are left to the game in a loading screen, the main menu, a pausing menu or a menu that takes the controls (favourites, dialogue)
-- `[Candidates]`: uncastable spell policy, soul-gem recharge candidates, `fDarkLightLevel` (how dark counts as dark: the darkness need and the not_dark gate; hot-reloadable; in `[ContextWeights]` until 0.24.57)
+- `[Candidates]`: uncastable spell policy, soul-gem recharge candidates, `fDarkLightLevel` (how dark counts as dark: the not_dark gate, and the darkness need's curve centre, 1 - the level, since 0.24.58 (`core/DarkLevel.h`; a `[Needs] darkness` line that changes the curve wins); hot-reloadable; in `[ContextWeights]` until 0.24.57, and a copy left there is ignored with a warning)
 - `[Overrides]`: the urgent overrides' switches and thresholds (the follower heal's: `bEnableCriticalAllyHealth`, `fCriticalAllyHealthThreshold`, `fCriticalAllyHealthHysteresis`, `fCriticalAllyHealthMaxDistance`; 0.24.37)
 - `[Pages]`, `[PageN]`, `[PageN.SlotM]`: multi-page slot layout (`sClassification` names a slot class; what it matches comes from cap(i), docs/architecture/5-slots.md)
 
@@ -105,7 +105,7 @@ Registered as `Huginn` with short alias `hg` (in-game `~` console):
 |---------|-------------|
 | `hg refresh` | Force immediate recommendation update |
 | `hg recs [N]` | Dump top-N to the log (default 10): μ, sd, the top three θ·n·cap terms, b; the header carries the run's outside option u0 (R11) |
-| `hg needs` | Print the live need vector: non-zero needs, value, curve input, where each curve came from (default / [Needs] / bootstrap) |
+| `hg needs` | Print the live need vector: non-zero needs, value, curve input, where each curve came from (default / [Needs] / bootstrap / fDarkLightLevel) |
 | `hg theta [FormID]` | R11. No argument: what ranks, θ / b counts and drift from the bootstrap (means moved, mean and largest change and where, mean ln variance ratio), b's spread, the outside option now. With a hex FormID: that item's b (and its discovery boost, if newly gained), cap(i), facets, every θ·n·a term the live need vector gives it, and its largest weights under any need |
 | `hg dump theta` | R11. Write every moved θ weight (beside the bootstrap's) and every b to `Huginn_Theta.csv` |
 | `hg reload` | Hot-reload all settings from INI |
