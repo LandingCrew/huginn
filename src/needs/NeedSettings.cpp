@@ -45,12 +45,23 @@ namespace Huginn::Needs
       const float darkLevel = static_cast<float>(
          ini.GetDoubleValue("Candidates", "fDarkLightLevel", Core::Needs::kDarkLevelDefault));
       const auto darkCurve = Core::Needs::DarknessCurve(curves[kDark], Core::Needs::kNeeds[kDark].curve, darkLevel);
+      const float darkShown = std::isfinite(darkLevel)
+         ? std::clamp(darkLevel, Core::Needs::kDarkLevelMin, Core::Needs::kDarkLevelMax)
+         : Core::Needs::kDarkLevelDefault;
       std::string darkNote;
       if (darkCurve != curves[kDark]) {
          curves[kDark] = darkCurve;
          source[kDark] = Source::DarkLevel;
+         ++overridden;
          darkNote = fmt::format("; darkness = {} (from [Candidates] fDarkLightLevel {:.2f})",
-            Core::Needs::FormatCurve(darkCurve), std::clamp(darkLevel, Core::Needs::kDarkLevelMin, Core::Needs::kDarkLevelMax));
+            Core::Needs::FormatCurve(darkCurve), darkShown);
+      } else if (source[kDark] == Source::Ini && darkShown != Core::Needs::kDarkLevelDefault) {
+         // The player's own [Needs] darkness line wins over the setting (an
+         // older note told bright load orders to lower its centre): say so,
+         // or the gate and the need split again with nothing in the log.
+         logger::warn("[NeedSettings] [Needs] darkness = {} overrides [Candidates] fDarkLightLevel {:.2f} for the "
+                      "darkness need (the torch gate still reads the setting): delete the line to let the setting "
+                      "set the need's centre"sv, Core::Needs::FormatCurve(curves[kDark]), darkShown);
       }
       std::size_t fromBootstrap = 0;
       {
@@ -58,6 +69,11 @@ namespace Huginn::Needs
          m_curves = curves;
          m_source = source;
          fromBootstrap = m_bootstrap.size();
+         // A bootstrap curve for darkness (none today) is laid on top in
+         // GetCurves: the note would name a curve not in force.
+         for (const auto& b : m_bootstrap) {
+            if (b.first == kDark && !darkNote.empty()) darkNote += " but the bootstrap's curve is in force";
+         }
       }
       logger::info("[NeedSettings] Loaded: {} curve(s) differ from the defaults, {} rejected{}{}"sv, overridden, rejected,
          darkNote,
