@@ -2,10 +2,7 @@
 #include "update/UpdateHandler.h"
 
 #include "Globals.h"
-#include "learning/FeatureBanditLearner.h"
 #include "learning/ChoiceLearner.h"
-#include "learning/legacy/LegacyLearnFeature.h"
-#include "learning/StateFeatures.h"
 #include "state/StateManager.h"
 #include "state/DropAheadProbe.h"
 #include "state/HandModelProbe.h"
@@ -97,7 +94,7 @@ namespace Huginn::Console
          return;
       }
 
-      auto msg = std::format("Learning data cleared ({} learner items; {})", reset->learnerItems, reset->choice);
+      auto msg = std::format("Learning data cleared ({})", reset->choice);
       Print(msg.c_str());
       logger::info("[Console] {}"sv, msg);
    }
@@ -161,18 +158,13 @@ namespace Huginn::Console
          //    cleared state (the tick below moves the learning clock past any
          //    older save); a different character or a later save restores
          //    from it.
-         size_t learnerItems = 0;
-         if (g_featureBanditLearner) {
-            learnerItems = g_featureBanditLearner->GetItemCount();
-            g_featureBanditLearner->Clear();
-         }
+         // The clock first, as ResetLearningData (which this cannot call: it
+         // takes RunExclusive itself) does, whether or not the learner exists:
+         // 0.24.57, before the reset (core/LearningClock.h).
+         Core::LearningClock::Note(&g_learningClock, Core::LearningClock::Event::Reset);
          // R8.3: theta back to the bootstrap, b cleared (as `hg reset weights`);
          // with the model off, the THTA / BIAS carried from the load emptied.
          const char* choice = Persist::ResetChoiceLearning(g_activeCharacterID.load(std::memory_order_relaxed));
-         // Here, as ResetLearningData (which this cannot call: it takes
-         // RunExclusive itself), whether or not either learner exists; the
-         // old learner's Clear above ticked it too (twice in all, until R12).
-         Core::LearningClock::Note(&g_learningClock, Core::LearningClock::Event::Reset);
 
          // 2. Rebuild all registries (console does full rebuild; init path reconciles)
          RebuildRegistries();
@@ -180,8 +172,7 @@ namespace Huginn::Console
          // 3. Reset all stateful pipeline subsystems (shared with InitializeGameSystems)
          ResetPipelineSubsystems();
 
-         auto msg = std::format("Full reset complete (old learner: {} items; {}; all subsystems reset)",
-            learnerItems, choice);
+         auto msg = std::format("Full reset complete ({}; all subsystems reset)", choice);
          Print(msg.c_str());
          logger::info("[Console] {}"sv, msg);
       });
@@ -332,16 +323,17 @@ namespace Huginn::Console
          if (g_choiceLearner && g_choiceLearner->Ready()) {
             const auto st = g_choiceLearner->GetStats();
             const auto [utc, sha] = g_choiceLearner->FileIdentity();
-            // 0.24.17: engine B (no D2 feature) live by default, D2 in shadow.
-            const char* const engines = Scoring::Legacy::Enabled() ? "on (D2 live: engine A; no shadow)"
-                                      : Scoring::Legacy::ShadowEnabled() ? "off (engine B live), D2 in shadow"
-                                                                         : "off (engine B live), no shadow";
-            line = std::format("Ranking: choice score (bootstrap {} {}); theta {} entries, {} moved from the bootstrap; "
-                               "b {} items; {} picks learned; legacy feature {}",
-               utc.empty() ? "?" : utc, sha.substr(0, 12), st.thetaEntries, st.thetaMoved, st.bEntries,
-               st.picksLearned, engines);
+            // 0.24.57: where the bootstrap came from (the file, or the copy
+            // compiled into the DLL) and the model's row constant.
+            line = std::format("Ranking: choice score (bootstrap {} {}, {}; row constant {:+.4g}); theta {} entries, "
+                               "{} moved from the bootstrap; b {} items; {} picks learned",
+               utc.empty() ? "?" : utc, sha.substr(0, 12), g_choiceLearner->BootstrapSource(),
+               g_choiceLearner->GetSnapshot()->model.rowConst, st.thetaEntries, st.thetaMoved, st.bEntries,
+               st.picksLearned);
+         } else if (g_choiceLearner) {
+            line = "Ranking: NOTHING -- the choice model did not load (not even the built-in bootstrap), see the log";
          } else {
-            line = "Ranking: OLD UTILITY (FALLBACK) -- Huginn_Bootstrap.json missing or invalid, see the log";
+            line = "Ranking: not yet (load a game first)";
          }
          Print(line.c_str());
          logger::info("[Console] hg status: {}"sv, line);
@@ -356,14 +348,6 @@ namespace Huginn::Console
             ds.live ? "" : " (a load under way: gains not counted)");
          Print(line.c_str());
          logger::info("[Console] hg status: {}"sv, line);
-      }
-
-      // The old learner: D2's input, not the ranking's model
-      if (g_featureBanditLearner) {
-      auto msg = std::format("Old learner (D2 input): {} items, {} total trains, {} forgotten, {:.1f}h of play",
-        g_featureBanditLearner->GetItemCount(), g_featureBanditLearner->GetTotalTrainCount(),
-        g_featureBanditLearner->GetForgottenTotal(), g_featureBanditLearner->GetPlaySeconds() / 3600.0);
-      Print(msg.c_str());
       }
 
       // Registries
@@ -411,71 +395,6 @@ namespace Huginn::Console
       Print(slotMsg.c_str());
    }
 
-   // Feature names for weight display (matches StateFeatures::ToArray() order)
-   static constexpr const char* kFeatureNames[] = {
-      "healthPct", "magickaPct", "staminaPct",
-      "inCombat", "isSneaking", "distNorm",
-      "tgtNone", "tgtHumanoid", "tgtUndead", "tgtBeast", "tgtConstruct", "tgtDragon", "tgtDaedra",
-      "melee", "bow", "spell", "shield",
-      "bias"
-   };
-   static_assert(std::size(kFeatureNames) == Learning::StateFeatures::NUM_FEATURES);
-
-   static void Cmd_Weights(std::string_view arg)
-   {
-      if (!g_featureBanditLearner) {
-         Print("FeatureBanditLearner not initialized (load a game first)");
-         return;
-      }
-
-      if (arg.empty()) {
-         Print("Usage: hg weights <hex FormID>");
-         Print("  Example: hg weights 12FCC");
-         return;
-      }
-
-      // Parse hex FormID
-      RE::FormID formID = 0;
-      auto result = std::from_chars(arg.data(), arg.data() + arg.size(), formID, 16);
-      if (result.ec != std::errc{}) {
-         Print("Invalid FormID. Use hex format, e.g.: hg weights 12FCC");
-         return;
-      }
-
-      // Resolve the form for display
-      auto* form = RE::TESForm::LookupByID(formID);
-      const char* name = form ? form->GetName() : "???";
-
-      auto weights = g_featureBanditLearner->GetWeights(formID);
-      const float trains = g_featureBanditLearner->GetTrainCount(formID);
-
-      if (!g_featureBanditLearner->HasItem(formID)) {
-         auto msg = std::format("{:08X} '{}': no training data", formID, name);
-         Print(msg.c_str());
-         return;
-      }
-
-      // Compute current reward estimate using live state features
-      auto& stateMgr = State::StateManager::GetSingleton();
-      auto features = Learning::StateFeatures::FromState(
-         stateMgr.GetPlayerState(), stateMgr.GetTargets());
-      float qNow = g_featureBanditLearner->GetRewardEstimate(formID, features);
-      float conf = g_featureBanditLearner->GetConfidence(formID);
-      float ucb = g_featureBanditLearner->GetUCB(formID);
-
-      // Header
-      auto header = std::format("{:08X} '{}' ({:.2f} trains, {:.0f}% kept, est={:.3f}, conf={:.2f}, ucb={:.2f}):",
-         formID, name, trains, 100.0f * g_featureBanditLearner->GetRetention(formID), qNow, conf, ucb);
-      Print(header.c_str());
-
-      // Print each weight with its feature name (only non-negligible ones to console)
-      for (size_t i = 0; i < Learning::StateFeatures::NUM_FEATURES; ++i) {
-         auto line = std::format("  {:>12s}: {:+.4f}", kFeatureNames[i], weights[i]);
-         Print(line.c_str());
-         logger::debug("[Weights] {:08X} {} = {:.4f}", formID, kFeatureNames[i], weights[i]);
-      }
-   }
-
    // =========================================================================
    // THETA (R11, map Phase 9): the choice learner from the console
    // =========================================================================
@@ -485,7 +404,7 @@ namespace Huginn::Console
    // terms the live need vector gives it now (the [Recs] terms, all of them),
    // and its largest weights under any need. `hg dump theta` writes every
    // moved theta weight and every b to Huginn_Theta.csv. To the console and
-   // the log. (`hg weights` shows the OLD learner, kept for D2.)
+   // the log.
 
    static bool OpenDumpFile(std::string_view fileName, std::ofstream& out, std::filesystem::path& filePath);
 
@@ -505,7 +424,7 @@ namespace Huginn::Console
    static void Cmd_ThetaSummary()
    {
       if (!g_choiceLearner || !g_choiceLearner->Ready()) {
-         PrintAndLog("hg theta: the choice learner is off (no usable Huginn_Bootstrap.json); ranking on the old utility");
+         PrintAndLog("hg theta: the choice learner is off (the model did not load); nothing ranks");
          return;
       }
       const auto st = g_choiceLearner->GetStats();
@@ -785,85 +704,6 @@ namespace Huginn::Console
    }
 
 #ifndef NDEBUG
-   // `hg dump weights` -- every item the OLD learner holds (kept for the D2
-   // legacy feature, BNDW), one row each: what it is, how much it has been
-   // trained, how stale it is, and its full weight vector.
-   //
-   // R11: `kind` is the effect catalog's form kind and `class` its facets
-   // (core/CapFacets.h); the old classifiers no longer describe items here.
-   static void Cmd_DumpWeights(std::string_view /*arg*/)
-   {
-      if (!g_featureBanditLearner) {
-         Print("FeatureBanditLearner not initialized (load a game first)");
-         return;
-      }
-      std::ofstream out;
-      std::filesystem::path filePath;
-      if (!OpenDumpFile("Huginn_Weights.csv"sv, out, filePath)) return;
-
-      // Copy out under the learner's lock, classify outside it.
-      std::vector<Learning::FeatureBanditLearner::SerializedEntry> entries;
-      uint32_t totalTrains = 0;
-      g_featureBanditLearner->ExportData(
-         [&entries](Learning::FeatureBanditLearner::SerializedEntry entry) {
-            entries.push_back(entry);
-         },
-         totalTrains);
-
-
-      out << "formID,plugin,name,kind,class,trainCount,confidence,minutesSinceChosen,retention,weightNorm";
-      for (const char* feature : kFeatureNames) out << ',' << feature;
-      out << '\n';
-
-      size_t unresolved = 0;
-      for (const auto& entry : entries) {
-         std::string_view kind = "unresolved"sv, cls = "-"sv;
-         std::string clsOwned;  // for class strings built at runtime
-         auto* form = RE::TESForm::LookupByID(entry.formID);
-         const char* name = form ? form->GetName() : nullptr;
-
-         if (!form) {
-            // Pseudo-items (Unarmed and the like) and forms from a plugin
-            // that is no longer loaded.
-            ++unresolved;
-         } else if (const auto ff = Effect::FacetsOfForm(entry.formID); ff.known) {
-            kind = Core::Effect::KindName(ff.kind);
-            clsOwned = Core::Facets::Names(ff.facets);
-            cls = clsOwned;
-         } else if (form->As<RE::SpellItem>() || form->As<RE::ScrollItem>() || form->As<RE::AlchemyItem>() ||
-                    form->As<RE::TESObjectWEAP>() || form->As<RE::TESAmmo>() || form->As<RE::TESSoulGem>() ||
-                    form->As<RE::TESObjectARMO>() || form->As<RE::TESObjectLIGH>()) {
-            kind = "uncatalogued"sv;
-         } else {
-            clsOwned = std::format("formType {}", static_cast<int>(form->GetFormType()));
-            kind = "Other"sv;
-            cls = clsOwned;
-         }
-
-         float norm = 0.0f;
-         for (const float w : entry.weights) norm += w * w;
-
-         out << std::format("{:08X},{},{},{},{},{:.2f},{:.3f},{},{:.3f},{:.4f}",
-            entry.formID,
-            CsvQuote(PluginOf(form)),
-            CsvQuote(name ? name : ""),
-            kind, cls,
-            entry.trainCount,
-            g_featureBanditLearner->GetConfidence(entry.formID),
-            entry.minutesSinceChosen,
-            g_featureBanditLearner->GetRetention(entry.formID),
-            std::sqrt(norm));
-         for (const float w : entry.weights) out << std::format(",{:.4f}", w);
-         out << '\n';
-      }
-      out.close();
-
-      auto msg = std::format("Wrote {} learner entries to Huginn_Weights.csv ({} total trains, {} unresolved)",
-         entries.size(), totalTrains, unresolved);
-      Print(msg.c_str());
-      logger::info("[Console] {} -> {}"sv, msg, filePath.string());
-   }
-
    // `hg cap <FormID>` -- one item's cap(i) from the effect catalog: the
    // static columns, and for each stack the player carries its per-instance
    // cap (tempered / player-enchanted) and the runtime cross-features. To the
@@ -1109,13 +949,11 @@ namespace Huginn::Console
       { "status",        "Show system status",                          false, Cmd_Status },
       { "theta",         "Show the choice learner (drift), or one item's b and terms: hg theta [FormID]", true, Cmd_Theta },
       { "dump theta",    "Write every moved theta weight and every b to Huginn_Theta.csv", false, Cmd_DumpTheta },
-      { "weights",       "Show the OLD learner's weights for FormID (kept for D2)", true,  Cmd_Weights },
       { "rebuild",       "Force rebuild all registries",                false, Cmd_Rebuild },
       { "reload",        "Hot-reload all settings from INI",            false, Cmd_Reload },
       { "page",          "Switch to page N (or show current)",          true,  Cmd_Page },
       { "dump all",      "Write every item and effect, with the effect catalog's view, to Huginn_All.csv", false, Cmd_DumpAll },
 #ifndef NDEBUG
-      { "dump weights",  "Write every OLD learner entry to Huginn_Weights.csv (debug builds)", false, Cmd_DumpWeights },
       { "cap",           "Show one item's effect columns and runtime cross-features (debug builds)", true, Cmd_Cap },
       { "dump races",    "Write every race, its keywords and NPC count to Huginn_Races.csv (debug builds)", false, Cmd_DumpRaces },
 #endif

@@ -271,9 +271,13 @@ namespace Huginn::Core::Bootstrap
                 for (const Value& f : feats->Items()) {
                     const Value* name = f.IsObject() ? f.Find("name") : nullptr;
                     const Value* w = f.IsObject() ? f.Find("w") : nullptr;
+                    // the format's list: the features a row carries, and
+                    // the old engine's (read as 0 since 0.24.57)
                     const bool known = name && name->IsString() &&
-                                       std::find(Choice::kFeatureNames.begin(), Choice::kFeatureNames.end(),
-                                                 name->AsString()) != Choice::kFeatureNames.end();
+                                       (std::find(Choice::kFeatureNames.begin(), Choice::kFeatureNames.end(),
+                                                  name->AsString()) != Choice::kFeatureNames.end() ||
+                                        std::find(Choice::kRetiredFeatureNames.begin(), Choice::kRetiredFeatureNames.end(),
+                                                  name->AsString()) != Choice::kRetiredFeatureNames.end());
                     if (!known || !IsNum(w)) {
                         errs.push_back(std::format("features[{}]: name one of the format's list, w a number", i));
                     }
@@ -552,17 +556,23 @@ namespace Huginn::Core::Bootstrap
         }
 
         for (const auto& [name, w] : doc.features) {
+            // 0.24.57: the old engine's row features. Every row is util
+            // missing (1) and has none of the others (0) since the old engine
+            // retired: `util missing`'s weight is the constant every mu
+            // carries (Choice::Model::rowConst), and a weight on any other
+            // (R6's D2 weighs `ln learn mult`) multiplies 0 and is dropped.
+            if (name == Choice::kUtilMissingName) {
+                m.rowConst = w;
+                ++rep.featuresWeighted;
+                continue;
+            }
+            if (std::find(Choice::kRetiredFeatureNames.begin(), Choice::kRetiredFeatureNames.end(), name) !=
+                Choice::kRetiredFeatureNames.end()) {
+                if (w != 0.0) ++rep.featuresRetired;
+                continue;
+            }
             for (std::size_t i = 0; i < Choice::kFeatureCount; ++i) {
                 if (Choice::kFeatureNames[i] == name) {
-                    // R8.4: the old utility does not rank. Format v1 names
-                    // `ln util`, and the fit tools can weigh it (R6's tbra),
-                    // but the build reads it as 0: no row supplies it, and a
-                    // weight on it is refused (counted, and the [Choice] load
-                    // line warns) rather than letting utility back in.
-                    if (static_cast<Choice::Feature>(i) == Choice::Feature::ln_util) {
-                        if (w != 0.0) ++rep.featuresRefused;
-                        continue;
-                    }
                     m.w[i] = w;
                     ++rep.featuresWeighted;
                 }

@@ -18,9 +18,9 @@ namespace Huginn::UI
      * Shows the active page's slot assignments with per-slot candidate breakdown:
      *   - Collapsible sections per slot (classification, winner, runners-up)
      *   - R8.4: the choice score per candidate -- mu (and sd), the top three
-     *     theta n cap terms (the first is the explanation), b, and the D2
-     *     legacy feature (lm, or "um" under the old floors); the old utility
-     *     breakdown and the recency event buffer are gone
+     *     theta n cap terms (the first is the explanation) and b; the old
+     *     utility breakdown, the recency event buffer and (0.24.57) the old
+     *     engine's feature are gone
      *   - Color-coded headers by assignment type (override/wildcard/normal/empty)
      *
      * USAGE:
@@ -51,14 +51,12 @@ namespace Huginn::UI
          * @param pageIndex Current page index (0-based)
          * @param pageName Current page display name
          * @param pageCount Total number of pages
-         * @param coldStartBoostedCount Rows the legacy floors kept through the cold start
          */
         void UpdateSlotData(const Scoring::ScoredCandidateList& candidates,
                             const Slot::SlotAssignments& assignments,
                             size_t pageIndex,
                             const std::string& pageName,
-                            size_t pageCount,
-                            size_t coldStartBoostedCount = 0);
+                            size_t pageCount);
 
         /**
          * @brief Draw the debug widget (called each frame)
@@ -114,7 +112,6 @@ namespace Huginn::UI
         size_t m_cachedPageIndex = 0;                              // GUARDED_BY(m_mutex)
         std::string m_cachedPageName;                              // GUARDED_BY(m_mutex)
         size_t m_pageCount = 0;                                    // GUARDED_BY(m_mutex)
-        size_t m_coldStartBoostedCount = 0;                        // GUARDED_BY(m_mutex)
         bool m_isVisible = false;  // OFF until DebugSettings says otherwise.
         // Must match DebugDefaults::UTILITY_SCORER_VISIBLE. It did not: the
         // default here was true while the setting default was false, so the

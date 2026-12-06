@@ -3,11 +3,10 @@
 // =============================================================================
 // CHOICE COSAVE (R8.3) -- the THTA, BIAS and DISC records as byte blobs
 // =============================================================================
-// The new learner's state rides in the save beside the old learner's BNDW
-// (persist/ChoiceSerializer.cpp writes these blobs with one WriteRecordData
-// each). BNDW STAYS: R6's D2 reads the old learner's per-item state, which
-// reaches back before the logs; the map's "THTA/BIAS replace BNDW" waits until
-// D2 is retired.
+// The learner's state rides in the save (persist/ChoiceSerializer.cpp writes
+// these blobs with one WriteRecordData each). Since 0.24.57 they replace
+// BNDW, the old learner's record, which retired with the old engine (D2): it
+// is no longer written, and an old save's is skipped.
 //
 // THTA, version 1 (theta: every weight with a stable key):
 //   u32 version

@@ -7,7 +7,7 @@ locking, overrides and wildcards — as implemented in **v0.19.x, updated for R7
 > **Related documentation:**
 > - [0-pipeline.md](0-pipeline.md) - Overall pipeline flow including slot allocation
 > - [1-states.md](1-states.md) - State models used for override detection
-> - [2-classifiers.md](2-classifiers.md) - The old classifiers (since R11 an input to the D2 feature only; the slot classes read cap(i))
+> - [archive/2-classifiers.md](archive/2-classifiers.md) - The old classifiers (archived: their tags retired with D2, 0.24.57; the slot classes read cap(i))
 > - [6-ui-ux.md](6-ui-ux.md) - How assignments are rendered (widget, Wheeler)
 
 ---
@@ -105,7 +105,7 @@ real spells, potions, poisons and food from the three dump fixtures) about the
 candidate's subject: its source (the candidate variant), its school and weapon
 type (form facts), and the effect catalog's facets of its form. The old spell,
 item and scroll classifiers' types and tags are not read for this any more;
-they feed only the D2 legacy feature (`tools/prune/r8_check.py` CLASSIFIER).
+they retired with the old engine (D2) in 0.24.57.
 Each ranked row carries its subject (`ScoredCandidate::subject`, filled once per
 pipeline run); a row built elsewhere is looked up on demand.
 
@@ -1751,10 +1751,10 @@ Wheeler Callback Thread
 
 - [0-pipeline.md](0-pipeline.md) - Overall recommendation pipeline
 - [1-states.md](1-states.md) - State models for override detection
-- [2-classifiers.md](2-classifiers.md) - The old classifiers (since R11 an input to the D2 feature only)
+- [archive/2-classifiers.md](archive/2-classifiers.md) - The old classifiers (archived, 0.24.57)
 - [3-candidate-filtering.md](3-candidate-filtering.md) - What reaches the allocator
 - [9-implementation-map.md](9-implementation-map.md) - The live learner (ChoiceLearner) and the choice score
-- [archive/4-contextual-bandits.md](archive/4-contextual-bandits.md) - The old learner, D2's input (EquipEventBus, reward signals)
+- [archive/4-contextual-bandits.md](archive/4-contextual-bandits.md) - The old learner (retired 0.24.57; EquipEventBus, reward signals)
 - [6-ui-ux.md](6-ui-ux.md) - Intuition widget and Wheeler display
 - [7-dmenu-integration.md](7-dmenu-integration.md) - dMenu-owned settings
 - [8-future-work.md](8-future-work.md) - Planned work

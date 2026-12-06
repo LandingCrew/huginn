@@ -392,13 +392,10 @@ namespace Huginn::Learning
             ReachReporter::OnSelectionReach(event);
         }
 
-        // Log BEFORE dispatch: the log records the learner's prediction for the
-        // press-time state, which the dispatch is about to update.
-        const uint64_t rid = SelectionLog::Write(event, how);
-        // R4: logging only; rid joins the two (0.23.53). R8.2: the logged
-        // decision rides on the event to the ChoiceSubscriber (the new learner's
-        // choice set is the log's).
-        event.v3Decision = SelectionLogV3::OnConfirmed(event, selectedAt, how, rid);
+        // Log BEFORE dispatch. R8.2: the logged decision rides on the event to
+        // the ChoiceSubscriber (the learner's choice set is the log's).
+        SelectionLog::LogConfirmed(event, how);
+        event.v3Decision = SelectionLogV3::OnConfirmed(event, selectedAt, how);
         EquipEventBus::GetSingleton().Dispatch(event);
     }
 }

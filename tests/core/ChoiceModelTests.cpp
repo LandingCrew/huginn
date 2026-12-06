@@ -64,8 +64,8 @@ TEST_CASE("choice score: graded -- mu = sum_j v_j (cap_j + x_j) + b + features, 
     m.Th(kMD, kRH) = { -1.0, 0.25 };
     m.Th(kHD, kOH) = { 0.5, 0.1 };
     m.kappa = 3.0;
-    m.w[static_cast<std::size_t>(Feature::ln_learn_mult)] = 1.5;
-    m.w[static_cast<std::size_t>(Feature::util_missing)] = 0.25;
+    m.w[static_cast<std::size_t>(Feature::eligible)] = 1.5;
+    m.rowConst = 0.25;
     std::array<double, K> n{};
     n[kHD] = 0.8;
     n[kMD] = 0.4;
@@ -78,11 +78,10 @@ TEST_CASE("choice score: graded -- mu = sum_j v_j (cap_j + x_j) + b + features, 
     RowExtra x;
     x.bMu = 0.3;
     x.bVar = 0.2;
-    x.feat[static_cast<std::size_t>(Feature::ln_learn_mult)] = 0.4;
-    x.feat[static_cast<std::size_t>(Feature::util_missing)] = 0.0;
+    x.feat[static_cast<std::size_t>(Feature::eligible)] = 0.4;
     const RowScore on = Score(m, t, at, x);
     const double need = (0.8 * 2.0 - 0.4) * 0.6 + 0.8 * 0.5 * 0.2;
-    CHECK(on.mu == doctest::Approx(need + 0.3 + 1.5 * 0.4));
+    CHECK(on.mu == doctest::Approx(need + 0.3 + 0.25 + 1.5 * 0.4));
     CHECK(on.logit == doctest::Approx(on.mu));
     x.offPage = true;
     const RowScore off = Score(m, t, at, x);
@@ -173,8 +172,9 @@ TEST_CASE("choice score: the explanation is the largest single theta n cap term"
     // b, recent and the features are never the label, however large
     RowExtra big;
     big.bMu = 50.0;
-    big.feat[static_cast<std::size_t>(Feature::ln_learn_mult)] = 10.0;
-    m.w[static_cast<std::size_t>(Feature::ln_learn_mult)] = 10.0;
+    big.feat[static_cast<std::size_t>(Feature::eligible)] = 10.0;
+    m.w[static_cast<std::size_t>(Feature::eligible)] = 10.0;
+    m.rowConst = 10.0;
     r = Score(m, t, at, big);
     CHECK(r.exNeed == static_cast<std::int16_t>(kHD));
     // a tie goes to the lower (need, column): md x rm raised to 0.45 exactly

@@ -144,8 +144,7 @@ TEST_CASE("learning clock: concurrent ticks are not lost")
 
 TEST_CASE("learning clock: the table -- play and resets tick; the forget sweep, loads, settings and transients do not")
 {
-    for (const Event e : { Event::PickLearned, Event::BoostEnded, Event::NeedGrown, Event::NewlyGained, Event::Reset,
-                           Event::OldLearnerUpdate, Event::OldLearnerClear }) {
+    for (const Event e : { Event::PickLearned, Event::BoostEnded, Event::NeedGrown, Event::NewlyGained, Event::Reset }) {
         CAPTURE(EventName(e));
         CHECK(Ticks(e));
     }
@@ -163,8 +162,8 @@ TEST_CASE("learning clock: the table -- play and resets tick; the forget sweep, 
         CHECK(row.name != nullptr);
         ticking += row.ticks ? 1 : 0;
     }
-    CHECK(ticking == 7);
-    CHECK(kEvents.size() == 20);
+    CHECK(ticking == 5);
+    CHECK(kEvents.size() == 18);
 }
 
 TEST_CASE("learning clock: a forget sweep that forgets b entries and expires boosts leaves the clock unchanged")
@@ -322,7 +321,7 @@ TEST_CASE("learning clock: a choice-only change makes the later save ahead (the 
     // learning, dropping S2's.
     Session one;
     one.NewGame(kHero);
-    for (int i = 0; i < 12; ++i) Note(&one.clock, Event::OldLearnerUpdate);
+    for (int i = 0; i < 12; ++i) Note(&one.clock, Event::PickLearned);   // earlier play
     const Save s1 = one.SaveNow();
     Note(&one.clock, Event::PickLearned);
     const Save s2 = one.SaveNow();

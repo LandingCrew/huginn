@@ -16,11 +16,17 @@
 // is 0 (the bootstrap has no covered weight; the fit did not read covered).
 //
 // R8.3: THROUGH THE LIVE PATH. Each decision's rows go through the code the
-// pipeline ranks with: the D2 feature under the switch (Choice::LegacyFeature,
-// on; a row's ln learn mult only where util missing is 0), the ranking pass
-// (Choice::ScoreForRanking, no positions, no kappa), then what the allocation
-// adds (Choice::AfterAllocation: kappa off the page). mu is the ranked score,
-// the logit the logged one; both must match fitlib to 1e-5.
+// pipeline ranks with: the ranking pass (Choice::ScoreForRanking, no
+// positions, no kappa), then what the allocation adds (Choice::AfterAllocation:
+// kappa off the page). mu is the ranked score, the logit the logged one; both
+// must match fitlib to 1e-5.
+//
+// 0.24.57: the old engine (D2) retired. fitlib scored the fixture's rows with
+// its feature -- w(ln learn mult) x lm + w(util missing) x um, lm and um
+// logged per row -- where the build gives every row what engine B gave it:
+// lm 0, um 1, i.e. the row constant (Model::rowConst = w(util missing)). The
+// test moves fitlib's numbers by that difference, read from the bootstrap's
+// own weights, and checks the rest of the score to 1e-5 as before.
 //
 // The mage's real log (not checked in) runs through the same code:
 //   HUGINN_REPLAY_FIXTURE=<work>/replay_scores.jsonl  the fixture to read
@@ -122,6 +128,13 @@ TEST_CASE("choice replay: the C++ score reproduces fitlib's per-row logits under
     opt.coveredPrior = 0.0;
     const auto mapped = Bootstrap::MapToBuild(*read.doc, opt);
     const C::Model& model = mapped.model;
+    // the retired D2 weights, from the file (0 if it does not carry them)
+    double wLm = 0.0, wUm = 0.0;
+    for (const auto& [name, w] : read.doc->features) {
+        if (name == "ln learn mult") wLm = w;
+        if (name == C::kUtilMissingName) wUm = w;
+    }
+    CHECK(model.rowConst == wUm);
 
     // Items through the fixture's form map (the plugin side's LookupForm).
     std::map<std::pair<std::string, std::uint32_t>, Bootstrap::Found> forms;
@@ -260,6 +273,7 @@ TEST_CASE("choice replay: the C++ score reproduces fitlib's per-row logits under
         std::vector<C::Attr> attrs;
         std::vector<C::RowExtra> extras;
         std::vector<bool> off;
+        std::vector<double> d2;   // fitlib's D2 part minus engine B's (wUm x 1), per row
         attrs.reserve(rowItems.size());
         extras.reserve(rowItems.size());
         for (const auto& row : rowItems) {
@@ -271,10 +285,12 @@ TEST_CASE("choice replay: the C++ score reproduces fitlib's per-row logits under
                 x.bMu = it->second;
                 ++withB;
             }
-            // the live switch, on: a row the old floors kept (util missing 0)
-            // reads its ln learn mult; the others read 0 and 1
+            // fitlib's row: a row the old floors kept (util missing 0) read
+            // its ln learn mult; the others 0 and 1. The build's: 0 and 1.
             const bool scored = f[5].AsNumber() == 0.0;
-            C::SetLegacy(x.feat, C::LegacyFeature(true, scored, f[4].AsNumber()));
+            const double lm = scored ? f[4].AsNumber() : 0.0;
+            const double um = scored ? 0.0 : 1.0;
+            d2.push_back(wLm * lm + wUm * um - wUm);
             withLm += f[4].AsNumber() != 0.0 ? 1 : 0;
             extras.push_back(x);
             off.push_back(f[2].AsNumber() != 0.0);
@@ -286,8 +302,8 @@ TEST_CASE("choice replay: the C++ score reproduces fitlib's per-row logits under
             const auto& f = rowItems[i].Items();
             const auto logged = C::AfterAllocation(model, live[i].s.mu, off[i], -1);
             offPage += off[i] ? 1 : 0;
-            maxMu = std::max(maxMu, std::abs(logged.mu - f[6].AsNumber()));
-            maxLogit = std::max(maxLogit, std::abs(logged.logit - f[7].AsNumber()));
+            maxMu = std::max(maxMu, std::abs(logged.mu - (f[6].AsNumber() - d2[i])));
+            maxLogit = std::max(maxLogit, std::abs(logged.logit - (f[7].AsNumber() - d2[i])));
             ++rows;
             if (out) {
                 char buf[64];

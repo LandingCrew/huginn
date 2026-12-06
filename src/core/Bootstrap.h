@@ -130,8 +130,8 @@ namespace Huginn::Core::Bootstrap
         std::size_t needsPrior = 0, colsPrior = 0;            // build names the file lacks (prior)
         std::size_t recentMapped = 0, recentPrior = 0, recentUnknown = 0;
         std::size_t curvesMapped = 0, curvesUnknown = 0;
-        std::size_t featuresWeighted = 0;
-        std::size_t featuresRefused = 0;                      // R8.4: a weight on `ln util` (read as 0)
+        std::size_t featuresWeighted = 0;                     // slot N / eligible weights, and `util missing` (rowConst)
+        std::size_t featuresRetired = 0;                      // 0.24.57: a weight on an old-engine feature (dropped)
     };
 
     struct BuildCurve

@@ -196,8 +196,7 @@ namespace Huginn::Core::Discovery
 
         /// A decision of the selection log: any outcome but "nothing" with a
         /// form is a pick and ends that form's boost -- whether or not the
-        /// learner can use the decision, and whether or not the model is
-        /// ready (the fallback ranking still has picks). True when it did.
+        /// learner can use the decision. True when it did.
         bool OnDecision(bool nothing, std::uint32_t form)
         {
             return !nothing && form != 0 && EndOnPick(form);

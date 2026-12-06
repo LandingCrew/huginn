@@ -20,7 +20,8 @@ namespace Huginn::Util
    ///
    /// "Quicksilver" contains "silver". Quicksilver is mercury and carries no
    /// anti-undead property, but a loose match tagged every Quicksilver weapon
-   /// WeaponTag::Silver. That was harmless while nothing read the tag; once the
+   /// silver (the old classifier's weapon tag, retired 0.24.57). That was
+   /// harmless while nothing read the tag; once the
    /// anti-undead context started reading it, an observed Quicksilver Greatsword
    /// doubled its weight against draugr (ctx 0.30 → 0.60) (#81).
    ///

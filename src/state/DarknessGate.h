@@ -34,7 +34,7 @@ namespace Huginn::State
    {
    public:
       // `light` is the quantized 0..1 level, `enter` the dark threshold
-      // ([ContextWeights] fDarkLightLevel), `placeID` the interior cell or the
+      // ([Candidates] fDarkLightLevel), `placeID` the interior cell or the
       // exterior worldspace (see above).
       bool Update(float light, float enter, std::uint32_t placeID,
                   BoolDebouncer::Clock::time_point now,

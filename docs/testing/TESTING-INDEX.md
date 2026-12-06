@@ -1,5 +1,7 @@
 # Huginn Testing Index
 
+> **0.24.57: the old engine (D2) retired.** Its in-game suites went with it (`RunMultiplicativeScoringTests`, `RunRegressionTests`, `RunCosaveTests`, `RunStateFeaturesTests`, `RunFeatureBanditLearnerTests`, `RunOverrideNamespaceTests`, `RunBuffElementResistTest`, and the PriorCalculator and ContextRuleEngine groups of `RunUnitTests`), and its host tests (`LegacyFloorPassTests`, `LegacyRunTests`, `ShadowCompareTests`). The host suite gained `EngineBPinTests` (μ, the outside option u0 and the update pinned to values taken before the change), the row-constant and retired-feature cases of `BootstrapTests` and the embedded bootstrap's byte-for-byte check, and the v4 cases of `DecisionLogTests`: 785 → 775 test cases. The in-game suites' synthetic candidates state their facets by FormID (`SynthesizeFacets`, `SynthesizeSpell` in Tests.cpp), not in the old classifiers' tags.
+>
 > **R11 (0.24.4):** the host suite (`huginn_core_tests`) carries the engine's math, the facets and slot classes (`CapFacetsTests`), the override files (`OverrideFilesTests`) and the θ drift (`ThetaDriftTests`); the in-game suites state made-up candidates in the old classifiers' vocabulary and answer their facets through `InstallSyntheticFacetResolver` (Tests.cpp). `python -I tools/prune/r8_check.py` and `tools/prune/test_r8_check.py` are part of the gate.
 
 **Applies to:** v0.19.x (verified against v0.19.10); sections 0 and 1a added
@@ -383,11 +385,12 @@ game keeps running.** That means a silent suite is a *failed* suite, and the onl
 reliable check is to grep:
 
 ```sh
-# Any failure at all (259 TEST FAIL sites + 9 cosave-specific ones)
-grep -E "TEST FAIL|\[Cosave Test\] FAIL" _Huginn_Debug.log
+# Any failure at all
+grep -E "TEST FAIL" _Huginn_Debug.log
 
-# The three terminal PASS markers — all three must be present
-grep -E "All unit tests passed!|Regression Test Suite PASSED|Cosave Serialization Tests PASSED" _Huginn_Debug.log
+# The terminal PASS marker of the unit suite (the regression and cosave suites
+# and their markers retired with the old engine, 0.24.57)
+grep -E "All unit tests passed!" _Huginn_Debug.log
 ```
 
 Because a failure aborts the rest of its suite, the *absence* of a suite's
@@ -412,8 +415,7 @@ carries them). The run order is the `HUGINN_RUN_SUITE` list in `src/Main.cpp`.
 |---|---|
 | GameState hash | Test 1 minimum hash, Test 2 maximum hash, Test 3 uniqueness across all `GameState::kTotalStates` = 48,384 states (6×6×3×7×4×2×2×2×2), Test 3b stamina is excluded from the hash, Test 3c allyStatus hashes as its injured bit — None == Present, and Injured differs, Test 3d the distance bucket is the closest living hostile's (a townsperson leaves it Ranged, a corpse is ignored), Test 3e target type is seen only for a living hostile primary |
 | SpellRegistry | Registry starts empty (basic construction; the real coverage is the integration suite) |
-| PriorCalculator context independence | Tests 1–8: healing and damage priors identical in/out of context; magnitude, scarcity, spell cost, weapon charge, ammo matching and scroll magnitude *do* affect the prior. This is the guard on the `ContextRuleEngine` / `PriorCalculator` separation |
-| Optimization + engine | Test 1 partial-sort correctness, Test 3 `SCOPED_TIMER` compiles and runs, Tests 4–9 `ContextRuleEngine` vital / elemental / environmental / combat / target / equipment rules, Test 10 end-to-end `ContextRuleEngine` → `UtilityScorer` (subtests 1a/1b/2–5: forge, enchanter, resist-fire, healing at 30% HP, AOE damage, soul gem), Test 11 `TargetCollection` cache invariant, Test 12 `PipelineStateCache` rank clamping, Test 13 `EquipSourceTracker` FormID keying, Test 14 `UsageMemory` snapshot reader, Test 15 dedup equivalence (`IsFavorited`, fortify-school parity), Test 16 `FeatureBanditLearner` batch decay, Test 17 explanation label and context weights (torch, survival food, not_dark filter, label ladder 17i-17k) |
+| Optimization + engine | Test 1 partial-sort correctness, Test 3 `SCOPED_TIMER` compiles and runs (0.24.57: Tests 4–10 retired with the context rules; the rest of this row is their history). Formerly Tests 4–9 `ContextRuleEngine` vital / elemental / environmental / combat / target / equipment rules, Test 10 end-to-end `ContextRuleEngine` → `UtilityScorer` (subtests 1a/1b/2–5: forge, enchanter, resist-fire, healing at 30% HP, AOE damage, soul gem), Test 11 `TargetCollection` cache invariant, Test 12 `PipelineStateCache` rank clamping, Test 13 `EquipSourceTracker` FormID keying, Test 14 `UsageMemory` snapshot reader, Test 15 dedup equivalence (`IsFavorited`, fortify-school parity), Test 16 `FeatureBanditLearner` batch decay, Test 17 explanation label and context weights (torch, survival food, not_dark filter, label ladder 17i-17k) |
 
 The wildcard-page-cache block that used to sit here (the regression guard for
 issue #70 and its two siblings) left with R10: the wildcard manager's decisions
@@ -423,20 +425,14 @@ expiry).
 
 ### 2.2 Runs at `kPostLoadGame` (needs a loaded save)
 
-The 20 suites, in run order:
+The 13 suites, in run order (0.24.57: the old engine's seven retired with it):
 
 | Suite | What it covers |
 |---|---|
 | `RunSpellRegistryTests()` | Spell registry against real form data |
-| `RunItemClassifierTests()` | Item classification against real forms |
+| `RunItemClassifierTests()` | The item classifier's form kind (`ItemType`) and magnitude against real forms |
 | `RunItemRegistryTests()` | Item registry against real inventory. Its potion-sort check needs 2+ health potions; in test mode it supplies them (section 1a), otherwise it marks the suite skipped |
 | `RunWeaponRegistryTests()` | Weapon registry against real inventory |
-| `RunMultiplicativeScoringTests()` | Test 1 only: zero context gates utility (the context rules' healing weight at full health; D2's input). Tests 2-5 checked arithmetic on their own constants and called no Huginn code (deleted in 0.24.5); Test 6 went with the rank scaling in R8.4 |
-| `RunRegressionTests()` | See below |
-| `RunCosaveTests()` | 4 tests: `FeatureBanditLearner` export/import round-trip, empty round-trip, import clears existing data, BNDW header accept/skip (only v4 at the compiled feature count loads) and v4 decode (round-trip / short-blob reject) |
-| `RunStateFeaturesTests()` | 8 tests: default state, low-health combat, one-hot correctness across all 7 target types, distance normalisation, `ToArray` round-trip, normalisation bounds, no-enemy fallback, vital clamping |
-| `RunFeatureBanditLearnerTests()` | Feature-based learner: cold start, convergence, weight interpretability, regularisation, clamping, generalisation, item independence, `Clear()`, passed-over updates |
-| `RunOverrideNamespaceTests()` | `Huginn_Overrides.ini` section namespacing (`[Spell:...]` / `[Item:...]`) |
 | `RunSlotLockerResetTest()` | `SlotLocker::Reset()` clears every `LockedSlot` field (throwaway) |
 | `RunSlotLockerInstanceLockTest()` | Per-stack lock breaking (throwaway) |
 | `RunSlotLockerOverrideScopeTest()` | An override breaks only its own key's lock; the combat lock's freeze (a challenger never takes a key, `UseKind::Used` keeps it, `UseKind::Gone` frees it, leaving combat turns it into a normal lock) (0.23.37) |
@@ -445,31 +441,16 @@ The 20 suites, in run order:
 | `RunSlotClassCapTest()` | The slot class cap: free items, then x discount per item; food counts as one class |
 | `RunSlotClassCapHoldTest()` | The class cap through the slot hold; skipped unless seating, the hold and the cap at 3 free are on |
 | `RunHomeKeyTest()` | Home keys: a returner takes its key back; skipped unless seating, the hold and home keys are on |
-| `RunBuffElementResistTest()` | A buff element is not a resist (throwaway) |
 | `RunNeedVectorTests()` | R3: the live need vector (values in [0,1], logged as `hg needs` prints it), `health_deficit` against the player's health, the drop-ahead probe's state (its rays are cast from the PlayerCharacter::Update hook, which starts after the load; the live readings are in `[DropAhead]` lines and the captured snapshots), the LOS layer's collision set, the encumbrance ratio, and (test mode only, so SKIPPED in an ordinary session) a 30% hit landing in a damage sum that then decays |
 
-**`RunRegressionTests()`** carries numbered `TC-*` cases (numbering has gaps —
-TC-04, 06, 08, 09 and 13 are not present). Terminal marker:
-`=== Regression Test Suite PASSED ===`.
-
-| Case | Guards against |
-|---|---|
-| TC-01 | The 10× cliff at the 50% health threshold — 49% vs 51% must differ by <0.05 on the smooth quadratic curve |
-| TC-02 | 10% HP still produces critical healing urgency |
-| TC-03 | 100% HP produces zero urgency (so the multiplicative formula gates learning) |
-| TC-05 | Multi-tag spells accumulate with `std::max()`, not last-match-wins assignment |
-| TC-07 | Resist Fire stays relevant while on fire |
-| TC-10 | At a forge, Fortify Smithing is highly relevant |
-| TC-11 | Looking at a lock makes Unlock critical |
-| TC-12 | An enemy casting raises ward relevance |
-| TC-14 | Summon is suppressed when a summon is already active |
-| TC-15 | Anti-undead weight vs a draugr target; **15b** that weight reaching a silvered weapon and not a steel one (#80); **15c** the silver name-match being word-bounded (Quicksilver excluded); **15d** `SpellTagExt` reaching the unlock / slow-fall / anti-dragon / waterbreathing weights for both spells and scrolls (#79) |
-| TC-16 | Multiplicative formula: zero context gates learning, end to end |
+**`RunRegressionTests()`** (the numbered `TC-*` cases: the old context rules' weights and the
+multiplicative formula) retired with the old engine in 0.24.57.
 
 ### 2.3 Terminology
 
-The learning system is a linear contextual bandit — see
-[../architecture/archive/4-contextual-bandits.md](../architecture/archive/4-contextual-bandits.md).
+The learning system is the choice model (θ, b, recent; [../architecture/9-implementation-map.md](../architecture/9-implementation-map.md)).
+The old linear contextual bandit, retired in 0.24.57, is
+[archived](../architecture/archive/4-contextual-bandits.md).
 Suite names above use the real identifiers.
 
 ---
@@ -478,19 +459,10 @@ Suite names above use the real identifiers.
 
 Recorded in [../roadmap.md](../roadmap.md) under *Follow-ups*.
 
-1. **`Context::WeightForCandidate` is hand-reimplemented in two tests instead of
-   being called.** The sites, by their comments in `src/Tests.cpp`: "Extract
-   the weight as Context::WeightForCandidate does" (inside unit test 10, in
-   `RunUnitTests`) and TC-05 in `RunRegressionTests` ("Simulate the
-   per-candidate weight lookup with max() accumulation"), which still
-   re-implements the lookup with `std::max` by hand. Both should call
-   `Context::WeightForCandidate()` from
-   `src/context/ContextWeightForCandidate.h`, which most of the rest of the file
-   already does (about 34 mentions). `Display::ReasonLabel` is covered by unit
-   test 17's label ladder and is not part of this gap. The item goes when D2
-   goes (the context rules and their in-game tests with it).
+1. *(Resolved, 0.24.57.)* `Context::WeightForCandidate` was hand-reimplemented in two
+   tests; the context rules and those tests retired with the old engine.
 
-2. *(Resolved.)* The cosave decode negative test used to log a real-looking
+2. *(Resolved; gone in 0.24.57 with the BNDW record.)* The cosave decode negative test used to log a real-looking
    `[E] DecodeV2EntryBlob: byteLen 83 != stride 84` (now `DecodeEntryBlob`). The "length mismatch must
    reject the decode" block now passes `unitTest=true`, so the rejection logs
    at info and names itself a test; it no longer counts as a failure line for

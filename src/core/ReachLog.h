@@ -185,9 +185,8 @@ namespace Huginn::Core::Reach
         bool scored = false;          // Huginn scored it in the run the pick saw
         bool ranked = false;          // its rank is known (inside the sorted prefix), else "tail"
         std::size_t rank = 0;         // 0-based, as the selection log prints it
-        // R8.4 (0.24.1): what the row ranked on (the choice score mu; s = ln u
-        // in the fallback), any sign. Was the old utility (util=), which
-        // ranks nothing since R8.3.
+        // R8.4 (0.24.1): what the row ranked on (the choice score mu), any
+        // sign. Was the old utility (util=), which ranks nothing since R8.3.
         double score = 0.0;
         bool pageKnown = false;       // a pipeline run had been cached
         std::size_t page = 0;

@@ -28,9 +28,8 @@
 //   - the vocabulary is the effects.csv column ids (`hg dump all`'s
 //     effectColumn); `iFormatVersion` absent reads as 1, the first format.
 //
-// The Huginn_Overrides.ini type/tag file is NOT this layer: it corrects the
-// old spell and item classifiers, which since R11 feed only the D2 legacy
-// feature (docs/architecture/9-implementation-map.md, Phase 10 as built).
+// (The old classifiers' type / tag corrections file was a different file;
+// it fed only the old engine (D2) and retired with it, 0.24.57.)
 //
 // Pure: standard library only (src/core/README.md). The game side
 // (effect/EffectCatalog.cpp) lists and reads the files and asks which

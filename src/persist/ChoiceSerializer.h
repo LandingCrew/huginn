@@ -10,8 +10,8 @@ namespace Huginn::Persist
    // =========================================================================
    // SKSE Cosave -- the choice learner (R8.3): THTA and BIAS; DISC (0.24.14)
    // =========================================================================
-   // Written and read inside BanditSerializer's callbacks (one SKSE unique ID
-   // per plugin), beside HCID and BNDW. The byte formats are the pure codec's
+   // Written and read inside the cosave callbacks (persist/CosaveCallbacks.h;
+   // one SKSE unique ID per plugin), beside HCID. The byte formats are the pure codec's
    // (core/ChoiceCosave.h, host-tested):
    //   THTA v1  the bootstrap's identity (created_utc, SHA-256) and the keyed
    //            weights {key, mu, var} (theta, strength, recent, covered) that
@@ -30,17 +30,14 @@ namespace Huginn::Persist
    //            play seconds since the gain. The character's, not the model's:
    //            written and applied whether or not the bootstrap is usable.
    //
-   // BNDW STAYS. R6's D2 reads the old learner's per-item state, which goes
-   // back before the logs; the map's "THTA/BIAS replace BNDW" waits until D2
-   // is retired (a refit on 0.23.53+ logs where a variant without the old
-   // scorer passes the gate).
+   // 0.24.57: THTA / BIAS replace BNDW, the old learner's record, which
+   // retired with the old engine (an old save's BNDW is skipped).
    //
    // What a load does (ResolveLoadedChoice, after persist/CharacterRecord.h
-   // decided what kind of load it is by the learning clock, so both learners
-   // follow ONE decision):
+   // decided what kind of load it is by the learning clock):
    //   new game           theta from the bootstrap; b under sBootstrapBias
    //   failed load        nothing changes
-   //   reload, same char  the in-memory learning is kept (as BNDW); b's
+   //   reload, same char  the in-memory learning is kept; b's
    //                      dynamic forms (0xFF) come from the save's BIAS
    //   anything else      the bootstrap, then THTA per key over it (keys the
    //                      save lacks keep the file's value, keys the build no

@@ -3,7 +3,6 @@
 #include "ScoredCandidate.h"
 #include "core/FilterReason.h"
 #include "core/DecisionLog.h"
-#include "core/OldScore.h"
 #include "slot/SlotAssignment.h"
 #include "slot/SlotClassifier.h"
 #include <chrono>
@@ -25,15 +24,15 @@ namespace Huginn::Learning
     // Snapshots the most recent pipeline scoring results so that a player
     // selection can record what the pipeline "thought" at the moment of the
     // choice: external-equip attribution (the A-E case labels) and the
-    // selection log (SelectionLog), which records the whole scored list.
+    // selection log v3 (SelectionLogV3), which records every eligible row.
     //
     // Updated by the update loop after each pipeline run (single writer).
     // Read when a selection is made (SelectionTracker::Select) and on
     // TESEquipEvent attribution -- rare readers.
     //
-    // Holds one compact row per scored candidate (formID, slot class, rank and the
-    // full ScoreBreakdown -- ~80 bytes) rather than the ScoredCandidateList
-    // itself, which carries the whole CandidateVariant and its strings.
+    // Holds one compact row per scored candidate (formID, slot class, rank and
+    // score) rather than the ScoredCandidateList itself, which carries the
+    // whole CandidateVariant and its strings.
     // =========================================================================
 
     class PipelineStateCache
@@ -46,8 +45,8 @@ namespace Huginn::Learning
         }
 
         // How many leading rows of the ranked list get a reported rank (the
-        // [Reach] attribution's near / far miss, the rank column of the v2 and
-        // v3 logs). R8.4: a constant of its own, 10 -- what iTopNCandidates
+        // [Reach] attribution's near / far miss, the rank column of the v3
+        // log). R8.4: a constant of its own, 10 -- what iTopNCandidates
         // (default and shipped value) gave it before -- so the legacy floors'
         // key no longer sets it.
         static constexpr size_t kReportedRankPrefix = 10;
@@ -60,24 +59,16 @@ namespace Huginn::Learning
         // displayedCount keeps far above FAR_MISS_SLOTS for this value.
         static constexpr size_t kUnrankedTail = std::numeric_limits<size_t>::max() / 2;
 
-        /// One scored candidate as the pipeline saw it. Everything a different
-        /// utility formula would need to re-rank it offline.
+        /// One scored candidate as the pipeline saw it.
         struct ScoreRow
         {
             RE::FormID formID = 0;
             Candidate::SourceType sourceType{};
             Slot::SlotClassification slotClass = Slot::SlotClassification::Regular;  // SlotClassifier::Classify
             size_t rank = 0;            // kUnrankedTail past the sorted prefix
-            float utility = 0.0f;       // the old engine's (the v2 log only): ranks nothing since R8.3
-            double score = 0.0;         // R8.4: what it ranked on (SlotScore: mu; ln u in the fallback)
-            Scoring::ScoreBreakdown breakdown;
+            double score = 0.0;         // R8.4: what it ranked on (SlotScore: mu)
             bool isWildcard = false;
-            bool isColdStartBoosted = false;
             bool isRememberedOnly = false;
-            // 0.24.19: the old floors kept the row (pass or cold start), so the
-            // old engine scored it: the v2 log writes only these rows, as it
-            // did before R8.3 ranked every candidate.
-            bool legacyScored = false;
         };
 
         /// One filled slot on the current page.
@@ -103,16 +94,8 @@ namespace Huginn::Learning
             int32_t count = 0;                  // inventory count (consumables, ammo, scrolls, torches), else 0
             float chargeFraction = 0.0f;        // weapons/staves: current / max enchantment charge
             bool enchanted = false;             // weapons/staves with an enchantment (charge applies)
-            float utility = std::numeric_limits<float>::quiet_NaN();     // when it passed the floors
+            bool favorite = false;              // in the favourites menu (the v3 row's Favorite flag)
             float wildcardPropensity = std::numeric_limits<float>::quiet_NaN();  // when it is a wildcard
-            /// 0.23.53: the old engine's score parts for the row, whatever the
-            /// floors (PipelineCoordinator::CaptureEligible).
-            Core::DecisionLog::OldScore old;
-            /// 0.23.56 (R8.2): the D2 legacy feature off the same pass
-            /// (learning/legacy/LegacyLearnFeature.h): ln learn mult (0 off
-            /// the floors) and util missing.
-            float lnLearnMult = std::numeric_limits<float>::quiet_NaN();
-            int8_t utilMissing = -1;
             /// 0.23.56 (R8.2): the choice model (R8.3: the ranking's; mu from
             /// PipelineCoordinator::RankOnChoice, the page's part added by
             /// LogChoiceRows: the slot feature of the key it landed on): mu,
@@ -122,35 +105,20 @@ namespace Huginn::Learning
             float shadowSd = std::numeric_limits<float>::quiet_NaN();
             int16_t exNeed = Core::DecisionLog::kExNone;
             int16_t exCol = -1;
-            /// 0.24.17: the D2 engine in shadow (PipelineCoordinator::
-            /// ShadowLegacyPages, core/ShadowCompare.h): engine A's mu, the
-            /// row's rank under A and under the live ranking (1 = first, 0 =
-            /// none), and its key on A's and on the live ranking's stateless
-            /// page (-1 off, -2 none). Logged only (the v3 row columns amu, ar,
-            /// br, ak, bk); none when the shadow did not run.
-            float legacyShadowMu = std::numeric_limits<float>::quiet_NaN();
-            int16_t legacyShadowRankA = 0;
-            int16_t legacyShadowRankB = 0;
-            int8_t legacyShadowKeyA = -2;
-            int8_t legacyShadowKeyB0 = -2;
         };
 
-        /// 0.23.53: the old engine's view of a run, for the selection log v3
-        /// only: the scorer parameters and learner totals (`run`), the state
-        /// hash the recency boost keyed on, and the score parts of every
-        /// candidate the filters dropped (one row per (form, uid); utility
-        /// none). A held row the run never gathered gets its learner metrics
-        /// when a context is taken, against run.phi and stateHash.
-        struct OldScoreRun
+        /// R8.2: the choice model's tick of a run (its snapshot, v and W), so
+        /// the selection log v3 scores the held rows the run never gathered
+        /// with the same tick as the eligible ones (learning/ChoiceShadow.h).
+        /// Null when the model did not rank the run. And the candidates the
+        /// filters dropped (one row per item: form, unique ID, source,
+        /// favourite), so a logged row the filters dropped carries the same
+        /// Favorite flag an eligible one does (b's life reads it). (0.23.53 to
+        /// 0.24.56 it also carried the old engine's view of the run.)
+        struct TickRun
         {
-            Core::DecisionLog::OldRun run;
-            uint32_t stateHash = 0;
-            std::vector<EligibleRow> dropped;
-            /// 0.23.56 (R8.2): the new model's tick of the same run (its
-            /// snapshot, v and W), so the selection log v3 scores the held rows
-            /// the run never gathered with the same tick as the eligible ones
-            /// (learning/ChoiceShadow.h). Null when the new model is off.
             std::shared_ptr<const ShadowRun> shadow;
+            std::vector<EligibleRow> dropped;
         };
 
         /// R4: the page as shown, without the scored list (cheap; the selection
@@ -195,7 +163,7 @@ namespace Huginn::Learning
         // isWildcard when the page shows its form as the wildcard (the first
         // row of the form, as the index keeps).
         // R4: `eligible` (moved in) and `pageSlots` are kept for the selection
-        // log v3 only; attribution and the v2 log read none of it.
+        // log v3 only; attribution reads none of it.
         void Update(
             const Scoring::ScoredCandidateList& scored,
             const Slot::SlotAssignments& currentPageAssignments,
@@ -204,7 +172,7 @@ namespace Huginn::Learning
             std::vector<EligibleRow> eligible = {},
             size_t pageSlots = 0,
             std::vector<Core::Filter::Dropped> filtered = {},
-            OldScoreRun old = {})
+            TickRun tickRun = {})
         {
             std::unique_lock lock(m_mutex);
 
@@ -215,7 +183,7 @@ namespace Huginn::Learning
             m_valid = true;
             m_eligible = std::move(eligible);
             m_filtered = std::move(filtered);
-            m_old = std::move(old);
+            m_tickRun = std::move(tickRun);
             m_pageSlots = pageSlots;
             ++m_generation;
 
@@ -240,13 +208,9 @@ namespace Huginn::Learning
                     .sourceType = sc.GetSourceType(),
                     .slotClass = Slot::SlotClassifier::Classify(sc),
                     .rank = (i < sortedPrefix) ? i : kUnrankedTail,
-                    .utility = sc.utility,
                     .score = sc.SlotScore(),
-                    .breakdown = sc.breakdown,
                     .isWildcard = wildForm != 0 && sc.GetFormID() == wildForm && firstOfForm,
-                    .isColdStartBoosted = sc.isColdStartBoosted,
                     .isRememberedOnly = sc.isRememberedOnly,
-                    .legacyScored = sc.legacyScored,
                 });
             }
 
@@ -331,16 +295,16 @@ namespace Huginn::Learning
         /// R4: the eligible rows of the last run, if it is newer than
         /// `haveGeneration` (else nothing is copied and false is returned).
         /// 0.23.46: `filtered` (if given) gets the same run's dropped candidates.
-        /// 0.23.53: `old` (if given) the same run's OldScoreRun.
+        /// R8.2: `tickRun` (if given) the same run's TickRun.
         bool TakeEligibleIfNewer(uint64_t haveGeneration, std::vector<EligibleRow>& out, uint64_t& generation,
                                  std::vector<Core::Filter::Dropped>* filtered = nullptr,
-                                 OldScoreRun* old = nullptr) const
+                                 TickRun* tickRun = nullptr) const
         {
             std::shared_lock lock(m_mutex);
             if (m_generation == haveGeneration) return false;
             out = m_eligible;
             if (filtered) *filtered = m_filtered;
-            if (old) *old = m_old;
+            if (tickRun) *tickRun = m_tickRun;
             generation = m_generation;
             return true;
         }
@@ -449,7 +413,7 @@ namespace Huginn::Learning
         // R4 (selection log v3 only)
         std::vector<EligibleRow> m_eligible;
         std::vector<Core::Filter::Dropped> m_filtered;   // 0.23.46: the run's filter drops
-        OldScoreRun m_old;                               // 0.23.53: the old engine's view of the run
+        TickRun m_tickRun;                               // R8.2: the run's tick, for the held rows
         size_t m_pageSlots = 0;
         uint64_t m_generation = 0;
     };

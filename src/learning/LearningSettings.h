@@ -1,11 +1,13 @@
 #pragma once
 
-#include "FeatureBanditLearner.h"
+#include "core/Battery.h"   // MemoryLife
 #include <SimpleIni.h>
 #include <filesystem>
 
 namespace Huginn::Learning
 {
+    using MemoryLife = Core::Battery::MemoryLife;
+
     // =========================================================================
     // DEFAULT VALUES (compile-time constants)
     // =========================================================================
@@ -39,8 +41,7 @@ namespace Huginn::Learning
         bool learnFromExternalEquips = LearningDefaults::LEARN_FROM_EXTERNAL_EQUIPS;
         float externalEquipTimeWindow = LearningDefaults::EXTERNAL_EQUIP_TIME_WINDOW;
         // Memory with a useful life (ChoiceLearner::SetMemoryLife, its b
-        // battery; FeatureBanditLearner::SetMemoryLife for D2); the defaults
-        // live on the struct.
+        // battery); the defaults live on the struct.
         MemoryLife memory{};
     };
 

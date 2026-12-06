@@ -10,6 +10,17 @@ text and validation); the model it describes is doc 9's
 ([9-context-as-learner-input.md](9-context-as-learner-input.md)) as
 `tools/fit/fitlib.py` implements it.
 
+> **0.24.57: the old engine (D2) retired; the format is unchanged.** The plugin reads the
+> old engine's row features (`ln util`, `util missing`, `ln learn mult`, `ln fav`, `ln corr`,
+> `ln potion`, `ln learner`) as retired: every row is `util missing` 1 and the rest 0, as engine
+> B (live from 0.24.17) read them, so `util missing`'s weight is a constant every score carries
+> (`Choice::Model::rowConst`) and a weight on any other is dropped and counted
+> (`featuresRetired`; the shipped file's 1.36 on `ln learn mult` is one). Scores are bit-identical
+> to engine B's (`tests/core/EngineBPinTests.cpp`). The shipped file is also compiled into the DLL
+> (`cmake/EmbedBootstrap.cmake`): a missing or invalid `Data/SKSE/Plugins/Huginn_Bootstrap.json`
+> logs an error and the built-in copy is read; the old engine's fallback ranking is gone. The
+> sections below that describe the D2 feature are the fit's history.
+
 Golden examples for R8's reader tests, written by the same code and checked by
 `python tools/fit/test_fit.py`:
 
@@ -356,11 +367,12 @@ beyond the rules above:
   learned online (doc 11 step 5).
 - **Fixed weights.** `kappa` and `features[].w` carry no precision in version
   1, so the learner holds them at the file's values (no belief to update).
-- **Features the plugin supplies:** `ln learn mult` and `util missing` (the D2
-  feature, `learning/legacy/LegacyLearnFeature.h`), `ln util`, `slot N`,
-  `eligible`. A file that weighs `ln fav`, `ln corr`, `ln potion` or `ln
-  learner` is read, and a warning names them: they read 0 (R8.2 keeps only
-  D2's part of the old score).
+- **Features the plugin supplies:** `slot N` and `eligible`. Since 0.24.57 the
+  old engine's features are retired: `util missing`'s weight is the row
+  constant (every row reads it as 1), and a weight on `ln util`, `ln learn
+  mult`, `ln fav`, `ln corr`, `ln potion` or `ln learner` is read, counted as
+  retired and dropped (each reads 0). Until 0.24.57 the plugin supplied `ln
+  learn mult` and `util missing` from the old engine (the D2 feature).
 - **Items.** `TESDataHandler::LookupForm(local, plugin)`; an item is skipped
   and counted when the form is gone, when its form type is not one the effect
   catalog describes (spell, scroll, alchemy item, weapon, ammo, armour, soul

@@ -13,8 +13,8 @@
 // R8.3 (0.24.0): LIVE. PipelineCoordinator ranks every candidate on mu
 // computed from a snapshot of this learner (core/ChoiceLive.h) and logs mu, sd
 // and the explanation in the v3 rows; picks update it. The cosave carries it
-// (THTA, BIAS: persist/ChoiceSerializer.h) beside the old learner's BNDW:
-// a load restores the save's theta per key over the bootstrap and its b; a
+// (THTA, BIAS, DISC: persist/ChoiceSerializer.h; the learning clock is
+// HCID's, persist/CharacterRecord.h): a load restores the save's theta per key over the bootstrap and its b; a
 // save without them (older, new game) starts from the bootstrap with b under
 // sBootstrapBias. `hg reset weights` / `hg reset all` / the dMenu reset return
 // theta to the bootstrap and clear b.
@@ -23,8 +23,8 @@
 //   theta, strength, the recent rows and theta_covered: one {mu, sigma^2}
 //   entry per weight, each with a stable key (core/Bootstrap.h StableKey: a
 //   hash of the need and column NAMES, the recent family and tau, "covered"),
-//   never a position (the lesson of the old learner's features, where a positional
-//   cosave key broke once). The entries sit in a dense array in the build's
+//   never a position (the lesson of the old learner's features, where a
+//   positional cosave key broke once). The entries sit in a dense array in the build's
 //   index order for the scorer's speed; ExportEntries / ImportEntries (the
 //   cosave's THTA, R8.3) go by key only.
 //   b per item: {mu, sigma^2, n, play seconds at the last pick}, prior N(0, 0.25),
@@ -75,8 +75,6 @@ namespace Huginn::Learning
         double thetaProcessNoise = 1.0e-4;   // [Learning] fThetaProcessNoise (per onset, variance units)
         double coveredPrior = -1.0;          // [Scoring] fCoveredPrior (precision 1)
         double favoriteLifeMult = 2.0;       // [Favorites] fFavoriteLifeMult (Boost mode)
-        bool legacyLearnFeature = false;     // [Scoring] bLegacyLearnFeature (R8.3: live, hot-reloaded; 0.24.17: off, B live)
-        bool shadowLegacy = true;            // [Scoring] bShadowLegacy (0.24.17: D2 in shadow, hot-reloaded)
         Core::Discovery::Params discovery;   // [Learning] bDiscoveryBoost, fDiscoveryBoostVarMult,
                                              // fDiscoveryBoostHalfLifeSec (0.24.14, hot-reloaded)
 
@@ -128,9 +126,14 @@ namespace Huginn::Learning
         explicit ChoiceLearner(Core::LearningClock::Clock* clock = nullptr) noexcept : m_learningClock(clock) {}
 
         /// Read, check and map the bootstrap file (once, at kDataLoaded or the
-        /// first game load). A missing or invalid file logs ONE error and leaves
-        /// the new model off (Ready() false). Logs the parse time.
+        /// first game load). A valid file at `path` wins; a missing or invalid
+        /// one logs ONE error and the copy compiled into the DLL is read
+        /// instead (0.24.57: cmake/EmbedBootstrap.cmake; the old engine's
+        /// fallback ranking retired with it). Ready() is false only if that
+        /// copy fails too, which the host tests rule out. Logs the parse time.
         bool LoadBootstrap(const std::filesystem::path& path);
+        /// Where the model came from: "file", or "embedded (...)" with why.
+        [[nodiscard]] std::string BootstrapSource() const;
         [[nodiscard]] bool Ready() const noexcept { return m_ready.load(std::memory_order_acquire); }
 
         void SetSettings(const ChoiceSettings& s);
@@ -244,7 +247,7 @@ namespace Huginn::Learning
         void ImportB(const std::vector<BEntry>& entries);
         /// A reload of the same character keeps the in-memory b except for
         /// dynamic forms (0xFF......), which the engine can reuse: those come
-        /// from the save (as BNDW's ReplaceDynamicEntries). Returns {removed,
+        /// from the save. Returns {removed,
         /// added}.
         std::pair<std::size_t, std::size_t> ReplaceDynamicB(const std::vector<BEntry>& saved);
 
@@ -312,6 +315,7 @@ namespace Huginn::Learning
         std::vector<Core::Bootstrap::BuildCurve> m_curves;
         std::vector<Core::Bootstrap::ResolvedItem> m_bootItems;
         std::string m_createdUtc, m_sha256;
+        std::string m_source;   // BootstrapSource()
 
         // the learner
         Core::Choice::Model m_model;

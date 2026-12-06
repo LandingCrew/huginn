@@ -63,8 +63,16 @@ feature as the live score read it (fitlib.row_features 'learn_live').
 ar, br, ak, bk (engine A's mu, the row's rank under A and under the live
 ranking, its key on A's and on the live ranking's stateless page), kept as the
 row tuple's SHADOW_A element (common.A_MU..A_BK), None on a row with none of
-them. The fit reads none of it; tools/shadow/shadow_compare.py reads ar, br,
-ak and bk.
+them. The fit reads none of it (tools/shadow/shadow_compare.py read ar, br, ak
+and bk; it retired with the shadow, 0.24.57).
+
+0.24.57 wrote version 4: the old engine (D2) retired, and with it the row
+columns util, est..wu, lm, um and amu..bk, the `scored` flag, the head's
+`floors`, the context's `old` and the decision's `rid`. Every row column is
+read by the head's `row` names (version 3's first ten too), so a version 4
+row's tuple keeps its shape: UTIL None, OLD None, SHADOW (mu, sd, None, None,
+ex), SHADOW_A None. Version 3 and 4 files (and a run across the update, one
+of each) read alike.
 
 Logged and read by no script here (kept or dropped as said, for a later look):
 the row column amu; the head's `bootstrap` object (0.23.56: the seed's
@@ -83,6 +91,11 @@ from common import F, FLAGS, FORM, O_CW, O_FL, O_WU, OLD, work
 DEC_DEFAULTS = {'char': None, 'list': '', 'gen': 1, 'name': None, 'form': None, 'kind': '', 'src': '',
                 'via': '', 'case': '', 'how': '', 'skip': '', 'confirmMs': 0, 'ctxAgeMs': 0, 'repeat': 0,
                 'learned': 1, 'preEquipped': 0, 'ep': None, 'rid': None}
+# The selection log versions this loader reads (0.24.57: 4, the old engine's
+# columns gone), and version 3's first ten row columns (a head that names no
+# `row` list).
+VERSIONS = (3, 4)
+V3_FIRST_TEN = ('form', 'uid', 'kind', 'src', 'cap', 'flags', 'slot', 'util', 'x', 'wp')
 # The row columns 0.23.53 appended, in the order of the row tuple's OLD element.
 OLD_COLS = ('est', 'a', 'n', 'ucb', 'rec', 'prior', 'cw', 'fl', 'wu', 'hk')
 # 0.23.56 (R8.2): the choice model (in shadow at 0.23.56, the live ranking from
@@ -133,6 +146,8 @@ def load(paths):
             if t != 'head' and head is None:
                 stats['before_head'] += 1; continue
             if t == 'head':
+                if r.get('v', 3) not in VERSIONS:
+                    stats['unknown_version'] += 1; head = None; continue
                 head = r
                 hcol = gix(r['cols'], colix, cols)
                 hneed = gix(r['needs'], needix, needs)
@@ -144,7 +159,11 @@ def load(paths):
                              | {'ncols': len(r['cols']), 'nneeds': len(r['needs']), 'file': str(path)})
                 kinds, srcs = r['kinds'], r['src']
                 hfilters = r.get('filters', [])
-                rnames = r.get('row') or []
+                # every column by the head's `row` name (0.24.57, version 4
+                # dropped util: the first ten moved); v3's first ten when it
+                # names none
+                rnames = r.get('row') or list(V3_FIRST_TEN)
+                ifirst = [rnames.index(n) if n in rnames else None for n in V3_FIRST_TEN]
                 ifb = rnames.index('fb') if 'fb' in rnames else None
                 icr = rnames.index('cr') if 'cr' in rnames else None
                 hfloors = r.get('floors', [])
@@ -155,7 +174,11 @@ def load(paths):
                 iex = SHADOW_COLS.index('ex')
 
                 def row_tuple(f):
-                    form, uid, kind, src, cap, flags, slot, util, x, wp = f[:10]
+                    form, uid, kind, src, cap, flags, slot, util, x, wp = (
+                        f[i] if i is not None and i < len(f) else None for i in ifirst)
+                    if cap is None:
+                        cap = -1
+                    x = x or []
                     fb = f[ifb] if ifb is not None and ifb < len(f) else None
                     cr = f[icr] if icr is not None and icr < len(f) else None
                     old = [f[i] if i is not None and i < len(f) else None for i in iold]
@@ -282,11 +305,12 @@ FLOOR_TOL = 1e-3
 
 def floor_check(D):
     """Check each row's old-engine floor (`fl`, 0.23.53) against the floor tests, read
-    off the logged values and the context's `old` floors. The plugin writes `fl` from
-    the legacy module's score capture (src/learning/legacy/LegacyRun.cpp), which reads
-    the tests of the floor pass (src/learning/legacy/LegacyLearnFeature.h); since 0.23.56
-    the pipeline also compares the two per row and logs a [Legacy] warning when they
-    disagree. This is a third reading, in Python, of the logged
+    off the logged values and the context's `old` floors. The plugin wrote `fl` from
+    the legacy module's score capture (src/learning/legacy/, until 0.24.57), which read
+    the tests of the floor pass; from 0.23.56
+    the pipeline also compared the two per row and logged a [Legacy] warning when they
+    disagreed. Version 4 files (0.24.57: the old engine retired) carry no floors, so only
+    version 3 rows are checked. This is a third reading, in Python, of the logged
     numbers: it catches a floor the INI's values (the context's `old`) would not give.
     Returns (Counter of violations by kind, the rows checked, up to 5 examples per kind
     as (ctx key, row index, form)).

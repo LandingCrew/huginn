@@ -1,36 +1,26 @@
 #pragma once
 
-#include "../spell/SpellData.h"  // Reuse SpellType, MagicSchool, ElementType, SpellTag
+#include "../spell/SpellData.h"  // Reuse MagicSchool
 
 namespace Huginn::Scroll
 {
    // =============================================================================
    // SCROLL DATA (v0.7.7)
    // =============================================================================
-   // Scroll metadata for contextual bandit and filtering.
-   // Scrolls are consumable spell casts - they reuse spell classification.
-   // A scroll is essentially a one-time spell with no magicka cost.
+   // Scroll metadata: what the live engine reads of a scroll. Scrolls are
+   // consumable spell casts - they are read by the spell reader. A scroll is
+   // essentially a one-time spell with no magicka cost. 0.24.57: the type,
+   // tags and element the spell classifier judged fed only the old engine
+   // (D2) and retired with it.
    // =============================================================================
 
-   using ScrollType = Spell::SpellType;      // Damage, Healing, Defensive, Utility, Summon, Buff, Debuff
-   using ScrollTag = Spell::SpellTag;        // Fire, Frost, Shock, AOE, AntiUndead, etc. (reuse spell tags)
-   using ScrollTagExt = Spell::SpellTagExt;  // Unlock, SlowFall, AntiDragon, Waterbreathing (#79)
    using MagicSchool = Spell::MagicSchool;   // Destruction, Restoration, Alteration, Illusion, Conjuration
-   using ElementType = Spell::ElementType;   // Fire, Frost, Shock, Poison, Sun, Magic
 
    struct ScrollData
    {
       RE::FormID formID = 0;                     // Unique scroll form ID
       std::string name;                          // Scroll name for display
-      ScrollType type = ScrollType::Unknown;     // Primary type classification
-      ScrollTag tags = ScrollTag::None;          // Contextual tags (bitflags)
-      // A scroll is classified by running the SPELL classifier over it, so it
-      // gets extended tags for free — but only if they are carried across. The
-      // field existing on ScrollData is what makes dropping them a compile
-      // error's worth of visible rather than a silent nothing (#79).
-      ScrollTagExt tagsExt = ScrollTagExt::None;
       MagicSchool school = MagicSchool::Unknown; // Magic school
-      ElementType element = ElementType::None;   // Element type for damage/resist
 
       // Scroll-specific properties
       float magnitude = 0.0f;                    // Effect magnitude (for potency comparison)
@@ -41,14 +31,10 @@ namespace Huginn::Scroll
       [[nodiscard]] std::string ToString() const
       {
       return std::format(
-        "ScrollData[id={:08X}, name='{}', type={}, school={}, element={}, tags={:08X}, tagsExt={:04X}, magnitude={:.1f}, duration={:.1f}, cost={}]",
+        "ScrollData[id={:08X}, name='{}', school={}, magnitude={:.1f}, duration={:.1f}, cost={}]",
         formID,
         name,
-        Spell::SpellTypeToString(type),
         Spell::MagicSchoolToString(school),
-        Spell::ElementTypeToString(element),
-        std::to_underlying(tags),
-        std::to_underlying(tagsExt),
         magnitude,
         duration,
         baseCost);

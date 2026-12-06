@@ -113,9 +113,9 @@ namespace Huginn::State
 
       // R8.3: no elemental window accessor for the outer skip gate any more;
       // the need signature (fire/frost/shock_damage_rate decay with time,
-      // NeedEvaluator) opens that gate. The enrichment itself
-      // (PipelineCoordinator::EnrichElementalDamage) stays: the legacy
-      // context rules read isOnFire and the like.
+      // NeedEvaluator) opens that gate. The pipeline's elemental enrichment
+      // (EnrichElementalDamage) went with the old context rules (0.24.57); the
+      // health-tracking poll still feeds the need vector's damage rates.
 
       // =============================================================================
       // COMBAT STATE
@@ -368,8 +368,8 @@ namespace Huginn::State
       Core::Charge::HandSettle m_rightChargeSettle;   // the right hand's charge after an equip (0.24.47), PollPlayerEquipment only
       bool m_lastOpenDaylight = false;   // for the transition-only "[World] open daylight" line
       std::uint8_t m_lastBench = 0;      // PollWorldObjects: for the transition-only "[World] bench" line
-      // Light below which it counts as dark ([ContextWeights] fDarkLightLevel,
-      // pushed in by ContextWeightSettings). Leaving takes this + DARK_EXIT_GAP.
+      // Light below which it counts as dark ([Candidates] fDarkLightLevel,
+      // pushed in by LoadCandidateConfigFromINI; [ContextWeights] before 0.24.57). Leaving takes this + DARK_EXIT_GAP.
       std::atomic<float> m_darkLightLevel{ LightLevel::DARK_THRESHOLD };
 
    public:

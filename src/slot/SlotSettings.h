@@ -117,7 +117,8 @@ namespace Huginn::Slot
         /// posterior probability tau that a challenger must beat the holder
         /// with, mu_c - mu_i > ln m + Phi^-1(tau) sigma_Delta. 0.5-0.999.
         /// Rules the hold whenever the scorer's beliefs are known (the choice
-        /// ranking); ChallengerMargin() rules it only in the fallback ranking.
+        /// ranking); ChallengerMargin() rules it only for a row without a
+        /// belief (a remembered-only row).
         /// `[SlotLocker] fChallengerConfidence`.
         [[nodiscard]] float ChallengerConfidence() const noexcept
         {

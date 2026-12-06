@@ -343,7 +343,7 @@ namespace Huginn::State
         auto archetype = baseEffect->GetArchetype();
 
         // Night Eye built through kScript has no kNightEye archetype to find
-        // below, so match the name the way SpellClassifier tags the spell:
+        // below, so match the name (as the old spell classifier did, 0.24.57):
         // LoreRim's Transmute Night Eye kept the darkness weight up after it
         // was cast (2026-09-28).
         {
@@ -358,7 +358,7 @@ namespace Huginn::State
           }
         }
 
-        // Warming: the same test SpellClassifier tags warming spells by, so a
+        // Warming: the old spell classifier's warming test (0.24.57), so a
         // cast or a warm meal silences the cold weight it was offered for.
         if (!baseEffect->IsDetrimental() &&
             (baseEffect->data.primaryAV == RE::ActorValue::kVariable09 ||

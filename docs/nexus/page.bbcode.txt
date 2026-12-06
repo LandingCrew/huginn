@@ -73,12 +73,11 @@ Huginn can be installed and uninstalled at any time. Just delete or disable the 
 [line]
 [size=4][b]Configuration and Usage[/b][/size]
 
-Huginn reads four files, each with a distinct job:
+Huginn reads three files, each with a distinct job:
 
 [list]
 [*][font=Courier New]Huginn.ini[/font] in [font=Courier New]Data/SKSE/Plugins/[/font] — slots, pages, keybindings, scoring, Wheeler[/*]
-[*][font=Courier New]Huginn_Bootstrap.json[/font] in [font=Courier New]Data/SKSE/Plugins/[/font] — the shipped starting point of what Huginn learns[/*]
-[*][font=Courier New]Huginn_Overrides.ini[/font] in [font=Courier New]Data/SKSE/Plugins/[/font] — the old item and spell type fixes (see Effect Overrides)[/*]
+[*][font=Courier New]Huginn_Bootstrap.json[/font] in [font=Courier New]Data/SKSE/Plugins/[/font] — the shipped starting point of what Huginn learns (a copy is built into the DLL, so a missing or damaged file only costs an error line in the log)[/*]
 [*]dMenu [font=Courier New]Huginn.ini[/font] in [font=Courier New]Data/SKSE/Plugins/dmenu/customSettings/ini/[/font] — widget appearance and debug options[/*]
 [/list]
 
@@ -251,9 +250,9 @@ So there is very little to tune, and most of what is left is about how the displ
 
 Each need has a curve that turns what Huginn sees into that 0-to-1 number, one line per need: [font=Courier New]health_deficit = logistic 0.5 10[/font] means "half way at 50% health missing, rising steeply". You can reshape a curve, but the learned weights were fitted with the shipped curves, so change one at a time. [font=Courier New]hg needs[/font] in the console shows the live values.
 
-[b][Scoring], [ContextWeights] and [Favorites][/b]
+[b][Scoring] and [Favorites][/b]
 
-[font=Courier New]bLegacyLearnFeature[/font] decides whether the ranking reads one input from Huginn's old engine (its per-item learning score). Since 0.24.17 it is off by default, and [font=Courier New]bShadowLegacy = true[/font] computes the old-input version in the background for comparison (written to the selection log, never shown). Both settings are supported. The [font=Courier New][ContextWeights][/font] section and most of [font=Courier New][Scoring][/font] only feed that one input now, so changing them has little visible effect.
+Huginn's old engine is gone (0.24.57), and with it the settings that tuned it: the old [font=Courier New][ContextWeights][/font] section and most of [font=Courier New][Scoring][/font]. Left over from an older install they are simply ignored. [font=Courier New][Scoring][/font] keeps three: [font=Courier New]fRefreshPriorSec[/font] (how long before a buff runs out it is offered again), [font=Courier New]fCoveredPrior[/font] and [font=Courier New]bHoldConditionRegradesInCombat[/font].
 
 [font=Courier New][Favorites][/font] decides what your favourites flag means. [font=Courier New]Boost[/font] (the default) makes Huginn remember your favourites longer. [font=Courier New]Suppress[/font] hides them, on the grounds that they are already one keypress away in your favourites menu. [font=Courier New]Off[/font] ignores the flag.
 
@@ -312,7 +311,7 @@ MyMagicMod.esp|0x000801 = restore_health[/code]
 
 The value is one of Huginn's effect columns; [font=Courier New]hg dump all[/font] writes every item and effect in your load order with the column Huginn gave it ([font=Courier New]effectColumn[/font]) to [font=Courier New]Huginn_All.csv[/font], which is the place to find both the FormID and the name to use. Mod authors can ship their own file in [font=Courier New]Huginn/EffectOverrides/[/font]; those load in alphabetical order and your own file loads last, so yours wins. A file Huginn cannot read is skipped and named in the log, and a line it cannot make sense of is ignored and counted there; lines for a plugin you do not have active are skipped quietly. Changes take effect on the next game start (the effect catalog is built once, at the main menu).
 
-[i]The older [font=Courier New]Huginn_Overrides.ini[/font] (item and spell type / tag fixes) still loads, but since 0.24.4 it only reaches the one input Huginn keeps from its old engine; it no longer decides which key or filter an item gets.[/i]
+[i]The older [font=Courier New]Huginn_Overrides.ini[/font] (item and spell type / tag fixes) is no longer read (0.24.57); you can delete it. Effect overrides are the way to correct an item now.[/i]
 
 [size=3][b]dMenu UI Controls[/b][/size]
 
@@ -416,7 +415,7 @@ Huginn estimates how dark it is from the light level the game itself reports (me
 
 Lighting mods change that value, so how often this happens depends on your load order. With a dark lighting setup, caves and moonless nights count as dark. With a bright one, or the vanilla game, the light may never fall low enough and Night Eye will not be suggested for darkness.
 
-Two settings decide what counts as dark. For torches it is [font=Courier New]fDarkLightLevel[/font] under [font=Courier New][ContextWeights][/font] (0.35 suits dark lighting mods; a bright load order may need about 0.55). For Night Eye and light spells it is the curve of the darkness need, [font=Courier New]darkness = logistic 0.65 15[/font] under [font=Courier New][Needs][/font]: its first number is how dark (1 minus the light level) counts as half way; lower it for a bright load order. To turn the darkness suggestions off entirely, set [font=Courier New]darkness = step 2 0[/font] (a curve that never rises).
+Two settings decide what counts as dark. For torches it is [font=Courier New]fDarkLightLevel[/font] under [font=Courier New][Candidates][/font] (0.35 suits dark lighting mods; a bright load order may need about 0.55). For Night Eye and light spells it is the curve of the darkness need, [font=Courier New]darkness = logistic 0.65 15[/font] under [font=Courier New][Needs][/font]: its first number is how dark (1 minus the light level) counts as half way; lower it for a bright load order. To turn the darkness suggestions off entirely, set [font=Courier New]darkness = step 2 0[/font] (a curve that never rises).
 
 [line]
 [size=4][b]Source Code[/b][/size]

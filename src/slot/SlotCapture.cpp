@@ -279,21 +279,23 @@ namespace Huginn::Slot::Capture
                 (d100(rng) < keepPercent ? list : dropped).push_back(std::move(copy));
             }
 
+            // Scale the utility the score stands for (score = ln u): ln(k u).
+            const auto scale = [](Scoring::ScoredCandidate& c, float k) { c.score += std::log(static_cast<double>(k)); };
             const int mode = d100(rng) % 7;
             for (auto& c : list) {
                 switch (mode) {
                 case 0: break;                                                          // as scored
                 case 1: c.RankOnUtility(0.05f + 2.95f * unit(rng)); break;                   // anything
                 case 2: c.RankOnUtility(kRound[static_cast<size_t>(d100(rng)) % 10]); break;  // ties, 2x, 1.5x
-                case 3: c.RankOnUtility(c.utility * (0.7f + 0.7f * unit(rng))); break;                    // nudges around the hold
+                case 3: scale(c, 0.7f + 0.7f * unit(rng)); break;                    // nudges around the hold
                 case 4: {                                                               // zeros and dust
                     const int r = d100(rng);
                     if (r < 20) c.RankOnUtility(0.0f);
                     else if (r < 30) c.RankOnUtility(1e-30f);
                     break;
                 }
-                case 5: if (d100(rng) < 50) c.RankOnUtility(c.utility * 0.5f); break;                   // halves: the cap's 0.5
-                default: if (d100(rng) < 40) c.RankOnUtility(c.utility * 1.5f); break;                  // the hold's 1.5
+                case 5: if (d100(rng) < 50) scale(c, 0.5f); break;                   // halves: the cap's 0.5
+                default: if (d100(rng) < 40) scale(c, 1.5f); break;                  // the hold's 1.5
                 }
             }
 
@@ -318,7 +320,7 @@ namespace Huginn::Slot::Capture
             // Remembered-only rows, at the end, as PipelineCoordinator adds them.
             if (!dropped.empty() && d100(rng) < 30) {
                 auto r = dropped[static_cast<size_t>(d100(rng)) % dropped.size()];
-                r.utility = 0.0f;
+                r.score = Core::kUnrankedScore;
                 r.isRememberedOnly = true;
                 list.push_back(std::move(r));
             }

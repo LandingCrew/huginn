@@ -7,8 +7,8 @@
 // answers core/CapFacets.h's questions for it. The slot classes
 // (slot/SlotClassifier), the candidate filters, the override finders and the
 // explanation label read an item through this, never through the old
-// classifiers' tags, types or elements: those feed only the D2 legacy feature
-// now (learning/legacy/; tools/prune/r8_check.py confines them).
+// classifiers' tags, types or elements (they fed only the D2 legacy feature,
+// and retired with it in 0.24.57; tools/prune/r8_check.py keeps them out).
 //
 // Threads: the catalog is immutable once Ready() and FindOrMapId locks its own
 // late table, so any thread may call these. They read the form only on a late

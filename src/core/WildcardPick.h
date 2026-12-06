@@ -41,8 +41,9 @@
 //     nothing uncertain near the page rolls at the base odds; one with an
 //     unknown item at the edge rolls at the max.
 //
-// Rows with no sd (the fallback ranking: no bootstrap, so no posterior) weigh
-// 0, and the draw is then uniform: the old behaviour, from the right pool.
+// Rows with no sd (no posterior: a test that states utilities; until 0.24.57
+// also the old engine's fallback ranking) weigh 0, and the draw is then
+// uniform: the old behaviour, from the right pool.
 //
 // Pure: standard library only (src/core/README.md). The pool is the caller's
 // (the slot core, core/SlotAllocCore.h: the rows the page does not show that
