@@ -1,0 +1,760 @@
+item,form,picks,need,mean_at_pick,mean_all,lift
+Absorb Health,8D005B76,24,in_combat,0.958,0.593,0.365
+Absorb Health,8D005B76,24,target_humanoid,0.75,0.447,0.303
+Absorb Health,8D005B76,24,enemy_mid,0.478,0.2,0.279
+Absorb Health,8D005B76,24,enemy_count,0.604,0.379,0.225
+Absorb Health,8D005B76,24,diseased,0.333,0.13,0.203
+Absorb Health,8D005B76,24,health_deficit,0.331,0.146,0.185
+Absorb Health,8D005B76,24,magicka_deficit,0.469,0.33,0.139
+Absorb Health,8D005B76,24,loadout_destruction,0.292,0.208,0.084
+Absorb Health,8D005B76,24,target_animal,0.167,0.085,0.082
+Absorb Health,8D005B76,24,boss_fight,0.18,0.105,0.075
+Absorb Health,8D005B76,24,loadout_two_handed,0.5,0.427,0.073
+Absorb Health,8D005B76,24,regen_suppressed,0.208,0.138,0.071
+Absorb Health,8D005B76,24,drain_stamina,0.167,0.101,0.066
+Absorb Health,8D005B76,24,target_health_low,0.133,0.069,0.064
+Absorb Health,8D005B76,24,warmth_deficit,0.417,0.366,0.051
+Absorb Health,8D005B76,24,enemy_casting,0.208,0.16,0.048
+Absorb Health,8D005B76,24,surrounded,0.171,0.135,0.036
+Absorb Health,8D005B76,24,enemy_close,0.294,0.261,0.033
+Absorb Health,8D005B76,24,target_element_frost,0.042,0.012,0.029
+Absorb Health,8D005B76,24,target_spectral,0.042,0.012,0.029
+Absorb Health,8D005B76,24,hunger,0.148,0.124,0.024
+Absorb Health,8D005B76,24,target_monster,0.042,0.018,0.024
+Absorb Health,8D005B76,24,target_caster,0.125,0.102,0.023
+Absorb Health,8D005B76,24,restore_pending_health,0.044,0.024,0.02
+Absorb Health,8D005B76,24,target_arthropod,0.125,0.107,0.018
+Absorb Health,8D005B76,24,target_troll,0.042,0.024,0.018
+Absorb Health,8D005B76,24,enemy_far,0.09,0.086,0.005
+Absorb Health,8D005B76,24,fire_damage_rate,0.011,0.011,0.0
+Absorb Health,8D005B76,24,target_magicka_low,0.001,0.001,-0.0
+Absorb Health,8D005B76,24,target_stamina_low,0.001,0.001,-0.0
+Absorb Health,8D005B76,24,ally_injured,0.007,0.007,0.0
+Absorb Health,8D005B76,24,ammo_low,0.002,0.002,-0.0
+Absorb Health,8D005B76,24,underwater,0.007,0.008,-0.001
+Absorb Health,8D005B76,24,drop_ahead,0.014,0.015,-0.001
+Absorb Health,8D005B76,24,shock_damage_rate,0.011,0.013,-0.002
+Absorb Health,8D005B76,24,restore_pending_magicka,0.0,0.003,-0.003
+Absorb Health,8D005B76,24,stamina_deficit,0.105,0.109,-0.004
+Absorb Health,8D005B76,24,physical_damage_rate,0.091,0.095,-0.004
+Absorb Health,8D005B76,24,frost_damage_rate,0.011,0.016,-0.005
+Absorb Health,8D005B76,24,magic_damage_rate,0.011,0.016,-0.005
+Absorb Health,8D005B76,24,enemy_casting_frost,0.042,0.05,-0.009
+Absorb Health,8D005B76,24,hands_empty,0.042,0.051,-0.009
+Absorb Health,8D005B76,24,deep_water_ahead,0.001,0.011,-0.009
+Absorb Health,8D005B76,24,cold,0.022,0.032,-0.011
+Absorb Health,8D005B76,24,weapon_charge_deficit,0.0,0.012,-0.012
+Absorb Health,8D005B76,24,loadout_restoration,0.083,0.097,-0.013
+Absorb Health,8D005B76,24,health_falling,0.136,0.149,-0.014
+Absorb Health,8D005B76,24,combat_onset,0.133,0.147,-0.014
+Absorb Health,8D005B76,24,enemy_casting_shock,0.0,0.016,-0.016
+Absorb Health,8D005B76,24,poisoned,0.042,0.064,-0.022
+Absorb Health,8D005B76,24,loadout_conjuration,0.083,0.111,-0.027
+Absorb Health,8D005B76,24,fatigue,0.015,0.045,-0.03
+Absorb Health,8D005B76,24,combat_ended_recent,0.0,0.045,-0.045
+Absorb Health,8D005B76,24,target_archer,0.042,0.094,-0.052
+Absorb Health,8D005B76,24,stamina_burn,0.008,0.091,-0.083
+Absorb Health,8D005B76,24,restore_pending_stamina,0.042,0.135,-0.093
+Absorb Health,8D005B76,24,darkness,0.331,0.449,-0.118
+Absorb Health,8D005B76,24,encumbrance,0.001,0.129,-0.129
+Absorb Health,8D005B76,24,magicka_burn,0.036,0.171,-0.135
+Absorb Health,8D005B76,24,downtime,0.044,0.331,-0.287
+Circle of Strength,66036A05,14,loadout_conjuration,0.571,0.111,0.461
+Circle of Strength,66036A05,14,encumbrance,0.341,0.129,0.212
+Circle of Strength,66036A05,14,enemy_count,0.542,0.379,0.163
+Circle of Strength,66036A05,14,surrounded,0.26,0.135,0.126
+Circle of Strength,66036A05,14,target_humanoid,0.571,0.447,0.125
+Circle of Strength,66036A05,14,in_combat,0.714,0.593,0.121
+Circle of Strength,66036A05,14,loadout_restoration,0.214,0.097,0.118
+Circle of Strength,66036A05,14,enemy_close,0.377,0.261,0.115
+Circle of Strength,66036A05,14,target_undead,0.143,0.041,0.101
+Circle of Strength,66036A05,14,target_summoned,0.071,0.011,0.061
+Circle of Strength,66036A05,14,target_spectral,0.071,0.012,0.059
+Circle of Strength,66036A05,14,loadout_one_handed,0.071,0.015,0.057
+Circle of Strength,66036A05,14,target_caster,0.143,0.102,0.041
+Circle of Strength,66036A05,14,target_arthropod,0.143,0.107,0.036
+Circle of Strength,66036A05,14,fatigue,0.08,0.045,0.035
+Circle of Strength,66036A05,14,cold,0.054,0.032,0.022
+Circle of Strength,66036A05,14,enemy_casting_frost,0.072,0.05,0.021
+Circle of Strength,66036A05,14,combat_onset,0.167,0.147,0.02
+Circle of Strength,66036A05,14,restore_pending_stamina,0.143,0.135,0.008
+Circle of Strength,66036A05,14,poisoned,0.071,0.064,0.008
+Circle of Strength,66036A05,14,enemy_mid,0.206,0.2,0.006
+Circle of Strength,66036A05,14,magicka_deficit,0.333,0.33,0.003
+Circle of Strength,66036A05,14,fire_damage_rate,0.011,0.011,0.0
+Circle of Strength,66036A05,14,target_magicka_low,0.001,0.001,-0.0
+Circle of Strength,66036A05,14,target_stamina_low,0.001,0.001,-0.0
+Circle of Strength,66036A05,14,ally_injured,0.007,0.007,0.0
+Circle of Strength,66036A05,14,ammo_low,0.002,0.002,-0.0
+Circle of Strength,66036A05,14,underwater,0.007,0.008,-0.001
+Circle of Strength,66036A05,14,shock_damage_rate,0.011,0.013,-0.002
+Circle of Strength,66036A05,14,restore_pending_magicka,0.0,0.003,-0.003
+Circle of Strength,66036A05,14,frost_damage_rate,0.013,0.016,-0.003
+Circle of Strength,66036A05,14,magic_damage_rate,0.011,0.016,-0.005
+Circle of Strength,66036A05,14,enemy_far,0.08,0.086,-0.006
+Circle of Strength,66036A05,14,darkness,0.44,0.449,-0.009
+Circle of Strength,66036A05,14,deep_water_ahead,0.002,0.011,-0.009
+Circle of Strength,66036A05,14,weapon_charge_deficit,0.0,0.012,-0.012
+Circle of Strength,66036A05,14,target_animal,0.071,0.085,-0.013
+Circle of Strength,66036A05,14,drop_ahead,0.001,0.015,-0.014
+Circle of Strength,66036A05,14,enemy_casting_shock,0.0,0.016,-0.016
+Circle of Strength,66036A05,14,enemy_casting,0.143,0.16,-0.017
+Circle of Strength,66036A05,14,combat_ended_recent,0.027,0.045,-0.019
+Circle of Strength,66036A05,14,magicka_burn,0.151,0.171,-0.02
+Circle of Strength,66036A05,14,target_archer,0.071,0.094,-0.022
+Circle of Strength,66036A05,14,restore_pending_health,0.0,0.024,-0.024
+Circle of Strength,66036A05,14,hunger,0.086,0.124,-0.038
+Circle of Strength,66036A05,14,regen_suppressed,0.071,0.138,-0.066
+Circle of Strength,66036A05,14,target_health_low,0.001,0.069,-0.067
+Circle of Strength,66036A05,14,stamina_burn,0.019,0.091,-0.072
+Circle of Strength,66036A05,14,downtime,0.25,0.331,-0.081
+Circle of Strength,66036A05,14,physical_damage_rate,0.011,0.095,-0.083
+Circle of Strength,66036A05,14,warmth_deficit,0.282,0.366,-0.083
+Circle of Strength,66036A05,14,stamina_deficit,0.019,0.109,-0.09
+Circle of Strength,66036A05,14,boss_fight,0.002,0.105,-0.103
+Circle of Strength,66036A05,14,health_deficit,0.016,0.146,-0.13
+Circle of Strength,66036A05,14,health_falling,0.015,0.149,-0.134
+Circle of Strength,66036A05,14,loadout_two_handed,0.214,0.427,-0.213
+Conjure Skeletal Hero,87270455,35,darkness,0.673,0.449,0.224
+Conjure Skeletal Hero,87270455,35,combat_onset,0.278,0.147,0.131
+Conjure Skeletal Hero,87270455,35,encumbrance,0.252,0.129,0.123
+Conjure Skeletal Hero,87270455,35,enemy_far,0.196,0.086,0.11
+Conjure Skeletal Hero,87270455,35,target_archer,0.171,0.094,0.078
+Conjure Skeletal Hero,87270455,35,loadout_alteration,0.143,0.073,0.07
+Conjure Skeletal Hero,87270455,35,downtime,0.398,0.331,0.067
+Conjure Skeletal Hero,87270455,35,loadout_two_handed,0.486,0.427,0.058
+Conjure Skeletal Hero,87270455,35,loadout_restoration,0.143,0.097,0.046
+Conjure Skeletal Hero,87270455,35,target_undead,0.086,0.041,0.044
+Conjure Skeletal Hero,87270455,35,enemy_mid,0.243,0.2,0.043
+Conjure Skeletal Hero,87270455,35,fatigue,0.064,0.045,0.019
+Conjure Skeletal Hero,87270455,35,target_summoned,0.029,0.011,0.018
+Conjure Skeletal Hero,87270455,35,target_spectral,0.029,0.012,0.016
+Conjure Skeletal Hero,87270455,35,loadout_one_handed,0.029,0.015,0.014
+Conjure Skeletal Hero,87270455,35,enemy_casting_shock,0.029,0.016,0.013
+Conjure Skeletal Hero,87270455,35,target_troll,0.029,0.024,0.005
+Conjure Skeletal Hero,87270455,35,cold,0.035,0.032,0.003
+Conjure Skeletal Hero,87270455,35,fire_damage_rate,0.011,0.011,0.0
+Conjure Skeletal Hero,87270455,35,target_magicka_low,0.001,0.001,-0.0
+Conjure Skeletal Hero,87270455,35,target_stamina_low,0.001,0.001,-0.0
+Conjure Skeletal Hero,87270455,35,ally_injured,0.007,0.007,0.0
+Conjure Skeletal Hero,87270455,35,ammo_low,0.002,0.002,-0.0
+Conjure Skeletal Hero,87270455,35,underwater,0.007,0.008,-0.001
+Conjure Skeletal Hero,87270455,35,shock_damage_rate,0.011,0.013,-0.002
+Conjure Skeletal Hero,87270455,35,restore_pending_magicka,0.0,0.003,-0.003
+Conjure Skeletal Hero,87270455,35,combat_ended_recent,0.042,0.045,-0.003
+Conjure Skeletal Hero,87270455,35,frost_damage_rate,0.011,0.016,-0.005
+Conjure Skeletal Hero,87270455,35,magic_damage_rate,0.011,0.016,-0.005
+Conjure Skeletal Hero,87270455,35,deep_water_ahead,0.002,0.011,-0.009
+Conjure Skeletal Hero,87270455,35,weapon_charge_deficit,0.0,0.012,-0.012
+Conjure Skeletal Hero,87270455,35,drop_ahead,0.0,0.015,-0.015
+Conjure Skeletal Hero,87270455,35,target_caster,0.086,0.102,-0.016
+Conjure Skeletal Hero,87270455,35,boss_fight,0.088,0.105,-0.017
+Conjure Skeletal Hero,87270455,35,enemy_casting,0.143,0.16,-0.017
+Conjure Skeletal Hero,87270455,35,target_arthropod,0.086,0.107,-0.021
+Conjure Skeletal Hero,87270455,35,enemy_casting_frost,0.029,0.05,-0.022
+Conjure Skeletal Hero,87270455,35,restore_pending_health,0.0,0.024,-0.024
+Conjure Skeletal Hero,87270455,35,loadout_conjuration,0.086,0.111,-0.025
+Conjure Skeletal Hero,87270455,35,target_animal,0.057,0.085,-0.027
+Conjure Skeletal Hero,87270455,35,poisoned,0.029,0.064,-0.035
+Conjure Skeletal Hero,87270455,35,in_combat,0.543,0.593,-0.05
+Conjure Skeletal Hero,87270455,35,warmth_deficit,0.313,0.366,-0.052
+Conjure Skeletal Hero,87270455,35,target_health_low,0.001,0.069,-0.068
+Conjure Skeletal Hero,87270455,35,stamina_deficit,0.036,0.109,-0.073
+Conjure Skeletal Hero,87270455,35,target_humanoid,0.371,0.447,-0.075
+Conjure Skeletal Hero,87270455,35,enemy_count,0.303,0.379,-0.077
+Conjure Skeletal Hero,87270455,35,physical_damage_rate,0.013,0.095,-0.081
+Conjure Skeletal Hero,87270455,35,stamina_burn,0.008,0.091,-0.082
+Conjure Skeletal Hero,87270455,35,loadout_destruction,0.114,0.208,-0.093
+Conjure Skeletal Hero,87270455,35,surrounded,0.031,0.135,-0.103
+Conjure Skeletal Hero,87270455,35,hunger,0.014,0.124,-0.11
+Conjure Skeletal Hero,87270455,35,health_falling,0.038,0.149,-0.112
+Conjure Skeletal Hero,87270455,35,magicka_burn,0.058,0.171,-0.113
+Conjure Skeletal Hero,87270455,35,health_deficit,0.031,0.146,-0.115
+Conjure Skeletal Hero,87270455,35,drain_health,0.029,0.159,-0.131
+Conjure Skeletal Hero,87270455,35,restore_pending_stamina,0.0,0.135,-0.135
+Conjure Skeletal Hero,87270455,35,enemy_close,0.061,0.261,-0.2
+Conjure Skeletal Hero,87270455,35,magicka_deficit,0.125,0.33,-0.204
+Conjure Spirit Wolf,000640B6,26,in_combat,0.808,0.593,0.215
+Conjure Spirit Wolf,000640B6,26,target_humanoid,0.615,0.447,0.169
+Conjure Spirit Wolf,000640B6,26,loadout_two_handed,0.577,0.427,0.149
+Conjure Spirit Wolf,000640B6,26,diseased,0.269,0.13,0.139
+Conjure Spirit Wolf,000640B6,26,enemy_far,0.22,0.086,0.135
+Conjure Spirit Wolf,000640B6,26,drain_stamina,0.231,0.101,0.13
+Conjure Spirit Wolf,000640B6,26,boss_fight,0.231,0.105,0.126
+Conjure Spirit Wolf,000640B6,26,combat_onset,0.262,0.147,0.115
+Conjure Spirit Wolf,000640B6,26,enemy_count,0.486,0.379,0.107
+Conjure Spirit Wolf,000640B6,26,target_archer,0.192,0.094,0.099
+Conjure Spirit Wolf,000640B6,26,enemy_mid,0.273,0.2,0.073
+Conjure Spirit Wolf,000640B6,26,target_troll,0.077,0.024,0.053
+Conjure Spirit Wolf,000640B6,26,warmth_deficit,0.41,0.366,0.045
+Conjure Spirit Wolf,000640B6,26,loadout_illusion,0.038,0.01,0.028
+Conjure Spirit Wolf,000640B6,26,hands_empty,0.077,0.051,0.026
+Conjure Spirit Wolf,000640B6,26,target_element_frost,0.038,0.012,0.026
+Conjure Spirit Wolf,000640B6,26,darkness,0.469,0.449,0.02
+Conjure Spirit Wolf,000640B6,26,target_monster,0.038,0.018,0.02
+Conjure Spirit Wolf,000640B6,26,sneaking,0.038,0.019,0.019
+Conjure Spirit Wolf,000640B6,26,cold,0.046,0.032,0.014
+Conjure Spirit Wolf,000640B6,26,surrounded,0.144,0.135,0.009
+Conjure Spirit Wolf,000640B6,26,fatigue,0.051,0.045,0.005
+Conjure Spirit Wolf,000640B6,26,hunger,0.126,0.124,0.002
+Conjure Spirit Wolf,000640B6,26,fire_damage_rate,0.011,0.011,0.0
+Conjure Spirit Wolf,000640B6,26,target_magicka_low,0.001,0.001,-0.0
+Conjure Spirit Wolf,000640B6,26,target_stamina_low,0.001,0.001,-0.0
+Conjure Spirit Wolf,000640B6,26,ally_injured,0.007,0.007,0.0
+Conjure Spirit Wolf,000640B6,26,ammo_low,0.002,0.002,-0.0
+Conjure Spirit Wolf,000640B6,26,underwater,0.007,0.008,-0.001
+Conjure Spirit Wolf,000640B6,26,shock_damage_rate,0.011,0.013,-0.002
+Conjure Spirit Wolf,000640B6,26,restore_pending_magicka,0.0,0.003,-0.003
+Conjure Spirit Wolf,000640B6,26,frost_damage_rate,0.011,0.016,-0.005
+Conjure Spirit Wolf,000640B6,26,magic_damage_rate,0.011,0.016,-0.005
+Conjure Spirit Wolf,000640B6,26,target_animal,0.077,0.085,-0.008
+Conjure Spirit Wolf,000640B6,26,drop_ahead,0.007,0.015,-0.008
+Conjure Spirit Wolf,000640B6,26,deep_water_ahead,0.001,0.011,-0.009
+Conjure Spirit Wolf,000640B6,26,weapon_charge_deficit,0.0,0.012,-0.012
+Conjure Spirit Wolf,000640B6,26,enemy_casting_frost,0.038,0.05,-0.012
+Conjure Spirit Wolf,000640B6,26,enemy_casting_fire,0.0,0.013,-0.013
+Conjure Spirit Wolf,000640B6,26,enemy_casting_shock,0.0,0.016,-0.016
+Conjure Spirit Wolf,000640B6,26,loadout_restoration,0.077,0.097,-0.02
+Conjure Spirit Wolf,000640B6,26,restore_pending_health,0.0,0.024,-0.024
+Conjure Spirit Wolf,000640B6,26,poisoned,0.038,0.064,-0.025
+Conjure Spirit Wolf,000640B6,26,enemy_close,0.231,0.261,-0.03
+Conjure Spirit Wolf,000640B6,26,target_arthropod,0.077,0.107,-0.03
+Conjure Spirit Wolf,000640B6,26,loadout_alteration,0.038,0.073,-0.034
+Conjure Spirit Wolf,000640B6,26,combat_ended_recent,0.006,0.045,-0.04
+Conjure Spirit Wolf,000640B6,26,stamina_deficit,0.063,0.109,-0.046
+Conjure Spirit Wolf,000640B6,26,loadout_destruction,0.154,0.208,-0.054
+Conjure Spirit Wolf,000640B6,26,restore_pending_stamina,0.077,0.135,-0.058
+Conjure Spirit Wolf,000640B6,26,target_health_low,0.01,0.069,-0.058
+Conjure Spirit Wolf,000640B6,26,physical_damage_rate,0.034,0.095,-0.061
+Conjure Spirit Wolf,000640B6,26,target_caster,0.038,0.102,-0.063
+Conjure Spirit Wolf,000640B6,26,loadout_conjuration,0.038,0.111,-0.072
+Conjure Spirit Wolf,000640B6,26,stamina_burn,0.017,0.091,-0.074
+Conjure Spirit Wolf,000640B6,26,health_falling,0.072,0.149,-0.077
+Conjure Spirit Wolf,000640B6,26,enemy_casting,0.077,0.16,-0.083
+Conjure Spirit Wolf,000640B6,26,drain_health,0.077,0.159,-0.083
+Conjure Spirit Wolf,000640B6,26,magicka_deficit,0.243,0.33,-0.087
+Conjure Spirit Wolf,000640B6,26,regen_suppressed,0.038,0.138,-0.099
+Conjure Spirit Wolf,000640B6,26,health_deficit,0.044,0.146,-0.102
+Conjure Spirit Wolf,000640B6,26,encumbrance,0.0,0.129,-0.129
+Conjure Spirit Wolf,000640B6,26,downtime,0.193,0.331,-0.138
+Conjure Spirit Wolf,000640B6,26,magicka_burn,0.026,0.171,-0.145
+Feather on Self,8D005B42,5,encumbrance,0.904,0.129,0.775
+Feather on Self,8D005B42,5,downtime,1.0,0.331,0.669
+Feather on Self,8D005B42,5,loadout_alteration,0.4,0.073,0.327
+Feather on Self,8D005B42,5,hands_empty,0.2,0.051,0.149
+Feather on Self,8D005B42,5,poisoned,0.2,0.064,0.136
+Feather on Self,8D005B42,5,loadout_restoration,0.2,0.097,0.103
+Feather on Self,8D005B42,5,fire_damage_rate,0.011,0.011,0.0
+Feather on Self,8D005B42,5,target_magicka_low,0.001,0.001,-0.0
+Feather on Self,8D005B42,5,target_stamina_low,0.001,0.001,-0.0
+Feather on Self,8D005B42,5,ally_injured,0.007,0.007,0.0
+Feather on Self,8D005B42,5,ammo_low,0.002,0.002,-0.0
+Feather on Self,8D005B42,5,underwater,0.007,0.008,-0.001
+Feather on Self,8D005B42,5,shock_damage_rate,0.011,0.013,-0.002
+Feather on Self,8D005B42,5,restore_pending_magicka,0.0,0.003,-0.003
+Feather on Self,8D005B42,5,frost_damage_rate,0.011,0.016,-0.005
+Feather on Self,8D005B42,5,magic_damage_rate,0.011,0.016,-0.005
+Feather on Self,8D005B42,5,loadout_destruction,0.2,0.208,-0.008
+Feather on Self,8D005B42,5,deep_water_ahead,0.002,0.011,-0.009
+Feather on Self,8D005B42,5,warmth_deficit,0.355,0.366,-0.011
+Feather on Self,8D005B42,5,weapon_charge_deficit,0.0,0.012,-0.012
+Feather on Self,8D005B42,5,drop_ahead,0.0,0.015,-0.015
+Feather on Self,8D005B42,5,restore_pending_health,0.0,0.024,-0.024
+Feather on Self,8D005B42,5,fatigue,0.008,0.045,-0.037
+Feather on Self,8D005B42,5,combat_ended_recent,0.004,0.045,-0.041
+Feather on Self,8D005B42,5,target_health_low,0.0,0.069,-0.069
+Feather on Self,8D005B42,5,stamina_burn,0.018,0.091,-0.073
+Feather on Self,8D005B42,5,physical_damage_rate,0.011,0.095,-0.084
+Feather on Self,8D005B42,5,enemy_far,0.0,0.086,-0.086
+Feather on Self,8D005B42,5,stamina_deficit,0.018,0.109,-0.091
+Feather on Self,8D005B42,5,boss_fight,0.002,0.105,-0.103
+Feather on Self,8D005B42,5,hunger,0.008,0.124,-0.116
+Feather on Self,8D005B42,5,restore_pending_stamina,0.0,0.135,-0.135
+Feather on Self,8D005B42,5,health_falling,0.011,0.149,-0.138
+Feather on Self,8D005B42,5,health_deficit,0.007,0.146,-0.14
+Feather on Self,8D005B42,5,magicka_burn,0.005,0.171,-0.166
+Feather on Self,8D005B42,5,enemy_close,0.0,0.261,-0.261
+Feather on Self,8D005B42,5,darkness,0.181,0.449,-0.267
+Feather on Self,8D005B42,5,magicka_deficit,0.033,0.33,-0.297
+Flaming Skull,FE067820,2,boss_fight,1.0,0.105,0.895
+Flaming Skull,FE067820,2,combat_onset,0.696,0.147,0.549
+Flaming Skull,FE067820,2,target_element_frost,0.5,0.012,0.488
+Flaming Skull,FE067820,2,target_monster,0.5,0.018,0.482
+Flaming Skull,FE067820,2,poisoned,0.5,0.064,0.436
+Flaming Skull,FE067820,2,enemy_far,0.5,0.086,0.414
+Flaming Skull,FE067820,2,in_combat,1.0,0.593,0.407
+Flaming Skull,FE067820,2,target_caster,0.5,0.102,0.398
+Flaming Skull,FE067820,2,target_arthropod,0.5,0.107,0.393
+Flaming Skull,FE067820,2,drain_health,0.5,0.159,0.341
+Flaming Skull,FE067820,2,loadout_destruction,0.5,0.208,0.292
+Flaming Skull,FE067820,2,enemy_mid,0.396,0.2,0.197
+Flaming Skull,FE067820,2,warmth_deficit,0.449,0.366,0.083
+Flaming Skull,FE067820,2,loadout_two_handed,0.5,0.427,0.073
+Flaming Skull,FE067820,2,darkness,0.452,0.449,0.003
+Flaming Skull,FE067820,2,fire_damage_rate,0.011,0.011,0.0
+Flaming Skull,FE067820,2,target_magicka_low,0.001,0.001,-0.0
+Flaming Skull,FE067820,2,target_stamina_low,0.001,0.001,-0.0
+Flaming Skull,FE067820,2,ally_injured,0.007,0.007,0.0
+Flaming Skull,FE067820,2,ammo_low,0.002,0.002,-0.0
+Flaming Skull,FE067820,2,underwater,0.007,0.008,-0.001
+Flaming Skull,FE067820,2,shock_damage_rate,0.011,0.013,-0.002
+Flaming Skull,FE067820,2,restore_pending_magicka,0.0,0.003,-0.003
+Flaming Skull,FE067820,2,frost_damage_rate,0.011,0.016,-0.005
+Flaming Skull,FE067820,2,magic_damage_rate,0.011,0.016,-0.005
+Flaming Skull,FE067820,2,deep_water_ahead,0.002,0.011,-0.009
+Flaming Skull,FE067820,2,weapon_charge_deficit,0.0,0.012,-0.012
+Flaming Skull,FE067820,2,cold,0.02,0.032,-0.012
+Flaming Skull,FE067820,2,drop_ahead,0.0,0.015,-0.015
+Flaming Skull,FE067820,2,restore_pending_health,0.0,0.024,-0.024
+Flaming Skull,FE067820,2,enemy_count,0.338,0.379,-0.041
+Flaming Skull,FE067820,2,target_health_low,0.0,0.069,-0.069
+Flaming Skull,FE067820,2,stamina_burn,0.007,0.091,-0.084
+Flaming Skull,FE067820,2,physical_damage_rate,0.011,0.095,-0.084
+Flaming Skull,FE067820,2,stamina_deficit,0.007,0.109,-0.102
+Flaming Skull,FE067820,2,hunger,0.02,0.124,-0.104
+Flaming Skull,FE067820,2,encumbrance,0.0,0.129,-0.129
+Flaming Skull,FE067820,2,restore_pending_stamina,0.0,0.135,-0.135
+Flaming Skull,FE067820,2,health_falling,0.011,0.149,-0.138
+Flaming Skull,FE067820,2,health_deficit,0.007,0.146,-0.14
+Flaming Skull,FE067820,2,magicka_burn,0.015,0.171,-0.156
+Flaming Skull,FE067820,2,magicka_deficit,0.132,0.33,-0.197
+Flaming Skull,FE067820,2,enemy_close,0.018,0.261,-0.243
+Flaming Skull,FE067820,2,downtime,0.002,0.331,-0.329
+Fury,0004DEEB,8,sneaking,0.375,0.019,0.356
+Fury,0004DEEB,8,target_arthropod,0.375,0.107,0.268
+Fury,0004DEEB,8,loadout_conjuration,0.375,0.111,0.264
+Fury,0004DEEB,8,loadout_alteration,0.25,0.073,0.177
+Fury,0004DEEB,8,magicka_deficit,0.505,0.33,0.175
+Fury,0004DEEB,8,target_caster,0.25,0.102,0.148
+Fury,0004DEEB,8,loadout_illusion,0.125,0.01,0.115
+Fury,0004DEEB,8,enemy_casting_fire,0.125,0.013,0.112
+Fury,0004DEEB,8,enemy_casting,0.25,0.16,0.09
+Fury,0004DEEB,8,target_undead,0.125,0.041,0.084
+Fury,0004DEEB,8,enemy_casting_frost,0.125,0.05,0.075
+Fury,0004DEEB,8,fatigue,0.115,0.045,0.07
+Fury,0004DEEB,8,combat_onset,0.212,0.147,0.065
+Fury,0004DEEB,8,enemy_far,0.151,0.086,0.065
+Fury,0004DEEB,8,poisoned,0.125,0.064,0.061
+Fury,0004DEEB,8,downtime,0.377,0.331,0.046
+Fury,0004DEEB,8,in_combat,0.625,0.593,0.032
+Fury,0004DEEB,8,target_health_low,0.101,0.069,0.032
+Fury,0004DEEB,8,enemy_count,0.411,0.379,0.031
+Fury,0004DEEB,8,target_archer,0.125,0.094,0.031
+Fury,0004DEEB,8,enemy_mid,0.227,0.2,0.027
+Fury,0004DEEB,8,boss_fight,0.127,0.105,0.022
+Fury,0004DEEB,8,fire_damage_rate,0.011,0.011,0.0
+Fury,0004DEEB,8,target_magicka_low,0.001,0.001,-0.0
+Fury,0004DEEB,8,target_stamina_low,0.001,0.001,-0.0
+Fury,0004DEEB,8,ally_injured,0.007,0.007,0.0
+Fury,0004DEEB,8,ammo_low,0.002,0.002,-0.0
+Fury,0004DEEB,8,underwater,0.007,0.008,-0.001
+Fury,0004DEEB,8,shock_damage_rate,0.011,0.013,-0.002
+Fury,0004DEEB,8,restore_pending_magicka,0.0,0.003,-0.003
+Fury,0004DEEB,8,darkness,0.445,0.449,-0.004
+Fury,0004DEEB,8,frost_damage_rate,0.011,0.016,-0.005
+Fury,0004DEEB,8,magic_damage_rate,0.011,0.016,-0.005
+Fury,0004DEEB,8,deep_water_ahead,0.001,0.011,-0.009
+Fury,0004DEEB,8,restore_pending_stamina,0.125,0.135,-0.01
+Fury,0004DEEB,8,surrounded,0.125,0.135,-0.01
+Fury,0004DEEB,8,drop_ahead,0.003,0.015,-0.011
+Fury,0004DEEB,8,weapon_charge_deficit,0.0,0.012,-0.012
+Fury,0004DEEB,8,encumbrance,0.109,0.129,-0.021
+Fury,0004DEEB,8,restore_pending_health,0.0,0.024,-0.024
+Fury,0004DEEB,8,hunger,0.1,0.124,-0.024
+Fury,0004DEEB,8,magicka_burn,0.141,0.171,-0.03
+Fury,0004DEEB,8,combat_ended_recent,0.003,0.045,-0.042
+Fury,0004DEEB,8,warmth_deficit,0.319,0.366,-0.047
+Fury,0004DEEB,8,target_humanoid,0.375,0.447,-0.072
+Fury,0004DEEB,8,stamina_burn,0.007,0.091,-0.083
+Fury,0004DEEB,8,loadout_destruction,0.125,0.208,-0.083
+Fury,0004DEEB,8,physical_damage_rate,0.011,0.095,-0.084
+Fury,0004DEEB,8,stamina_deficit,0.016,0.109,-0.093
+Fury,0004DEEB,8,enemy_close,0.145,0.261,-0.116
+Fury,0004DEEB,8,health_deficit,0.019,0.146,-0.127
+Fury,0004DEEB,8,health_falling,0.011,0.149,-0.138
+Fury,0004DEEB,8,loadout_two_handed,0.125,0.427,-0.302
+Ice Spike,0002B96C,40,target_humanoid,0.625,0.447,0.178
+Ice Spike,0002B96C,40,in_combat,0.725,0.593,0.132
+Ice Spike,0002B96C,40,loadout_two_handed,0.55,0.427,0.123
+Ice Spike,0002B96C,40,enemy_mid,0.312,0.2,0.112
+Ice Spike,0002B96C,40,enemy_far,0.197,0.086,0.112
+Ice Spike,0002B96C,40,combat_onset,0.236,0.147,0.089
+Ice Spike,0002B96C,40,darkness,0.532,0.449,0.083
+Ice Spike,0002B96C,40,target_archer,0.15,0.094,0.056
+Ice Spike,0002B96C,40,enemy_count,0.422,0.379,0.042
+Ice Spike,0002B96C,40,loadout_conjuration,0.15,0.111,0.039
+Ice Spike,0002B96C,40,loadout_staff,0.05,0.02,0.03
+Ice Spike,0002B96C,40,loadout_restoration,0.125,0.097,0.028
+Ice Spike,0002B96C,40,boss_fight,0.127,0.105,0.022
+Ice Spike,0002B96C,40,weapon_charge_deficit,0.032,0.012,0.019
+Ice Spike,0002B96C,40,hunger,0.138,0.124,0.014
+Ice Spike,0002B96C,40,target_element_frost,0.025,0.012,0.013
+Ice Spike,0002B96C,40,restore_pending_magicka,0.014,0.003,0.011
+Ice Spike,0002B96C,40,target_health_low,0.08,0.069,0.011
+Ice Spike,0002B96C,40,target_undead,0.05,0.041,0.009
+Ice Spike,0002B96C,40,target_monster,0.025,0.018,0.007
+Ice Spike,0002B96C,40,sneaking,0.025,0.019,0.006
+Ice Spike,0002B96C,40,fatigue,0.05,0.045,0.005
+Ice Spike,0002B96C,40,encumbrance,0.132,0.129,0.003
+Ice Spike,0002B96C,40,restore_pending_health,0.025,0.024,0.001
+Ice Spike,0002B96C,40,combat_ended_recent,0.046,0.045,0.001
+Ice Spike,0002B96C,40,fire_damage_rate,0.011,0.011,0.0
+Ice Spike,0002B96C,40,target_magicka_low,0.001,0.001,-0.0
+Ice Spike,0002B96C,40,target_stamina_low,0.001,0.001,-0.0
+Ice Spike,0002B96C,40,ally_injured,0.007,0.007,0.0
+Ice Spike,0002B96C,40,ammo_low,0.002,0.002,-0.0
+Ice Spike,0002B96C,40,underwater,0.007,0.008,-0.001
+Ice Spike,0002B96C,40,shock_damage_rate,0.011,0.013,-0.002
+Ice Spike,0002B96C,40,frost_damage_rate,0.011,0.016,-0.005
+Ice Spike,0002B96C,40,magic_damage_rate,0.011,0.016,-0.005
+Ice Spike,0002B96C,40,deep_water_ahead,0.001,0.011,-0.009
+Ice Spike,0002B96C,40,enemy_casting,0.15,0.16,-0.01
+Ice Spike,0002B96C,40,drop_ahead,0.003,0.015,-0.012
+Ice Spike,0002B96C,40,regen_suppressed,0.125,0.138,-0.013
+Ice Spike,0002B96C,40,enemy_casting_shock,0.002,0.016,-0.014
+Ice Spike,0002B96C,40,cold,0.017,0.032,-0.015
+Ice Spike,0002B96C,40,loadout_alteration,0.05,0.073,-0.023
+Ice Spike,0002B96C,40,hands_empty,0.025,0.051,-0.026
+Ice Spike,0002B96C,40,warmth_deficit,0.332,0.366,-0.033
+Ice Spike,0002B96C,40,target_animal,0.05,0.085,-0.035
+Ice Spike,0002B96C,40,enemy_casting_frost,0.003,0.05,-0.048
+Ice Spike,0002B96C,40,target_caster,0.05,0.102,-0.052
+Ice Spike,0002B96C,40,target_arthropod,0.05,0.107,-0.057
+Ice Spike,0002B96C,40,restore_pending_stamina,0.075,0.135,-0.06
+Ice Spike,0002B96C,40,health_deficit,0.076,0.146,-0.07
+Ice Spike,0002B96C,40,stamina_deficit,0.032,0.109,-0.077
+Ice Spike,0002B96C,40,stamina_burn,0.012,0.091,-0.078
+Ice Spike,0002B96C,40,diseased,0.05,0.13,-0.08
+Ice Spike,0002B96C,40,physical_damage_rate,0.013,0.095,-0.081
+Ice Spike,0002B96C,40,magicka_burn,0.079,0.171,-0.093
+Ice Spike,0002B96C,40,surrounded,0.041,0.135,-0.093
+Ice Spike,0002B96C,40,health_falling,0.01,0.149,-0.139
+Ice Spike,0002B96C,40,downtime,0.183,0.331,-0.148
+Ice Spike,0002B96C,40,loadout_destruction,0.05,0.208,-0.158
+Ice Spike,0002B96C,40,enemy_close,0.103,0.261,-0.159
+Ice Spike,0002B96C,40,magicka_deficit,0.129,0.33,-0.2
+Muffle,0008F3EB,7,sneaking,0.714,0.019,0.695
+Muffle,0008F3EB,7,downtime,0.76,0.331,0.429
+Muffle,0008F3EB,7,loadout_two_handed,0.714,0.427,0.287
+Muffle,0008F3EB,7,darkness,0.645,0.449,0.196
+Muffle,0008F3EB,7,loadout_illusion,0.143,0.01,0.133
+Muffle,0008F3EB,7,loadout_one_handed,0.143,0.015,0.128
+Muffle,0008F3EB,7,warmth_deficit,0.439,0.366,0.074
+Muffle,0008F3EB,7,target_animal,0.143,0.085,0.058
+Muffle,0008F3EB,7,weapon_charge_deficit,0.04,0.012,0.028
+Muffle,0008F3EB,7,combat_ended_recent,0.068,0.045,0.022
+Muffle,0008F3EB,7,fire_damage_rate,0.011,0.011,0.0
+Muffle,0008F3EB,7,target_magicka_low,0.001,0.001,-0.0
+Muffle,0008F3EB,7,target_stamina_low,0.001,0.001,-0.0
+Muffle,0008F3EB,7,ally_injured,0.007,0.007,0.0
+Muffle,0008F3EB,7,ammo_low,0.002,0.002,-0.0
+Muffle,0008F3EB,7,underwater,0.007,0.008,-0.001
+Muffle,0008F3EB,7,shock_damage_rate,0.011,0.013,-0.002
+Muffle,0008F3EB,7,restore_pending_magicka,0.0,0.003,-0.003
+Muffle,0008F3EB,7,frost_damage_rate,0.011,0.016,-0.005
+Muffle,0008F3EB,7,magic_damage_rate,0.011,0.016,-0.005
+Muffle,0008F3EB,7,hunger,0.114,0.124,-0.01
+Muffle,0008F3EB,7,deep_water_ahead,0.001,0.011,-0.01
+Muffle,0008F3EB,7,drop_ahead,0.003,0.015,-0.012
+Muffle,0008F3EB,7,cold,0.011,0.032,-0.021
+Muffle,0008F3EB,7,restore_pending_health,0.0,0.024,-0.024
+Muffle,0008F3EB,7,surrounded,0.078,0.135,-0.056
+Muffle,0008F3EB,7,combat_onset,0.085,0.147,-0.062
+Muffle,0008F3EB,7,target_health_low,0.0,0.069,-0.069
+Muffle,0008F3EB,7,stamina_burn,0.007,0.091,-0.084
+Muffle,0008F3EB,7,physical_damage_rate,0.011,0.095,-0.084
+Muffle,0008F3EB,7,stamina_deficit,0.024,0.109,-0.085
+Muffle,0008F3EB,7,enemy_far,0.0,0.086,-0.085
+Muffle,0008F3EB,7,boss_fight,0.002,0.105,-0.103
+Muffle,0008F3EB,7,encumbrance,0.0,0.129,-0.129
+Muffle,0008F3EB,7,restore_pending_stamina,0.0,0.135,-0.135
+Muffle,0008F3EB,7,health_falling,0.011,0.149,-0.138
+Muffle,0008F3EB,7,health_deficit,0.007,0.146,-0.14
+Muffle,0008F3EB,7,enemy_close,0.104,0.261,-0.157
+Muffle,0008F3EB,7,magicka_burn,0.009,0.171,-0.162
+Muffle,0008F3EB,7,enemy_mid,0.031,0.2,-0.169
+Muffle,0008F3EB,7,enemy_count,0.078,0.379,-0.301
+Muffle,0008F3EB,7,magicka_deficit,0.01,0.33,-0.32
+Muffle,0008F3EB,7,in_combat,0.143,0.593,-0.45
+Oakflesh on Self,0005AD5C,28,downtime,0.502,0.331,0.171
+Oakflesh on Self,0005AD5C,28,combat_onset,0.202,0.147,0.055
+Oakflesh on Self,0005AD5C,28,loadout_restoration,0.143,0.097,0.046
+Oakflesh on Self,0005AD5C,28,drain_stamina,0.143,0.101,0.042
+Oakflesh on Self,0005AD5C,28,darkness,0.489,0.449,0.04
+Oakflesh on Self,0005AD5C,28,loadout_alteration,0.107,0.073,0.034
+Oakflesh on Self,0005AD5C,28,enemy_mid,0.224,0.2,0.025
+Oakflesh on Self,0005AD5C,28,enemy_casting_fire,0.036,0.013,0.023
+Oakflesh on Self,0005AD5C,28,weapon_charge_deficit,0.034,0.012,0.022
+Oakflesh on Self,0005AD5C,28,loadout_one_handed,0.036,0.015,0.021
+Oakflesh on Self,0005AD5C,28,warmth_deficit,0.384,0.366,0.018
+Oakflesh on Self,0005AD5C,28,sneaking,0.036,0.019,0.017
+Oakflesh on Self,0005AD5C,28,loadout_staff,0.036,0.02,0.015
+Oakflesh on Self,0005AD5C,28,diseased,0.143,0.13,0.013
+Oakflesh on Self,0005AD5C,28,restore_pending_health,0.036,0.024,0.011
+Oakflesh on Self,0005AD5C,28,poisoned,0.071,0.064,0.008
+Oakflesh on Self,0005AD5C,28,fire_damage_rate,0.011,0.011,0.0
+Oakflesh on Self,0005AD5C,28,target_magicka_low,0.001,0.001,-0.0
+Oakflesh on Self,0005AD5C,28,target_stamina_low,0.001,0.001,-0.0
+Oakflesh on Self,0005AD5C,28,ally_injured,0.007,0.007,0.0
+Oakflesh on Self,0005AD5C,28,ammo_low,0.002,0.002,-0.0
+Oakflesh on Self,0005AD5C,28,target_arthropod,0.107,0.107,0.0
+Oakflesh on Self,0005AD5C,28,hunger,0.123,0.124,-0.001
+Oakflesh on Self,0005AD5C,28,underwater,0.007,0.008,-0.001
+Oakflesh on Self,0005AD5C,28,shock_damage_rate,0.011,0.013,-0.002
+Oakflesh on Self,0005AD5C,28,restore_pending_magicka,0.0,0.003,-0.003
+Oakflesh on Self,0005AD5C,28,loadout_conjuration,0.107,0.111,-0.004
+Oakflesh on Self,0005AD5C,28,frost_damage_rate,0.011,0.016,-0.005
+Oakflesh on Self,0005AD5C,28,magic_damage_rate,0.011,0.016,-0.005
+Oakflesh on Self,0005AD5C,28,cold,0.027,0.032,-0.005
+Oakflesh on Self,0005AD5C,28,enemy_far,0.079,0.086,-0.007
+Oakflesh on Self,0005AD5C,28,fatigue,0.037,0.045,-0.008
+Oakflesh on Self,0005AD5C,28,deep_water_ahead,0.001,0.011,-0.009
+Oakflesh on Self,0005AD5C,28,drop_ahead,0.002,0.015,-0.012
+Oakflesh on Self,0005AD5C,28,target_animal,0.071,0.085,-0.013
+Oakflesh on Self,0005AD5C,28,enemy_casting_frost,0.036,0.05,-0.015
+Oakflesh on Self,0005AD5C,28,hands_empty,0.036,0.051,-0.015
+Oakflesh on Self,0005AD5C,28,enemy_casting_shock,0.0,0.016,-0.016
+Oakflesh on Self,0005AD5C,28,combat_ended_recent,0.025,0.045,-0.02
+Oakflesh on Self,0005AD5C,28,target_archer,0.071,0.094,-0.022
+Oakflesh on Self,0005AD5C,28,target_caster,0.071,0.102,-0.03
+Oakflesh on Self,0005AD5C,28,target_health_low,0.036,0.069,-0.032
+Oakflesh on Self,0005AD5C,28,boss_fight,0.072,0.105,-0.034
+Oakflesh on Self,0005AD5C,28,loadout_two_handed,0.393,0.427,-0.035
+Oakflesh on Self,0005AD5C,28,enemy_casting,0.107,0.16,-0.053
+Oakflesh on Self,0005AD5C,28,stamina_deficit,0.051,0.109,-0.058
+Oakflesh on Self,0005AD5C,28,loadout_destruction,0.143,0.208,-0.065
+Oakflesh on Self,0005AD5C,28,magicka_deficit,0.252,0.33,-0.077
+Oakflesh on Self,0005AD5C,28,physical_damage_rate,0.013,0.095,-0.082
+Oakflesh on Self,0005AD5C,28,stamina_burn,0.007,0.091,-0.084
+Oakflesh on Self,0005AD5C,28,health_deficit,0.061,0.146,-0.085
+Oakflesh on Self,0005AD5C,28,target_humanoid,0.357,0.447,-0.089
+Oakflesh on Self,0005AD5C,28,restore_pending_stamina,0.036,0.135,-0.099
+Oakflesh on Self,0005AD5C,28,enemy_count,0.276,0.379,-0.103
+Oakflesh on Self,0005AD5C,28,surrounded,0.02,0.135,-0.115
+Oakflesh on Self,0005AD5C,28,drain_health,0.036,0.159,-0.124
+Oakflesh on Self,0005AD5C,28,encumbrance,0.002,0.129,-0.127
+Oakflesh on Self,0005AD5C,28,in_combat,0.464,0.593,-0.129
+Oakflesh on Self,0005AD5C,28,health_falling,0.013,0.149,-0.137
+Oakflesh on Self,0005AD5C,28,magicka_burn,0.007,0.171,-0.164
+Oakflesh on Self,0005AD5C,28,enemy_close,0.087,0.261,-0.174
+Sparks,0002DD2A,14,loadout_conjuration,0.429,0.111,0.318
+Sparks,0002DD2A,14,in_combat,0.857,0.593,0.264
+Sparks,0002DD2A,14,target_animal,0.286,0.085,0.201
+Sparks,0002DD2A,14,enemy_count,0.531,0.379,0.151
+Sparks,0002DD2A,14,combat_onset,0.293,0.147,0.146
+Sparks,0002DD2A,14,enemy_far,0.215,0.086,0.13
+Sparks,0002DD2A,14,loadout_staff,0.143,0.02,0.123
+Sparks,0002DD2A,14,weapon_charge_deficit,0.135,0.012,0.122
+Sparks,0002DD2A,14,drain_stamina,0.214,0.101,0.113
+Sparks,0002DD2A,14,enemy_mid,0.295,0.2,0.095
+Sparks,0002DD2A,14,diseased,0.214,0.13,0.084
+Sparks,0002DD2A,14,boss_fight,0.173,0.105,0.068
+Sparks,0002DD2A,14,enemy_casting_shock,0.083,0.016,0.067
+Sparks,0002DD2A,14,enemy_casting,0.214,0.16,0.054
+Sparks,0002DD2A,14,target_humanoid,0.5,0.447,0.053
+Sparks,0002DD2A,14,target_troll,0.071,0.024,0.047
+Sparks,0002DD2A,14,loadout_restoration,0.143,0.097,0.046
+Sparks,0002DD2A,14,target_caster,0.143,0.102,0.041
+Sparks,0002DD2A,14,target_arthropod,0.143,0.107,0.036
+Sparks,0002DD2A,14,stamina_deficit,0.137,0.109,0.028
+Sparks,0002DD2A,14,surrounded,0.156,0.135,0.022
+Sparks,0002DD2A,14,enemy_close,0.273,0.261,0.012
+Sparks,0002DD2A,14,warmth_deficit,0.371,0.366,0.006
+Sparks,0002DD2A,14,magicka_deficit,0.335,0.33,0.005
+Sparks,0002DD2A,14,hunger,0.126,0.124,0.002
+Sparks,0002DD2A,14,fire_damage_rate,0.011,0.011,0.0
+Sparks,0002DD2A,14,target_magicka_low,0.001,0.001,-0.0
+Sparks,0002DD2A,14,target_stamina_low,0.001,0.001,-0.0
+Sparks,0002DD2A,14,ally_injured,0.007,0.007,0.0
+Sparks,0002DD2A,14,ammo_low,0.002,0.002,-0.0
+Sparks,0002DD2A,14,underwater,0.007,0.008,-0.001
+Sparks,0002DD2A,14,loadout_alteration,0.071,0.073,-0.001
+Sparks,0002DD2A,14,shock_damage_rate,0.011,0.013,-0.002
+Sparks,0002DD2A,14,restore_pending_magicka,0.0,0.003,-0.003
+Sparks,0002DD2A,14,frost_damage_rate,0.011,0.016,-0.005
+Sparks,0002DD2A,14,magic_damage_rate,0.011,0.016,-0.005
+Sparks,0002DD2A,14,cold,0.023,0.032,-0.009
+Sparks,0002DD2A,14,deep_water_ahead,0.001,0.011,-0.009
+Sparks,0002DD2A,14,drop_ahead,0.002,0.015,-0.013
+Sparks,0002DD2A,14,fatigue,0.023,0.045,-0.022
+Sparks,0002DD2A,14,restore_pending_health,0.0,0.024,-0.024
+Sparks,0002DD2A,14,magicka_burn,0.145,0.171,-0.026
+Sparks,0002DD2A,14,target_health_low,0.042,0.069,-0.026
+Sparks,0002DD2A,14,combat_ended_recent,0.007,0.045,-0.038
+Sparks,0002DD2A,14,enemy_casting_frost,0.012,0.05,-0.039
+Sparks,0002DD2A,14,loadout_destruction,0.143,0.208,-0.065
+Sparks,0002DD2A,14,health_deficit,0.069,0.146,-0.077
+Sparks,0002DD2A,14,stamina_burn,0.008,0.091,-0.083
+Sparks,0002DD2A,14,physical_damage_rate,0.012,0.095,-0.083
+Sparks,0002DD2A,14,encumbrance,0.0,0.129,-0.129
+Sparks,0002DD2A,14,restore_pending_stamina,0.0,0.135,-0.135
+Sparks,0002DD2A,14,health_falling,0.01,0.149,-0.14
+Sparks,0002DD2A,14,darkness,0.291,0.449,-0.158
+Sparks,0002DD2A,14,downtime,0.144,0.331,-0.187
+Sparks,0002DD2A,14,loadout_two_handed,0.143,0.427,-0.285
+Staff of Sparks,0004DEE2,11,magicka_deficit,0.801,0.33,0.472
+Staff of Sparks,0004DEE2,11,target_humanoid,0.909,0.447,0.462
+Staff of Sparks,0004DEE2,11,enemy_count,0.752,0.379,0.373
+Staff of Sparks,0004DEE2,11,loadout_conjuration,0.455,0.111,0.344
+Staff of Sparks,0004DEE2,11,in_combat,0.909,0.593,0.316
+Staff of Sparks,0004DEE2,11,enemy_casting,0.364,0.16,0.204
+Staff of Sparks,0004DEE2,11,enemy_mid,0.386,0.2,0.186
+Staff of Sparks,0004DEE2,11,loadout_destruction,0.364,0.208,0.156
+Staff of Sparks,0004DEE2,11,enemy_casting_shock,0.148,0.016,0.132
+Staff of Sparks,0004DEE2,11,target_archer,0.182,0.094,0.088
+Staff of Sparks,0004DEE2,11,target_element_fire,0.091,0.006,0.084
+Staff of Sparks,0004DEE2,11,target_summoned,0.091,0.011,0.08
+Staff of Sparks,0004DEE2,11,target_daedra,0.091,0.012,0.079
+Staff of Sparks,0004DEE2,11,target_health_low,0.145,0.069,0.076
+Staff of Sparks,0004DEE2,11,sneaking,0.091,0.019,0.072
+Staff of Sparks,0004DEE2,11,hunger,0.175,0.124,0.051
+Staff of Sparks,0004DEE2,11,enemy_close,0.3,0.261,0.039
+Staff of Sparks,0004DEE2,11,loadout_alteration,0.091,0.073,0.018
+Staff of Sparks,0004DEE2,11,surrounded,0.149,0.135,0.015
+Staff of Sparks,0004DEE2,11,enemy_casting_frost,0.057,0.05,0.007
+Staff of Sparks,0004DEE2,11,fire_damage_rate,0.011,0.011,0.0
+Staff of Sparks,0004DEE2,11,target_magicka_low,0.001,0.001,-0.0
+Staff of Sparks,0004DEE2,11,target_stamina_low,0.001,0.001,-0.0
+Staff of Sparks,0004DEE2,11,ally_injured,0.007,0.007,0.0
+Staff of Sparks,0004DEE2,11,ammo_low,0.002,0.002,-0.0
+Staff of Sparks,0004DEE2,11,cold,0.033,0.032,0.0
+Staff of Sparks,0004DEE2,11,underwater,0.007,0.008,-0.001
+Staff of Sparks,0004DEE2,11,shock_damage_rate,0.011,0.013,-0.002
+Staff of Sparks,0004DEE2,11,restore_pending_magicka,0.0,0.003,-0.003
+Staff of Sparks,0004DEE2,11,frost_damage_rate,0.011,0.016,-0.005
+Staff of Sparks,0004DEE2,11,magic_damage_rate,0.011,0.016,-0.005
+Staff of Sparks,0004DEE2,11,warmth_deficit,0.357,0.366,-0.009
+Staff of Sparks,0004DEE2,11,deep_water_ahead,0.001,0.011,-0.009
+Staff of Sparks,0004DEE2,11,drain_stamina,0.091,0.101,-0.01
+Staff of Sparks,0004DEE2,11,stamina_deficit,0.098,0.109,-0.011
+Staff of Sparks,0004DEE2,11,target_caster,0.091,0.102,-0.011
+Staff of Sparks,0004DEE2,11,weapon_charge_deficit,0.0,0.012,-0.012
+Staff of Sparks,0004DEE2,11,restore_pending_health,0.011,0.024,-0.013
+Staff of Sparks,0004DEE2,11,drop_ahead,0.001,0.015,-0.013
+Staff of Sparks,0004DEE2,11,fatigue,0.033,0.045,-0.013
+Staff of Sparks,0004DEE2,11,enemy_far,0.071,0.086,-0.014
+Staff of Sparks,0004DEE2,11,magicka_burn,0.155,0.171,-0.016
+Staff of Sparks,0004DEE2,11,target_arthropod,0.091,0.107,-0.016
+Staff of Sparks,0004DEE2,11,health_deficit,0.117,0.146,-0.03
+Staff of Sparks,0004DEE2,11,diseased,0.091,0.13,-0.039
+Staff of Sparks,0004DEE2,11,combat_ended_recent,0.0,0.045,-0.045
+Staff of Sparks,0004DEE2,11,boss_fight,0.058,0.105,-0.048
+Staff of Sparks,0004DEE2,11,encumbrance,0.08,0.129,-0.05
+Staff of Sparks,0004DEE2,11,drain_health,0.091,0.159,-0.069
+Staff of Sparks,0004DEE2,11,stamina_burn,0.008,0.091,-0.083
+Staff of Sparks,0004DEE2,11,physical_damage_rate,0.012,0.095,-0.083
+Staff of Sparks,0004DEE2,11,combat_onset,0.06,0.147,-0.087
+Staff of Sparks,0004DEE2,11,darkness,0.316,0.449,-0.133
+Staff of Sparks,0004DEE2,11,restore_pending_stamina,0.0,0.135,-0.135
+Staff of Sparks,0004DEE2,11,health_falling,0.01,0.149,-0.139
+Staff of Sparks,0004DEE2,11,downtime,0.093,0.331,-0.238
+Staff of Sparks,0004DEE2,11,loadout_two_handed,0.091,0.427,-0.337
+Staff of Wandering Stars,FECCC01D,123,loadout_conjuration,0.358,0.111,0.247
+Staff of Wandering Stars,FECCC01D,123,magicka_deficit,0.552,0.33,0.222
+Staff of Wandering Stars,FECCC01D,123,in_combat,0.78,0.593,0.187
+Staff of Wandering Stars,FECCC01D,123,target_humanoid,0.61,0.447,0.163
+Staff of Wandering Stars,FECCC01D,123,enemy_mid,0.361,0.2,0.162
+Staff of Wandering Stars,FECCC01D,123,loadout_restoration,0.211,0.097,0.115
+Staff of Wandering Stars,FECCC01D,123,enemy_count,0.488,0.379,0.108
+Staff of Wandering Stars,FECCC01D,123,boss_fight,0.175,0.105,0.069
+Staff of Wandering Stars,FECCC01D,123,enemy_far,0.139,0.086,0.054
+Staff of Wandering Stars,FECCC01D,123,target_animal,0.13,0.085,0.046
+Staff of Wandering Stars,FECCC01D,123,enemy_casting,0.203,0.16,0.043
+Staff of Wandering Stars,FECCC01D,123,diseased,0.163,0.13,0.032
+Staff of Wandering Stars,FECCC01D,123,loadout_destruction,0.236,0.208,0.028
+Staff of Wandering Stars,FECCC01D,123,combat_onset,0.174,0.147,0.027
+Staff of Wandering Stars,FECCC01D,123,loadout_one_handed,0.041,0.015,0.026
+Staff of Wandering Stars,FECCC01D,123,drain_stamina,0.122,0.101,0.021
+Staff of Wandering Stars,FECCC01D,123,target_element_frost,0.033,0.012,0.02
+Staff of Wandering Stars,FECCC01D,123,target_troll,0.041,0.024,0.017
+Staff of Wandering Stars,FECCC01D,123,loadout_illusion,0.024,0.01,0.014
+Staff of Wandering Stars,FECCC01D,123,target_monster,0.033,0.018,0.014
+Staff of Wandering Stars,FECCC01D,123,target_daedra,0.024,0.012,0.013
+Staff of Wandering Stars,FECCC01D,123,target_archer,0.106,0.094,0.012
+Staff of Wandering Stars,FECCC01D,123,restore_pending_health,0.032,0.024,0.008
+Staff of Wandering Stars,FECCC01D,123,hands_empty,0.057,0.051,0.006
+Staff of Wandering Stars,FECCC01D,123,sneaking,0.024,0.019,0.005
+Staff of Wandering Stars,FECCC01D,123,target_summoned,0.016,0.011,0.005
+Staff of Wandering Stars,FECCC01D,123,warmth_deficit,0.369,0.366,0.004
+Staff of Wandering Stars,FECCC01D,123,target_spectral,0.016,0.012,0.004
+Staff of Wandering Stars,FECCC01D,123,hunger,0.126,0.124,0.002
+Staff of Wandering Stars,FECCC01D,123,target_element_fire,0.008,0.006,0.002
+Staff of Wandering Stars,FECCC01D,123,poisoned,0.065,0.064,0.001
+Staff of Wandering Stars,FECCC01D,123,fire_damage_rate,0.011,0.011,0.0
+Staff of Wandering Stars,FECCC01D,123,magic_damage_rate,0.016,0.016,0.0
+Staff of Wandering Stars,FECCC01D,123,target_magicka_low,0.001,0.001,-0.0
+Staff of Wandering Stars,FECCC01D,123,target_stamina_low,0.001,0.001,-0.0
+Staff of Wandering Stars,FECCC01D,123,ally_injured,0.007,0.007,0.0
+Staff of Wandering Stars,FECCC01D,123,ammo_low,0.002,0.002,-0.0
+Staff of Wandering Stars,FECCC01D,123,enemy_casting_shock,0.016,0.016,0.0
+Staff of Wandering Stars,FECCC01D,123,loadout_alteration,0.073,0.073,0.0
+Staff of Wandering Stars,FECCC01D,123,underwater,0.007,0.008,-0.001
+Staff of Wandering Stars,FECCC01D,123,target_undead,0.041,0.041,-0.001
+Staff of Wandering Stars,FECCC01D,123,shock_damage_rate,0.011,0.013,-0.002
+Staff of Wandering Stars,FECCC01D,123,weapon_charge_deficit,0.011,0.012,-0.002
+Staff of Wandering Stars,FECCC01D,123,restore_pending_magicka,0.0,0.003,-0.003
+Staff of Wandering Stars,FECCC01D,123,target_caster,0.098,0.102,-0.004
+Staff of Wandering Stars,FECCC01D,123,loadout_staff,0.016,0.02,-0.004
+Staff of Wandering Stars,FECCC01D,123,frost_damage_rate,0.011,0.016,-0.005
+Staff of Wandering Stars,FECCC01D,123,enemy_casting_fire,0.008,0.013,-0.005
+Staff of Wandering Stars,FECCC01D,123,cold,0.027,0.032,-0.006
+Staff of Wandering Stars,FECCC01D,123,target_health_low,0.062,0.069,-0.007
+Staff of Wandering Stars,FECCC01D,123,deep_water_ahead,0.002,0.011,-0.009
+Staff of Wandering Stars,FECCC01D,123,fatigue,0.034,0.045,-0.011
+Staff of Wandering Stars,FECCC01D,123,drop_ahead,0.002,0.015,-0.012
+Staff of Wandering Stars,FECCC01D,123,enemy_casting_frost,0.038,0.05,-0.013
+Staff of Wandering Stars,FECCC01D,123,magicka_burn,0.155,0.171,-0.016
+Staff of Wandering Stars,FECCC01D,123,target_arthropod,0.081,0.107,-0.026
+Staff of Wandering Stars,FECCC01D,123,combat_ended_recent,0.014,0.045,-0.032
+Staff of Wandering Stars,FECCC01D,123,regen_suppressed,0.098,0.138,-0.04
+Staff of Wandering Stars,FECCC01D,123,encumbrance,0.087,0.129,-0.042
+Staff of Wandering Stars,FECCC01D,123,stamina_deficit,0.059,0.109,-0.05
+Staff of Wandering Stars,FECCC01D,123,stamina_burn,0.025,0.091,-0.065
+Staff of Wandering Stars,FECCC01D,123,surrounded,0.069,0.135,-0.066
+Staff of Wandering Stars,FECCC01D,123,physical_damage_rate,0.026,0.095,-0.069
+Staff of Wandering Stars,FECCC01D,123,health_deficit,0.073,0.146,-0.074
+Staff of Wandering Stars,FECCC01D,123,enemy_close,0.178,0.261,-0.083
+Staff of Wandering Stars,FECCC01D,123,darkness,0.355,0.449,-0.094
+Staff of Wandering Stars,FECCC01D,123,health_falling,0.043,0.149,-0.107
+Staff of Wandering Stars,FECCC01D,123,restore_pending_stamina,0.024,0.135,-0.111
+Staff of Wandering Stars,FECCC01D,123,drain_health,0.049,0.159,-0.111
+Staff of Wandering Stars,FECCC01D,123,downtime,0.193,0.331,-0.138
+Transmutate Stride,6600541E,6,downtime,1.0,0.331,0.669
+Transmutate Stride,6600541E,6,encumbrance,0.396,0.129,0.267
+Transmutate Stride,6600541E,6,loadout_alteration,0.333,0.073,0.261
+Transmutate Stride,6600541E,6,hands_empty,0.167,0.051,0.116
+Transmutate Stride,6600541E,6,poisoned,0.167,0.064,0.103
+Transmutate Stride,6600541E,6,loadout_restoration,0.167,0.097,0.07
+Transmutate Stride,6600541E,6,fire_damage_rate,0.011,0.011,0.0
+Transmutate Stride,6600541E,6,target_magicka_low,0.001,0.001,-0.0
+Transmutate Stride,6600541E,6,target_stamina_low,0.001,0.001,-0.0
+Transmutate Stride,6600541E,6,ally_injured,0.007,0.007,0.0
+Transmutate Stride,6600541E,6,ammo_low,0.002,0.002,-0.0
+Transmutate Stride,6600541E,6,underwater,0.007,0.008,-0.001
+Transmutate Stride,6600541E,6,shock_damage_rate,0.011,0.013,-0.002
+Transmutate Stride,6600541E,6,restore_pending_magicka,0.0,0.003,-0.003
+Transmutate Stride,6600541E,6,frost_damage_rate,0.011,0.016,-0.005
+Transmutate Stride,6600541E,6,magic_damage_rate,0.011,0.016,-0.005
+Transmutate Stride,6600541E,6,deep_water_ahead,0.002,0.011,-0.009
+Transmutate Stride,6600541E,6,weapon_charge_deficit,0.0,0.012,-0.012
+Transmutate Stride,6600541E,6,cold,0.02,0.032,-0.012
+Transmutate Stride,6600541E,6,drop_ahead,0.0,0.015,-0.015
+Transmutate Stride,6600541E,6,restore_pending_health,0.0,0.024,-0.024
+Transmutate Stride,6600541E,6,fatigue,0.013,0.045,-0.032
+Transmutate Stride,6600541E,6,darkness,0.415,0.449,-0.034
+Transmutate Stride,6600541E,6,combat_ended_recent,0.011,0.045,-0.034
+Transmutate Stride,6600541E,6,hunger,0.067,0.124,-0.057
+Transmutate Stride,6600541E,6,target_health_low,0.0,0.069,-0.069
+Transmutate Stride,6600541E,6,warmth_deficit,0.283,0.366,-0.083
+Transmutate Stride,6600541E,6,stamina_burn,0.007,0.091,-0.084
+Transmutate Stride,6600541E,6,physical_damage_rate,0.011,0.095,-0.084
+Transmutate Stride,6600541E,6,enemy_far,0.0,0.086,-0.086
+Transmutate Stride,6600541E,6,loadout_two_handed,0.333,0.427,-0.094
+Transmutate Stride,6600541E,6,stamina_deficit,0.007,0.109,-0.102
+Transmutate Stride,6600541E,6,boss_fight,0.002,0.105,-0.103
+Transmutate Stride,6600541E,6,restore_pending_stamina,0.0,0.135,-0.135
+Transmutate Stride,6600541E,6,health_falling,0.011,0.149,-0.138
+Transmutate Stride,6600541E,6,health_deficit,0.007,0.146,-0.14
+Transmutate Stride,6600541E,6,magicka_burn,0.006,0.171,-0.166
+Transmutate Stride,6600541E,6,enemy_close,0.0,0.261,-0.261
+Transmutate Stride,6600541E,6,magicka_deficit,0.01,0.33,-0.32

@@ -1,0 +1,196 @@
+formID,kindx,name,cap
+FE009851,Spell,Orum's Aquatic Escape,magicka_cost=0.3823;kind_spell=1
+FE069823,Spell,Amplifier,magicka_cost=0.1468;kind_spell=1
+254A9F35,Spell,Transmogrify,magicka_cost=0.7636;kind_spell=1
+2F00302D,Spell,Ancient Vision,kind_spell=1
+49055666,Spell,Summon Inigo,kind_spell=1
+660159D8,Spell,Ruin,magicka_cost=0.448;kind_spell=1
+6601A0A4,Spell,Bound Daedric Crescent,magicka_cost=0.6349;kind_spell=1
+6601FCCE,Spell,Channel Energies,magicka_cost=0.6349;kind_spell=1
+6601FCD9,Spell,Welling Blood,magicka_cost=0.08389;kind_spell=1
+66023316,Spell,Apocalypse,magicka_cost=0.8541;kind_spell=1
+66095F40,Spell,Devastate,magicka_cost=0.5853;kind_spell=1
+660AE5B7,Spell,Natural Barrier,concentration=1;magicka_cost=0.06768;kind_spell=1
+660BB95D,Spell,Circle of Glory,ground_area=1;magicka_cost=0.5891;kind_spell=1
+660BB960,Spell,Biorhythm,magicka_cost=0.1687;kind_spell=1
+6612CB8D,Spell,Worm Shroud,aura=1;magicka_cost=0.9447;kind_spell=1
+66140B03,Spell,Soul Cloak,aura=1;magicka_cost=0.5558;kind_spell=1
+660DD9E7,Spell,Loot Magnet,aura=1;magicka_cost=0.01811;kind_spell=1
+660012DC,Spell,Nature's Balance,magicka_cost=0.8541;kind_spell=1
+66003902,Spell,Fabricate Object,magicka_cost=0.7636;kind_spell=1
+66003907,Spell,Deep Storage,magicka_cost=0.938;kind_spell=1
+660064A2,Spell,Telepathic Instinct,aura=1;magicka_cost=0.06196;kind_spell=1
+66006A30,Spell,Spell Twine,magicka_cost=0.9876;kind_spell=1
+66006FA6,Spell,Ocato's Recital,magicka_cost=0.3823;kind_spell=1
+6600A5EB,Spell,Tumble Magnet,magicka_cost=0.7636;kind_spell=1
+6600C13D,Spell,Hethoth's Grimoire,magicka_cost=0.8046;kind_spell=1
+6600CC14,Spell,Raise Wall,concentration=1;magicka_cost=0.06196;kind_spell=1
+6600CC16,Spell,Knowledge is Power,magicka_cost=0.8541;kind_spell=1
+6728E6E9,Spell,Druidcraft,magicka_cost=0.1468;kind_spell=1
+672A7C1B,Spell,Impenetrable Grove,concentration=1;magicka_cost=0.3823;kind_spell=1
+67330A43,Spell,Nightblade,magicka_cost=0.5148;kind_spell=1
+87129548,Spell,Dispel Soul Gems,magicka_cost=0.2374;kind_spell=1
+87343391,Spell,Polymorph,magicka_cost=0.7636;kind_spell=1
+001076E9,Scroll,Shalidor's Insights: Alteration,consumable=1;gold_value=0.1867;kind_scroll=1
+001076E7,Scroll,Shalidor's Insights: Destruction,consumable=1;gold_value=0.1867;kind_scroll=1
+0B08AAEC,Scroll,Scroll of Liminal Breach,consumable=1;gold_value=0.925;kind_scroll=1
+58013C11,Scroll,Exchange List for Company,consumable=1;gold_value=0.004263;kind_scroll=1
+58013C13,Scroll,Exchange List for East Empire Company,consumable=1;gold_value=0.004263;kind_scroll=1
+58013C19,Scroll,Remove Exchange Dialogue,consumable=1;gold_value=0.004263;kind_scroll=1
+580136AA,Scroll,Exchange List for Shop,consumable=1;gold_value=0.004263;kind_scroll=1
+6603BA27,Scroll,Scroll of Soul Cloak,aura=1;consumable=1;gold_value=0.1867;kind_scroll=1
+6603BA37,Scroll,Scroll of Bound Daedric Crescent,consumable=1;gold_value=0.4322;kind_scroll=1
+660668E7,Scroll,Scroll of Knowledge is Power,consumable=1;gold_value=0.7775;kind_scroll=1
+66067915,Scroll,Scroll of Channel Energies,consumable=1;gold_value=0.7775;kind_scroll=1
+660B7DA0,Scroll,Scroll of Ruin,consumable=1;gold_value=0.4322;kind_scroll=1
+6611A04C,Scroll,Scroll of Erase Spell,consumable=1;gold_value=0.5652;kind_scroll=1
+66039ED9,Scroll,Scroll of Apocalypse,consumable=1;gold_value=0.925;kind_scroll=1
+6603A449,Scroll,Scroll of Telepathic Insinct,aura=1;consumable=1;gold_value=0.07076;kind_scroll=1
+6603A45D,Scroll,Scroll of Deep Storage,consumable=1;gold_value=0.925;kind_scroll=1
+6603A9C3,Scroll,Scroll of Fabricate Object,consumable=1;gold_value=0.7775;kind_scroll=1
+6603A9CB,Scroll,Scroll of Hethoth's Grimoire,consumable=1;gold_value=0.925;kind_scroll=1
+6603AF35,Scroll,Scroll of Welling Blood,consumable=1;gold_value=0.1867;kind_scroll=1
+6603B4B2,Scroll,Scroll of Nature's Balance,consumable=1;gold_value=0.7775;kind_scroll=1
+6603B4BA,Scroll,Scroll of Worm Shroud,aura=1;consumable=1;gold_value=0.925;kind_scroll=1
+872819C4,Scroll,Scroll of Soul Gem Evocation,consumable=1;gold_value=0.1867;kind_scroll=1
+8D006313,Scroll,Scroll of Polymorph,consumable=1;gold_value=0.8065;kind_scroll=1
+8D006348,Scroll,Scroll of Conjure Flaming Wolf,consumable=1;gold_value=0.5652;kind_scroll=1
+8D00638A,Scroll,Scroll of Conjure Spirit Steed,consumable=1;gold_value=0.9625;kind_scroll=1
+8D00647A,Scroll,Scroll of Dispel Soul Gems,consumable=1;gold_value=0.2617;kind_scroll=1
+FECCB800,Scroll,Scroll of Necromancer's Spell,consumable=1;gold_value=0.005968;kind_scroll=1
+FECCB950,Scroll,Scroll of Raise Wall,consumable=1;gold_value=0.07076;kind_scroll=1
+FECCB95B,Scroll,Scroll of Tumble Magnet,consumable=1;gold_value=0.8065;kind_scroll=1
+FECCB962,Scroll,Scroll of Spell Twine,consumable=1;gold_value=0.9795;kind_scroll=1
+FECCB964,Scroll,Scroll of Telepathic Instinct,aura=1;consumable=1;gold_value=0.07076;kind_scroll=1
+FECCB9B0,Scroll,Scroll of Nightblade,consumable=1;gold_value=0.5652;kind_scroll=1
+FECCB9C4,Scroll,Scroll of Impenetrable Grove,consumable=1;gold_value=0.4322;kind_scroll=1
+FECCB9C8,Scroll,Scroll of Druidcraft,consumable=1;gold_value=0.1867;kind_scroll=1
+FECCBA2B,Scroll,Scroll of Amplifier,consumable=1;gold_value=0.1867;kind_scroll=1
+FECCBAE4,Scroll,Scroll of Orum's Aquatic Escape,consumable=1;gold_value=0.4322;kind_scroll=1
+FECCBB1D,Scroll,Scroll of Transmogrify,consumable=1;gold_value=0.8065;kind_scroll=1
+0005661F,Potion,Unknown Potion,consumable=1;gold_value=0.07937;kind_potion=1
+000663E1,Potion,Potion of the Phantom,consumable=1;gold_value=0.5079;kind_potion=1
+0005F6DF,Potion,Vaermina's Torpor,consumable=1;gold_value=0.07937;kind_potion=1
+0703326A,Potion,Dwarven Drone Fly,consumable=1;gold_value=0.5079;kind_potion=1
+FE00F801,Potion,Simple Tent and Campfire,consumable=1;gold_value=0.5079;kind_potion=1
+300E8D32,Potion,Soul-Shriven Remains,consumable=1;gold_value=0.8476;kind_potion=1
+300E8D2F,Potion,Dragon Soul Stone,consumable=1;gold_value=0.9079;kind_potion=1
+30088BCD,Food,Heart of Molag Bal,consumable=1;gold_value=0.2846;kind_food=1
+300E2597,Potion,Nail of St. Dulsa,consumable=1;gold_value=0.9111;kind_potion=1
+FE20980C,Potion,Elixir of Strength,consumable=1;gold_value=0.1016;kind_potion=1
+FE3E5813,Food,Talk From Afar,consumable=1;gold_value=0.7154;kind_food=1
+6B019D0D,Potion,Quality Tent and Campfire,consumable=1;gold_value=0.9302;kind_potion=1
+6B005901,Potion,Sturdy Tent and Campfire,consumable=1;gold_value=0.8794;kind_potion=1
+87318ADC,Potion,Blood,consumable=1;gold_value=0.07937;kind_potion=1
+FE75A813,Potion,Insight of Aetherius,consumable=1;gold_value=0.9873;kind_potion=1
+FE9920CE,Potion,Potion of Blank Slate,consumable=1;gold_value=0.9429;kind_potion=1
+FE9920D3,Potion,Potion of Blank Slate,consumable=1;gold_value=0.07937;kind_potion=1
+FE9CB81F,Potion,A Potion to Remove Vampirism,consumable=1;gold_value=0.07937;kind_potion=1
+FF00301C,Potion,Potion of Resist Fire,
+FF002FC0,Potion,Potion of Fortify Stamina,
+FF0033C5,Poison,Poison of Damage Stamina,
+FF0033BA,Poison,Poison of Damage Health,
+FF0033C1,Poison,Poison of Damage Health,
+FF00298D,Poison,Poison of Damage Health,
+FF00299E,Poison,Poison of Damage Stamina,
+FF00298F,Poison,Poison of Paralysis,
+000C19FF,Staff,Spider Control Rod,kind_staff=1;weapon_enchanted=1
+000E57F0,Staff,Spider Control Rod,kind_staff=1;weapon_enchanted=1
+0009B2B2,Staff,Wabbajack,kind_staff=1;weapon_enchanted=1
+000240D2,Weapon,Mehrunes' Razor,kind_weapon=1;weapon_type_dagger=1;weapon_melee=1;weapon_damage=0.9623;weapon_speed=1;weapon_reach=1;weapon_crit=0.9623;weapon_enchanted=1
+02011BAD,Weapon,Ancient Dawnguard Warhammer,kind_weapon=1;weapon_type_warhammer=1;weapon_melee=1;weapon_two_handed=1;weapon_damage=0.7084;weapon_speed=0.9375;weapon_reach=0.9;weapon_crit=0.7084;weapon_enchanted=1;weapon_silver=1
+0200CFB6,Weapon,Zephyr,kind_weapon=1;weapon_type_bow=1;weapon_ranged=1;weapon_two_handed=1;weapon_damage=0.4874;weapon_speed=1.3;weapon_reach=1;weapon_crit=0.4874;weapon_enchanted=1
+06000850,Weapon,Argonian Fishing Rod,kind_weapon=1;weapon_type_sword=1;weapon_melee=1;weapon_damage=0.007478;weapon_speed=1;weapon_reach=1;weapon_crit=0.007478;weapon_enchanted=1
+0600084D,Weapon,Alik'ri Fishing Rod,kind_weapon=1;weapon_type_sword=1;weapon_melee=1;weapon_damage=0.007478;weapon_speed=1;weapon_reach=1;weapon_crit=0.007478;weapon_enchanted=1
+0600084E,Weapon,Dwarven Fishing Rod,kind_weapon=1;weapon_type_sword=1;weapon_melee=1;weapon_damage=0.01734;weapon_speed=1;weapon_reach=1;weapon_crit=0.01734;weapon_enchanted=1
+FE00A801,Weapon,Fork of Horripilation,kind_weapon=1;weapon_type_dagger=1;weapon_melee=1;weapon_damage=0.004955;weapon_speed=0.7407;weapon_reach=1.417;weapon_crit=0.9623;weapon_enchanted=1
+FE00B850,Weapon,Ancestral Sword of Clan Ice-Blade,kind_weapon=1;weapon_type_sword=1;weapon_melee=1;weapon_speed=1;weapon_reach=1;weapon_enchanted=1
+070008E0,Staff,Spider Control Rod,kind_staff=1;weapon_enchanted=1
+FE020807,Weapon,Bow of Shadows,kind_weapon=1;weapon_type_bow=1;weapon_ranged=1;weapon_two_handed=1;weapon_damage=0.8008;weapon_speed=1.125;weapon_reach=1;weapon_crit=0.8008;weapon_enchanted=1
+FE03789A,Weapon,Undying Ghost Sword,kind_weapon=1;weapon_type_sword=1;weapon_melee=1;weapon_damage=0.6074;weapon_speed=1;weapon_reach=1;weapon_crit=0.6071;weapon_enchanted=1
+2F01FAEC,Weapon,The Withdrawal,kind_weapon=1;weapon_type_dagger=1;weapon_melee=1;weapon_damage=0.1625;weapon_speed=1;weapon_reach=1;weapon_crit=0.1615;weapon_enchanted=1
+3012F208,Weapon,Hammer of Zenithar,kind_weapon=1;weapon_type_warhammer=1;weapon_melee=1;weapon_two_handed=1;weapon_damage=0.9158;weapon_speed=0.9375;weapon_reach=0.9;weapon_crit=0.9158;weapon_enchanted=1
+30132DD2,Weapon,Hammer of Zenithar (Steel),kind_weapon=1;weapon_type_warhammer=1;weapon_melee=1;weapon_two_handed=1;weapon_damage=0.9158;weapon_speed=0.9375;weapon_reach=0.9;weapon_crit=0.9158;weapon_enchanted=1
+304CA973,Staff,Staff of Weak Light,kind_staff=1;weapon_enchanted=1
+304CA975,Staff,Staff of Strong Light,kind_staff=1;weapon_enchanted=1
+304CCD7F,Staff,Staff of Moderate Light,kind_staff=1;weapon_enchanted=1
+FE0C9D66,Weapon,Mehrunes' Razor,kind_weapon=1;weapon_type_dagger=1;weapon_melee=1;weapon_damage=0.9623;weapon_speed=1;weapon_reach=1;weapon_crit=0.9623;weapon_enchanted=1
+FE0C9D80,Weapon,Mehrunes' Razor,kind_weapon=1;weapon_type_dagger=1;weapon_melee=1;weapon_damage=0.9623;weapon_speed=1;weapon_reach=1;weapon_crit=0.9623;weapon_enchanted=1
+4F00FB0A,Weapon,Harbinger's Axe,kind_weapon=1;weapon_type_war_axe=1;weapon_melee=1;weapon_damage=0.1547;weapon_speed=1;weapon_reach=1;weapon_crit=0.1581;weapon_enchanted=1;weapon_silver=1
+4F04C75E,Weapon,Hammer of Light,kind_weapon=1;weapon_type_warhammer=1;weapon_melee=1;weapon_two_handed=1;weapon_damage=0.5159;weapon_speed=0.9375;weapon_reach=0.9;weapon_crit=0.5159;weapon_enchanted=1;weapon_silver=1
+6607A7B0,Staff,Staff of Ruin,kind_staff=1;weapon_enchanted=1
+6607A7B2,Staff,Staff of Nature's Balance,kind_staff=1;weapon_enchanted=1
+660896FF,Staff,Staff of Welling Blood,kind_staff=1;weapon_enchanted=1
+67419B1A,Staff,Staff of Darkness,kind_staff=1;weapon_enchanted=1
+6741EC93,Staff,Staff of the Grove,kind_staff=1;weapon_enchanted=1
+6741EC94,Staff,Staff of Druids,kind_staff=1;weapon_enchanted=1
+87ADDD6D,Weapon,Boneshaver,kind_weapon=1;weapon_type_sword=1;weapon_melee=1;weapon_damage=0.6074;weapon_speed=1;weapon_reach=1;weapon_crit=0.6071;weapon_enchanted=1
+8D0068A8,Staff,Staff of Polymorph,kind_staff=1;weapon_enchanted=1
+8D0068CB,Staff,Staff of the Flaming Wolf,kind_staff=1;weapon_enchanted=1
+8D0069CF,Staff,Staff of Dispel Soul Gems,kind_staff=1;weapon_enchanted=1
+8D006A67,Staff,Wand of Polymorph,kind_staff=1;weapon_enchanted=1
+8D006A8A,Staff,Wand of the Flaming Wolf,kind_staff=1;weapon_enchanted=1
+8D006B8E,Staff,Wand of Dispel Soul Gems,kind_staff=1;weapon_enchanted=1
+9215EFE9,Weapon,Kawoosh,kind_weapon=1;weapon_type_dagger=1;weapon_melee=1;weapon_damage=0.004955;weapon_speed=0.963;weapon_reach=1.383;weapon_enchanted=1
+FE6E8001,Weapon,Bow of Hallowed Flare,kind_weapon=1;weapon_type_bow=1;weapon_ranged=1;weapon_two_handed=1;weapon_damage=0.3172;weapon_speed=1.125;weapon_reach=1;weapon_crit=0.3191;weapon_enchanted=1
+FE97B854,Weapon,Chordbreaker,kind_weapon=1;weapon_type_warhammer=1;weapon_melee=1;weapon_two_handed=1;weapon_damage=0.0007077;weapon_speed=0.9375;weapon_reach=0.9;weapon_crit=0.0007077;weapon_enchanted=1
+FE9D4826,Weapon,Spoon of Horripilation,kind_weapon=1;weapon_type_dagger=1;weapon_melee=1;weapon_damage=0.004955;weapon_speed=0.6667;weapon_reach=1.25;weapon_enchanted=1
+FE9D483E,Weapon,Knife of Horripilation,kind_weapon=1;weapon_type_dagger=1;weapon_melee=1;weapon_damage=0.004955;weapon_speed=1;weapon_reach=1;weapon_enchanted=1
+FECCA1B6,Staff,Staff of Orum's Aquatic Escape,kind_staff=1;weapon_enchanted=1
+FECCA1B9,Staff,Wand of Orum's Aquatic Escape,kind_staff=1;weapon_enchanted=1
+FECCA277,Staff,Staff of Transmogrify,kind_staff=1;weapon_enchanted=1
+FECCA27A,Staff,Wand of Transmogrify,kind_staff=1;weapon_enchanted=1
+FECCA801,Staff,Staff of Necromancer's Spell,kind_staff=1;weapon_enchanted=1
+FECCA804,Staff,Wand of Necromancer's Spell,kind_staff=1;weapon_enchanted=1
+FECCAA7B,Staff,Staff of Soul Cloak,aura=1;kind_staff=1;weapon_enchanted=1
+FECCAA7E,Staff,Wand of Soul Cloak,aura=1;kind_staff=1;weapon_enchanted=1
+FECCAC16,Staff,Staff of Apocalypse,kind_staff=1;weapon_enchanted=1
+FECCAC19,Staff,Wand of Apocalypse,kind_staff=1;weapon_enchanted=1
+FECCAC2B,Staff,Wand of Welling Blood,kind_staff=1;weapon_enchanted=1
+FECCAC2F,Staff,Staff of Channel Energies,kind_staff=1;weapon_enchanted=1
+FECCAC32,Staff,Wand of Channel Energies,kind_staff=1;weapon_enchanted=1
+FECCAC69,Staff,Wand of Ruin,kind_staff=1;weapon_enchanted=1
+FECCACA5,Staff,Staff of Knowledge is Power,kind_staff=1;weapon_enchanted=1
+FECCACA8,Staff,Wand of Knowledge is Power,kind_staff=1;weapon_enchanted=1
+FECCACAC,Staff,Staff of Raise Wall,kind_staff=1;weapon_enchanted=1
+FECCACAF,Staff,Wand of Raise Wall,kind_staff=1;weapon_enchanted=1
+FECCACB3,Staff,Staff of Hethoth's Grimoire,kind_staff=1;weapon_enchanted=1
+FECCACB6,Staff,Wand of Hethoth's Grimoire,kind_staff=1;weapon_enchanted=1
+FECCACE1,Staff,Staff of Tumble Magnet,kind_staff=1;weapon_enchanted=1
+FECCACE4,Staff,Wand of Tumble Magnet,kind_staff=1;weapon_enchanted=1
+FECCACF6,Staff,Staff of Spell Twine,kind_staff=1;weapon_enchanted=1
+FECCACF9,Staff,Wand of Spell Twine,kind_staff=1;weapon_enchanted=1
+FECCACFD,Staff,Staff of Telepathic Instinct,aura=1;kind_staff=1;weapon_enchanted=1
+FECCAD00,Staff,Wand of Telepathic Instinct,aura=1;kind_staff=1;weapon_enchanted=1
+FECCAD34,Staff,Wand of Nature's Balance,kind_staff=1;weapon_enchanted=1
+FECCADD9,Staff,Staff of Nightblade,kind_staff=1;weapon_enchanted=1
+FECCADDC,Staff,Wand of Nightblade,kind_staff=1;weapon_enchanted=1
+FECCAE0A,Staff,Staff of Impenetrable Grove,kind_staff=1;weapon_enchanted=1
+FECCAE0D,Staff,Wand of Impenetrable Grove,kind_staff=1;weapon_enchanted=1
+FECCAE18,Staff,Staff of Druidcraft,kind_staff=1;weapon_enchanted=1
+FECCAE1B,Staff,Wand of Druidcraft,kind_staff=1;weapon_enchanted=1
+FECCAF37,Staff,Staff of Amplifier,kind_staff=1;weapon_enchanted=1
+FECCAF3A,Staff,Wand of Amplifier,kind_staff=1;weapon_enchanted=1
+00061CCA,Armor,Wooden Mask,kind_armour=1;armour_slot_head=1;armour_weight_clothing=1;armour_enchanted=1
+0002AC60,Armor,Ring of Hircine,kind_armour=1;armour_slot_ring=1;armour_weight_clothing=1;armour_enchanted=1
+020068AE,Armor,Amulet of Bats,kind_armour=1;armour_slot_amulet=1;armour_weight_clothing=1;armour_enchanted=1
+0401961C,Armor,Neloth's Ring of Tracking,kind_armour=1;armour_slot_ring=1;armour_weight_clothing=1;armour_enchanted=1
+060EA5CC,Armor,Ring of Kynareth,kind_armour=1;armour_slot_ring=1;armour_weight_clothing=1;armour_enchanted=1
+06000A6F,Armor,Lucky Fishing Hat,kind_armour=1;armour_slot_head=1;armour_weight_clothing=1;armour_enchanted=1
+0700089E,Armor,Dwarven Crown,kind_armour=1;armour_slot_head=1;armour_weight_heavy=1;armour_rating=0.6877;armour_enchanted=1
+0C183E63,Armor,Ring of Disrobing,kind_armour=1;armour_slot_body=1;armour_weight_clothing=1;armour_enchanted=1
+2F0190FA,Armor,Eagle Eye,kind_armour=1;armour_slot_ring=1;armour_weight_clothing=1;armour_enchanted=1
+301B7EF9,Armor,Adoring Fan Mask,kind_armour=1;armour_slot_head=1;armour_weight_clothing=1;armour_enchanted=1
+300BD352,Armor,Crown of the Leech King,kind_armour=1;armour_slot_head=1;armour_weight_light=1;armour_rating=0.8873;armour_enchanted=1;armour_warm=1
+300CB0AB,Armor,Jhunal's Silver Ring,kind_armour=1;armour_slot_ring=1;armour_weight_clothing=1;armour_enchanted=1
+300CB0AE,Armor,Jhunal's Golden Ring,kind_armour=1;armour_slot_ring=1;armour_weight_clothing=1;armour_enchanted=1
+3012A7A2,Armor,Red Cat Ring,kind_armour=1;armour_slot_ring=1;armour_weight_clothing=1;armour_enchanted=1
+301418A8,Armor,Orkey's Frost Clutch Ring,kind_armour=1;armour_slot_ring=1;armour_weight_clothing=1;armour_enchanted=1
+301418A9,Armor,Orkey's Fire Clutch Ring,kind_armour=1;armour_slot_ring=1;armour_weight_clothing=1;armour_enchanted=1
+301418AA,Armor,Orkey's Spell Clutch Ring,kind_armour=1;armour_slot_ring=1;armour_weight_clothing=1;armour_enchanted=1
+301418AB,Armor,Orkey's Shock Clutch Ring,kind_armour=1;armour_slot_ring=1;armour_weight_clothing=1;armour_enchanted=1
+82325848,Armor,Delmon's Bulwark,kind_armour=1;armour_slot_body=1;armour_weight_heavy=1;armour_rating=0.3523;armour_enchanted=1
+87ADDD77,Armor,Ulfric's Boots,kind_armour=1;armour_slot_feet=1;armour_weight_light=1;armour_rating=0.8743;armour_enchanted=1
+FE725821,Armor,College of Winterhold Gloves,kind_armour=1;armour_slot_hands=1;armour_weight_clothing=1;armour_enchanted=1
+FE764D62,Armor,The Soul Devourer,kind_armour=1;armour_slot_ring=1;armour_weight_clothing=1;armour_enchanted=1
+FE765D62,Armor,Ring of Draconic Burdon,kind_armour=1;armour_slot_ring=1;armour_weight_clothing=1;armour_enchanted=1

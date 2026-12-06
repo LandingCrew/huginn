@@ -1,0 +1,86 @@
+column,level,family,paired_needs,n_pairs,forms_in_cap,forms_kept_row,forms_via_payload,Spell,Scroll,Staff,Potion,Poison,Food,Weapon,Armor,Ammo,SoulGem,Light,examples,family_pairs
+control,family,,,0,2661,0,0,281,326,755,1,15,0,1276,7,0,0,0,Thunderbolt (Spell 0010F7EE) | Incinerate (Spell 0010F7ED) | Icy Spear (Spell 0010F7EC),
+absorb,family,,,0,2075,0,0,44,43,91,0,0,0,1894,3,0,0,0,Touch of Death (Spell FE009857) | Hangman's Noose (Spell FE009858) | Strangulation (Spell FE009859),
+influence,family,,,0,1908,0,0,72,72,299,0,11,0,1454,0,0,0,0,Guardian Circle (Spell 000E0CCF) | Bane of the Undead (Spell 0008C1AB) | Hysteria (Spell 0007E8DE),
+damage_health_frost,specific,damage,,0,1492,1480,12,46,62,161,0,3,0,1218,2,0,0,0,Icy Spear (Spell 0010F7EC) | Blizzard (Spell 0007E8E4) | Frost Rune (Spell 0006796F),in_combat; enemy_mid; target_health_low; hands_empty
+control_stagger,specific,control,,0,1448,1428,20,200,257,588,0,0,0,400,3,0,0,0,Thunderbolt (Spell 0010F7EE) | Incinerate (Spell 0010F7ED) | Icy Spear (Spell 0010F7EC),
+damage_health_shock,specific,damage,,0,1447,1443,4,47,63,165,0,2,0,1168,2,0,0,0,Thunderbolt (Spell 0010F7EE) | Lightning Vortex (Spell 0007E8E5) | Lightning Rune (Spell 00067970),in_combat; enemy_mid; target_health_low; hands_empty
+control_slow,specific,control,,0,1123,1117,8,48,51,165,0,2,0,855,2,0,0,0,Icy Spear (Spell 0010F7EC) | Frost Rune (Spell 0006796F) | Ice Sphere (Spell 00045F9C),
+summon_creature,specific,summon,,0,1035,739,0,240,260,531,0,0,0,0,4,0,0,0,Conjure Dremora Lord (Spell 0010DDEC) | Reanimate Dread Zombie (Spell 00096D95) | Reanimate Revenant (Spell 00096D94),health_falling; in_combat; combat_onset; enemy_count; enemy_close; enemy_mid; boss_fight
+resist,family,,,0,985,0,0,21,32,58,25,0,64,1,784,0,0,0,Lightning Cloak (Spell 0003AEA3) | Frost Cloak (Spell 0003AEA2) | Flame Cloak (Spell 0003AE9F),
+damage_health_magic,specific,damage,,0,919,886,34,149,150,293,0,0,0,325,2,0,0,0,Equilibrium (Blood) (Spell 000DA746) | Bane of the Undead (Spell 0008C1AB) | Expel Daedra (Spell 0006F952),in_combat; enemy_mid; target_health_low; hands_empty
+soul_trap,specific,soul_trap,,0,831,831,0,5,5,22,0,1,0,798,0,0,0,0,Soul Trap (Spell 0004DBA4) | Greater Encase In Nightmare (Spell 2E04E6DB) | Lesser Encase In Nightmare (Spell 2E04E6D9),
+absorb_health,specific,absorb,,0,798,782,16,35,34,70,0,0,0,656,3,0,0,0,Touch of Death (Spell FE009857) | Hangman's Noose (Spell FE009858) | Strangulation (Spell FE009859),
+absorb_stamina,specific,absorb,,0,674,670,4,7,7,18,0,0,0,642,0,0,0,0,Essence Drain (Spell FE06589D) | Circle of Strength (Spell 66036A05) | Azure Reconstruction (Spell 66088694),
+defense,family,,,0,425,0,0,33,41,64,9,0,56,0,222,0,0,0,Dragonhide on Self (Spell 000CDB70) | Ebonyflesh on Self (Spell 0005AD5E) | Stoneflesh on Self (Spell 0005AD5D),
+survival,family,,,0,398,0,0,2,2,4,5,0,383,1,1,0,0,0,Fortify Warmth (Spell FE4D5802) | Warming Aura (Spell FE4D5803) | Scroll of Hearthfire (Scroll FECCBA22),
+utility,family,,,0,393,0,0,44,43,69,19,0,17,0,201,0,0,0,Transmute Ore (Spell 00109111) | Telekinetic Hand (Spell 0001A4CC) | Waterbreathing (Spell 0005D175),
+damage_health_poison,specific,damage,,0,240,232,12,55,47,95,0,27,0,16,0,0,0,0,Poison Rune (Spell 0401D74B) | Simmerseed (Spell FE06B817) | Nocturne Pollen (Spell FE06B818),in_combat; enemy_mid; target_health_low; hands_empty
+stealth,family,,,0,195,0,0,45,39,68,14,0,0,0,29,0,0,0,Muffle (Spell 0008F3EB) | Invisibility (Spell 00027EB6) | Fenrik's Welcome (Spell FE00984F),
+weakness,family,,,0,189,0,0,37,39,82,0,22,0,8,1,0,0,0,Mind Terror (Spell FE064816) | Colors of Nightmare (Spell FE064818) | Insomnia (Spell FE064819),
+self_harm,family,,,0,180,83,0,0,0,0,40,0,140,0,0,0,0,0,Mead with Juniper Berry (Food 00107A8A) | Raw Mammoth Snout Chunk (Food 0010211A) | Black-Briar Reserve (Food 000F693F),
+movement,family,,,0,146,0,0,25,31,56,9,0,7,0,18,0,0,0,Muffle (Spell 0008F3EB) | Whirlwind Cloak (Spell 0401772D) | Strider's Shroud (Spell FE06B81D),
+summon_creature_fire,specific,summon,,0,138,138,0,33,34,71,0,0,0,0,0,0,0,0,Conjure Flame Thrall (Spell 0007E5D5) | Conjure Flame Atronach (Spell 000204C3) | Summon Swamp Spriggan (Spell 2D096172),health_falling; in_combat; combat_onset; enemy_count; enemy_close; enemy_mid; boss_fight
+summon_creature_shock,specific,summon,,0,135,135,0,27,29,79,0,0,0,0,0,0,0,0,Conjure Dremora Lord (Spell 0010DDEC) | Conjure Storm Thrall (Spell 0007E5D7) | Conjure Storm Atronach (Spell 000204C5),health_falling; in_combat; combat_onset; enemy_count; enemy_close; enemy_mid; boss_fight
+movement_speed,specific,movement,,0,113,109,4,19,23,46,4,0,7,0,14,0,0,0,Muffle (Spell 0008F3EB) | Whirlwind Cloak (Spell 0401772D) | Strider's Shroud (Spell FE06B81D),
+defense_reflect,specific,defense,,0,111,111,0,1,3,4,4,0,0,0,99,0,0,0,Bounce on Self (Spell 8D000811) | Scroll of Chakram Shields (Scroll FE068870) | Scroll of Bounce on Self (Scroll 8D0062F6),
+vision,family,,,0,97,0,0,17,16,41,0,0,0,0,23,0,0,0,Clairvoyance (Spell 00021143) | Candlelight (Spell 00043324) | Magelight (Spell 00043323),
+fortify_combat_armor_penetration,specific,fortify_combat,,0,96,96,0,0,0,0,0,0,0,1,95,0,0,0,Stendarr's Hammer (Weapon FE004D62) | Necklace of the Peerless Squire (Armor 0010DF32) | Necklace of the Noble Squire (Armor 0010DF31),in_combat
+self_harm_stamina,specific,self_harm,,0,85,85,0,0,0,0,5,0,80,0,0,0,0,0,Raw Mammoth Snout Chunk (Food 0010211A) | Raw Chicken Breast (Food 000F2011) | Raw Canine Meat (Food 000EDB2E),
+weakness_armor,specific,weakness,,0,82,82,4,19,19,42,0,0,0,2,0,0,0,0,Mind Terror (Spell FE064816) | Colors of Nightmare (Spell FE064818) | Insomnia (Spell FE064819),
+summon_reanimate,specific,summon,,0,82,82,0,11,11,59,0,0,0,1,0,0,0,0,Reanimate Dread Zombie (Spell 00096D95) | Reanimate Revenant (Spell 00096D94) | Reanimate Zombie (Spell 0007E8E1),health_falling; in_combat; combat_onset; enemy_count; enemy_close; enemy_mid; boss_fight
+fortify_skill_pickpocket,specific,fortify_skill,,0,79,79,0,1,1,2,10,0,0,0,65,0,0,0,Aid (Spell 671EC53D) | Scroll of Aid (Scroll FECCB9F6) | Potion of Larceny (Surpassing) (Potion 000F84AC),magicka_burn; combat_onset; boss_fight; loadout_staff
+influence_frenzy,specific,influence,,0,72,66,6,11,12,41,0,6,0,2,0,0,0,0,Mayhem (Spell 0007E8DA) | Frenzy (Spell 0004DEEE) | Fury (Spell 0004DEEB),
+influence_command,specific,influence,,0,57,57,0,13,14,30,0,0,0,0,0,0,0,0,Command Daedra (Spell 0006F953) | Call of the Wild (Spell 2557F904) | Call of the Dead (Spell 25581C45),
+drain_vital,family,,,0,51,0,0,12,11,20,0,2,0,1,5,0,0,0,Elemental Susceptibility (Spell FE067822) | Illusory Pyre (Spell 66032C8B) | Illusory Flames (Spell 6603682F),
+drain_vital_health,specific,drain_vital,,0,49,49,0,12,11,20,0,2,0,0,4,0,0,0,Elemental Susceptibility (Spell FE067822) | Illusory Pyre (Spell 66032C8B) | Illusory Flames (Spell 6603682F),
+resist_disease,specific,resist,,0,49,49,0,0,0,0,0,0,18,0,31,0,0,0,Gourd (Food 0010D666) | Leek (Food 000669A5) | Tomato (Food 00064B42),
+cure,family,,,0,43,0,0,4,8,18,9,0,4,0,0,0,0,0,Dispel on Self (Spell 8702851A) | Dispel on Target (Spell 8702851B) | Cure Poison on Self (Spell 8D005CFA),
+weakness_magic,specific,weakness,,0,42,36,6,9,9,16,0,6,0,2,0,0,0,0,Entropic Flame (Spell FE06591A) | Elemental Susceptibility (Spell FE067822) | Sotha's Maelstrom (Spell 66086B60),
+control_silence,specific,control,,0,38,38,0,8,9,16,0,5,0,0,0,0,0,0,Curse of the Silent (Spell 66017509) | Last Word (Spell 660416BF) | Thoughtsteal (Spell 6600BB22),
+fortify_combat_unarmed,specific,fortify_combat,,0,38,38,0,0,0,0,7,0,2,0,29,0,0,0,Skooma (Potion 00057A7A) | Skooma Pipe (Potion FE061D62) | Greef (Food 2540D1B3),in_combat
+fortify_combat_attack_damage,specific,fortify_combat,,0,36,36,0,6,5,8,10,0,0,0,7,0,0,0,Consuming Power (Spell 66016F92) | Compelling Whispers (Spell 66058655) | Hallowed Weapon (Spell 660BAE7D),in_combat
+utility_teleport,specific,utility,,0,35,35,0,16,9,10,0,0,0,0,0,0,0,0,Teleport Pet: Dwarven Mudcrab (Spell FE006810) | Teleport Pet: Nix-Hound (Spell FE011811) | Teleport Pet: Potema (Spell 0C08BC17),
+weaken_regen,family,,,0,33,0,0,4,5,8,0,12,0,0,4,0,0,0,Twister (Spell 6602D5DB) | Eldritch Blast (Spell 6719B465) | Hurl Into Oblivion (Spell 671AF898),
+damage_health_physical,specific,damage,,0,31,30,1,1,13,3,0,5,0,9,0,0,0,0,Hemorrhage (Spell 660BFABE) | Iron Throwing Knife (Scroll FE62C8C1) | Steel Throwing Knife (Scroll FE62C8C2),in_combat; enemy_mid; target_health_low; hands_empty
+utility_size,specific,utility,,0,30,30,0,5,9,16,0,0,0,0,0,0,0,0,Enlarge on Self (Spell 8D00084C) | Shrink on Self (Spell 8D000857) | Titanize (Spell 8D000864),
+utility_transmute,specific,utility,,0,27,27,0,7,8,12,0,0,0,0,0,0,0,0,Transmute Ore (Spell 00109111) | Master Transmute (Spell FE03ECDF) | Infuse Ingredient (Spell 2349AEE4),
+drain_vital_magicka,specific,drain_vital,,0,24,24,0,6,6,10,0,0,0,1,1,0,0,0,Elemental Susceptibility (Spell FE067822) | Drain Shadows (Spell 8D005956) | Crippling Shadows (Spell 8D005EF4),
+summon_creature_frost,specific,summon,,0,23,23,0,3,2,18,0,0,0,0,0,0,0,0,Conjure Frost Thrall (Spell 0007E5D6) | Conjure Frost Atronach (Spell 000204C4) | Conjure Titanic Frost Atronach (Spell FE945824),health_falling; in_combat; combat_onset; enemy_count; enemy_close; enemy_mid; boss_fight
+control_sleep,specific,control,,0,22,22,0,6,6,10,0,0,0,0,0,0,0,0,Lullaby (Spell 8740198C) | Fog of Sleep (Spell 87417E1E) | Phantasmal Miasma (Spell 875C1E31),
+vision_detect_life,specific,vision,,0,20,20,0,5,4,8,0,0,0,0,3,0,0,0,Clairvoyance (Spell 00021143) | Detect Dead (Spell 000211EF) | Detect Life (Spell 000211EE),
+weakness_frost,specific,weakness,,0,19,19,0,3,3,7,0,5,0,0,1,0,0,0,Howling Blast (Spell 66083A2C) | Dire Weakness to Frost (Spell 8D000830) | Weakness to Frost (Spell 8D000833),
+weakness_shock,specific,weakness,,0,18,18,0,2,2,5,0,5,0,4,0,0,0,0,Dire Weakness to Shock (Spell 8D000831) | Weakness to Shock (Spell 8D000834) | Scroll of Weakness to Shock (Scroll 8D006304),
+drain_vital_stamina,specific,drain_vital,,0,18,18,0,5,5,8,0,0,0,0,0,0,0,0,Drain Shadows (Spell 8D005956) | Crippling Shadows (Spell 8D005EF4) | Fog of Shadows (Spell 8D005F15),
+control_blind,specific,control,,0,16,16,0,4,4,8,0,0,0,0,0,0,0,0,Blindness (Spell 8D005A46) | Darkness (Spell 8D005EA3) | Fog of Blindness (Spell 8D005EBD),
+weakness_poison,specific,weakness,,0,16,16,0,2,4,9,0,1,0,0,0,0,0,0,Weakness to Poison (Spell 8D005FDE) | Dire Weakness to Poison (Spell 8D005FDF) | Scroll of Weakness to Poison (Scroll 8D0064A5),
+control_disarm,specific,control,,0,16,16,0,4,4,8,0,0,0,0,0,0,0,0,Reverbra (Spell FE069800) | Mega Reverbra (Spell FE069809) | Novasphere (Spell FE06981F),
+weakness_fire,specific,weakness,,0,14,14,0,2,2,5,0,5,0,0,0,0,0,0,Dire Weakness to Fire (Spell 8D00082F) | Weakness to Fire (Spell 8D000832) | Scroll of Weakness to Fire (Scroll 8D006302),
+shout_recovery,specific,shout,,0,13,13,0,0,0,0,0,0,0,0,13,0,0,0,Konahrik (Armor 00061CD6) | Amulet of Akatosh (Armor 000C8911) | Greybeard Boots (Armor 00036A46),
+self_harm_magicka,specific,self_harm,,0,13,13,0,0,0,0,13,0,0,0,0,0,0,0,Skooma (Potion 00057A7A) | Skooma Pipe (Potion FE061D62) | Self-Poison of Headache (Potion 231127F2),
+weaken_regen_stamina,specific,weaken_regen,,0,13,13,0,1,1,2,0,6,0,0,3,0,0,0,Twister (Spell 6602D5DB) | Scroll of Twister (Scroll 66039EE3) | Poison of Damage Stamina Regeneration (Good) (Poison 00073F8E),
+shout,family,,,0,13,0,0,0,0,0,0,0,0,0,13,0,0,0,Konahrik (Armor 00061CD6) | Amulet of Akatosh (Armor 000C8911) | Greybeard Boots (Armor 00036A46),
+weaken_regen_health,specific,weaken_regen,,0,13,13,0,3,3,6,0,0,0,0,1,0,0,0,Eldritch Blast (Spell 6719B465) | Hurl Into Oblivion (Spell 671AF898) | Witch Bolt (Spell 671AF89A),
+self_harm_health,specific,self_harm,,0,12,12,0,0,0,0,10,0,2,0,0,0,0,0,Skooma (Potion 00057A7A) | Poisoned Sliced Goat Cheese (Food FE020819) | Skooma Pipe (Potion FE061D62),
+defense_resist_ranged,specific,defense,,0,11,11,0,2,3,6,0,0,0,0,0,0,0,0,Blur (Spell 87410740) | Shadow Shield on Self (Spell 8748263E) | Scroll of Blur (Scroll 8D006424),
+weaken_combat,family,,,0,10,0,0,2,3,5,0,0,0,0,0,0,0,0,Wither (Spell 6612649C) | Weaken (Spell 6722411C) | Scroll of Wither (Scroll 6603A453),
+stealth_disguise,specific,stealth,,0,10,10,0,10,0,0,0,0,0,0,0,0,0,0,Shapeshift: Argonian (Spell 2742E819) | Shapeshift: Breton (Spell 27438A2D) | Shapeshift: Dark Elf (Spell 27438A3A),
+vision_clairvoyance,specific,vision,,0,10,10,0,3,3,4,0,0,0,0,0,0,0,0,Clairvoyance (Spell 00021143) | Locate Object (Spell 6600C143) | Eye of the All-Maker (Spell 673A0127),
+weaken_combat_attack_damage,specific,weaken_combat,,0,10,10,0,2,3,5,0,0,0,0,0,0,0,0,Wither (Spell 6612649C) | Weaken (Spell 6722411C) | Scroll of Wither (Scroll 6603A453),
+control_grab,specific,control,,0,9,9,0,2,2,4,0,0,0,0,1,0,0,0,Malviser's Gauntlet (Spell 66002E2A) | Telekinetic Grab (Spell 8703DA6B) | Scroll of Malviser's Gauntlet (Scroll 6603A9C7),
+movement_water_walking,specific,movement,,0,8,8,0,1,1,2,1,0,0,0,3,0,0,0,Waterwalking (Spell 8D000822) | Scroll of Waterwalking (Scroll 8D006301) | Potion of Waterwalking (Potion 040390E0),
+weaken_regen_magicka,specific,weaken_regen,,0,8,8,0,0,1,0,0,6,0,0,1,0,0,0,Scroll of Mind Fog (Scroll 66099574) | Poison of Damage Magicka Regeneration (Remarkable) (Poison 00073F94) | Poison of Damage Magicka Regeneration (Good) (Poison 00073F93),
+fortify_skill_heavy_armor,specific,fortify_skill,,0,7,7,0,1,1,2,0,0,0,0,3,0,0,0,Aid (Spell 671EC53D) | Scroll of Aid (Scroll FECCB9F6) | Staff of Aid (Staff FECCAE96),magicka_burn; combat_onset; boss_fight; loadout_staff
+fortify_skill_light_armor,specific,fortify_skill,,0,7,7,0,1,1,2,0,0,0,0,3,0,0,0,Aid (Spell 671EC53D) | Scroll of Aid (Scroll FECCB9F6) | Staff of Aid (Staff FECCAE96),magicka_burn; combat_onset; boss_fight; loadout_staff
+fortify_combat_weapon_speed,specific,fortify_combat,,0,7,7,0,2,2,3,0,0,0,0,0,0,0,0,Grace of Water (Spell 660AAF9E) | Warm Slumber (Spell 9F140CB1) | Scroll of Oblivion Unbound (Scroll 6609900A),in_combat
+utility_telekinesis,specific,utility,,0,5,5,0,2,1,2,0,0,0,0,0,0,0,0,Telekinetic Hand (Spell 0001A4CC) | Lodesphere (Spell 66085570) | Scroll of Telekinetic Hand (Scroll 02014042),
+survival_intoxication,specific,survival,,0,5,5,0,0,0,0,3,0,1,0,1,0,0,0,Sleeping Tree Sap (Potion 000AED90) | Redwater Skooma (Potion 0201391D) | Windhelm Homebrew (Food 82367FBE),
+meta,family,,,0,3,0,0,0,0,0,1,0,0,0,2,0,0,0,Warm Sirenroot Flower (Potion 241566F1) | Kyne's Token (Armor 00107E2D) | Pelt Cloak (Fawn) (Armor FE1AF8E4),
+meta_xp_gain,specific,meta,,0,3,3,0,0,0,0,1,0,0,0,2,0,0,0,Warm Sirenroot Flower (Potion 241566F1) | Kyne's Token (Armor 00107E2D) | Pelt Cloak (Fawn) (Armor FE1AF8E4),
+utility_slow_time,specific,utility,,0,3,3,0,1,1,0,0,0,0,0,1,0,0,0,Bend Time (Spell 87027FA1) | Scroll of Bend Time (Scroll 8D00632E) | Ring of Instinct (Armor 040275B7),
+drain_skill,specific,drain_skill,,0,3,3,0,0,0,0,0,0,0,2,1,0,0,0,"Temreki, Shackler of Souls (Weapon FE9F0803) | Calliben's Grim Retort (Weapon FE9F0B74) | Helm of Ferocity (Armor FE9F0815)",
+damage_health_disease,specific,damage,,0,2,2,0,1,0,0,0,0,0,1,0,0,0,0,Heart of Thorns (Spell 660BFABC) | Fleshblade of Sorrow (Weapon 3013C074),in_combat; enemy_mid; target_health_low; hands_empty
+fortify_combat_crit,specific,fortify_combat,,0,2,2,0,0,0,0,0,0,0,0,2,0,0,0,Warden's Helmet (Armor 300D428C) | The Companions Gauntlets (Armor FE72580E),in_combat
+transform,family,,,0,1,0,0,0,0,0,1,0,0,0,0,0,0,0,Potion of Beastblood (Potion 97014C1B),
+fortify_combat_power_attack,specific,fortify_combat,,0,1,1,0,0,0,0,0,0,0,0,1,0,0,0,Storm-Bear Gauntlets (Armor FE01BD6A),in_combat
+transform_werewolf,specific,transform,,0,1,1,0,0,0,0,1,0,0,0,0,0,0,0,Potion of Beastblood (Potion 97014C1B),

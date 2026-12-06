@@ -1,0 +1,134 @@
+kept rows 30855 gated 9182 forms with a gated kept row 5235
+gate atoms on kept rows: Counter({'target_family': 3783, 'random': 3063, 'perk': 2885, 'situational': 1364, 'set_equip': 247, 'global': 149})
+forms by gate type: {'perk': 1775, 'random': 1520, 'situational': 1153, 'set_equip': 83, 'target_family': 2598, 'global': 49}
+
+(form,column) pairs inflated by gated rows: 6657 forms 4606
+inflation
+magnitude     861
+presence     3761
+Name: formID, dtype: int64
+
+by gate x inflation (forms)
+gates                      inflation
+target_family              presence     1223
+                           magnitude     836
+random                     presence      783
+perk                       presence      745
+perk+random+situational    presence      543
+random+target_family       presence      406
+situational                presence      391
+perk+random                presence      232
+set_equip                  presence       28
+perk+situational           presence       26
+perk+target_family         presence       25
+random+situational         presence       24
+perk                       magnitude      18
+global                     presence       17
+situational+target_family  presence       10
+global+target_family       presence        8
+global+set_equip           magnitude       5
+global+situational         presence        5
+global+perk+target_family  presence        4
+global+perk+situational    presence        4
+Name: formID, dtype: int64
+
+by column (forms, presence-only)
+column
+control_stagger          1263
+control_paralysis         693
+influence_turn_undead     688
+damage_health_magic       414
+damage_health_fire        369
+damage_health_frost       343
+damage_health_shock       343
+restore_stamina           331
+influence_banish          312
+damage_magicka            216
+damage_stamina            110
+damage_health_sun         105
+movement_speed             47
+influence_command          41
+regen_stamina              39
+weakness_armor             39
+restore_health             36
+defense_armor              32
+absorb_health              23
+stealth_invisibility       23
+summon_creature            22
+influence_fear             18
+vision_detect_life         18
+utility_carry_weight       17
+absorb_magicka             14
+Name: formID, dtype: int64
+
+by column (forms, magnitude)
+column
+damage_health_shock         779
+control_stagger              22
+damage_health_fire           15
+damage_health_sun            15
+damage_health_magic          12
+fortify_skill_speech          8
+damage_health_frost           3
+fortify_skill_archery         3
+movement_speed                2
+fortify_skill_one_handed      1
+self_harm                     1
+Name: formID, dtype: int64
+
+by kind
+kindx
+Weapon    2464
+Staff      985
+Scroll     433
+Spell      385
+Food       242
+Armor       69
+Potion      15
+Poison      13
+Name: formID, dtype: int64
+
+by effect (forms)
+effect                              column                 gates                    inflation
+Shock Damage (8719DC31)             damage_health_shock    target_family            magnitude    776
+Turn Undead (8717D82B)              influence_turn_undead  target_family            presence     585
+Stagger (000153D3)                  control_stagger        perk+random+situational  presence     422
+Paralyze (000ACBB6)                 control_paralysis      random                   presence     391
+Paralyze (8D0060ED)                 control_stagger        random+target_family     presence     390
+Shock Damage (0402C46C)             damage_health_shock    random                   presence     311
+Frost Damage (0402C46D)             damage_health_frost    random                   presence     311
+Fire Damage (0402C46B)              damage_health_fire     random                   presence     311
+Banish (000ACBB5)                   influence_banish       target_family            presence     270
+Banish (8719DC30)                   damage_health_magic    target_family            presence     270
+Nutrition (000F33CB)                restore_stamina        situational              presence     229
+Deep Freeze (8D00607E)              control_paralysis      perk+random              presence      96
+Turn Stagger (0004D3F9)             control_stagger        target_family            presence      78
+Entropic Disarray (8D005B09)        damage_stamina         perk                     presence      63
+Power Shot (FE62C8EA)               control_stagger        perk+random              presence      55
+Deep Freeze (8D00607E)              control_paralysis      perk                     presence      55
+Electrostatic Discharge (8D005AB0)  damage_magicka         perk                     presence      53
+Paralyzing Poison (8D0060D3)        control_paralysis      perk+random              presence      53
+Banish (0006D22D)                   control_stagger        target_family            presence      51
+Electrostatic Discharge (8D005AAF)  damage_magicka         perk                     presence      38
+Electrostatic Discharge (8D005AAE)  damage_magicka         perk                     presence      38
+Paralyzing Poison (8D0060D3)        control_paralysis      perk                     presence      34
+Rally (Improved) (873C89EF)         regen_stamina          perk                     presence      34
+Paralyze (000F3932)                 control_paralysis      perk                     presence      32
+Banish (000173DC)                   damage_health_magic    target_family            presence      29
+Electrostatic Discharge (8D005AB4)  control_stagger        perk+random+situational  presence      28
+Fire Damage (1F4E7BF6)              damage_health_fire     random                   presence      26
+Frost Damage (1F4E7BF8)             damage_health_frost    random                   presence      26
+Shock Damage (1F4E7BF7)             damage_health_shock    random                   presence      26
+Electrostatic Discharge (8D005AAD)  damage_magicka         perk                     presence      24
+Physical Stagger (8D00083B)         control_stagger        random+situational       presence      24
+Paralyze Stagger (8D005BD3)         control_stagger        target_family            magnitude     22
+Fear (Improved) (FE652800)          weakness_armor         perk                     presence      22
+Electrostatic Discharge (8D005AB5)  control_stagger        perk+random+situational  presence      21
+Electrostatic Discharge (8D005AB3)  control_stagger        perk+random+situational  presence      20
+Respite (0004E93E)                  restore_stamina        perk                     presence      19
+Respite (0004250E)                  restore_stamina        perk                     presence      18
+Shadow Drain (Improved) (8D005ED8)  damage_health_magic    perk                     presence      18
+Shadow Drain (Improved) (8D006028)  damage_stamina         perk                     presence      18
+Shadow Drain (Improved) (8D006027)  damage_magicka         perk                     presence      18
+
+forms whose EVERY specific effect column comes from gated rows only: 2075

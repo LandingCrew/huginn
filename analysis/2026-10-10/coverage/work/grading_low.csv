@@ -1,0 +1,48 @@
+form,kind,name,picks,held_ctx,concentration,duration_mod,low_cols,best_col
+00012FCC,Spell,Healing,63,3920,1,0.08464,restore_stamina=0.0438;restore_health=0.0987,restore_health=0.0987
+0002B96C,Spell,Ice Spike,40,3562,0,0.1965,control_slow=0.0049;control_stagger=0.142;control_paralysis=0.197,damage_health_frost=0.378
+0005AD5C,Spell,Oakflesh on Self,28,3920,0,0.502,defense_armor=0.112,defense_armor=0.112
+8D005B76,Spell,Absorb Health,24,3920,1,0.08464,absorb_health=0.0113,absorb_health=0.0113
+0002DD2A,Spell,Sparks,14,3920,1,0.08464,damage_magicka=0.0245;damage_health_shock=0.0436,damage_health_shock=0.0436
+66036A05,Spell,Circle of Strength,14,3920,0,0.08464,absorb_stamina=0.00594,absorb_stamina=0.00594
+0004DEE2,Weapon,Staff of Sparks,11,3920,0,0.08464,damage_magicka=0.0245;damage_health_shock=0.0436,damage_health_shock=0.0436
+0002F3B8,Spell,Fast Healing,8,3162,0,,restore_stamina=0.153;restore_health=0.163,restore_health=0.163
+0008F3EB,Spell,Muffle,7,3545,0,0.502,movement_speed=0.152,stealth_muffle=0.502
+8D005B42,Spell,Feather on Self,5,903,0,0.502,utility_carry_weight=0.00461,utility_carry_weight=0.00461
+87072152,Weapon,Wooden Battlestaff of Sparks,2,796,0,0.08464,damage_magicka=0.0245;damage_health_shock=0.0436,damage_health_shock=0.0436
+FE067820,Spell,Flaming Skull,2,165,0,0.1693,control_stagger=0.142,damage_health_fire=0.892
+8702851F,Spell,Healing Touch,1,3920,1,0.08464,restore_stamina=0.0438;restore_health=0.0987;restore_health_other=0.0987,restore_health=0.0987
+FE62C8C1,Scroll,Iron Throwing Knife,1,3172,0,,damage_health_physical=0.129,control_stagger=0.357
+0004D3F2,Spell,Healing Hands,1,3087,1,0.08464,restore_stamina=0.0635;restore_health=0.124;restore_health_other=0.124,restore_health=0.124
+8D00639A,Scroll,Scroll of Sparks,1,1542,0,0.1342,damage_magicka=0.0245;damage_health_shock=0.162,damage_health_shock=0.162
+8D005CAA,Spell,Entropic Rune,1,171,0,,damage_stamina=0.038;damage_health_magic=0.158,damage_health_magic=0.158
+0009659C,Scroll,Scroll of Oakflesh on Self,1,4,0,0.502,defense_armor=0.112,defense_armor=0.112
+00039B8A,Potion,Potion of Resist Frost (Diluted),0,3920,0,0.5856,resist_frost=0.104,resist_frost=0.104
+8D005982,Spell,Charming Aura,0,3920,0,0.502,fortify_skill_speech=0.107,fortify_skill_speech=0.107
+0003994E,Potion,Potion of Fortify Marksman (Good),0,3451,0,0.5856,fortify_skill_archery=0.0588,fortify_skill_archery=0.0588
+87273318,Potion,Potion of Restore Health (Depleted),0,3428,0,0.3718,restore_health=0.12,restore_health=0.12
+00057A7A,Potion,Skooma,0,2233,0,0.9154,regen_stamina=0.0303;fortify_skill_two_handed=0.102;fortify_skill_one_handed=0.115;fortify_combat_unarmed=0.184,self_harm_health=1
+00039954,Potion,Potion of Fortify One-Handed (Faint),0,1628,0,0.5856,fortify_skill_one_handed=0.0604,fortify_skill_one_handed=0.0604
+6600BB25,Spell,Dispel Magic,0,1512,0,0.2188,damage_magicka=0.105,control_silence=1
+0003EAED,Potion,Potion of Resist Frost (Faint),0,1340,0,0.5856,resist_frost=0.108,resist_frost=0.108
+0003EAF0,Potion,Potion of Resist Frost (Good),0,1340,0,0.5856,resist_frost=0.127,resist_frost=0.127
+000E41B8,Poison,Venom of a Spider,0,1338,0,0.502,control_paralysis=0.169,damage_health_poison=0.754
+0003EB32,Potion,Potion of Fortify Block (Diluted),0,992,0,0.5856,fortify_skill_block=0.0424,fortify_skill_block=0.0424
+0003EB05,Potion,Potion of Fortify Carry Weight (Faint),0,956,0,0.7814,utility_carry_weight=0.115,utility_carry_weight=0.115
+0001398A,Weapon,Steel Warhammer,0,950,0,0.1693,control_slow=0.0338;damage_health_frost=0.0564,damage_health_frost=0.0564
+8D006394,Scroll,Scroll of Entropic Beam,0,944,0,0.1342,damage_stamina=0.0401;damage_health_magic=0.162,damage_health_magic=0.162
+00039B4A,Potion,Potion of Resist Fire (Diluted),0,880,0,0.5856,resist_fire=0.0766,resist_fire=0.0766
+0003EB03,Potion,Potion of Fortify Carry Weight (Fair),0,867,0,0.7814,utility_carry_weight=0.194,utility_carry_weight=0.194
+00073F5A,Poison,Poison of Frenzy (Faint),0,825,0,0.3386,influence_frenzy=0.123,influence_frenzy=0.123
+00074A38,Poison,Poison of Paralysis (Faint),0,736,0,0.1342,control_paralysis=0.134,control_paralysis=0.134
+8D005C3B,Spell,Poisonous Touch,0,734,0,0.2376,control_paralysis=0.134;control_stagger=0.142,damage_health_poison=0.212
+000F9642,Potion,Ice Wraith Essence,0,500,0,0.4193,resist_frost=0.0772,resist_frost=0.0772
+0003EAFC,Potion,Potion of Fortify Magicka (Good),0,375,0,0.6969,fortify_vital_magicka=0.164,fortify_vital_magicka=0.164
+8D006471,Scroll,Scroll of Healing,0,356,0,0.1342,restore_stamina=0.158;restore_health=0.172,restore_health=0.172
+0003EB38,Potion,Potion of Fortify Destruction (Diluted),0,285,0,0.5856,fortify_skill_destruction=0.0154,fortify_skill_destruction=0.0154
+8D006932,Weapon,Staff of Entropic Sphere,0,252,0,,damage_stamina=0.152,damage_health_magic=0.702
+0003EB2C,Potion,Potion of Fortify Marksman (Diluted),0,186,0,0.5856,fortify_skill_archery=0.0294,fortify_skill_archery=0.0294
+000965A0,Scroll,Scroll of Courage,0,147,0,0.502,regen_stamina=0.136,influence_rally=0.502
+8D006473,Scroll,Scroll of Poison Spray,0,143,0,0.1342,control_paralysis=0.134,damage_health_poison=0.267
+0003EAFA,Potion,Potion of Fortify Magicka (Faint),0,3,0,0.6969,fortify_vital_magicka=0.134,fortify_vital_magicka=0.134
+000398AD,Potion,Potion of Fortify Conjuration (Faint),0,3,0,0.5856,fortify_skill_conjuration=0.0181,fortify_skill_conjuration=0.0181

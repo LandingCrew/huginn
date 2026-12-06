@@ -1,0 +1,116 @@
+kept MGEFs 2525 with desc verdict 1675 disagree 292 forms 5578
+                                                                                                                                    mgefs  forms                                                                                                    ex
+route   rule                                                         col                          desc_spec                                                                                                                                           
+data    data:arch24/Confidence                                       influence_turn_undead        influence_fear                        7    679                                                Turn Lesser Undead | Repel Lesser Undead | Turn Undead
+name    strong:turn (greater |lesser )?undead|repel (lesser )?undead influence_turn_undead        DMG                                   1    589                                                                                           Turn Undead
+data    data:arch33/-                                                control_stagger              control_paralysis                     1    390                                                                                              Paralyze
+        data:arch34/ConjurationMod                                   fortify_skill_conjuration    summon_creature                       4    316                                       Fortify Conjuration | Fortify Conjuration | Fortify Conjuration
+        data:arch0/Health                                            damage_health_magic          influence_banish                      3    307                                                                          Banish | Banish | Abjuration
+        data:arch42/Confidence                                       influence_banish             summon_creature                       5    304                                                                              Banish | Banish | Banish
+        data:arch34/Health                                           restore_health               ATKDMG                                1    264                                                                                                      
+        data:arch34/FrostResist                                      resist_frost                 damage_health                         3    231                                                            Resist Frost | Resist Frost | Resist Frost
+        data:arch34/MarksmanPowerMod                                 fortify_skill_archery        ATKDMG                                5    225                                                Fortify Marksman | Fortify Marksman | Fortify Marksman
+        data:arch34/FireResist                                       resist_fire                  damage_health                         3    224                                                               Resist Fire | Resist Fire | Resist Fire
+        data:arch34/ElectricResist                                   resist_shock                 damage_health                         3    213                                                            Resist Shock | Resist Shock | Resist Shock
+        data:arch34/MagicResist                                      resist_magic                 damage_health                         3    166                                                            Resist Magic | Resist Magic | Resist Magic
+        data:arch34/OneHandedPowerMod                                fortify_skill_one_handed     ATKDMG                                5    165                                          Fortify One-Handed | Fortify One-Handed | Fortify One-Handed
+        data:arch34/TwoHandedPowerMod                                fortify_skill_two_handed     ATKDMG                                5    137                                          Fortify Two-Handed | Fortify Two-Handed | Fortify Two-Handed
+        data:arch34/BlockMod                                         fortify_skill_block          ATKDMG                                2    109                                                                      Fortify Block | Fortify Blocking
+        data:arch5/SneakMod                                          fortify_skill_sneak          stealth_muffle                        1    100                                                                                         Fortify Sneak
+        data:arch34/Stamina                                          fortify_vital_stamina        control_slow                          1     68                                                                             Fortify Stamina (Rank II)
+        data:arch34/Magicka                                          fortify_vital_magicka        defense_spell_absorb                  2     65                                                 Fortify Magicka (Rank II) | Fortify Magicka (Rank II)
+        data:arch34/PoisonResist                                     resist_poison                damage_health                         3     61                                                         Resist Poison | Resist Poison | Resist Poison
+        data:arch34/Health                                           fortify_vital_health         control_paralysis                     1     59                                                                              Fortify Health (Rank II)
+        data:arch5/StaminaRateMult                                   self_harm                    control_slow                          1     57                                                                                           Inebriation
+        data:arch34/UnarmedDamage                                    fortify_combat_unarmed       ATKDMG                                4     37                                                   Fortify Unarmed | Fortify Unarmed | Fortify Unarmed
+        data:arch38/Confidence                                       influence_rally              influence_fear                        4     34                                                                                 Rally | Rally | Rally
+keyword kw:Illusion_Pain                                             damage_health_magic          control_stagger                      19     32                                                           Pain (Single) | Pain (Dual) | Pain (Single)
+data    data:arch21/Paralysis                                        control_paralysis            utility_telekinesis                   1     26                                                                                              Paralyze
+        data:arch33/-                                                control_stagger              DMG                                   7     24                                                                  Lightning Cascade | Eruption | Force
+        data:arch18/-                                                summon_creature              influence_fear                        6     24                                       Conjure Ghostly Frost Lich | Decoy | Conjure Ghostly Flame Lich
+keyword kw:Illusion_Muffle|Illusion_Noise|Illusion_Sound             stealth_muffle               control_stagger                      13     24                                                        Noise (Single) | Noise (Dual) | Noise (Single)
+data    data:arch34/DamageResist                                     weakness_armor               influence_fear                        1     22                                                                                       Fear (Improved)
+        data:arch34/MagicResist                                      weakness_magic               MAGRES                                5     20                                             Weakness to Magic | Weakness to Magic | Weakness to Magic
+        data:arch0/Health                                            damage_health_magic          control_stagger                       4     17                                                           Dispel Soul Gem | Purify | Celestial Vortex
+        data:arch7/Confidence                                        influence_fear               influence_calm                        2     16                                                                                           Fear | Rout
+name    name:\bblind                                                 control_blind                defense_armor                         1     16                                                                                      Blind (Improved)
+        name:silence                                                 control_silence              SPEED                                 1     16                                                                                    Silence (Improved)
+        name:muffl|dampen|\bnoise\b|quiet                            stealth_muffle               damage_magicka                        1     16                                                                                      Noise (Improved)
+data    data:arch0/Health                                            damage_health_fire           ATKDMG                                4     14                                                  Sealed Sun | Elemental Damage | Spriggan Fire Damage
+        data:arch10/-                                                influence_command            summon_creature                       1     14                                                                                        Command Daedra
+        data:arch33/-                                                control_stagger              summon_reanimate                      3     12                                                                      Dark Sacrifice | Purify | Purify
+        data:arch18/-                                                summon_creature              influence_command                     4     11                                            Conjure Miasmic Thrall | Oathbound Guardian | Fylgja: Wind
+        data:arch34/SpeedMult                                        movement_speed               control_slow                          3     11                                                         Shadow Stride | Shadow Stride | Shadow Stride
+        data:arch34/DamageResist                                     weakness_armor               defense_armor                         3     11                                                          Shell Cracking | Disintegrate | Disintegrate
+        data:arch0/Health                                            restore_health               summon_creature                       3     11                                  Flame Cloaked Spider | Increased Summon Limit | Azure Reconstruction
+keyword kw:Illusion_ShadowStride                                     stealth_invisibility         SPEED                                 1     11                                                                              Shadow Stride (Improved)
+data    data:arch38/Confidence                                       influence_rally              influence_command                     2     10                                                                                Suggestion | Obedience
+        data:arch0/Health                                            damage_health_sun            ATKDMG                                2     10                                                                        Sun Damage | Powder of Surging
+        data:arch34/Health                                           fortify_vital_health         utility_carry_weight                  2      9                                                                 Transmute Muscles | Transmute Muscles
+        data:arch34/PoisonResist                                     weakness_poison              RES                                   3      9                                          Weakness to Poison | Weakness to Poison | Weakness to Poison
+        data:arch0/Health                                            damage_health_physical       ATKDMG                                5      8                                                    Animal Damage | Huntsman's Prowess | Bandit's bane
+        data:arch32/WardPower                                        defense_ward                 control_paralysis                     2      8                                                                                           Ward | Ward
+        data:arch34/DamageResist                                     weakness_armor               ATKDMG                                1      8                                                                            Figment of Pain (Improved)
+        data:arch33/-                                                control_stagger              control_disarm                        2      8                                                                    Telekinetic Disarm | Nature's Fury
+        data:arch34/MagickaRateMult                                  weaken_regen_magicka         regen_V                               2      8                                                                Damage Magicka Regeneration | Mind Fog
+        data:arch41/-                                                defense_ethereal             defense_armor                         3      8                                                                 Etherealize | Etherealize | Sanctuary
+        data:arch34/StaminaRateMult                                  weaken_regen_stamina         regen_V                               3      8  Damage Stamina Regeneration | Damage Stamina Regeneration | Fused Ring's Damage Stamina Regeneration
+keyword kw:MagicInfluenceFear|Illusion_Nightmare|Illusion_Death      influence_fear               ATKDMG                                2      8                                                                                 Nightmare | Nightmare
+data    data:arch5/SneakPowerMod                                     fortify_skill_sneak          stealth_muffle                        1      7                                                                                         Fortify Sneak
+        data:arch34/FrostResist                                      weakness_frost               RES                                   2      6                                                                      Weakness to Frost | Resist Frost
+        data:arch34/MarksmanMod                                      fortify_skill_archery        ATKDMG                                1      6                                                                                       Fortify Archery
+        data:arch5/OneHandedMod                                      fortify_skill_one_handed     fortify_combat_armor_penetration      1      6                                                                       Fortify Melee Armor Penetration
+name    name:feather ?fall|slow fall|levitat|jump                    movement_jump_fall           utility_telekinesis                   2      6                                                                                           Jump | Jump
+data    data:arch34/AttackDamageMult                                 fortify_combat_attack_damage damage_health                         2      6                                                                  Exile (Improved) | Exodus (Improved)
+        data:arch34/OneHandedMod                                     fortify_skill_one_handed     fortify_combat_armor_penetration      1      6                                                                  Fortify One-Handed Armor Penetration
+        data:arch34/MarksmanMod                                      fortify_skill_archery        fortify_combat_armor_penetration      1      6                                                                    Fortify Marksman Armor Penetration
+        data:arch34/FireResist                                       weakness_fire                RES                                   1      6                                                                                      Weakness to Fire
+        data:arch18/-                                                summon_creature              DMG                                   1      5                                                                                           Totem: Tree
+        data:arch34/AbsorbChance                                     defense_spell_absorb         absorb_V                              2      5                                                                      Absorb Spells | Spell Absorption
+        data:arch0/Health                                            damage_health_magic          ATKDMG                                3      5                                                           Damage Nord | Insubstantial | Insubstantial
+        data:arch18/-                                                summon_creature              damage_health                         1      5                                                                                          Totem: Earth
+        data:arch34/DamageResist                                     weakness_armor               movement_speed                        1      5                                                                                           Drain Armor
+        data:arch34/ElectricResist                                   weakness_shock               RES                                   1      5                                                                                     Weakness to Shock
+
+per rule, forms disagreeing:
+rule
+data:arch24/Confidence                                                                                      681
+strong:turn (greater |lesser )?undead|repel (lesser )?undead                                                589
+data:arch33/-                                                                                               442
+data:arch0/Health                                                                                           394
+data:arch34/Health                                                                                          336
+data:arch34/ConjurationMod                                                                                  316
+data:arch42/Confidence                                                                                      304
+data:arch34/FrostResist                                                                                     237
+data:arch34/FireResist                                                                                      231
+data:arch34/MarksmanPowerMod                                                                                225
+data:arch34/ElectricResist                                                                                  218
+data:arch34/MagicResist                                                                                     190
+data:arch34/OneHandedPowerMod                                                                               165
+data:arch34/TwoHandedPowerMod                                                                               137
+data:arch34/BlockMod                                                                                        109
+data:arch5/SneakMod                                                                                         100
+data:arch34/PoisonResist                                                                                     70
+data:arch34/Stamina                                                                                          70
+data:arch34/Magicka                                                                                          65
+data:arch5/StaminaRateMult                                                                                   57
+data:arch18/-                                                                                                50
+data:arch34/DamageResist                                                                                     46
+data:arch38/Confidence                                                                                       44
+data:arch34/UnarmedDamage                                                                                    37
+kw:Illusion_Pain                                                                                             36
+kw:Illusion_Muffle|Illusion_Noise|Illusion_Sound                                                             28
+data:arch21/Paralysis                                                                                        26
+kw:Illusion_ShadowStride                                                                                     19
+name:silence                                                                                                 16
+kw:MagicDamage(Fire|Frost|Shock|Sun|Poison)|REQ_SunDamage|Destruction_(Arcane|Entropic)|MagicDamageSonic     16
+name:\bblind                                                                                                 16
+data:arch7/Confidence                                                                                        16
+name:muffl|dampen|\bnoise\b|quiet                                                                            16
+data:arch34/SpeedMult                                                                                        16
+data:arch10/-                                                                                                14
+data:arch34/MarksmanMod                                                                                      12
+data:arch32/WardPower                                                                                        12
+data:arch5/Health                                                                                            12
+data:arch41/-                                                                                                 8
+data:arch11/Invisibility                                                                                      8

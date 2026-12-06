@@ -1,0 +1,19 @@
+# The pipeline's stages, and the loop that teaches it
+direction: right
+
+gen: "1. Gather\n\neverything the player\ncould use: spells, potions,\nscrolls, weapons, ammo,\nsoul gems, food, torches"
+filter: "2. Filter\n\ndrop what can't help:\nfull health, buff\nalready active,\nno charge left"
+rank: "3. Rank\n\nscore each item:\nhow well does it\nmeet today's needs?"
+place: "4. Place\n\nput the best items\non the keys, and keep\nthem steady"
+show: "5. Show\n\nthe widget\nand Wheeler"
+
+player: "The player\npicks something" {shape: person}
+learn: "Learn\n\nnudge the weights\ntoward what\nwas picked" {
+  style.fill: "#fff4d6"
+  style.stroke: "#b8860b"
+}
+
+gen -> filter -> rank -> place -> show
+show -> player
+player -> learn
+learn -> rank: "next run" {style.stroke-dash: 4}

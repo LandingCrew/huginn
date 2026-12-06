@@ -1,0 +1,154 @@
+=== Task 5: wrappers / payloads
+wrapper rows 746 forms 465 | kept wrapper rows 137 forms 137
+kept payload rows 271 forms 137
+wrapper archetype: Counter({'35': 157, '40': 114})
+payload duration <=1 while wrapper duration >=10: 191 rows, 113 forms
+wrapper duration quantiles {0.1: 10.0, 0.5: 30.0, 0.9: 60.0} payload duration quantiles {0.1: 0.0, 0.5: 1.0, 0.9: 10.0}
+payload columns (forms):
+effectColumn
+damage_health_magic      34
+control_stagger          20
+damage_health_fire       18
+influence_fear           16
+absorb_health            16
+damage_health_sun        13
+damage_health_frost      12
+damage_health_poison     12
+absorb_magicka           10
+control_slow              8
+influence_turn_undead     6
+weakness_magic            6
+influence_frenzy          6
+control_paralysis         4
+absorb_stamina            4
+damage_stamina            4
+damage_health_shock       4
+movement_speed            4
+fortify_vital_health      4
+weakness_armor            4
+                            name   kindx       effectName_w     dw           effectName    mp   dp          effectColumn
+312    Wand of Thundering Hooves   Staff  Thundering Hooves  600.0    Thundering Hooves  30.0  1.0        movement_speed
+311   Staff of Thundering Hooves   Staff  Thundering Hooves  600.0    Thundering Hooves  30.0  1.0        movement_speed
+142  Scroll of Thundering Hooves  Scroll  Thundering Hooves  600.0    Thundering Hooves  30.0  1.0        movement_speed
+61             Thundering Hooves   Spell  Thundering Hooves  300.0    Thundering Hooves  30.0  1.0        movement_speed
+290        Wand of Poison Shroud   Staff       Poison Cloak  120.0  Poison Cloak Damage  10.0  1.0  damage_health_poison
+288       Staff of Poison Shroud   Staff       Poison Cloak  120.0  Poison Cloak Damage  10.0  1.0  damage_health_poison
+189      Scroll of Poison Shroud  Scroll       Poison Cloak  120.0  Poison Cloak Damage  10.0  1.0  damage_health_poison
+182       Scroll of Mara's Wrath  Scroll       Mara's Wrath   75.0               Flames  30.0  1.0    damage_health_fire
+278         Wand of Mara's Wrath   Staff       Mara's Wrath   75.0               Flames  30.0  1.0    damage_health_fire
+274        Staff of Mara's Wrath   Staff       Mara's Wrath   75.0               Flames  30.0  1.0    damage_health_fire
+295           Wand of Dull Ember   Staff        Dull Embers   60.0               Flames  16.0  1.0    damage_health_fire
+50                    Dull Ember   Spell        Dull Embers   60.0               Flames  16.0  1.0    damage_health_fire
+48                 Poison Shroud   Spell       Poison Cloak   60.0  Poison Cloak Damage  10.0  1.0  damage_health_poison
+145      Scroll of Draining Mist  Scroll      Draining Mist   60.0       Absorb Magicka  20.0  1.0        absorb_magicka
+138         Scroll of Dull Ember  Scroll        Dull Embers   60.0               Flames  16.0  1.0    damage_health_fire
+                column  payload_forms  payload_median_cap  column_median_cap  column_forms
+   damage_health_magic             34               0.092              0.587           919
+       control_stagger             20               0.142              0.500          1448
+    damage_health_fire             18               0.269              0.584          1500
+        influence_fear             16               0.365              0.142           696
+         absorb_health             16               0.100              0.553           798
+     damage_health_sun             13               0.161              0.503           151
+   damage_health_frost             12               0.170              0.592          1492
+  damage_health_poison             12               0.087              0.508           240
+        absorb_magicka             10               0.100              0.598           675
+          control_slow              8               0.125              0.091          1123
+ influence_turn_undead              6               0.002              0.485           688
+        weakness_magic              6               0.095              0.548            42
+      influence_frenzy              6               0.042              0.313            72
+     control_paralysis              4               1.000              0.219           807
+        absorb_stamina              4               0.006              0.595           674
+        damage_stamina              4               0.706              0.700           922
+   damage_health_shock              4               0.082              0.561          1447
+        movement_speed              4               0.048              0.500           113
+  fortify_vital_health              4               0.308              0.504           351
+        weakness_armor              4               0.476              0.524            82
+damage_health_physical              1               0.097              0.548            31
+kept wrappers with NO payload rows (description route): 0 forms 0 []
+
+=== Task 6: weapon sub-types
+typecol       weapon_type_battleaxe  weapon_type_dagger  weapon_type_greatsword  weapon_type_mace  weapon_type_sword  weapon_type_war_axe  weapon_type_warhammer  total
+subt                                                                                                                                                                   
+quarterstaff                    146                   0                       0                 4                  2                    0                    811    963
+shortsword                        0                  15                       0                 0                568                    0                      0    583
+halberd                         519                   0                       0                 0                  2                    0                      0    521
+pike                              0                   0                     518                 0                  1                    0                      0    519
+spear                             0                   0                       0                 0                458                    0                      0    458
+katana                            0                   1                      39                 0                417                    0                      0    457
+whip                              0                   0                       0               392                  1                    0                      0    393
+claw                              0                 353                       1                 0                  3                    0                      1    358
+rapier                            0                   0                       0                 0                335                    0                      0    335
+javelin                           0                   0                       0                 0                316                    0                      0    316
+club                              0                   0                       3                91                  0                    0                     32    126
+scimitar                          0                   0                       5                 0                 35                    0                      0     40
+hammer1h                          0                   0                       0                17                  0                    0                      0     17
+pickaxe                           0                   0                       0                 0                  0                   10                      1     11
+scythe                            3                   1                       0                 0                  5                    2                      0     11
+crescent                          0                   0                       1                 0                  0                    3                      0      4
+glaive                            3                   0                       0                 0                  0                    0                      0      3
+gun                               0                   0                       0                 0                  1                    0                      0      1
+
+weapons with a sub-type: 5116 of 10110
+quarterstaff -> weapon_type_battleaxe    n= 146  dmg 120.0 vs 132.0  speed 0.80 vs 0.85  reach 0.91 vs 1.00  weapon_damage cap median 0.38
+quarterstaff -> weapon_type_warhammer    n= 811  dmg 114.0 vs 144.0  speed 0.80 vs 0.75  reach 1.16 vs 0.90  weapon_damage cap median 0.40
+halberd      -> weapon_type_battleaxe    n= 519  dmg 132.0 vs 132.0  speed 0.90 vs 0.85  reach 1.10 vs 1.00  weapon_damage cap median 0.67
+pike         -> weapon_type_greatsword   n= 518  dmg 126.0 vs 120.0  speed 1.00 vs 0.95  reach 1.20 vs 1.10  weapon_damage cap median 0.64
+spear        -> weapon_type_sword        n= 458  dmg  72.0 vs  66.0  speed 1.10 vs 1.10  reach 1.05 vs 0.95  weapon_damage cap median 0.75
+katana       -> weapon_type_greatsword   n=  39  dmg 120.0 vs 120.0  speed 0.95 vs 0.95  reach 1.10 vs 1.10  weapon_damage cap median 0.51
+katana       -> weapon_type_sword        n= 417  dmg  60.0 vs  66.0  speed 1.10 vs 1.10  reach 0.95 vs 0.95  weapon_damage cap median 0.47
+rapier       -> weapon_type_sword        n= 335  dmg  60.0 vs  66.0  speed 1.10 vs 1.10  reach 1.00 vs 0.95  weapon_damage cap median 0.47
+claw         -> weapon_type_dagger       n= 353  dmg  48.0 vs  48.0  speed 1.35 vs 1.35  reach 0.60 vs 0.60  weapon_damage cap median 0.56
+whip         -> weapon_type_mace         n= 392  dmg  72.0 vs  84.0  speed 0.85 vs 0.90  reach 0.80 vs 0.75  weapon_damage cap median 0.48
+javelin      -> weapon_type_sword        n= 316  dmg  54.0 vs  66.0  speed 1.10 vs 1.10  reach 1.05 vs 0.95  weapon_damage cap median 0.35
+
+=== Task 7: grading per column x kind
+                   column  forms dominant_kind  dominant_share  spread low_kind high_kind  Spell_n  Spell_med  conc_spell_n  conc_spell_med  Staff_med  Potion_n  Potion_med  Food_med  Weapon_n  Weapon_med  Armor_n  Armor_med
+            resist_poison     86         Armor            0.42   0.952    Spell     Armor      5.0      0.048           NaN             NaN      0.179       2.0       0.500     0.500       NaN         NaN     36.0      1.000
+           damage_magicka   1021        Weapon            0.74   0.895    Spell    Poison     55.0      0.093           7.0           0.079      0.150       NaN         NaN       NaN     751.0       0.735      NaN        NaN
+           resist_disease     49         Armor            0.63   0.796     Food     Armor      NaN        NaN           NaN             NaN        NaN       NaN         NaN     0.204       NaN         NaN     31.0      1.000
+          restore_stamina    457          Food            0.70   0.743    Armor    Potion     23.0      0.475           6.0           0.054      0.665      21.0       0.761     0.466       NaN         NaN      9.0      0.018
+         influence_banish    312        Weapon            0.87   0.734    Spell    Weapon      5.0      0.013           NaN             NaN      0.417       NaN         NaN       NaN     271.0       0.747      NaN        NaN
+     fortify_vital_health    351         Armor            0.54   0.726    Spell     Armor     10.0      0.037           1.0           0.003      0.097      17.0       0.288     0.416       NaN         NaN    188.0      0.763
+      drain_vital_stamina     18         Staff            0.44   0.722    Spell    Scroll      5.0      0.222           NaN             NaN      0.944       NaN         NaN       NaN       NaN         NaN      NaN        NaN
+           movement_speed    113         Staff            0.41   0.710    Spell     Armor     19.0      0.209           2.0           0.919      0.500       4.0       0.676     0.343       NaN         NaN     14.0      0.919
+           restore_health    240         Staff            0.36   0.708    Armor      Food     37.0      0.356          11.0           0.120      0.562      40.0       0.622     0.755       NaN         NaN     10.0      0.047
+    influence_turn_undead    688        Weapon            0.88   0.698    Spell    Weapon      8.0      0.019           NaN             NaN      0.081       NaN         NaN       NaN     602.0       0.717      NaN        NaN
+    fortify_vital_magicka    269         Armor            0.74   0.688    Staff     Armor      2.0      0.006           NaN             NaN      0.047      14.0       0.160     0.220       NaN         NaN    200.0      0.735
+    fortify_skill_archery    238         Armor            0.93   0.685   Potion     Armor      1.0      0.013           1.0           0.013      0.013      11.0       0.042     0.067       NaN         NaN    222.0      0.727
+ fortify_skill_two_handed    147         Armor            0.88   0.671   Potion     Armor      1.0      0.020           1.0           0.020      0.020       8.0       0.071     0.071       2.0       0.844    130.0      0.742
+          control_silence     38         Staff            0.42   0.661   Poison     Spell      8.0      1.000           NaN             NaN      1.000       NaN         NaN       NaN       NaN         NaN      NaN        NaN
+ fortify_skill_one_handed    182         Armor            0.88   0.654   Potion     Armor      1.0      0.016           1.0           0.016      0.016      14.0       0.077     0.082       NaN         NaN    161.0      0.731
+          control_stagger   1448         Staff            0.41   0.650    Spell    Weapon    200.0      0.142           3.0           0.142      0.455       NaN         NaN       NaN     400.0       0.792      3.0      0.500
+           damage_stamina    922        Weapon            0.84   0.646    Spell    Poison     39.0      0.064           7.0           0.040      0.152       NaN         NaN       NaN     777.0       0.700      1.0      0.002
+             resist_magic    203         Armor            0.78   0.638    Spell     Armor      6.0      0.017           NaN             NaN      0.094       9.0       0.133     0.163       NaN         NaN    158.0      0.655
+           weakness_magic     42         Staff            0.38   0.632    Spell    Poison      9.0      0.309           NaN             NaN      0.595       NaN         NaN       NaN       2.0       0.548      NaN        NaN
+    fortify_vital_stamina    264         Armor            0.67   0.614    Staff     Armor      2.0      0.006           NaN             NaN      0.069      20.0       0.260     0.179       NaN         NaN    176.0      0.683
+            defense_armor    275         Armor            0.37   0.609   Potion     Armor     27.0      0.228           6.0           0.608      0.300       5.0       0.183     0.423       NaN         NaN    101.0      0.792
+            regen_stamina    133         Armor            0.63   0.606   Potion     Armor      4.0      0.151           NaN             NaN      0.303      11.0       0.182     0.364       1.0       0.500     84.0      0.788
+fortify_skill_lockpicking     85         Armor            0.84   0.588   Potion     Armor      1.0      0.035           1.0           0.035      0.035      10.0       0.118       NaN       NaN         NaN     71.0      0.706
+            regen_magicka    585         Armor            0.85   0.586   Potion     Armor      NaN        NaN           NaN             NaN        NaN      11.0       0.014     0.084       NaN         NaN    500.0      0.600
+      drain_vital_magicka     24         Staff            0.42   0.584    Spell    Scroll      6.0      0.333           NaN             NaN      0.917       NaN         NaN       NaN       1.0       0.417      1.0      1.000
+             regen_health    155         Armor            0.66   0.584    Staff     Armor      2.0      0.055           NaN             NaN      0.091       8.0       0.195     0.474       NaN         NaN    102.0      0.675
+             resist_frost    259         Armor            0.84   0.571   Scroll     Armor      4.0      0.015           NaN             NaN      0.064       6.0       0.114     0.143       NaN         NaN    218.0      0.625
+     utility_carry_weight    219         Armor            0.79   0.571   Scroll     Armor      3.0      0.009           NaN             NaN      0.065      13.0       0.115     0.442       NaN         NaN    172.0      0.636
+             resist_shock    237         Armor            0.87   0.565   Scroll     Armor      3.0      0.008           NaN             NaN      0.051       6.0       0.093     0.120       NaN         NaN    207.0      0.616
+             defense_ward     33         Staff            0.36   0.561   Scroll     Armor      6.0      0.530           5.0           0.576      0.697       NaN         NaN       NaN       NaN         NaN      9.0      0.758
+     fortify_skill_speech     77         Armor            0.70   0.560    Staff     Armor      3.0      0.107           1.0           0.040      0.107      10.0       0.200     0.280       NaN         NaN     54.0      0.667
+   fortify_combat_unarmed     38         Armor            0.76   0.553   Potion     Armor      NaN        NaN           NaN             NaN        NaN       7.0       0.105     0.237       NaN         NaN     29.0      0.658
+              resist_fire    249         Armor            0.87   0.553   Scroll     Armor      3.0      0.008           NaN             NaN      0.048       6.0       0.091     0.121       1.0       0.500    216.0      0.601
+   damage_health_physical     31        Scroll            0.42   0.548   Weapon    Poison      1.0      0.097           NaN             NaN      0.645       NaN         NaN       NaN       9.0       0.387      NaN        NaN
+      damage_health_magic    919        Weapon            0.35   0.540    Spell    Scroll    149.0      0.218          18.0           0.151      0.702       NaN         NaN       NaN     325.0       0.587      2.0      0.119
+          restore_magicka     55        Potion            0.35   0.537    Armor    Potion      5.0      0.278           2.0           0.204      0.602      19.0       0.630     0.593       NaN         NaN      9.0      0.093
+      fortify_skill_sneak    135         Armor            0.81   0.534   Potion     Armor      4.0      0.071           1.0           0.023      0.128       7.0       0.105       NaN       NaN         NaN    109.0      0.639
+fortify_skill_restoration    305         Armor            0.96   0.525   Potion     Armor      1.0      0.010           1.0           0.010      0.010       7.0       0.036       NaN       NaN         NaN    294.0      0.561
+ fortify_skill_alteration    298         Armor            0.96   0.517   Potion     Armor      1.0      0.010           1.0           0.010      0.010       7.0       0.037       NaN       NaN         NaN    287.0      0.554
+fortify_skill_destruction    327         Armor            0.96   0.507   Potion     Armor      1.0      0.009           1.0           0.009      0.009       7.0       0.034       NaN       1.0       0.037    315.0      0.541
+damage_health_fire     conc n= 10 med=0.356 | ff n= 49 med=0.767
+damage_health_frost    conc n=  8 med=0.379 | ff n= 38 med=0.780
+damage_health_shock    conc n=  6 med=0.161 | ff n= 41 med=0.403
+restore_health         conc n= 11 med=0.120 | ff n= 26 med=0.433
+absorb_health          conc n=  3 med=0.280 | ff n= 32 med=0.881
+absorb_magicka         conc n=  0 med=nan | ff n= 10 med=0.598
+absorb_stamina         conc n=  1 med=0.826 | ff n=  6 med=0.776
+damage_magicka         conc n=  7 med=0.079 | ff n= 48 med=0.093
+damage_stamina         conc n=  7 med=0.040 | ff n= 32 med=0.068
