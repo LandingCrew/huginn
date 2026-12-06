@@ -96,3 +96,10 @@ traces/
 # Python bytecode (tools/*)
 __pycache__/
 *.pyc
+
+# Analysis: regenerable bulk (a full `hg dump all` and pickled caches; 35-53 MB each)
+analysis/**/*.pkl
+analysis/**/Huginn_All-*.csv
+# ...but not the analysis and the art the generic out/ and coverage/ rules above catch
+!assets/out/
+!analysis/**/coverage/

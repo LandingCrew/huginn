@@ -1,0 +1,398 @@
+394 3179
+0005B452 | Soul Trap | soul_trap | name:soul trap|siphon soul|soul te | 796 | Makes the target vulnerable to soul gems for 25 seconds.
+8717D82B | Turn Undead | influence_turn_undead | strong:turn (greater |lesser )?und | 589 | Additionally, deals 20 magic damage to undead.
+8D00607E | Deep Freeze | control_paralysis | strong:paraly|deep freeze | 155 | 
+FECEC81C | Restore Thirst | survival_thirst | name:restore thirst|hydrated|\bthi | 95 | 
+8D0060D3 | Paralyzing Poison | control_paralysis | strong:paraly|deep freeze | 87 | 
+0007A0FB | Fortify Armor Penetration | fortify_combat_armor_penetration | name:armou?r penetration | 80 | Armor penetration with all weapons is increased by 20.
+0007A0FC | Fortify Lockpicking | fortify_skill_lockpicking | name:^fortify (one-handed|two-hand | 63 | Lockpicking skill is increased by 0.
+870BCC53 | Fortify Lockpicking Expertis | fortify_skill_lockpicking | name:^fortify (one-handed|two-hand | 61 | Lockpicking expertise is increased by 0.
+8D005F8E | Fear (Improved) | influence_fear | name:^fear|nightmare|terror|hyster | 48 | If improved, the targets become so terrified that they totally neglect their defense and lose 80 armor rating.
+8D005EB1 | Frenzy (Improved) | influence_frenzy | name:^frenzy|strife|fury\b|mayhem | 43 | If improved, the spell causes tireless rage, increasing their physical damage by 16%.
+FECC8816 | Restore Stamina | restore_stamina | name:restore stamina | 37 | 
+8D005EAE | Calm (Improved) | influence_calm | name:^calm|pacify|charm | 36 | If improved, the spell suppresses their awareness and decreases their detection range by 20%.
+873C89EE | Rally | influence_rally | strong:^courage|^rally | 34 | Allies get 40 extra magicka and stamina.
+8D005EA5 | Pain (Improved) | damage_health_magic | name:disintegrat|damage health|pai | 22 | If improved, the spell causes additional unrecoverable pain, directly damaging their health by 6.
+8D005EF8 | Sleep (Improved) | control_sleep | name:\bsleep | 22 | If improved, targets fall into deep slumber, decreasing their detection range by 15%.
+8D006100 | Poison Damage | damage_health_poison | name:disintegrat|damage health|pai | 21 | 
+8D006199 | Silence (Improved) | control_silence | name:silence | 16 | If improved, the spell suppresses their ability to perform actions, reducing attack speed by 3%.
+8D005F8C | Blind | control_blind | name:\bblind | 16 | Also reduces targets' physical damage by 12%.
+8D005F8D | Blind (Improved) | control_blind | name:\bblind | 16 | If improved, targets cannot properly detect incoming attacks and lose 30 armor rating.
+8D005A4C | Noise (Improved) | stealth_muffle | name:muffl|dampen|\bnoise\b|quiet | 16 | If improved, sudden noise in targets' mind will instantly drain 40 magicka.
+87AD3B36 | Fortify Armor Penetration | fortify_combat_armor_penetration | name:armou?r penetration | 15 | Armor penetration with all weapons is increased by 8.
+0008850D | Fortify Shouts | shout_recovery | name:fortify shout|shout (power|du | 13 | The Voice has a 20% lower cooldown.
+2E0495AE | Soul Trap | soul_trap | name:soul trap|siphon soul|soul te | 12 | If target is sleeping,
+8D006031 | Telekinetic Knockdown | control_stagger | name:knockdown|stagger|overthrow|u | 12 | 
+8D005B94 | Wind Knockdown | control_stagger | name:knockdown|stagger|overthrow|u | 12 | 
+8D000875 | Telekinetic Knockdown | control_stagger | name:knockdown|stagger|overthrow|u | 12 | 
+FECD480E | Increased Damage | fortify_combat_attack_damage | name:fortify (melee |attack )?dama | 9 | Taunting your enemies lowers their confidence, increasing all damage and spell duration by 10% for 30 seconds.
+FE350805 | Hydrated | survival_thirst | name:restore thirst|hydrated|\bthi | 8 | Food bonuses are 20% stronger for 900 seconds.
+8D0060F3 | Absorb Health | absorb_health | name:absorb health|drain health|va | 8 | 
+8D00619B | Command (Improved) | influence_command | name:command|mind control|enslave| | 8 | If improved, the target can fight more aggressively, increasing physical damage by 4%.
+8742936D | Invisibility (Improved) | defense_armor | desc:armor rating|\bdefense\b|dama | 7 | If improved, the recipient cannot be aimed at precisely and gets <40>% chance to avoid damage from physical attacks.
+8748263D | Sanctuary (Improved) | defense_resist_ranged | desc:(avoid|resist|reduc\w*|ignore | 7 | If improved, the recipient gets another separate <25>% chance to avoid damage from ranged weapons.
+FE762842 | Backpack & Lantern | vision_light | name:candlelight|magelight|\blight | 7 | 
+8D0060DD | Restore Stamina | restore_stamina | name:restore stamina | 7 | Restores 0 stamina, but doesn't affect the undead, atronachs and constructs.
+000AE722 | Cure Disease | cure_disease | name:cure disease|cure vampirism|b | 6 | Cures all diseases somewhere in the next <Global=LoreRim_CureDisaseTimerMin> to <Global=LoreRim_CureDisaseTimerMax> days
+0401E289 | Absorb Spells | defense_spell_absorb | name:absorb spell|spell absorption | 6 | Adds 10% to the dragon breath and spell absorption of Miraak's robes.
+660488FF | Blood for Blood | summon_creature | desc:summon(?! a (physical )?wall) | 5 | Cast on a corpse, summons the anguish of its death as an avenging force to reduce the Health of the killer to <1>.
+21D62EB4 | Restore Health | restore_health | name:restore health|heal(ing)?\b|r | 5 | 
+FE625815 | Silence | control_silence | name:silence | 5 | The target cannot cast spells with magicka for 5 seconds.
+FE625816 | Damage Strength | damage_health_physical | desc:\b(deal|deals|dealing|does|in | 5 | The target deals 10% less physical damage for 30 seconds.
+66007A96 | Transmutate Fins | utility_transmute | name:transmut | 5 | You swim 50% faster for 30 seconds.
+6721EFFD | Curse: Life Tap | absorb_health | desc:absorb\w*\b.{0,30}\b(health|m | 5 | Creatures and people are cursed for 15 seconds. Melee attacks against them absorb 10 Health.
+6722410F | Curse: Iron Maiden | damage_health_magic | desc:\b(deal|deals|dealing|does|in | 5 | Creatures and people are cursed for 15 seconds. Deals 15 damage each time they attack or cast a spell.
+672B1E28 | Bramble Growth | damage_health_poison | desc:\b(deal|deals|dealing|does|in | 5 | Bed of brambles that deals 10 bleed and poison damage for 10 seconds. On death, sprouts a Goodberry.
+673F6394 | Fissure | control_stagger | desc:stagger|knock(s|ing|ed)? (the | 5 | Invoke the Bones of the land to raise a solid wall of rock for 15 seconds, knocking down targets in its path.
+673DCE51 | Spirit Fire | damage_magicka | desc:(damage|drain)\w*\b.{0,40}\bm | 5 | Pyre that drains 5 points of Magicka and Stamina per second. When both are depleted, drains Health instead.
+87027F93 | Featherfall | movement_jump_fall | name:no fall(ing)? damage|feather  | 5 | The caster's feet become surrounded by a magical force field that negates all falling damage for 60 seconds.
+674330CA | Knockdown | control_stagger | name:knockdown|stagger|overthrow|u | 5 | 
+66003E0B | Slay Living | damage_health_magic | desc:\b(deal|deals|dealing|does|do | 4 | Kills a living target in melee range with <10>% or less remaining health.
+66005F26 | Wind Running | movement_jump_fall | desc:fall(ing)? damage|damage when | 4 | Grants the ability to sprint across thin air and immunity to fall damage for 15 seconds.
+8D005ECC | Step through Shadows | utility_teleport | desc:teleport|portal|fast travel|t | 4 | The caster shifts through shadows to the back of the target, or in front from the caster's direction if there is not eno
+300CF3BE | Blazing Fireball | damage_health_fire | name:disintegrat|damage health|pai | 4 | One of the lost Arcanas of Jhunal. Creates a giant fireball above the caster's head that randomly attacks its surroundin
+8D005ECF | Shadow Door | utility_teleport | desc:teleport|portal|fast travel|t | 4 | The caster shifts through the shadows of space, teleporting to the target location. If improved, the caster is temporari
+300CCA5A | Blazing Fireball | damage_health_fire | name:disintegrat|damage health|pai | 4 | One of the lost Arcanas of Jhunal. Creates a small fireball above the caster's head that randomly attacks its surroundin
+66020FD4 | Evil Twin | summon_creature | desc:summon(?! a (physical )?wall) | 4 | While concentrating, manifests illusions of nearby enemies to attack them. Illusions take extra damage from attacks.
+66034D0D | Necroplague | damage_health_poison | desc:\b(deal|deals|dealing|does|in | 4 | Infects a corpse with a spreading virus that deals 5 poison damage for 15 seconds to nonmechanical foes.
+66016F97 | Power of the Master | summon_reanimate | desc:reanimat|raises? (a |the |up  | 4 | Casts the (beneficial self-targeted) spell in your left hand on all summoned or reanimated minions within <40> feet.
+66085AFA | Pull From Eternity | summon_creature | desc:summon(?! a (physical )?wall) | 4 | Cast on a corpse to capture its ghost. Cast on a target to release the ghost to attack the target for 15 seconds. The gh
+66086B2D | Godform | restore_magicka | desc:\b(restor\w*|replenish\w*|reg | 4 | Divine energy replenishes up to 15 points of Magicka per second when Health is above <50>%. The higher your Health, the 
+66086B58 | Sotha's Maelstrom | weakness_magic | desc:magic resist\w*|resist\w* (to | 4 | Reduces a target's magic resistance by 2.5% each second.
+8D005B91 | Wind Knockdown | control_stagger | name:knockdown|stagger|overthrow|u | 4 | 
+2F020697 | Unlock Container | utility_unlock | name:unlock|open lock|knock | 4 | Unlocks the nearest locked (novice and apprentice) container
+300CF3BC | Blazing Fireball | damage_health_fire | name:disintegrat|damage health|pai | 4 | One of the lost Arcanas of Jhunal. Creates a fireball above the caster's head that randomly attacks its surroundings.
+66005F2A | Wind Running - Levitator | movement_jump_fall | name:feather ?fall|slow fall|levit | 4 | 
+303F6975 | Aural Decoy | stealth_muffle | desc:movement noise|quieter|muffl| | 4 | Makes a sound in the distance and lures away opponents.
+FE03ECE0 | Master Transmute | utility_transmute | name:transmut | 4 | Transmutes one piece of unrefined Iron or Silver ore to Gold if the caster is carrying any.
+8D00601F | Excavate | utility_transmute | desc:excavat\w* ores?|transmut\w*  | 4 | The caster magically excavates ores from target ore vein while concentating.
+8D006194 | Dark Sacrifice | summon_reanimate | desc:reanimat|raises? (a |the |up  | 4 | The caster sacrifices a summoned or reanimated minion, restoring caster's health by <50>% of the target's remaining heal
+8D006217 | Shadow Clone | summon_creature | desc:summon(?! a (physical )?wall) | 4 | The caster calls upon the power of shadow magic, weaving darkness into a shadowy clone of the target for 4 seconds. The 
+FE03782D | Soul Split | summon_reanimate | desc:reanimat|raises? (a |the |up  | 4 | Sacrifice a friendly conjured or reanimated minion to summon <2> Sundered Shades for 15 seconds.
+FE4D5801 | Warming Aura | survival_warmth | name:warmth|warming|restore cold|\ | 4 | 
+FE067812 | Water Globe | damage_magicka | desc:\b(deal|deals|dealing|does|in | 4 | A sphere of mystic water that slows targets within dealing 30 Stamina and Magicka damage per second. Benefits from physi
+2349AEE3 | Infuse Ingredient | utility_transmute | desc:excavat\w* ores?|transmut\w*  | 4 | Transmutes one piece of Nightshade to its Scarlet variant, or Ectoplasm to Shadestuff, if the caster is carrying any.
+FE06981E | Muffler | stealth_muffle | name:muffl|dampen|\bnoise\b|quiet | 4 | For 30 seconds, Sonic spells do 50% less damage and cost 50% less, and are less likely to alert enemies. Dual cast to di
+FE009806 | Storm Lightning | damage_health_shock | name:disintegrat|damage health|pai | 4 | 
+00109110 | Transmute Ore | utility_transmute | name:transmut | 4 | Transmutes all unrefined iron ore to silver, or silver ore to gold.
+87028519 | Dispel | cure_dispel | name:\bdispel\b | 4 | All magical effects and poisons are removed from the target.
+87270464 | Teleport Vitals | utility_teleport | desc:teleport|portal|fast travel|t | 4 | The caster attempts to teleport a living humanoid's heart out of its body.
+87028518 | Dispel | cure_dispel | name:\bdispel\b | 4 | All magical effects and poisons are removed from the caster.
+8748263B | Sanctuary | defense_armor | desc:armor rating|\bdefense\b|dama | 4 | The caster's body is shrouded with shadows, granting <25>% chance to take no damage from physical attacks for 60 seconds
+873FF1E9 | Invisibility (Improved) | defense_armor | desc:armor rating|\bdefense\b|dama | 4 | If improved, the recipient cannot be aimed at precisely and gets <30>% chance to avoid damage from physical attacks.
+873F0443 | Night Eye | vision_night_eye | name:night eye|cat.?s eye | 4 | Dual-casting the spell grants nightvision.
+6741EC98 | Stave of Ferocity Mark | utility_teleport | name:teleport|portal|recall|mark\b | 4 | 
+67423DAF | Stave of Binding Desc Immobi | control_paralysis | desc:paraly|immobili[sz]|in place\ | 4 | Immobilizes targets with <25>% chance to disarm.
+6741EC97 | Stave of Ferocity Desc Armor | weakness_armor | desc:(reduc|lower)\w* (its |their  | 4 | Reduces armor by 50 points and
+673AF456 | Healing Effect Desc | restore_health | name:restore health|heal(ing)?\b|r | 4 | Absorbs 20 Health from targets.
+879D1F48 | Spectral Arrow | control_slow | desc:\bslow(s|ed|ing)?\b(?! time)| | 4 | The arrow will also hinder the target and reduce his attack speed by 10% for 20 seconds.
+67381AF3 | Shadow Stride | stealth_invisibility | name:invisib|vanish|shadow stride| | 4 | Move 10% faster in combat for 30 seconds.
+87496337 | Invisibility (Improved) | defense_armor | desc:armor rating|\bdefense\b|dama | 4 | If improved, the recipient cannot be aimed at precisely and gets <40>% chance to avoid damage from physical attacks.
+6741ECA3 | Stave of Ferocity Desc MR Do | resist_magic | desc:magic resist\w*|resist\w* (to | 4 | magic resist by 5%.
+674056DB | Eye of the All-Maker | vision_clairvoyance | desc:\blocate|lead you to the near | 4 | Survey the area from a distance for 30 seconds. Sheathe to cancel. Costs 2 Magicka per second.
+67423DAA | Stave of Binding Mark | utility_teleport | name:teleport|portal|recall|mark\b | 4 | 
+8741073F | Sanctuary (Improved) | defense_resist_ranged | desc:(avoid|resist|reduc\w*|ignore | 4 | If improved, the recipient gets another separate <20>% chance to avoid damage from ranged weapons.
+8741073E | Sanctuary | defense_armor | desc:armor rating|\bdefense\b|dama | 4 | The caster's body is shrouded with shadows, granting <20>% chance to take no damage from physical attacks for 60 seconds
+67308189 | Shadow Dance | movement_speed | desc:(move|moving|run|running|spri | 4 | Able to perform a <20> foot dash for <10> Magicka by jumping, if the path is clear. Lasts 60 seconds.
+67205A8B | Holy Fire Mark | utility_teleport | name:teleport|portal|recall|mark\b | 4 | 
+671F6760 | Aura Release | defense_armor | desc:armor rating|\bdefense\b|dama | 4 | Release for <1> second of invulnerability.
+672844CA | Spirit: Thornbriar | damage_health_poison | desc:\b(deal|deals|dealing|does|do | 4 | Spirit retaliates with 1 bleed and poison damage for <10> seconds whenever the caster or a living ally is struck in mele
+8D005BA2 | Wind Knockup | utility_unlock | name:unlock|open lock|knock | 4 | 
+8D005E6D | Bound Armor | defense_armor | desc:armor rating|\bdefense\b|dama | 4 | The caster binds an armor-shaped daedra for 60 seconds, which improves armor rating and grants resistance to ranged atta
+8D005B29 | Open Expert Lock | utility_unlock | desc:opening locks|opens? (a |the  | 4 | The spell transmutes locked objects, opening locks up to expert level.
+8D005B40 | Disintegrate | damage_health_magic | name:disintegrat|damage health|pai | 4 | Temporarily degrade the target's weapons and armor, reducing its physical damage by 6%
+8D005B28 | Open Novice Lock | utility_unlock | desc:opening locks|opens? (a |the  | 4 | The spell transmutes locked objects, opening locks up to novice level.
+8D005B65 | Enlarge | utility_size | name:enlarge|shrink|size | 4 | Increase the caster's size by <25>% for 60 seconds. Increase physical damage dealt by <10>% and reduce physical damage t
+66037E19 | Mirror Entity | influence_command | desc:bends? the will|\bcommand\b|c | 4 | Control an illusion of target humanoid for 15 seconds. In combat, the illusion will attack opponents in range. The caste
+8D005B5A | Wind Knockdown | control_stagger | name:knockdown|stagger|overthrow|u | 4 | 
+8D005B67 | Shrink | utility_size | name:enlarge|shrink|size | 4 | Reduce the caster's size by <25>% for 60 seconds. Reduce physical damage dealt by <10>% and increase physical damage tak
+8D005E6A | Bound Shield | summon_bound_weapon | desc:bound (weapon|sword|bow|dagge | 4 | The caster binds an shield-shaped daedra for 60 seconds.
+87AD3898 | Open Adept Lock | utility_unlock | desc:opening locks|opens? (a |the  | 4 | The spell transmutes locked objects, opening locks up to adept level.
+87AD3897 | Open Master Lock | utility_unlock | desc:opening locks|opens? (a |the  | 4 | The spell transmutes locked objects, opening locks up to master level.
+671D2FEF | Spirit Guardian | summon_creature | desc:summon(?! a (physical )?wall) | 4 | Manifest the idealized spirit of your race. Can use and carry equipment and will obey orders. If improved, the manifesta
+66098A93 | Undermine | control_stagger | desc:stagger|knock(s|ing|ed)? (the | 4 | For 10 seconds, shifting earth causes the target to lose its balance when swinging a melee weapon, staggering the target
+8D000853 | Shrink | utility_size | name:enlarge|shrink|size | 4 | Reduce the caster's size by <15>% for 60 seconds. Reduce physical damage dealt by <5>% and increase physical damage take
+6608C7FD | Weakness to Frost | weakness_frost | desc:resist (to )?(fire|frost|shoc | 4 | Targets caught in the stream lose <25> points of Frost Resist.
+66055B2F | Shadowbond | stealth_invisibility | desc:invisib|unseen|become(s)? (hi | 4 | Caster and target gain invisibility for 10 seconds. When the invisibility is broken, the caster and target swap places.
+6606EA52 | Bloodseeker | damage_health_magic | desc:\b(deal|deals|dealing|does|in | 4 | Casts a homing flare at a target. When it reaches the target, it heals or deals magic damage equal to <Global=WB_Restora
+660A6EBB | Transmutate Strength | utility_transmute | name:transmut | 4 | Concentrate to deal <20>% more attack damage with your other hand. Release after attacking to stagger nearby foes.
+660B2C75 | Leaping Fire | damage_health_fire | desc:\b(deal|deals|dealing|does|in | 4 | The flames randomly jump to the target or caster, dealing 25 damage.
+8D00084B | Enlarge | utility_size | name:enlarge|shrink|size | 4 | Increase the caster's size by <15>% for 60 seconds. Increase physical damage dealt by <5>% and reduce physical damage ta
+8D000810 | Disintegrate | damage_health_magic | name:disintegrat|damage health|pai | 4 | Temporarily degrade the target's weapons and armor, reducing its physical damage by 5%
+660A0D59 | Sealed Resolve | utility_unlock | desc:opening locks|opens? (a |the  | 4 | Places a seal upon the caster for 15 seconds. Losing <50>% of your current Health unlocks the seal, reducing incoming da
+671F676A | Aura Release | restore_health | desc:\b(restor\w*|replenish\w*|reg | 4 | Release to heal 10 points.
+67205A8E | Holy Fire | damage_health_fire | desc:\b(deal|deals|dealing|does|in | 4 | Enchant your power attacks for 15 seconds to deal 4 fire and sun damage.
+67214DB9 | Holy Shock Mark | utility_teleport | name:teleport|portal|recall|mark\b | 4 | 
+661212EA | Corpse Explosion | damage_health_magic | desc:\b(deal|deals|dealing|does|in | 4 | Violently releases the soul of a corpse, disintegrating it with a magical explosion that deals damage equal to <20>% of 
+66109836 | Seidstone | summon_creature | desc:summon(?! a (physical )?wall) | 4 | The stone manifests illusions of nearby dead for 15 seconds. Illusions take extra damage from attacks. If improved, the 
+6612649A | Wither | weaken_combat_attack_damage | desc:(more|extra|increased|additio | 4 | Reduces a target's movement speed and attack damage by 5% each second for 15 seconds.
+66124962 | Summoning Rune | summon_creature | name:conjure|summon|call (dragon|o | 4 | Cast on a nearby surface, teleports an opponent in front of you when triggered.
+6736D6AE | Opportunity Effect Desc Armo | weakness_armor | desc:(reduc|lower)\w* (its |their  | 4 | Reduces armor by 100 points
+67330A39 | Drain Magicka Percentage | absorb_magicka | name:absorb magicka|drain magicka | 4 | 
+6602CD79 | Atronach Mark | utility_teleport | name:teleport|portal|recall|mark\b | 4 | Marks a target for 10 seconds. The mark detonates when struck by a summoned or reanimated minion, dealing magic damage e
+660347A4 | Mystic Wind | restore_magicka | desc:\b(restor\w*|replenish\w*|reg | 4 | For 60 seconds, restores 1 points of Magicka per second while the caster is sprinting.
+6608453F | Drop Zone | movement_jump_fall | desc:fall(ing)? damage|damage when | 4 | Creates a ring of cushioning magic at the target location. The caster takes no damage when falling into the ring.
+6605F74B | Healing Bud | restore_health | name:restore health|heal(ing)?\b|r | 4 | Activates 10 seconds after casting and lasts 10 seconds.
+660BB963 | Illusory Pyre | drain_vital_health | desc:temporary damage | 4 | Illusory explosion deals <20>% of their current Health as temporary damage that wears off after 15 seconds.
+6605F256 | Battletide | weakness_armor | desc:armor rating|\bdefense\b|dama | 4 | Telepathically steal 20 points of armor rating from each nearby target for 30 seconds. The caster gains the total amount
+66085582 | Pale Shadow | damage_health_magic | desc:\b(deal|deals|dealing|does|in | 4 | Target enemy is attacked by its own image for 15 seconds. It deals the same damage but has <1> Health. If improved, the 
+6603682D | Illusory Flames | drain_vital_health | desc:temporary damage | 4 | Concentrate to deal <20>% of their current Health as temporary damage that wears off after 2 seconds.
+66035450 | Finger of Death | damage_health_magic | desc:\b(deal|deals|dealing|does|do | 4 | Blast of death magic that damages a living target below level 25 equal to its Health but the caster takes <Global=WB_Res
+8D000891 | Jump | movement_jump_fall | name:feather ?fall|slow fall|levit | 4 | The caster's feet become surrounded by a telekinetic field that increases jump height by 50% for 60 seconds.
+6742DFBD | Opportunity Effect Desc MR | resist_magic | desc:magic resist\w*|resist\w* (to | 4 | and magic resist by 10%.
+87027F92 | Open Apprentice Lock | utility_unlock | desc:opening locks|opens? (a |the  | 4 | The spell transmutes locked objects, opening locks up to apprentice level.
+660C002A | Consuming Power | summon_reanimate | desc:reanimat|raises? (a |the |up  | 4 | Allied summoned or reanimated minion gains 25% extra attack damage for 10 seconds, then dies.
+672844C9 | Spirit: Thornbriar | defense_reflect | desc:reflect | 4 | Spirit grants caster and living 8 bleed and poison damage reflection on melee attacks.
+67381AE5 | Strife | influence_frenzy | name:^frenzy|strife|fury\b|mayhem | 4 | 
+660BFAB6 | Boiling Blood | damage_health_magic | desc:\b(deal|deals|dealing|does|in | 4 | Deals 25 magic damage per second to enemies and <20> to the caster.
+67214DBB | Holy Shock | damage_health_shock | desc:\b(deal|deals|dealing|does|in | 4 | Enchant your power attacks for 15 seconds to deal 20 shock and sun damage.
+6729DA05 | Wildshape | movement_speed | desc:(move|moving|run|running|spri | 4 | Transmute your body to the form of a deer while sprinting out of combat, moving <30>% faster, for 60 seconds.
+660F2184 | Perilous Path | control_stagger | desc:stagger|knock(s|ing|ed)? (the | 4 | Lay down a physical spike barrier that lasts 10 seconds and randomly staggers enemies moving through the spikes.
+8D005B66 | Enlarge | utility_size | name:enlarge|shrink|size | 3 | Increase the target's size by <25>% for 150 seconds. Increase physical damage dealt by <10>% and reduce physical damage 
+6600AB60 | Detonate Lock | utility_unlock | desc:opening locks|opens? (a |the  | 3 | Open a lock with a level <25> points or more below your Alteration skill with a shockwave that may alert others.
+8D005D0B | Dispel | cure_dispel | name:\bdispel\b | 3 | All magical effects and poisons are removed from target ally.
+8D000860 | Enlarge | utility_size | name:enlarge|shrink|size | 3 | Increase the target's size by <15>% for 120 seconds. Increase physical damage dealt by <5>% and reduce physical damage t
+8D000861 | Shrink | utility_size | name:enlarge|shrink|size | 3 | Reduce the target's size by <15>% for 120 seconds. Reduce physical damage dealt by <5>% and increase physical damage tak
+02016695 | Increment Updater | damage_health_sun | desc:\b(deal|deals|dealing|does|in | 3 | Enchantment does additional sun damage based on the number of undead killed  <Global=DLC1UndeadKilled> undead killed.
+8D005B68 | Shrink | utility_size | name:enlarge|shrink|size | 3 | Reduce the target's size by <25>% for 150 seconds. Reduce physical damage dealt by <10>% and increase physical damage ta
+2A04435B | Enslave Undead | influence_command | name:command|mind control|enslave| | 3 | Put an undead creature of any level under your command for 135 seconds.
+8D005F14 | Sanctuary | defense_armor | desc:armor rating|\bdefense\b|dama | 3 | The target's body is shrouded with shadows, granting <25>% chance to take no damage from physical attacks for 150 second
+FE068809 | Apocryphal Gates | utility_teleport | name:teleport|portal|recall|mark\b | 3 | Creates Daedric Portals to teleport a long distance in front of you.
+28372C5D | Wind Force | control_stagger | desc:stagger|knock(s|ing|ed)? (the | 3 | Targets hit with this spell have a chance to be flung away.
+8D005F9A | Bound Arrows | summon_bound_weapon | desc:bound (weapon|sword|bow|dagge | 3 | The caster binds a quiver of spectral arrows for 90 seconds.
+8D005F9E | Bound Bolts | summon_bound_weapon | desc:bound (weapon|sword|bow|dagge | 3 | The caster binds a quiver of spectral bolts for 90 seconds.
+00107E2F | Kyne's Blessing | meta_xp_gain | name:experience|\bxp\b|blessing | 2 | Damage taken from animals is reduced by <10>%.
+0200488C | Reflecting Shield Effect | defense_reflect | name:reflect | 2 | Stores the energy of blocked attacks. Performing a power bash will release the stored energy.
+25581C47 | Call of the Dead | influence_command | desc:bends? the will|\bcommand\b|c | 2 | Bends the will of nearby undead to fight for you for 30 seconds.
+FE0950B6 | Summon Companions | summon_creature | name:conjure|summon|call (dragon|o | 2 | Summons your tamed animals to your location.
+FE0950B7 | Summon Companions - Fail No  | summon_creature | name:conjure|summon|call (dragon|o | 2 | 
+FE9920D0 | Hidden Potential | utility_unlock | desc:opening locks|opens? (a |the  | 2 | A rare brew that unlocks new facets of your being. Drinking this elixir allows you to choose an extra trait, shaping you
+2557F908 | Call of the Wild | influence_command | desc:bends? the will|\bcommand\b|c | 2 | Bends the will of nearby animals to fight for you for 30 seconds.
+FE037826 | Necromancer's Ritual | summon_reanimate | desc:reanimat|raises? (a |the |up  | 2 | Regain <30> health and magicka every time a friendly conjured or reanimated minion dies for 120 seconds.
+FE01B82E | Storm Bash | damage_health_shock | name:disintegrat|damage health|pai | 2 | Doubles damage from bashing.
+FE00D81E | Holy Aura | damage_health_sun | name:disintegrat|damage health|pai | 2 | 10% Armor bonus, and 10% reduced damage from daedra and undead daedra while wearing matched set.
+8D00620B | Vanish | stealth_invisibility | name:invisib|vanish|shadow stride| | 2 | All nearby enemies searching for the caster will stop combat.
+8D00620E | Vanish (Improved) | stealth_invisibility | name:invisib|vanish|shadow stride| | 2 | If improved, the spell affects wider area.
+8D005FA4 | Control Weather | influence_command | desc:bends? the will|\bcommand\b|c | 2 | The caster controls the atmosphere, changing the weather at current location to either clear, cloudy, rain, or snow. The
+8D006032 | Telekinetic Knockdown | control_stagger | name:knockdown|stagger|overthrow|u | 2 | 
+000ECEB5 | Script Effect for AI use of  | damage_health_shock | name:disintegrat|damage health|pai | 2 | 
+000E3CBB | Drugged | survival_intoxication | name:drunk|drugged|inebri|alcohol| | 2 | 
+6607FE70 | Control Weather | summon_creature | desc:summon(?! a (physical )?wall) | 2 | Temporarily summon the weather of your choice.
+66083FB2 | Life's Finale | damage_health_poison | desc:\b(deal|deals|dealing|does|in | 2 | The corruption deals 25 disease damage per second to others and <75> to the caster.
+66085576 | Spectral Warband | summon_creature | desc:summon(?! a (physical )?wall) | 2 | Manifests illusions of all allies in combat for 15 seconds. Illusions take extra damage from attacks. If improved, illus
+8D000877 | Telekinetic Knockdown | control_stagger | name:knockdown|stagger|overthrow|u | 2 | 
+66037E23 | Vanish | stealth_invisibility | name:invisib|vanish|shadow stride| | 2 | All nearby opponents targeting the caster or searching for the caster leave combat.
+8D000894 | Jump | movement_jump_fall | name:feather ?fall|slow fall|levit | 2 | The caster's feet become surrounded by a powerful telekinetic field that allows it to jump as high as mountains. Increas
+8D005BA0 | Wind Knockdown | control_stagger | name:knockdown|stagger|overthrow|u | 2 | 
+660AE5BC | Milestones | utility_teleport | desc:teleport|portal|fast travel|t | 2 | Place up to <5> teleportation anchors and teleport freely between them.
+660A5916 | Locate Object | vision_clairvoyance | desc:\blocate|lead you to the near | 2 | Illuminates the nearest ore vein, gold, container, door, key, soul gem, written text, potion, gem, ingot or equipment of
+660A1DA1 | Defy Death | restore_health | desc:\b(restor\w*|replenish\w*|reg | 2 | For 15 seconds, your next death is averted, healing you by 150 points.
+6700BB30 | Chase the Horizon | utility_teleport | desc:teleport|portal|fast travel|t | 2 | Transports the caster and nearby allies in a <30> foot circle to a target location within <600> feet.
+8D000863 | Enlarge | utility_size | name:enlarge|shrink|size | 2 | Increase the caster's size by <50>% for 60 seconds. Increase physical damage dealt by <20>% and reduce physical damage t
+6608BCF4 | Conjure Dremora Mentor | summon_creature | desc:summon (a|an) (?!(physical )? | 2 | Choose a magic school and summon a Dremora Mentor for 15 seconds. It does not fight, but offers training in the chosen s
+66124955 | Acceleration Rune | control_stagger | desc:stagger|knock(s|ing|ed)? (the | 2 | Cast on a nearby surface, launches enemies in the direction they are moving.
+6611122B | Dust To Dust | damage_health_magic | desc:\b(deal|deals|dealing|does|do | 2 | Destroys all undead below <25>% health.
+660DD9D0 | Transmutate Adventure Gear | utility_transmute | name:transmut | 2 | Creates a set of basic enchanted mage items (robes, circlet, boots, staff) in your inventory for 60 seconds.
+6614515E | Shroudwalk | stealth_invisibility | desc:invisib|unseen|become(s)? (hi | 2 | You are invisible for 15 seconds. When performing an action that breaks invisibility, you immediately regain invisibilit
+67009254 | Night Gate | utility_teleport | desc:teleport|portal|fast travel|t | 2 | Deploy two shadow portals on walkable terrain, allowing passage in both directions within <100> feet.
+82367FBC | Drugged | survival_intoxication | name:drunk|drugged|inebri|alcohol| | 2 | 
+8757024F | Invisibility (Improved) | defense_armor | desc:armor rating|\bdefense\b|dama | 2 | If improved, the recipient cannot be aimed at precisely and gets <50>% chance to avoid damage from physical attacks.
+673C38BF | Sacred Hearth | utility_teleport | desc:teleport|portal|fast travel|t | 2 | Consecrate the area as your Hearth. Recast to temporarily recall to the Hearth in spirit form, returning after 120 secon
+67381AE6 | Strife | influence_frenzy | name:^frenzy|strife|fury\b|mayhem | 2 | 
+FE72582D | Dark Brotherhood Gloves | fortify_combat_sneak_attack | desc:sneak attacks? | 2 | Sneak attacks with One-handed weapons deal 25% more damage. While wearing the guild's complete set, an additional 15% is
+FE725831 | Dark Brotherhood Cowl | fortify_combat_attack_damage | desc:(more|extra|increased|additio | 2 | Bows do 10% more damage. While wearing the guild's complete set, an additional 5% is added each time you rank up in the 
+FE640815 | Nightfall (Improved) | defense_armor | desc:armor rating|\bdefense\b|dama | 2 | If improved, the shadows grant <20>% chance to take no damage from physical attacks for 60 seconds.
+FE72582C | Dark Brotherhood Boots | stealth_muffle | desc:movement noise|quieter|muffl| | 2 | Movement noise is reduced by 15%. While wearing the guild's complete set, an additional 7% is added each time you rank u
+020142B2 | Aetherial Summons | summon_creature | name:conjure|summon|call (dragon|o | 1 | Summon a Dwarven Spider or Sphere for <120> seconds wherever the caster is pointing.
+0401445F | Exploding Spider | summon_creature | desc:(tosses|spawns|throws|drops)  | 1 | Tosses a Jumping Poison spider on the ground that will launch itself at nearby enemies and explode if it lands near them
+04014481 | Jumping Flame Spider | summon_creature | desc:(tosses|spawns|throws|drops)  | 1 | Tosses a Jumping Fire spider on the ground that will launch itself at nearby enemies and explode if it lands near them.
+0401707C | Exploding Spider | summon_creature | desc:(tosses|spawns|throws|drops)  | 1 | Tosses a dead spider on the ground which explodes when an enemy gets too close.
+04019535 | Exploding Flame Spider | summon_creature | desc:(tosses|spawns|throws|drops)  | 1 | Tosses a dead spider on the ground which explodes when an enemy gets too close.
+0401CAB1 | Poison Spider | summon_creature | desc:(tosses|spawns|throws|drops)  | 1 | Tosses a Poison Cloaked spider on the ground that will Poison enemies that get too close.
+FE725834 | Dark Brotherhood Hood | fortify_skill_sneak | desc:sneak(ing)? (is |effectivenes | 1 | Sneaking is 10% better. While wearing the guild's complete set, an additional 5% is added each time you rank up in the D
+FE72583B | Dark Brotherhood Robes | fortify_skill_destruction | desc:\b(one-handed|two-handed|arch | 1 | Destruction spells cost 10% less and are 10% more powerful. While wearing the guild's complete set, an additional 5% is 
+FE725849 | Companion Armor | fortify_combat_attack_damage | desc:(more|extra|increased|additio | 1 | Melee attacks do 15% more damage. While wearing the guild's complete set, an additional 5% is added each time you rank u
+FE72584A | Companion Boots | fortify_vital_stamina | desc:(increase\w*|fortif\w*) (your | 1 | Stamina is increased by 40 points. While wearing the guild's complete set, an additional 10 points is added each time yo
+FE72584B | Companion Gauntlets | fortify_combat_crit | desc:critical (hit )?(chance|damag | 1 | +10% critical chance. While wearing the guild's complete set, an additional 3% is added each time you rank up in The Com
+FE72584C | Companion Helmet | fortify_combat_attack_damage | desc:(more|extra|increased|additio | 1 | Bows do 15% more damage. While wearing the guild's complete set, an additional 5% is added each time you rank up in The 
+FE725881 | Thieves Guild Improved Armor | utility_carry_weight | desc:carry(ing)? (weight|capacity) | 1 | Carrying capacity increased by 25 points. While wearing the guild's complete set, an additional 20 points of carrying ca
+FE725882 | Thieves Guild Improved Boots | movement_jump_fall | desc:fall(ing)? damage|damage when | 1 | Fall damage is reduced by 20%, movement speed is increased by 12%. While wearing the guild's complete set, each time you
+FE62C94D | Dawnguard Throwing Knife of  | damage_health_shock | desc:\b(deal|deals|dealing|does|in | 1 | Deals 42 physical damage. The tip of this knife is coated with silver. Explodes for <50> shock damage. Does triple shock
+FE62C94E | Dwemer Throwing Knife of Fir | damage_health_fire | desc:\b(deal|deals|dealing|does|in | 1 | Deals 42 physical damage. Explodes for <75> fire damage.
+FE62C94F | Dwemer Throwing Knife of Ice | damage_health_frost | desc:\b(deal|deals|dealing|does|in | 1 | Deals 42 physical damage. Explodes for <75> frost damage.
+FE62C950 | Dwemer Throwing Knife of Sho | damage_health_shock | desc:\b(deal|deals|dealing|does|in | 1 | Deals 42 physical damage. Explodes for <75> shock damage. Does triple shock damage to constructs.
+FE725814 | Thieves Guild Armor | utility_carry_weight | desc:carry(ing)? (weight|capacity) | 1 | Carrying capacity increased by 20 points. While wearing the guild's complete set, an additional 15 points of carrying ca
+FE725815 | Thieves Guild Boots | movement_jump_fall | desc:fall(ing)? damage|damage when | 1 | Fall damage is reduced by 20%, movement speed is increased by 10%. While wearing the guild's complete set, each time you
+FE725816 | Thieves Guild Gloves | resist_poison | desc:resist (to )?(fire|frost|shoc | 1 | Pickpocketing an enemy reduces their poison resistance by 30%. While wearing the guild's complete set, an additional 10%
+FE725817 | Thieves Guild Hood | fortify_skill_speech | desc:prices? (are|is) (N% )?better | 1 | Prices are 5% better. While wearing the guild's complete set, an additional 3% is added each time you rank up in the Thi
+FE725822 | College of Winterhold Robes | regen_magicka | desc:(regenerat\w*|regen)\b.{0,20} | 1 | Magicka regenerates 50% faster. Each time you rank up an additional 10% is added, provided you're wearing the guild's co
+FE725823 | College of Winterhold Boots | defense_spell_absorb | desc:absorb (N% of )?(hostile )?sp | 1 | 5% chance to absorb hostile spells. While wearing the guild's complete set, an additional 3% is added each time you rank
+FE725825 | College of Winterhold Hood | fortify_vital_magicka | desc:(increase\w*|fortif\w*) (your | 1 | Magicka is increased by 30. Each time you rank up an additional 10 points is added, provided you're wearing the guild's 
+FE72582E | Dark Brotherhood Armor | fortify_skill_destruction | desc:\b(one-handed|two-handed|arch | 1 | Destruction spells cost 10% less to cast. While wearing the guild's complete set, an additional 5% is added each time yo
+8720B30F | Soul Trap | soul_trap | name:soul trap|siphon soul|soul te | 1 | The target becomes vulnerable to soulgems for 60 seconds.
+872B59A6 | Illumination | vision_light | desc:hovering light|create(s)? (a  | 1 | Grants the power to create a hovering light at will.
+660BEA77 | Hemorrhage | damage_health_physical | desc:\b(deal|deals|dealing|does|do | 1 | Bleeding for 20 points per second when moving.
+660BEA7D | Hemorrhage - Desc | damage_health_magic | desc:\b(deal|deals|dealing|does|in | 1 | Deals 20 magic damage when moving.
+87AD3B48 | Drunken Eagle-Eye | survival_intoxication | name:drunk|drugged|inebri|alcohol| | 1 | You have a straight vision even while being inebriated, regardless of wether you're just tipsy or dead drunk. All other 
+8822886E | Ahzidal's Might | defense_spell_absorb | desc:absorb (N% of )?(hostile )?sp | 1 | Your Wards absorb <50>% of the magicka from incoming spells. Spellpower is increased by <15>%.
+8B1404CA | Stendarr's Hammer | fortify_combat_armor_penetration | desc:armor penetration | 1 | When equipped Stendarr's Hammer increases armor penetration by <25>%.
+8B3EAD7B | Fortify Sneak Attack | fortify_skill_sneak | name:^fortify (one-handed|two-hand | 1 | Irresistible Sneak Attack Multiplier is increased by 1 for melee weapons and half as much for ranged weapons.
+8B55EACC | Windwalker | control_stagger | desc:stagger|knock(s|ing|ed)? (the | 1 | Reduces fall damage by 50% and renders you immune to most slow effects and all but the most powerful of knockdown effect
+8B5F2666 | Storm Atronach | damage_health_shock | name:disintegrat|damage health|pai | 1 | 
+66088688 | Flames of Oblivion | damage_health_magic | desc:\b(deal|deals|dealing|does|in | 1 | Target allied summoned or raised creature unleashes a circular blast of hellfire, dealing 225 magic damage.
+6609FC13 | Withershins | damage_health_magic | desc:\b(deal|deals|dealing|does|in | 1 | For 30 seconds, healing spells cast on the targets will deal damage instead.
+660A07C1 | Heart of Thorns | damage_health_poison | desc:\b(deal|deals|dealing|does|in | 1 | Cast a bloodthorn seed into a living heart for 30 seconds. If the target loses <Global=WB_Restoration_HeartOfThorns_Glob
+660A6F60 | Mark and Recall | utility_teleport | name:teleport|portal|recall|mark\b | 1 | Places a mark at your current location. Cast the spell again to teleport to the mark. Only works outdoors.
+660A7430 | Grace of Water | fortify_combat_weapon_speed | desc:(attack|swing)\w*\b.{0,20}(fa | 1 | Concentrate to attack <40>% faster with your other hand. Release after attacking to briefly slow time.
+660B9E28 | Hallowed Weapon | fortify_combat_attack_damage | desc:(more|extra|increased|additio | 1 | Strengthen your resolve for 30 seconds, gaining 15% extra attack damage for each nearby undead when cast.
+6605E221 | Rampage | summon_creature | desc:summon(?! a (physical )?wall) | 1 | Summoned minion deals <50>% more damage with weapons for 10 seconds.
+6607C84A | Bond of Summoning | summon_creature | name:conjure|summon|call (dragon|o | 1 | Magically binds a willing target to you. Cast at an unobstructed surface to summon him or her.
+6607CDB4 | Bond of Summoning | summon_creature | name:conjure|summon|call (dragon|o | 1 | 
+660095A4 | Gravisphere | movement_jump_fall | desc:fall(ing)? damage|damage when | 1 | Target is pulled into the air by a floating sphere of high mass for 60 seconds.
+6600BB30 | Teleport | utility_teleport | name:teleport|portal|recall|mark\b | 1 | Instantly travel to a target point. Cast range is reduced in combat and indoors.
+66023315 | Apocalypse | damage_health_magic | desc:\b(deal|deals|dealing|does|do | 1 | Rise into the air and call down 130 damage comets for 8 seconds. Can only be cast outdoors.
+66033CCE | Valkyrie's Embrace | restore_magicka | desc:\b(restor\w*|replenish\w*|reg | 1 | Cloaks the caster in cosmic energy for 120 seconds, consuming nearby corpses to restore 350 points of Magicka.
+660362C6 | Bone Storm | damage_health_magic | desc:\b(deal|deals|dealing|does|do | 1 | Casts vengeful spirits that home in and explode for 150 points of magic damage to undead.
+66048393 | Resurrection | summon_reanimate | desc:reanimat|raises? (a |the |up  | 1 | Brings a dead humanoid to life. The target may be shellshocked for a short time. Consumes a Daedra Heart, which the cast
+040206D1 | Exploding Frost Spider | summon_creature | desc:(tosses|spawns|throws|drops)  | 1 | Tosses a dead spider on the ground which explodes when an enemy gets too close.
+040206D7 | Frost Cloaked Spider | summon_creature | desc:(tosses|spawns|throws|drops)  | 1 | Tosses a Frost Cloaked spider on the ground that will apply Ice Damage to enemies that get too close.
+040206D8 | Jumping Frost Spider | summon_creature | desc:(tosses|spawns|throws|drops)  | 1 | Tosses a Jumping Frost spider on the ground that will launch itself at nearby enemies and explode if it lands near them.
+04020962 | Exploding Frost Spider | summon_creature | desc:(tosses|spawns|throws|drops)  | 1 | Tosses a dead spider on the ground which explodes when an enemy gets too close.
+04020963 | Poison Spider | summon_creature | desc:(tosses|spawns|throws|drops)  | 1 | Tosses a Shock Cloaked spider on the ground that will apply Shock Damage to enemies that get too close.
+04020964 | Exploding Frost Spider | summon_creature | desc:(tosses|spawns|throws|drops)  | 1 | Tosses a Jumping Shock spider on the ground that will launch itself at enemies and explode if it lands near them.
+04027491 | Glowing Spider | summon_creature | desc:(tosses|spawns|throws|drops)  | 1 | Spawns a glowing spider that will follow you around.  Only one can be spawned at a time.
+0402749E | Oil Spider | summon_creature | desc:(tosses|spawns|throws|drops)  | 1 | Spawns a spider that secretes a flammable oil when it feels threatened.
+040274A6 | Pack Spider | summon_creature | desc:(tosses|spawns|throws|drops)  | 1 | Spawns a spider that can be used to haul items.  Only one can be spawned at once.
+04035B20 | Frostmoon Howl | damage_health_frost | name:disintegrat|damage health|pai | 1 | Increases the duration of your Howls by <100>%.
+04035B21 | Frostmoon Instinct | utility_slow_time | desc:time slows|slows? (down )?tim | 1 | When you enter Beast Form, the world around you seems to slow for <60> seconds.
+04035B24 | Frostmoon Predator | regen_health | desc:(regenerat\w*|regen)\b.{0,20} | 1 | While in Beast Form, your health regenerates.
+300EB82A | Blue Eye | summon_creature | desc:summon(?! a (physical )?wall) | 1 | Allows placing runes and summoning creatures five times further away.
+300EB831 | Red Eye | vision_detect_life | desc:detect (life|dead)|seen throu | 1 | Nearby creatures burnt by the Stone can be seen through walls.
+30100EAA | Dragon Fire | defense_armor | desc:armor rating|\bdefense\b|dama | 1 | Take 50% less damage from Dragons and Aedra.
+30129433 | White Cat's Footstep | movement_jump_fall | desc:fall(ing)? damage|damage when | 1 | Take only half damage when falling.
+3012A7A7 | Gold Cat's Luck | fortify_skill_speech | desc:prices? (are|is) (N% )?better | 1 | Buying and selling prices are <20>% better.
+301396E4 | Protection of Dibella | defense_armor | desc:armor rating|\bdefense\b|dama | 1 | Reduces damage taken from the opposite sex by 25%.
+30142BF8 | Kyne's Blue Tear | defense_armor | desc:armor rating|\bdefense\b|dama | 1 | Reduces damage taken by <25>% when your health drops below <30>%.
+30142BF9 | Kyne's Red Tear | fortify_combat_attack_damage | desc:(more|extra|increased|additio | 1 | Increases damage done by <25>% when your health drops below <30>%.
+66002E30 | Tremble | damage_stamina | desc:(damage|drain)\w*\b.{0,40}\bs | 1 | For 60 seconds, whenever the target is struck, drains 50 Stamina. If the target is staggered, knocks down and drains <4>
+66003906 | Lodesphere | utility_telekinesis | desc:telekine | 1 | Creates an unnaturally heavy orb to throw around with Telekinesis. Lasts 120 seconds.
+66004EDA | Hold | control_paralysis | desc:paraly|immobili[sz]|in place\ | 1 | Target in melee range is telekinetically suspended in front of the caster for 10 seconds.
+28372C63 | Whirlwind Cloak | control_stagger | desc:stagger|knock(s|ing|ed)? (the | 1 | For 60 seconds, opponents in melee range take <8> points wind damage per second and have a chance of being flung away.
+2F013E1A | Gray Cowl Detect Life | vision_detect_life | name:detect (life|dead|all)|aura w | 1 | Nearby living, mechanical, undead and daedra can be seen through walls.
+2F01807D | Soul Trap | soul_trap | name:soul trap|siphon soul|soul te | 1 | If target dies within 20 seconds, fills a soul gem.
+300D428F | Critical Chance | fortify_combat_crit | desc:critical (hit )?(chance|damag | 1 | Increases critical hit chance by 30%. 
+300D4297 | Undead Resist | defense_armor | desc:armor rating|\bdefense\b|dama | 1 | Reduces damage taken by undead by 25%.
+300D957D | Twin Souls | summon_creature | desc:summon(?! a (physical )?wall) | 1 | Allows caster to summon two creatures.
+300E258E | Increase Health | fortify_vital_health | desc:(increase\w*|fortif\w*) (your | 1 | Ashes of ageless Sard with strange eyes. Increases Health by 10 points.
+300E258F | Increase Stamina | fortify_vital_stamina | desc:(increase\w*|fortif\w*) (your | 1 | Hide of the legendary Silorn. Increases Stamina by 10 points.
+300E2590 | Increase Magicka | fortify_vital_magicka | desc:(increase\w*|fortif\w*) (your | 1 | Bone of Jhunal, the sorcerer of the Elder Wood. Increases Magicka by 10 points.
+300E2599 | Increase Carry Weight | utility_carry_weight | name:carry weight|feather\b | 1 | A mark of those serving Kyne. Increases carrying capacity by 20 points.
+04035B26 | Frostmoon Bloodlust | fortify_combat_attack_damage | desc:(more|extra|increased|additio | 1 | While in Beast Form, your attacks do <100>% more damage.
+04036686 | Ahzidal's Might | defense_spell_absorb | desc:absorb (N% of )?(hostile )?sp | 1 | Your Wards absorb <50>% of the magicka from incoming spells. Spellpower is increased by <10>%.
+04036688 | Ahzidal's Vision | summon_creature | desc:summon(?! a (physical )?wall) | 1 | Your Conjuration and Rune spells can be cast at greater range.
+040390F6 | Bloodskal Strike | damage_health_magic | desc:\b(deal|deals|dealing|does|in | 1 | Releases an energy blast when using power attacks that deals damage, which scales with the Destruction skill, starting a
+97019D31 | Cure the Beastblood | cure_disease | name:cure disease|cure vampirism|b | 1 | Purges the beastblood from your body.
+9A3775CB | Divine Intervention | utility_teleport | name:teleport|portal|recall|mark\b | 1 | Teleport to the location of the shrine you last prayed at. Costs <2>% favor with your deity.
+FE002802 | Bow Base Effect | control_paralysis | desc:paraly|immobili[sz]|in place\ | 1 | Randomly applies one of these effects to the target: Frost, Demoralize, Frenzy, Drain Magicka, Paralyze.
+FE005801 | Chrysamere | resist_fire | desc:resist (to )?(fire|frost|shoc | 1 | When equipped grants <25>% resist fire, <10>% absorb magic and <1> health regen per second in combat.
+FE00680F | Teleport Dwarven Mudcrab | utility_teleport | name:teleport|portal|recall|mark\b | 1 | Teleports pet Dwarven Mudcrab.
+FE00C807 | Lord's Mail (Cursed) | drain_vital_health | desc:reduction of N points to (hea | 1 | Wearer suffers a reduction of <50> points to Health, Stamina, and Magicka.
+2702918E | Aetherium Barrier | control_stagger | desc:stagger|knock(s|ing|ed)? (the | 1 | Emits an impenetrable barrier with a <20>% chance to reflect hostile spells, reduces incoming physical attacks by <35>%,
+270477D6 | Sunder's Pain | damage_health_magic | name:disintegrat|damage health|pai | 1 | Power attacks have an <Global=TOK_GLOB_MCMSunderAb_Value>% chance to apply <Sunder's Pain> on nearby enemies and randoml
+27056AFE | Wind Running | movement_speed | desc:(move|moving|run|running|spri | 1 | Gradually increases movement speed by up to 50% while running, sprinting, or swimming.
+273B99F1 | Aetherial Vision | vision_detect_life | desc:detect (life|dead)|seen throu | 1 | Nearby creatures, including undead, machines, and daedra, can be seen through walls while sneaking.
+2742E816 | Argonian Polymorph | stealth_disguise | name:[a-z] polymorph|shapeshift:  | 1 | Take on the form of an Argonian for 180 seconds.
+27438A29 | Breton Polymorph | stealth_disguise | name:[a-z] polymorph|shapeshift:  | 1 | Take on the form of a Breton for 180 seconds.
+27438A32 | Dark Elf Polymorph | stealth_disguise | name:[a-z] polymorph|shapeshift:  | 1 | Take on the form of a Dark Elf for 180 seconds.
+27438A33 | High Elf Polymorph | stealth_disguise | name:[a-z] polymorph|shapeshift:  | 1 | Take on the form of a High Elf for 180 seconds.
+27438A34 | Imperial Polymorph | stealth_disguise | name:[a-z] polymorph|shapeshift:  | 1 | Take on the form of an Imperial for 180 seconds.
+27438A35 | Khajiit Polymorph | stealth_disguise | name:[a-z] polymorph|shapeshift:  | 1 | Take on the form of a Khajiit for 180 seconds.
+27438A36 | Nord Polymorph | stealth_disguise | name:[a-z] polymorph|shapeshift:  | 1 | Take on the form of a Nord for 180 seconds.
+27438A37 | Orc Polymorph | stealth_disguise | name:[a-z] polymorph|shapeshift:  | 1 | Take on the form of an Orc for 180 seconds.
+27438A38 | Redguard Polymorph | stealth_disguise | name:[a-z] polymorph|shapeshift:  | 1 | Take on the form of a Redguard for 180 seconds.
+27438A39 | Wood Elf Polymorph | stealth_disguise | name:[a-z] polymorph|shapeshift:  | 1 | Take on the form of a Wood Elf for 180 seconds.
+28372C60 | Wind Force | control_stagger | desc:stagger|knock(s|ing|ed)? (the | 1 | Targets hit with this spell have a chance to be flung away.
+FE00C808 | Lord's Mail | absorb_health | desc:absorb\w*\b.{0,30}\b(health|m | 1 | Opponents in melee range have <5> points of health absorbed per second.  Increases Poison Resistance by <75>%.  Increase
+FE00E831 | Vampire Restore Hunger Large | survival_hunger | name:hunger | 1 | [SURV=Vampires restore <380> points of Hunger.]
+FE011810 | Teleport Nix-Hound | utility_teleport | name:teleport|portal|recall|mark\b | 1 | Teleports Nix-Hound
+FE01B807 | Akatosh's Aspect | defense_armor | desc:armor rating|\bdefense\b|dama | 1 | When low on health, has a chance to cast <Fire Storm> and give the wearer <Ebonyflesh>, increasing defense.
+FE01B80D | Fortify Melee Damage | fortify_combat_attack_damage | name:fortify (melee |attack )?dama | 1 | Increases melee damage by <10>%.
+FE01B813 | Fortify Power Attacks | fortify_combat_power_attack | desc:power attack\w* (stamina )?co | 1 | Power attack stamina cost is reduced by <20>%.
+FE01B814 | Fortify Armor | defense_armor | desc:armor rating|\bdefense\b|dama | 1 | When wearing the <Storm-Bear Armor>, grants increases to armor rating.
+FE02886A | Mind of Chaos | influence_frenzy | desc:frenz|attack (anything|anyone | 1 | Random chance to demoralize or frenzy a target for 60 seconds.
+FE725883 | Thieves Guild Improved Glove | resist_poison | desc:resist (to )?(fire|frost|shoc | 1 | Pickpocketing an enemy reduces their poison resistance by 50%. While wearing the guild's complete set, an additional 10%
+FE725884 | Thieves Guild Improved Hood | fortify_skill_speech | desc:prices? (are|is) (N% )?better | 1 | Prices are 7% better. While wearing the guild's complete set, an additional 4% is added each time you rank up in the Thi
+FE762847 | Glowpack Light | vision_light | name:candlelight|magelight|\blight | 1 | 
+FE76284D | Glowpack Light | vision_light | name:candlelight|magelight|\blight | 1 | 
+FE762850 | Glowpack Light | vision_light | name:candlelight|magelight|\blight | 1 | 
+FE9B4001 | Dragon Blood Thirst | survival_thirst | name:restore thirst|hydrated|\bthi | 1 | 
+0C08BC1A | Teleport Pet: Pelagius | utility_teleport | name:teleport|portal|recall|mark\b | 1 | Teleports Pelagius to your side.
+0C08BC1B | Teleport Pet: Potema | utility_teleport | name:teleport|portal|recall|mark\b | 1 | Teleports Potema to your side.
+20701D6C | Band of the Wraith | summon_creature | desc:summon (a|an) (?!(physical )? | 1 | When health is low, has a chance to summon a Corrupted Shade to aid you. If you have Twin Souls an extra will also be su
+241566F3 | Blessing of the Spring | meta_xp_gain | name:experience|\bxp\b|blessing | 1 | Increases magic resist by 10% permanently.
+FE079842 | Light Front 2 | vision_light | name:candlelight|magelight|\blight | 1 | 
+FE12C013 | Breaker's Grip | control_grab | name:telekinetic grab|grip|grasp | 1 | Your strength to bash open locks is increased by 110 points.
+FE3B9780 | Teleport Serana | utility_teleport | name:teleport|portal|recall|mark\b | 1 | Teleports Serana to your location.
+FE3E4D64 | Increased Damage | fortify_combat_attack_damage | name:fortify (melee |attack )?dama | 1 | Taunting your enemies lowers their confidence, increasing all damage and spell duration by 10% for 30 seconds.
+FE3FC002 | Winter Glove Effect | damage_health_frost | desc:\b(deal|deals|dealing|does|in | 1 | Unarmed attacks deal <Global=Fists_WinterMag> points of frost damage to opponents.
+FE3FC007 | Stillness Glove Effect | control_paralysis | desc:paraly|immobili[sz]|in place\ | 1 | Unarmed attacks have <Global=Fists_StillnessChance>% chance to paralyze enemies.
+FE3FC013 | Falling Glove Effect | control_stagger | desc:stagger|knock(s|ing|ed)? (the | 1 | Unarmed attacks have <Global=Fists_FallingChance>% chance to knock back enemies.
+FE62C8CE | Iron Throwing Knife | damage_health_physical | desc:\b(deal|deals|dealing|does|in | 1 | Deals 24 physical damage.
+FE62C8CF | Steel Throwing Knife | damage_health_physical | desc:\b(deal|deals|dealing|does|in | 1 | Deals 30 physical damage.
+FE62C8D0 | Silver Throwing Knife | damage_health_physical | desc:\b(deal|deals|dealing|does|in | 1 | Deals 30 physical damage. The tip of this knife is coated with silver.
+FE62C8D1 | Dwarven Throwing Knife | damage_health_physical | desc:\b(deal|deals|dealing|does|in | 1 | Deals 42 physical damage.
+FE62C8D2 | Elven Throwing Knife | damage_health_physical | desc:\b(deal|deals|dealing|does|in | 1 | Deals 36 physical damage.
+FE62C8D3 | Quicksilver Throwing Knife | damage_health_physical | desc:\b(deal|deals|dealing|does|in | 1 | Deals 42 physical damage.
+FE62C8D4 | Orcish Throwing Knife | damage_health_physical | desc:\b(deal|deals|dealing|does|in | 1 | Deals 48 physical damage.
+FE62C8D5 | Glass Throwing Knife | damage_health_physical | desc:\b(deal|deals|dealing|does|in | 1 | Deals 54 physical damage.
+FE62C8D6 | Ebony Throwing Knife | damage_health_physical | desc:\b(deal|deals|dealing|does|in | 1 | Deals 60 physical damage.
+FE62C8D7 | Stalhrim Throwing Knife | damage_health_physical | desc:\b(deal|deals|dealing|does|in | 1 | Deals 60 physical damage.
+FE62C8D8 | Dragonbone Throwing Knife | damage_health_physical | desc:\b(deal|deals|dealing|does|in | 1 | Deals 66 physical damage.
+FE62C8D9 | Daedric Throwing Knife | damage_health_physical | desc:\b(deal|deals|dealing|does|in | 1 | Deals 72 physical damage.
+FE62C8EC | Dawnguard Throwing Knife | damage_health_physical | desc:\b(deal|deals|dealing|does|in | 1 | Deals 42 physical damage. The tip of this knife is coated with silver.
+FE62C927 | Iron Throwing Knife of Fire | damage_health_fire | desc:\b(deal|deals|dealing|does|in | 1 | Deals 24 physical damage. Explodes for <25> fire damage.
+FE62C928 | Iron Throwing Knife of Ice | damage_health_frost | desc:\b(deal|deals|dealing|does|in | 1 | Deals 24 physical damage. Explodes for <25> frost damage.
+FE62C929 | Iron Throwing Knife of Shock | damage_health_shock | desc:\b(deal|deals|dealing|does|in | 1 | Deals 24 physical damage. Explodes for <25> shock damage. Does triple shock damage to constructs.
+FE62C92A | Steel Throwing Knife of Fire | damage_health_fire | desc:\b(deal|deals|dealing|does|in | 1 | Deals 30 physical damage. Explodes for <25> fire damage.
+FE62C92B | Steel Throwing Knife of Ice | damage_health_frost | desc:\b(deal|deals|dealing|does|in | 1 | Deals 30 physical damage. Explodes for <25> frost damage.
+FE62C92C | Steel Throwing Knife of Shoc | damage_health_shock | desc:\b(deal|deals|dealing|does|in | 1 | Deals 30 physical damage. Explodes for <25> shock damage. Does triple shock damage to constructs.
+FE62C92D | Silver Throwing Knife of Fir | damage_health_fire | desc:\b(deal|deals|dealing|does|in | 1 | Deals 30 physical damage. The tip of this knife is coated with silver. Explodes for <25> fire damage.
+FE62C92E | Silver Throwing Knife of Ice | damage_health_frost | desc:\b(deal|deals|dealing|does|in | 1 | Deals 30 physical damage. The tip of this knife is coated with silver. Explodes for <25> frost damage.
+FE62C92F | Silver Throwing Knife of Sho | damage_health_shock | desc:\b(deal|deals|dealing|does|in | 1 | Deals 30 physical damage. The tip of this knife is coated with silver. Explodes for <25> shock damage. Does triple shock
+FE62C930 | Dwarven Throwing Knife of Fi | damage_health_fire | desc:\b(deal|deals|dealing|does|in | 1 | Deals 42 physical damage. Explodes for <50> fire damage.
+FE62C931 | Dwarven Throwing Knife of Ic | damage_health_frost | desc:\b(deal|deals|dealing|does|in | 1 | Deals 42 physical damage. Explodes for <50> frost damage.
+FE62C932 | Dwarven Throwing Knife of Sh | damage_health_shock | desc:\b(deal|deals|dealing|does|in | 1 | Deals 42 physical damage. Explodes for <50> shock damage. Does triple shock damage to constructs.
+FE62C933 | Elven Throwing Knife of Fire | damage_health_fire | desc:\b(deal|deals|dealing|does|in | 1 | Deals 36 physical damage. Explodes for <50> fire damage.
+FE62C934 | Elven Throwing Knife of Ice | damage_health_frost | desc:\b(deal|deals|dealing|does|in | 1 | Deals 36 physical damage. Explodes for <50> frost damage.
+FE62C935 | Elven Throwing Knife of Shoc | damage_health_shock | desc:\b(deal|deals|dealing|does|in | 1 | Deals 36 physical damage. Explodes for <50> shock damage. Does triple shock damage to constructs.
+FE62C936 | Quicksilver Throwing Knife o | damage_health_fire | desc:\b(deal|deals|dealing|does|in | 1 | Deals 42 physical damage. Explodes for <50> fire damage.
+FE62C937 | Quicksilver Throwing Knife o | damage_health_frost | desc:\b(deal|deals|dealing|does|in | 1 | Deals 42 physical damage. Explodes for <50> frost damage.
+FE62C938 | Quicksilver Throwing Knife o | damage_health_shock | desc:\b(deal|deals|dealing|does|in | 1 | Deals 42 physical damage. Explodes for <50> shock damage. Does triple shock damage to constructs.
+FE62C939 | Orcish Throwing Knife of Fir | damage_health_fire | desc:\b(deal|deals|dealing|does|in | 1 | Deals 48 physical damage. Explodes for <50> fire damage.
+FE62C93A | Orcish Throwing Knife of Ice | damage_health_frost | desc:\b(deal|deals|dealing|does|in | 1 | Deals 48 physical damage. Explodes for <50> frost damage.
+FE62C93B | Orcish Throwing Knife of Sho | damage_health_shock | desc:\b(deal|deals|dealing|does|in | 1 | Deals 48 physical damage. Explodes for <50> shock damage. Does triple shock damage to constructs.
+FE62C93C | Glass Throwing Knife of Fire | damage_health_fire | desc:\b(deal|deals|dealing|does|in | 1 | Deals 54 physical damage. Explodes for <75> fire damage.
+FE62C93D | Glass Throwing Knife of Ice | damage_health_frost | desc:\b(deal|deals|dealing|does|in | 1 | Deals 54 physical damage. Explodes for <75> frost damage.
+FE62C93E | Glass Throwing Knife of Shoc | damage_health_shock | desc:\b(deal|deals|dealing|does|in | 1 | Deals 54 physical damage. Explodes for <75> shock damage. Does triple shock damage to constructs.
+FE62C93F | Ebony Throwing Knife of Fire | damage_health_fire | desc:\b(deal|deals|dealing|does|in | 1 | Deals 60 physical damage. Explodes for <75> fire damage.
+FE62C940 | Ebony Throwing Knife of Ice | damage_health_frost | desc:\b(deal|deals|dealing|does|in | 1 | Deals 60 physical damage. Explodes for <75> frost damage.
+FE62C941 | Ebony Throwing Knife of Shoc | damage_health_shock | desc:\b(deal|deals|dealing|does|in | 1 | Deals 60 physical damage. Explodes for <75> shock damage. Does triple shock damage to constructs.
+FE62C942 | Stalhrim Throwing Knife of F | damage_health_fire | desc:\b(deal|deals|dealing|does|in | 1 | Deals 60 physical damage. Explodes for <75> fire damage.
+FE62C943 | Stalhrim Throwing Knife of I | damage_health_frost | desc:\b(deal|deals|dealing|does|in | 1 | Deals 60 physical damage. Explodes for <75> frost damage.
+FE62C944 | Stalhrim Throwing Knife of S | damage_health_shock | desc:\b(deal|deals|dealing|does|in | 1 | Deals 60 physical damage. Explodes for <75> shock damage. Does triple shock damage to constructs.
+FE62C945 | Dragonbone Throwing Knife of | damage_health_fire | desc:\b(deal|deals|dealing|does|in | 1 | Deals 66 physical damage. Explodes for <100> fire damage.
+FE62C946 | Dragonbone Throwing Knife of | damage_health_frost | desc:\b(deal|deals|dealing|does|in | 1 | Deals 66 physical damage. Explodes for <100> frost damage.
+FE62C947 | Dragonbone Throwing Knife of | damage_health_shock | desc:\b(deal|deals|dealing|does|in | 1 | Deals 66 physical damage. Explodes for <100> shock damage. Does triple shock damage to constructs.
+FE62C948 | Daedric Throwing Knife of Fi | damage_health_fire | desc:\b(deal|deals|dealing|does|in | 1 | Deals 72 physical damage. Explodes for <100> fire damage.
+FE62C949 | Daedric Throwing Knife of Ic | damage_health_frost | desc:\b(deal|deals|dealing|does|in | 1 | Deals 72 physical damage. Explodes for <100> frost damage.
+FE62C94A | Daedric Throwing Knife of Sh | damage_health_shock | desc:\b(deal|deals|dealing|does|in | 1 | Deals 72 physical damage. Explodes for <100> shock damage. Does triple shock damage to constructs.
+FE62C94B | Dawnguard Throwing Knife of  | damage_health_fire | desc:\b(deal|deals|dealing|does|in | 1 | Deals 42 physical damage. The tip of this knife is coated with silver. Explodes for <50> fire damage.
+FE62C94C | Dawnguard Throwing Knife of  | damage_health_frost | desc:\b(deal|deals|dealing|does|in | 1 | Deals 42 physical damage. The tip of this knife is coated with silver. Explodes for <50> frost damage.
+FE9F0022 | No Falling Damage | movement_jump_fall | name:no fall(ing)? damage|feather  | 1 | Fall damage is reduced by half.
+FEA05800 | Barbarian's Fury | regen_stamina | desc:(regenerat\w*|regen)\b.{0,20} | 1 | Increases Stamina regeneration speed when equipped.
+0201391E | DLC1RedwaterSkoomaScriptEffe | survival_intoxication | name:drunk|drugged|inebri|alcohol| | 1 | 
+000EE5C4 | Fortify Stamina | fortify_vital_stamina | name:^fortify (health|magicka|stam | 1 | Feeding on corpses grants you increased health and stamina.
+000E6DF4 | Dragon Infusion | defense_armor | desc:armor rating|\bdefense\b|dama | 1 | You take 10% less damage from Dragons.
+=== arch3 / arch2 data rows
+Pandas(Index=2401, effectFormID='FE6B294B', name='', arch=34, av='Health', col='restore_health', route='data', kw='', desc='A fiery explosion for <mag> points of damage in a 15 foot radius. Targets on fire take extra damage.', text='A fiery explosion for 0 points of damage in a 15 foot radius. Targets on fire take extra damage.', scripts='', plugin='madEngagingCombat.esp', forms=264, ex='Lightning Vortex | Lightning Wall | Frost Wall', rule='data:arch34/Health', desc_spec='ATKDMG', agree='False')
+Pandas(Index=247, effectFormID='000F52AB', name='Disintegrate', arch=1, av='', col='summon_creature', route='keyword', kw='MagicSummonUndead;REQ_Reanimate', desc='', text='', scripts='ReanimateAshPile', plugin='Skyrim.esm', forms=58, ex='Reanimate Dread Zombie | Reanimate Revenant | Reanimate Zombie', rule='kw:MagicSummon', desc_spec='', agree='')

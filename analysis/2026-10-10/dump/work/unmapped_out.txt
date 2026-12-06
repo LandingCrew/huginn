@@ -1,0 +1,204 @@
+visible rows 26088 visible unmapped rows 261 forms with >=1 251
+effectRoute
+unmapped    233
+wrapper      28
+Name: count, dtype: int64
+hidden mapped-but-dropped rows 1259 forms 584
+effectColumn
+damage_health_sun           216
+fortify_skill_one_handed    100
+fortify_skill_archery        97
+fortify_skill_two_handed     96
+drain_skill                  90
+summon_creature              69
+control_stagger              67
+influence_fear               56
+influence_rally              38
+regen_magicka                34
+resist_frost                 34
+resist_shock                 30
+vision_detect_life           28
+resist_fire                  28
+utility_carry_weight         25
+Name: count, dtype: int64
+
+unique unmapped MGEFs 123
+                              effectName archetype    primaryAV                             effectPlugin     route  forms                     kinds                                                 scripts                                                                                           ex
+effectFormID                                                                                                                                                                                                                                                                                            
+01002EE9           Resist Freezing Water        35                                            Update.esm   wrapper      9  Staff:4;Scroll:3;Spell:2                                                                                                   Flame Cloak | Mara's Wrath | Scroll of Flame Cloak
+010009D6              White Phial Effect         1                                            Update.esm  unmapped      6                  Potion:6                              MS12WhitePhialEffectScript                                                                       The White Phial (Full)
+000FEE38           Meridia's Retribution         1                                            Skyrim.esm  unmapped      5                  Weapon:5                                DA09EncDawnbreakerScript                                              Dawnbreaker | Mighty Dawnbreaker | Dawn Halberd
+6600649C             Telepathic Instinct        35                      Apocalypse - Magic of Skyrim.esp   wrapper      5  Scroll:2;Staff:2;Spell:1                                                                   Telepathic Instinct | Scroll of Telepathic Insinct | Scroll of Telepathic Instinct
+67395F16                        Darkness        12                     Triumvirate - Mage Archetypes.esp  unmapped      5  Staff:3;Spell:1;Scroll:1                                                                                Shroud of Darkness | Scroll of Shroud of Darkness | Staff of Darkness
+671A5693                            Prey         1                     Triumvirate - Mage Archetypes.esp  unmapped      5  Staff:3;Spell:1;Scroll:1                                                                                                 Cloudkill | Scroll of Cloudkill | Staff of Cloudkill
+6728E6DA                       Goodberry         1                     Triumvirate - Mage Archetypes.esp  unmapped      5  Staff:3;Spell:1;Scroll:1                                 TVR_AddGoodberry_Script                    Parasitic Growth | Scroll of Parasitic Growth | Staff of Parasitic Growth
+672ACD21                      Druidcraft         1                     Triumvirate - Mage Archetypes.esp  unmapped      5  Staff:3;Spell:1;Scroll:1                                   TVR_Druidcraft_Script                                          Druidcraft | Scroll of Druidcraft | Staff of Druids
+672A7C18                        Sproink!         1                     Triumvirate - Mage Archetypes.esp  unmapped      5  Staff:3;Spell:1;Scroll:1                                                                               Impenetrable Grove | Scroll of Impenetrable Grove | Staff of the Grove
+671A568B                            Prey         1                     Triumvirate - Mage Archetypes.esp  unmapped      5  Staff:3;Spell:1;Scroll:1                                                                                                    Balefire | Scroll of Balefire | Staff of Balefire
+001092A0                       Polymorph         1                                            Skyrim.esm  unmapped      4  Staff:2;Spell:1;Scroll:1                                   dunTransmogrifySCRIPT                                         Polymorph | Scroll of Polymorph | Staff of Polymorph
+671FB86E      Aura of Thorns 2H Detector         1                     Triumvirate - Mage Archetypes.esp  unmapped      4  Staff:2;Spell:1;Scroll:1                                                                                  Aura of Thorns | Scroll of Aura of Thorns | Staff of Aura of Thorns
+66082F55                     Spell Twine         1                      Apocalypse - Magic of Skyrim.esp  unmapped      4  Staff:2;Spell:1;Scroll:1                                                                                           Spell Twine | Scroll of Spell Twine | Staff of Spell Twine
+6609852E                      Raise Wall         1                      Apocalypse - Magic of Skyrim.esp  unmapped      4  Staff:2;Spell:1;Scroll:1                                 WB_FabricateWall_Script                                      Raise Wall | Scroll of Raise Wall | Staff of Raise Wall
+66082F7B              Hethoth's Grimoire         1                      Apocalypse - Magic of Skyrim.esp  unmapped      4  Staff:2;Spell:1;Scroll:1                              WB_HethothsGrimoire_Script              Hethoth's Grimoire | Scroll of Hethoth's Grimoire | Staff of Hethoth's Grimoire
+6601FCCC                Channel Energies         1                      Apocalypse - Magic of Skyrim.esp  unmapped      4  Staff:2;Spell:1;Scroll:1  WB_GuidedInvocation_Script;SayOnHitByMagicEffectScript                    Channel Energies | Scroll of Channel Energies | Staff of Channel Energies
+6601FCD2                   Welling Blood         1                      Apocalypse - Magic of Skyrim.esp  unmapped      4  Staff:2;Spell:1;Scroll:1                                      WB_Bleedout_Script                             Welling Blood | Scroll of Welling Blood | Staff of Welling Blood
+66140B01                      Soul Cloak        35                      Apocalypse - Magic of Skyrim.esp   wrapper      4  Staff:2;Spell:1;Scroll:1                                                                                              Soul Cloak | Scroll of Soul Cloak | Staff of Soul Cloak
+660F7F2A                   Tumble Magnet         1                      Apocalypse - Magic of Skyrim.esp  unmapped      4  Staff:2;Spell:1;Scroll:1                                                                                     Tumble Magnet | Scroll of Tumble Magnet | Staff of Tumble Magnet
+6601E708                            Ruin         1                      Apocalypse - Magic of Skyrim.esp  unmapped      4  Staff:2;Spell:1;Scroll:1                                                                                                                Ruin | Scroll of Ruin | Staff of Ruin
+6600CC18              Knowledge is Power         1                      Apocalypse - Magic of Skyrim.esp  unmapped      4  Staff:2;Spell:1;Scroll:1                                                                      Knowledge is Power | Scroll of Knowledge is Power | Staff of Knowledge is Power
+254A9F37                    Transmogrify         1                                        Wyrmstooth.esp  unmapped      4  Staff:2;Spell:1;Scroll:1                                    WTTransmogrifyEffect                                Transmogrify | Scroll of Transmogrify | Staff of Transmogrify
+660012D6                Nature's Balance         1                      Apocalypse - Magic of Skyrim.esp  unmapped      4  Staff:2;Spell:1;Scroll:1                                      WB_Equalize_Script                    Nature's Balance | Scroll of Nature's Balance | Staff of Nature's Balance
+67335B49                      Nightblade         1                     Triumvirate - Mage Archetypes.esp  unmapped      4  Staff:2;Spell:1;Scroll:1                                 TVR_BlinkStrikes_Script                                      Nightblade | Scroll of Nightblade | Staff of Nightblade
+661274CE                   Mimic's Cloak        35                      Apocalypse - Magic of Skyrim.esp   wrapper      4  Staff:2;Spell:1;Scroll:1                                                                                     Mimic's Cloak | Scroll of Mimic's Cloak | Staff of Mimic's Cloak
+66120FA7                      Apocalypse         1                      Apocalypse - Magic of Skyrim.esp  unmapped      4  Staff:2;Spell:1;Scroll:1                                 WB_ElementalHost_Script                                      Apocalypse | Scroll of Apocalypse | Staff of Apocalypse
+6736D6B6            Visions: Opportunity         1                     Triumvirate - Mage Archetypes.esp  unmapped      4  Staff:2;Spell:1;Scroll:1                    TVR_StartStopQuestPeriodicRnd_Script  Visions of Opportunity | Scroll of Visions of Opportunity | Staff of Visions of Opportunity
+87129547                Dispel Soul Gems         1                                           Requiem.esp  unmapped      4  Staff:2;Spell:1;Scroll:1                                      REQ_DispelSoulGems                    Dispel Soul Gems | Scroll of Dispel Soul Gems | Staff of Dispel Soul Gems
+6746FD5B            Spirit Guardian Desc         1                     Triumvirate - Mage Archetypes.esp  unmapped      4  Staff:2;Spell:1;Scroll:1                               TVR_RollOverAndDie_Script                       Spirit Guardian | Scroll of Spirit Guardian | Staff of Spirit Guardian
+6741EC9A               Stave of Ferocity         1                     Triumvirate - Mage Archetypes.esp  unmapped      4  Staff:2;Spell:1;Scroll:1                                magicsoundplayintrooutro                 Stave of Ferocity | Scroll of Stave of Ferocity | Staff of Stave of Ferocity
+67423DAE                Stave of Binding         1                     Triumvirate - Mage Archetypes.esp  unmapped      4  Staff:2;Spell:1;Scroll:1                                magicsoundplayintrooutro                    Stave of Binding | Scroll of Stave of Binding | Staff of Stave of Binding
+8B1DE212           Orum's Aquatic Escape         1               Trad_AE_CC_Collection_Requiem_Patch.esp  unmapped      4  Staff:2;Spell:1;Scroll:1                           Trad_014_OrumsEscape_Addspell     Orum's Aquatic Escape | Scroll of Orum's Aquatic Escape | Staff of Orum's Aquatic Escape
+8702F1C0           Telekinetic Execution         0       Health                              Requiem.esp  unmapped      4  Staff:2;Spell:1;Scroll:1                                                            Telekinetic Execution | Scroll of Telekinetic Execution | Staff of Telekinetic Excecution
+FE06981D                       Amplifier         1                                         Shockwave.esl  unmapped      4  Staff:4;Spell:2;Scroll:2                                  magiceffectshaderapply                                         Amplifier | Scroll of Amplifier | Staff of Amplifier
+301418B7                    Curse Clutch         1                                          Vigilant.esm  unmapped      3                   Armor:3                                                                     Orkey's Frost Clutch Ring | Orkey's Fire Clutch Ring | Orkey's Shock Clutch Ring
+00091AE5                    Instant Kill         0  Destruction                               Skyrim.esm  unmapped      3                  Weapon:3                                                                                                                                      Mehrunes' Razor
+02018EF4                 Blood Ingestion         1                                         Dawnguard.esm  unmapped      3                  Potion:3                                     SQL_FeedMgef_Script                                                            Elixir of Blood | Potion of Blood
+660735E4                Fabricate Object         1                      Apocalypse - Magic of Skyrim.esp  unmapped      2          Spell:1;Scroll:1                                 WB_MinorCreation_Script                                                Fabricate Object | Scroll of Fabricate Object
+66085008                    Deep Storage         1                      Apocalypse - Magic of Skyrim.esp  unmapped      2          Spell:1;Scroll:1                                   WB_DeepStorage_Script                                                        Deep Storage | Scroll of Deep Storage
+8B61B268             Fortify Spell Power         1               Trad_AE_CC_Collection_Requiem_Patch.esp  unmapped      2                   Armor:2                                                                                                                 Mask of Dagoth Ur | Robe of the Lich
+
+-- by archetype (forms)
+archetype
+1     201
+35     25
+0      13
+12      5
+40      3
+34      1
+33      1
+43      1
+5       1
+Name: formID, dtype: int64
+
+-- by effectPlugin (forms)
+effectPlugin
+Apocalypse - Magic of Skyrim.esp                   68
+Triumvirate - Mage Archetypes.esp                  54
+Skyrim.esm                                         25
+Update.esm                                         15
+Vigilant.esm                                       15
+Requiem.esp                                        13
+Trad_AE_CC_Collection_Requiem_Patch.esp             8
+Dragonborn.esm                                      5
+SL99Exchanger.esp                                   4
+Wyrmstooth.esp                                      4
+Shockwave.esl                                       4
+Sacrilege - Minimalistic Vampires of Skyrim.esp     3
+Dawnguard.esm                                       3
+Gray Fox Cowl.esm                                   3
+Supernova.esl                                       2
+Biggie Traits.esp                                   2
+Camping Expansion.esp                               2
+Skyrim Extended Cut - Saints and Seducers.esp       2
+Artifacts of the Lore(Rim).esp                      1
+AlternatePerspective.esp                            1
+Name: formID, dtype: int64
+
+-- by winningPlugin (forms)
+winningPlugin
+LoreRim - Staves and Wands Patch.esp             55
+LoreRim - Scroll Patch.esp                       29
+Apocalypse - Requiem & Magic Redone Patch.esp    26
+Synthesis - Gameplay Overwrite.esp               24
+LoreRim - Alchemy Tweaks.esp                     19
+Requiem - Magic Redone.esp                       11
+Triumvirate - Magic Redone Patch.esp              9
+Apocalypse - Magic of Skyrim.esp                  8
+LoreRim - Armor Merges.esp                        8
+Synthesis - NPC.esp                               7
+Wand Keywords.esp                                 4
+SL99Exchanger.esp                                 4
+Requiem.esp                                       4
+Synthesis - Spell Absorption.esp                  4
+LoreRim - ISC Patches.esp                         4
+LoreRim - Spells and Magic Effects.esp            3
+LoreRim - Container Merges.esp                    3
+LoreRim - Weapons.esp                             3
+Requiem for the Indifferent.esp                   3
+Trad_AE_CC_Collection_Requiem_Patch.esp           2
+Name: formID, dtype: int64
+
+-- by kind (forms)
+kindx
+Staff     78
+Scroll    49
+Spell     46
+Armor     28
+Potion    26
+Weapon    21
+Food       3
+Name: formID, dtype: int64
+
+-- script-only (no desc) vs desc
+has_script  has_desc
+False       False        10
+            True        107
+True        False        18
+            True        116
+Name: formID, dtype: int64
+
+-- by keyword family set (forms)
+kwfam
+(none)                                 115
+WB                                      27
+LoreBox;SpellClass;Traits               15
+LoreBox;REQ;WB                          12
+TVR                                     12
+LoreBox;REQ                              9
+LoreBox;Magic;Nox                        8
+Nox                                      8
+Nox;WB                                   6
+LoreBox;Nox;REQ;WB                       5
+Nox;TVR;WISpellColorful                  5
+LoreBox;Nox;REQ;WISpellColorful          4
+LoreBox;REQ;WB;WISpellDangerous          4
+Ritual;WB                                4
+LoreBox;REQ;TVR                          4
+LoreBox;REQ;Ritual;WISpellDangerous      2
+LoreBox;REQ;Ritual;WB                    2
+Magic                                    2
+REQ                                      2
+Inigo                                    1
+Name: count, dtype: int64
+
+forms that HAVE effect rows but no effect column in cap: 195 Counter({'Staff': 54, 'Scroll': 37, 'Spell': 32, 'Weapon': 23, 'Armor': 23, 'Potion': 18, 'Poison': 6, 'Food': 2})
+  formID kindx                   name                                               cap
+FE009851 Spell  Orum's Aquatic Escape                  magicka_cost=0.3823;kind_spell=1
+FE069823 Spell              Amplifier                  magicka_cost=0.1468;kind_spell=1
+254A9F35 Spell           Transmogrify                  magicka_cost=0.7636;kind_spell=1
+2F00302D Spell         Ancient Vision                                      kind_spell=1
+49055666 Spell           Summon Inigo                                      kind_spell=1
+660159D8 Spell                   Ruin                   magicka_cost=0.448;kind_spell=1
+6601A0A4 Spell Bound Daedric Crescent                  magicka_cost=0.6349;kind_spell=1
+6601FCCE Spell       Channel Energies                  magicka_cost=0.6349;kind_spell=1
+6601FCD9 Spell          Welling Blood                 magicka_cost=0.08389;kind_spell=1
+66023316 Spell             Apocalypse                  magicka_cost=0.8541;kind_spell=1
+66095F40 Spell              Devastate                  magicka_cost=0.5853;kind_spell=1
+660AE5B7 Spell        Natural Barrier concentration=1;magicka_cost=0.06768;kind_spell=1
+660BB95D Spell        Circle of Glory    ground_area=1;magicka_cost=0.5891;kind_spell=1
+660BB960 Spell              Biorhythm                  magicka_cost=0.1687;kind_spell=1
+6612CB8D Spell            Worm Shroud           aura=1;magicka_cost=0.9447;kind_spell=1
+66140B03 Spell             Soul Cloak           aura=1;magicka_cost=0.5558;kind_spell=1
+660DD9E7 Spell            Loot Magnet          aura=1;magicka_cost=0.01811;kind_spell=1
+660012DC Spell       Nature's Balance                  magicka_cost=0.8541;kind_spell=1
+66003902 Spell       Fabricate Object                  magicka_cost=0.7636;kind_spell=1
+66003907 Spell           Deep Storage                   magicka_cost=0.938;kind_spell=1
+660064A2 Spell    Telepathic Instinct          aura=1;magicka_cost=0.06196;kind_spell=1
+66006A30 Spell            Spell Twine                  magicka_cost=0.9876;kind_spell=1
+66006FA6 Spell        Ocato's Recital                  magicka_cost=0.3823;kind_spell=1
+6600A5EB Spell          Tumble Magnet                  magicka_cost=0.7636;kind_spell=1
+6600C13D Spell     Hethoth's Grimoire                  magicka_cost=0.8046;kind_spell=1
+6600CC14 Spell             Raise Wall concentration=1;magicka_cost=0.06196;kind_spell=1
+6600CC16 Spell     Knowledge is Power                  magicka_cost=0.8541;kind_spell=1
+6728E6E9 Spell             Druidcraft                  magicka_cost=0.1468;kind_spell=1
+672A7C1B Spell     Impenetrable Grove  concentration=1;magicka_cost=0.3823;kind_spell=1
+67330A43 Spell             Nightblade                  magicka_cost=0.5148;kind_spell=1

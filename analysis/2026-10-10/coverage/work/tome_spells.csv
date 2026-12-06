@@ -1,0 +1,1120 @@
+form,name,school_kw,cost,casting,plugin,held,in_scope,effect_cols,unpaired
+000DA746,Equilibrium (Blood),,0,2,Requiem - Magic Redone.esp,False,True,restore_magicka=0.204;damage_health_magic=0.138,
+FE006810,Teleport Pet: Dwarven Mudcrab,,0,1,unofficial skyrim creation club content patch.esl,False,True,utility_teleport=1,utility_teleport
+070DF815,Turn of the Seasons,,0,0,cctwbsse001-puzzledungeon.esm,False,False,,
+FE011811,Teleport Pet: Nix-Hound,,0,1,unofficial skyrim creation club content patch.esl,False,True,utility_teleport=1,utility_teleport
+FE03785E,Conjure Undying Ghost,,0,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+0C08BC17,Teleport Pet: Potema,,0,1,Skyrim Extended Cut - Saints and Seducers.esp,False,True,utility_teleport=1,utility_teleport
+0C08BC16,Teleport Pet: Pelagius,,0,1,Skyrim Extended Cut - Saints and Seducers.esp,False,True,utility_teleport=1,utility_teleport
+FE06881A,Gaze,,0,2,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.114,
+FE06B81B,Reaper Domina,,0,1,Synthesis - Spell Absorption.esp,False,True,restore_health=0.777;restore_health_other=0.777;damage_health_poison=0.835;control_stagger=0.135,control_stagger
+2F00302D,Ancient Vision,,0,1,Gray Cowl of Nocturnal - Requiem Patch.esp,False,True,,
+FE092846,Havoc,,0,1,RunemasterMagic.esl,False,False,,
+FE092848,Spectral Slash,,0,1,RunemasterMagic.esl,False,False,,
+FE09284B,Umbral Veil,,0,1,RunemasterMagic.esl,False,False,,
+FE09284E,Baleful Glow,,0,1,RunemasterMagic.esl,False,False,,
+FE092856,Stunning Blast,,0,1,RunemasterMagic.esl,False,False,,
+FE09285A,Almighty Bolt,,0,1,RunemasterMagic.esl,False,False,,
+FE09285D,Runestorm,,0,1,RunemasterMagic.esl,False,False,,
+FE092860,Sundering Inferno,,0,1,RunemasterMagic.esl,False,False,,
+FE0928BF,Transfer Rune,,0,1,RunemasterMagic.esl,False,False,,
+4834133D,Y'frre's Lesson,,0,1,018Auri.esp,False,False,,
+49055666,Summon Inigo,,0,1,Inigo.esp,False,True,,
+FE3B9781,Teleport Serana,,0,1,SeranaDialogueExpansion.esp,False,True,utility_teleport=1,utility_teleport
+8D005B58,Equilibrium (Stamina),,0,2,Requiem - Magic Redone.esp,False,True,restore_magicka=0.204;damage_stamina=0.0475,
+9A19AF9C,Eldritch Tome,,0,0,Wintersun - Faiths of Skyrim.esp,False,False,,
+9A19AF9E,Eldritch Tome,,0,0,Wintersun - Faiths of Skyrim.esp,False,False,,
+9A19AFA0,Eldritch Tome,,0,0,Wintersun - Faiths of Skyrim.esp,False,False,,
+9A19AFA2,Eldritch Tome,,0,0,Wintersun - Faiths of Skyrim.esp,False,False,,
+9A19AFA4,Eldritch Tome,,0,0,Wintersun - Faiths of Skyrim.esp,False,False,,
+9A19AFA6,Eldritch Tome,,0,0,Wintersun - Faiths of Skyrim.esp,False,False,,
+9A19AFB1,Eldritch Tome,,0,0,Wintersun - Faiths of Skyrim.esp,False,False,,
+9A19AFB5,Eldritch Tome,,0,0,Wintersun - Faiths of Skyrim.esp,False,False,,
+9A19AFB8,Eldritch Tome,,0,0,Wintersun - Faiths of Skyrim.esp,False,False,,
+9A24238E,Eldritch Tome,,0,0,Wintersun - Faiths of Skyrim.esp,False,False,,
+FE03BCEC,Necromancer's Spell,,5,1,ccrmssse001-necrohouse.esl,False,False,,
+25445DA1,Conjure Mudcrab,,10,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+87225F3B,Lesser Ward,,15,2,Requiem - Magic Redone.esp,True,True,defense_armor=0.451;defense_ward=0.394,
+250B09B1,Conjure Draugr Wight,,16.4017,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+FE063826,Consecrate Dead,,20,1,Requiem - Holy Templar Magic - Magic Redone Patch.esp,False,True,damage_health_sun=0.265,
+8D00080D,Featherwalking,,20,2,Requiem - Magic Redone.esp,False,True,movement_speed=0.951,movement_speed
+250B09B2,Conjure Draugr Scourge,,23.431,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+83315AA6,Conjure Skeever Familiar,,23.431,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+00021143,Clairvoyance,,25,2,LoreRim - Spells and Magic Effects.esp,False,True,vision_detect_life=1;vision_clairvoyance=1,vision_detect_life;vision_clairvoyance
+FE000829,Telekinesis Arrows,,25,1,LoreRim - Spells and Magic Effects.esp,False,False,,
+300CDE72,Hovering Firefly,,25,1,Lorerim - Vigilant Patch.esp,False,True,vision_light=0.5,
+00013018,Steadfast Ward,,30,2,Requiem - Magic Redone.esp,False,True,defense_armor=0.61;defense_ward=0.485,
+671EC53D,Aid,,30,2,Triumvirate - Magic Redone Patch.esp,False,True,fortify_skill_one_handed=0.0165;fortify_skill_two_handed=0.0204;fortify_skill_archery=0.0126;fortify_skill_block=0.0254;fortify_skill_heavy_armor=0.429;fortify_skill_light_armor=0.429;fortify_skill_smithing=0.5;fortify_skill_alchemy=0.0155;fortify_skill_enchanting=0.75;fortify_skill_sneak=0.0226;fortify_skill_lockpicking=0.0353;fortify_skill_pickpocket=0.038;fortify_skill_speech=0.04;fortify_skill_alteration=0.0101;fortify_skill_conjuration=0.00906;fortify_skill_destruction=0.00923;fortify_skill_illusion=0.01;fortify_skill_restoration=0.00984,
+67205A8F,Solar Ray,,30,2,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.0194;damage_health_sun=0.0294,
+250B09B4,Conjure Draugr Deathlord,,35.1466,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+FE74E807,Summon the Udefrykte Matron,,35.1466,1,LoreRim - World Fixes.esp,False,True,summon_creature_shock=0.339;summon_creature=0.339,
+0002DD2A,Sparks,,40,2,Synthesis - Spell Absorption.esp,True,True,damage_health_shock=0.0436;damage_magicka=0.0245,
+0002B96B,Frostbite,,40,2,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.0783;control_paralysis=0.134;control_slow=0.0031,control_slow
+00012FCD,Flames,,40,2,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.0842,
+00012FCC,Healing,,40,2,Requiem - Magic Redone.esp,True,True,restore_health=0.0987;restore_stamina=0.0438,
+FE009853,Pride of Hirstaang,,40,2,Trad_AE_CC_Collection_Requiem_Patch.esp,False,True,restore_health=0.03;summon_creature=1,
+FE069820,Resona,,40,2,Requiem - Sonic Mage - Magic Redone Patch.esp,False,True,damage_health_magic=0.421,
+2E07C704,Detect Sleeping,,40,2,Sleepwalking - Requiem Patch.esp,False,True,vision_detect_life=1,vision_detect_life
+FE095238,Heal Companion,,40,2,Traits - LoreRim Balance Patch.esp,False,True,restore_health=0.0815;restore_stamina=0.153;restore_health_other=0.0815,
+39001961,Miasmic Spray,,40,2,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.0127;control_paralysis=0.238,
+67181F3B,Call Raven,,40,2,Triumvirate - Magic Redone Patch.esp,False,True,summon_creature=0.0846,
+8702851F,Healing Touch,,40,2,Requiem - Magic Redone.esp,True,True,restore_health=0.0987;restore_stamina=0.0438;restore_health_other=0.0987,
+87331E46,Absorbing Touch,,40,1,Synthesis - Spell Absorption.esp,False,True,absorb_health=0.0924;control_stagger=0.135,absorb_health;control_stagger
+8D005A75,Lightning Touch,,40,1,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.0871;damage_magicka=0.0245;control_stagger=0.135,control_stagger
+8D005A76,Icy Touch,,40,1,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.172;control_paralysis=0.134;control_stagger=0.135;control_slow=0.0031,control_stagger;control_slow
+8D005A77,Fiery Touch,,40,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.166;control_stagger=0.135,control_stagger
+8D005AE4,Arcane Touch,,40,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.0533;control_stagger=0.135,control_stagger
+8D005AE5,Entropic Touch,,40,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.0799;damage_stamina=0.0281;control_stagger=0.135,control_stagger
+8D005B76,Absorb Health,,40,2,Synthesis - Spell Absorption.esp,True,True,absorb_health=0.0101,absorb_health
+8D005C17,Poison Spray,,40,2,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.097;control_paralysis=0.134,
+8D005C3B,Poisonous Touch,,40,1,Synthesis - Spell Absorption.esp,True,True,damage_health_poison=0.169;control_paralysis=0.134;control_stagger=0.135,control_stagger
+8D005C6E,Sunbeam,,40,2,Synthesis - Spell Absorption.esp,False,True,damage_health_sun=0.11,
+8D005C76,Radiant Touch,,40,1,Synthesis - Spell Absorption.esp,False,True,damage_health_sun=0.169;control_stagger=0.135,control_stagger
+8D005C9D,Arcane Beam,,40,2,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.0174,
+8D005C9E,Entropic Beam,,40,2,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.0533;damage_stamina=0.0151,
+8D00622D,Knock,,40,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.131;control_stagger=0.135,control_stagger
+000211F1,Greater Ward,,45,2,Requiem - Magic Redone.esp,True,True,defense_armor=0.622;defense_ward=0.576,
+0001A4CC,Telekinetic Hand,,50,2,Requiem - Magic Redone.esp,False,True,utility_telekinesis=1,utility_telekinesis
+0004DEE8,Courage,,50,1,Requiem - Magic Redone.esp,False,True,regen_stamina=0.132;influence_rally=0.502,
+00043324,Candlelight,,50,1,Requiem - Magic Redone.esp,True,True,vision_light=0.5,
+000211EF,Detect Dead,,50,2,Requiem - Magic Redone.esp,False,True,vision_detect_life=1,vision_detect_life
+000211EE,Detect Life,,50,2,Requiem - Magic Redone.esp,False,True,vision_detect_life=1,vision_detect_life
+303F6976,Aural Decoy,,50,1,Lorerim - Vigilant Patch.esp,False,True,stealth_muffle=1,
+300CDE71,Firefly,,50,1,Lorerim - Vigilant Patch.esp,False,True,,
+8702852F,Distraction,,50,1,Requiem - Magic Redone.esp,False,True,stealth_muffle=0.219,
+87028532,Darkvision,,50,1,Requiem - Magic Redone.esp,False,True,vision_night_eye=0.697,
+8702900F,Conjure Swarm,,50,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.131,
+8D000809,Leech Stamina,,50,1,Synthesis - Spell Absorption.esp,False,True,absorb_stamina=0.951,absorb_stamina
+8D00080B,Leech Magicka,,50,1,Synthesis - Spell Absorption.esp,False,True,absorb_magicka=0.939,
+8D005EAB,Noise,,50,1,Synthesis - Spell Absorption.esp,False,True,stealth_muffle=1,
+8D006195,Dark Sacrifice,,50,1,Requiem - Magic Redone.esp,False,True,summon_reanimate=0.5,
+000211F0,Superior Ward,,60,2,Requiem - Magic Redone.esp,False,True,defense_armor=0.687;defense_ward=0.758,
+672FDF7D,Draining Touch,,60,1,Synthesis - Spell Absorption.esp,False,True,absorb_health=0.539;absorb_magicka=0.583,absorb_health
+673A0127,Eye of the All-Maker,,60,1,Triumvirate - Magic Redone Patch.esp,False,True,vision_clairvoyance=1,vision_clairvoyance
+8D005A4B,Fury Touch,,60,1,Synthesis - Spell Absorption.esp,False,True,influence_frenzy=0.288,influence_frenzy
+9C00122C,Conjure Spectral Lamia,,65.6069,1,The Gray Cowl - Betalilles LoreRim Patch.esp,False,True,summon_creature=0.339,
+0004D3F2,Healing Hands,,72,2,Requiem - Magic Redone.esp,True,True,restore_health=0.124;restore_stamina=0.0635;restore_health_other=0.124,
+8D0060D5,Recuperate,,72,2,Requiem - Magic Redone.esp,False,True,restore_stamina=0.475,
+0004DEEB,Fury,,75,1,Synthesis - Spell Absorption.esp,True,True,influence_frenzy=0.258,influence_frenzy
+8D006020,Excavate,,75,2,Requiem - Magic Redone.esp,False,True,utility_transmute=1,utility_transmute
+2C036B46,Conjure Undead Necromancer,,78.1035,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature_shock=0.339;summon_creature=0.339,
+FE0950CA,Summon Companions,,80,1,Traits - LoreRim Balance Patch.esp,False,True,summon_creature=1,
+6715460A,Call Rattlesnakes,,80,2,Triumvirate - Magic Redone Patch.esp,False,True,summon_creature=0.0846,
+6719B465,Eldritch Blast,,80,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.114;damage_stamina=0.0335;weaken_regen_health=0.462;control_stagger=0.135,weaken_regen_health;control_stagger
+671E7427,Aura of Might,,80,2,Triumvirate - Magic Redone Patch.esp,False,True,fortify_vital_health=0.00288;damage_health_sun=0.0441,
+673BE79F,Create Water Totem,,80,1,Triumvirate - Magic Redone Patch.esp,False,True,summon_creature=0.339,
+8D0061F1,Pain Touch,,80,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.947,
+FE310803,Conjure Horse Familiar,,80.3609,1,AnimatedMountedCasting.esp,False,True,summon_creature=0.419,
+0002F3B8,Fast Healing,,90,1,Requiem - Magic Redone.esp,True,True,restore_health=0.163;restore_stamina=0.153,
+0002DD29,Lightning Bolt,,90,1,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.158;damage_magicka=0.0333;control_stagger=0.135,control_stagger
+0002B96C,Ice Spike,,90,1,Synthesis - Spell Absorption.esp,True,True,damage_health_frost=0.374;control_paralysis=0.197;control_stagger=0.135;control_slow=0.00492,control_stagger;control_slow
+00012FD0,Firebolt,,90,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.364;control_stagger=0.135,control_stagger
+0200E8D2,Necromantic Healing on Target,,90,2,Requiem - Magic Redone.esp,False,True,restore_health=0.163;restore_health_other=0.163,
+02003F52,Sun Fire,,90,1,Synthesis - Spell Absorption.esp,False,True,damage_health_sun=0.265,
+39001946,Miasmic Bolt,,90,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.165;control_paralysis=0.268,
+87029010,Conjure Dire Swarm,,90,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.211,
+8702958A,Arcane Bolt,,90,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.0695;control_stagger=0.135,control_stagger
+87029AFF,Lightning Jolt,,90,1,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.4;damage_magicka=0.0333,
+8D00083A,Stone Shot,,90,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.184;control_stagger=0.135,control_stagger
+8D005A79,Biting Cold,,90,1,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.799;control_paralysis=0.197;control_slow=0.00492,control_slow
+8D005A7B,Ember,,90,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.779,
+8D005ACA,Entropic Bolt,,90,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.126;damage_stamina=0.0378;control_stagger=0.135,control_stagger
+8D005B77,Leech Health,,90,1,Synthesis - Spell Absorption.esp,False,True,absorb_health=0.262;control_stagger=0.135,absorb_health;control_stagger
+8D005C18,Poison Bolt,,90,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.253;control_paralysis=0.197,
+8D005C61,Infection,,90,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.388;control_paralysis=0.197,
+8D005CC5,Sunburn,,90,1,Synthesis - Spell Absorption.esp,False,True,damage_health_sun=0.441,
+8D005D16,Arcane Jolt,,90,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.126,
+8D005D17,Entropic Jolt,,90,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.203;damage_stamina=0.0713,
+0005AD5C,Oakflesh on Self,,100,1,Requiem - Magic Redone.esp,True,True,defense_armor=0.13,
+0004DBA4,Soul Trap,,100,1,Requiem - Magic Redone.esp,False,True,soul_trap=0.502,soul_trap
+0004B146,Turn Lesser Undead,,100,1,Synthesis - Spell Absorption.esp,False,True,control_stagger=0.858;influence_turn_undead=0.000321,control_stagger
+00043323,Magelight,,100,1,Requiem - Magic Redone.esp,False,True,vision_light=0.5,
+0401CE06,Bound Dagger,,100,1,Requiem - Magic Redone.esp,False,True,summon_bound_weapon=0.502,
+FE001804,Conjure Zombie,,100,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+FE00985A,Choking Grasp,,100,1,Synthesis - Spell Absorption.esp,False,True,absorb_health=0.549,absorb_health
+FE009850,Elemental Flare,,100,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.00869;damage_health_frost=0.00405;damage_health_shock=0.00553;damage_magicka=0.0842;control_paralysis=0.0846;control_stagger=0.135;control_slow=0.0371,control_stagger;control_slow
+FE03785B,Conjure Skeleton Minion,,100,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+FE068818,Apocryphal Gates,,100,1,Requiem - Abyssal Tides - Magic Redone Patch.esp,False,False,,
+FE069823,Amplifier,,100,1,Requiem - Sonic Mage - Magic Redone Patch.esp,False,True,,
+FE069824,Muffler,,100,1,Requiem - Sonic Mage - Magic Redone Patch.esp,False,True,stealth_muffle=1,
+255862E6,Conjure Skeleton,,100,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+30116727,Conjure Spirit of Ordrer,,100,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_shock=0.339;summon_creature=0.339,
+3013B4EC,Conjure Hound of Varla,,100,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+3013B4ED,Conjure Bone Looper,,100,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+3013B500,Conjure Skeletal Horse,,100,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+30247249,Conjure Skeletal Unicorn,,100,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+300D69F5,Blinding Fire,,100,1,Lorerim - Vigilant Patch.esp,False,True,damage_health_fire=0.0194,
+30108319,Conjure Ancient Flame Spirit,,100,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+671D3000,Suggestion,,100,1,Triumvirate - Magic Redone Patch.esp,False,True,influence_calm=0.228;influence_rally=0.0289,
+6722411C,Weaken,,100,1,Triumvirate - Magic Redone Patch.esp,False,True,damage_stamina=0.0637;weaken_combat_attack_damage=0.4,weaken_combat_attack_damage
+6722E31F,Conjure Gremlin,,100,1,Triumvirate - Magic Redone Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+6727F3B0,Spirit of the Oak,,100,1,Triumvirate - Magic Redone Patch.esp,False,True,fortify_vital_health=0.0231,
+6728E6E9,Druidcraft,,100,1,Triumvirate - Magic Redone Patch.esp,False,True,,
+673727BF,Gather Shadows,,100,1,Triumvirate - Magic Redone Patch.esp,False,True,fortify_skill_sneak=0.0602;stealth_invisibility=0.339,
+67381AF8,Shadow Stride,,100,1,Triumvirate - Magic Redone Patch.esp,False,True,stealth_invisibility=0.419;movement_speed=0.317,movement_speed
+8726DC94,Pain,,100,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.939,
+8B2863B6,Summon BoneWolf,,100,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+8D000804,Transmute Night Eye,,100,1,Requiem - Magic Redone.esp,False,True,vision_night_eye=0.697,
+8D005973,Charm,,100,1,Synthesis - Spell Absorption.esp,False,True,influence_calm=0.146,
+8D005982,Charming Aura,,100,1,Requiem - Magic Redone.esp,True,True,fortify_skill_speech=0.107,
+8D005B27,Open Novice Lock,,100,1,Requiem - Magic Redone.esp,False,True,utility_unlock=0.5,
+8D005B42,Feather on Self,,100,1,Requiem - Magic Redone.esp,True,True,utility_carry_weight=0.00461,
+8D005CFA,Cure Poison on Self,,100,1,Requiem - Magic Redone.esp,False,True,cure_poison=1,
+8D005EA3,Darkness,,100,1,Synthesis - Spell Absorption.esp,False,True,control_blind=1,control_blind
+8D0061CB,Illusory Wolf,,100,1,Requiem - Magic Redone.esp,False,True,summon_creature=0.339,
+39001EE3,Conjure Miasmic Thrall,,107.661,1,Miasma.esp,False,True,summon_creature=0.502,
+FE063824,Sun Shards,,120,2,Synthesis - Spell Absorption.esp,False,True,damage_health_sun=0.265,
+2A04BA5E,Blight,,120,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.295,
+2C009ED4,Meridia's Light,,120,1,LoreRim - Spells and Magic Effects.esp,False,True,damage_health_fire=0.014;vision_light=0.5,
+FE0950D1,Shield Companions,,120,1,Traits - LoreRim Balance Patch.esp,False,True,defense_armor=0.142,
+67168A23,Call Gray Wolf,,120,2,Triumvirate - Magic Redone Patch.esp,False,True,summon_creature=0.0846,
+671A0577,Balefire,,120,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.114;damage_stamina=0.0194,
+67363496,Visions of Opportunity,,120,1,Triumvirate - Magic Redone Patch.esp,False,True,resist_magic=0.532;weakness_armor=1,weakness_armor
+8727CA80,Weakness to Magic,,120,1,Synthesis - Spell Absorption.esp,False,True,weakness_magic=0.325,weakness_magic
+8730C4C2,Shalidor's Mirror,,120,2,Requiem - Magic Redone.esp,False,True,defense_armor=0.878;defense_ward=0.849,
+8D000832,Weakness to Fire,,120,1,Synthesis - Spell Absorption.esp,False,True,weakness_fire=0.143,weakness_fire
+8D000833,Weakness to Frost,,120,1,Synthesis - Spell Absorption.esp,False,True,weakness_frost=0.133,weakness_frost
+8D000834,Weakness to Shock,,120,1,Synthesis - Spell Absorption.esp,False,True,weakness_shock=0.389,weakness_shock
+8D005A4E,Calm Touch,,120,1,Synthesis - Spell Absorption.esp,False,True,influence_calm=0.0435,
+8D005A52,Fear Touch,,120,1,Synthesis - Spell Absorption.esp,False,True,influence_fear=0.922,
+8D005FDE,Weakness to Poison,,120,1,Synthesis - Spell Absorption.esp,False,True,weakness_poison=0.562,weakness_poison
+9A3724C7,Holy Fire,,120,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.791,
+FE037869,Necromancer's Ritual,,123.081,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_reanimate=0.5,
+390019A4,Miasmic Stream,,128,2,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.131;control_paralysis=0.238,
+87025F22,Venomous Spray,,128,2,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.224,
+87027FA6,Consume Health,,128,2,Synthesis - Spell Absorption.esp,False,True,absorb_health=0.266,absorb_health
+87029AF9,Lightning Ray,,128,2,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.159;damage_magicka=0.0784,
+87029B05,Steam Cloud,,128,2,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.166;control_stagger=0.135,control_stagger
+8711ADF5,Fiery Grasp,,128,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.781;control_stagger=0.135,control_stagger
+8711D591,Icy Grasp,,128,1,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.8;control_paralysis=0.238;control_stagger=0.135;control_slow=0.0062,control_stagger;control_slow
+8711D594,Venomous Grasp,,128,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.338;control_stagger=0.135,control_stagger
+8711D597,Lightning Grasp,,128,1,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.401;damage_magicka=0.0784;control_stagger=0.135,control_stagger
+8D005A81,Scorching Ray,,128,2,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.366,
+8D005A82,Freezing Ray,,128,2,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.376;control_paralysis=0.238;control_slow=0.0062,control_slow
+8D005ADD,Arcane Ray,,128,2,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.0718,
+8D005ADE,Entropic Ray,,128,2,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.131;damage_stamina=0.04,
+8D005AE6,Arcane Grasp,,128,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.131;control_stagger=0.135,control_stagger
+8D005AE7,Entropic Grasp,,128,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.21;damage_stamina=0.0734;control_stagger=0.135,control_stagger
+8D005B7C,Consuming Grasp,,128,1,Synthesis - Spell Absorption.esp,False,True,absorb_health=0.549;control_stagger=0.135,absorb_health;control_stagger
+8D005C3C,Poisonous Grasp,,128,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.392;control_paralysis=0.238;control_stagger=0.135,control_stagger
+8D005C52,Poison Ray,,128,2,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.224;control_paralysis=0.238,
+8D005C73,Sun Ray,,128,2,Synthesis - Spell Absorption.esp,False,True,damage_health_sun=0.265,
+8D005C77,Radiant Grasp,,128,1,Synthesis - Spell Absorption.esp,False,True,damage_health_sun=0.441;control_stagger=0.135,control_stagger
+8D005F22,Necrotic Ray,,128,2,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.191,
+8D005FE1,Necrotic Grasp,,128,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.428;control_stagger=0.135,control_stagger
+8D00622E,Bash,,128,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.428;control_stagger=0.135,control_stagger
+2A0032C0,"Deleted, pls update mod in mcm",,130,1,UndeathFixes.esp,False,False,,
+8D000882,Empowered Weapon,,135,1,Requiem - Magic Redone.esp,False,False,,
+8D005A72,Lightning Hazard,,135,1,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.0318;damage_magicka=0.0333,
+8D005A73,Frost Hazard,,135,1,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.0668;control_paralysis=0.197;control_slow=0.00492,control_slow
+8D005A74,Fire Hazard,,135,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.0709,
+8D005B79,Leeching Weapon,,135,1,Requiem - Magic Redone.esp,False,False,,
+8D005BB4,Fire Weapon,,135,1,Requiem - Magic Redone.esp,False,False,,
+8D005BB5,Frost Weapon,,135,1,Requiem - Magic Redone.esp,False,False,,
+8D005BB6,Lightning Weapon,,135,1,Requiem - Magic Redone.esp,False,False,,
+8D005C0F,Arcane Weapon,,135,1,Requiem - Magic Redone.esp,False,False,,
+8D005C10,Entropic Weapon,,135,1,Requiem - Magic Redone.esp,False,False,,
+8D005C39,Poison Weapon,,135,1,Requiem - Abyssal Tides - Magic Redone Patch.esp,False,False,,
+8D005C5D,Poison Hazard,,135,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.0844;control_paralysis=0.197,
+8D005CC2,Radiant Hazard,,135,1,Synthesis - Spell Absorption.esp,False,True,damage_health_sun=0.11,
+8D005CCC,Radiant Weapon,,135,1,Requiem - Magic Redone.esp,False,False,,
+8D005CEE,Arcane Hazard,,135,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.0139,
+8D005CEF,Entropic Hazard,,135,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.0475;damage_stamina=0.0108,
+0008F3EB,Muffle,,150,1,Requiem - Magic Redone.esp,True,True,stealth_muffle=0.502;movement_speed=0.119,movement_speed
+000640B6,Conjure Spirit Wolf,,150,1,LoreRim - Spells and Magic Effects.esp,True,True,summon_creature=0.339,
+0005DD5D,Turn Undead,,150,1,Synthesis - Spell Absorption.esp,False,True,control_stagger=0.872;influence_turn_undead=0.0144,control_stagger
+0005AD5D,Stoneflesh on Self,,150,1,Requiem - Magic Redone.esp,False,True,defense_armor=0.159,
+0004DEEA,Fear,,150,1,Synthesis - Spell Absorption.esp,False,True,influence_fear=0.916,
+0004DEE9,Calm,,150,1,Synthesis - Spell Absorption.esp,False,True,influence_calm=0.0217,
+000211EB,Bound Sword,,150,1,Requiem - Magic Redone.esp,False,True,summon_bound_weapon=0.502,
+512BB6C0,Bound Rapier,,150,1,NewArmoury - Magic Redone.esp,False,True,summon_bound_weapon=0.502,
+51353A8C,Bound Katana,,150,1,NewArmoury - Magic Redone.esp,False,True,summon_bound_weapon=0.502,
+67224119,Frailty,,150,1,Triumvirate - Magic Redone Patch.esp,False,True,damage_health_magic=0.184;weakness_armor=0.476,weakness_armor
+6727F3B2,Parasitic Growth,,150,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.0591;control_paralysis=0.197,
+673727C3,Shroud of Darkness,,150,1,Triumvirate - Magic Redone Patch.esp,False,True,stealth_invisibility=0.419,
+87027FA2,Featherfall,,150,1,Requiem - Magic Redone.esp,False,True,movement_jump_fall=0.502,
+8703281F,Resist Lesser Poison on Self,,150,1,Requiem - Magic Redone.esp,False,True,resist_poison=0.0476,
+87032824,Resist Lesser Poison on Target,,150,1,Requiem - Magic Redone.esp,False,True,resist_poison=0.0476,
+87129548,Dispel Soul Gems,,150,1,Requiem - Magic Redone.esp,False,True,,
+87270454,Conjure Skeletal Soldier,,150,1,LoreRim - Spells and Magic Effects.esp,True,True,summon_creature=0.339,
+8D000873,Paralyzing Touch,,150,1,Synthesis - Spell Absorption.esp,False,True,control_paralysis=0.0846;control_stagger=0.898,control_stagger
+8D005A24,Disorient,,150,1,Synthesis - Spell Absorption.esp,False,True,stealth_muffle=1,
+8D005A2B,Hush,,150,1,Synthesis - Spell Absorption.esp,False,True,control_silence=1,control_silence
+8D005A37,Valor,,150,1,Requiem - Magic Redone.esp,False,True,regen_stamina=0.147;influence_rally=0.502,
+8D005B33,Pack Mule on Self,,150,1,Requiem - Magic Redone.esp,False,True,utility_carry_weight=0.00922,
+8D005B7F,Ash Grasp,,150,1,Synthesis - Spell Absorption.esp,False,True,control_paralysis=0.169;control_stagger=0.533,control_stagger
+8D005E58,Bound War Axe,,150,1,Requiem - Magic Redone.esp,True,True,summon_bound_weapon=0.502,
+8D005E59,Bound Mace,,150,1,Requiem - Magic Redone.esp,False,True,summon_bound_weapon=0.502,
+8D005E70,Bound Shield,,150,1,Requiem - Magic Redone.esp,False,True,summon_bound_weapon=0.502,
+8D005E9C,Blend,,150,1,Requiem - Magic Redone.esp,False,True,defense_armor=0.0529;fortify_skill_sneak=0.0827,
+8D005F9D,Bound Arrows,,150,1,LoreRim - Spells and Magic Effects.esp,False,False,,
+8D005FA1,Bound Bolts,,150,1,Requiem - Magic Redone.esp,False,False,,
+8D0061CE,Sonic Boom,,150,1,Synthesis - Spell Absorption.esp,False,True,control_stagger=0.135;stealth_muffle=0.219,control_stagger
+000B62EF,Close Wounds,,160,1,Requiem - Magic Redone.esp,False,True,restore_health=0.279;restore_stamina=0.466,
+00012FD2,Heal Other,,160,1,Requiem - Magic Redone.esp,False,True,restore_health=0.279;restore_stamina=0.466;restore_health_other=0.279,
+0200E8D4,Heal Undead on Target,,160,1,Requiem - Magic Redone.esp,False,True,restore_health=0.279;restore_health_other=0.279,
+671E7429,Aura of Vigor,,160,2,Triumvirate - Magic Redone Patch.esp,False,True,restore_health=0.03;restore_health_other=0.03;defense_armor=0.00813,
+871AD1B3,Conjure Spectral Arrow,,160,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.114;control_slow=0.0362,control_slow
+87458467,Arcane Mending,,160,1,Requiem - Magic Redone.esp,False,True,restore_health=0.279;restore_health_other=0.279,
+8D005BCE,Ice Javelin,,160,1,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.779;control_stagger=0.135,control_stagger
+8D005D84,Conjure Ravenous Swarm,,160,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.295,
+8D005EFF,Sleep Touch,,160,1,Synthesis - Spell Absorption.esp,False,True,control_paralysis=0.238;control_sleep=1,control_sleep
+8D006004,Heal Daedra,,160,1,Requiem - Magic Redone.esp,False,True,restore_health=0.279;restore_health_other=0.279,
+8D00601D,Transmute Corrosion,,160,1,Synthesis - Spell Absorption.esp,False,True,drain_vital_health=0.171,drain_vital_health
+8D0060DB,Invigorate,,160,1,Requiem - Magic Redone.esp,False,True,restore_stamina=0.665,
+9F140CB1,Warm Slumber,,160,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.0116;fortify_combat_weapon_speed=0.286;control_slow=0.0911,control_slow
+1F1425A4,Conjure Hunger,,161.491,1,Skyrim Extended Cut - Saints and Seducers.esp,False,True,summon_creature_shock=0.502;summon_creature=0.502,
+00067970,Lightning Rune,,180,1,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.158;damage_magicka=0.0333;control_stagger=0.135,control_stagger
+0006796F,Frost Rune,,180,1,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.374;control_paralysis=0.197;control_slow=0.00492,control_slow
+0005DB90,Fire Rune,,180,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.364,
+0401D74B,Poison Rune,,180,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.253;control_paralysis=0.197,
+3900197D,Miasmic Rune,,180,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.359;control_paralysis=0.268,
+512BB6E9,Bound Claw Left,,180,1,Requiem - NewArmoury.esp,False,True,summon_bound_weapon=0.586,
+512BB71A,Bound Claw,,180,1,Requiem - NewArmoury.esp,False,True,summon_bound_weapon=0.586,
+67168A25,Call Snow Leopard,,180,2,Triumvirate - Magic Redone Patch.esp,False,True,summon_creature=0.0846,
+8D005C7B,Sun Rune,,180,1,Synthesis - Spell Absorption.esp,False,True,damage_health_sun=0.265,
+8D005CA9,Arcane Rune,,180,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.0695,
+8D005CAA,Entropic Rune,,180,1,Synthesis - Spell Absorption.esp,True,True,damage_health_magic=0.126;damage_stamina=0.0378,
+0007E8E1,Reanimate Zombie,,200,1,Requiem - Magic Redone.esp,False,True,summon_creature=0.502;summon_reanimate=0.209,
+0006D22C,Banish Daedra,,200,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.114;control_stagger=0.898;influence_banish=0.00641,control_stagger
+0005DD5E,Turn Greater Undead,,200,1,Synthesis - Spell Absorption.esp,False,True,control_stagger=0.898;influence_turn_undead=0.0202,control_stagger
+0005D175,Waterbreathing,,200,1,Requiem - Magic Redone.esp,True,True,utility_water_breathing=0.502,
+0005AD5F,Paralyze,,200,1,Synthesis - Spell Absorption.esp,False,True,control_paralysis=0.0846;control_stagger=0.898,control_stagger
+00051B16,Ironflesh on Self,,200,1,Requiem - Magic Redone.esp,False,True,defense_armor=0.232,
+000211EC,Bound Battleaxe,,200,1,Requiem - Magic Redone.esp,False,True,summon_bound_weapon=0.502,
+04017731,Ash Shell,,200,1,Synthesis - Spell Absorption.esp,False,True,control_paralysis=0.169;control_stagger=0.533,control_stagger
+FE00080C,Bound Quiver,,200,1,LoreRim - Spells and Magic Effects.esp,False,False,,
+FE001806,Conjure Foul Zombie,,200,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+FE009851,Orum's Aquatic Escape,,200,1,LoreRim - Spells and Magic Effects.esp,False,True,,
+FE009859,Strangulation,,200,1,Synthesis - Spell Absorption.esp,False,True,absorb_health=0.87,absorb_health
+FE009808,Unbounded Storms,,200,2,LoreRim - Spells and Magic Effects.esp,False,True,damage_health_shock=0.378,
+FE00980D,Unbounded Freezing,,200,2,LoreRim - Spells and Magic Effects.esp,False,True,control_paralysis=1;control_stagger=0.554,control_stagger
+FE00980E,Unbounded Flames,,200,2,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.333,
+0B000B62,Summon Daedric Horse,,200,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.502,
+FE037868,Conjure Haunting Spirit,,200,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+FE037874,Soul Split,,200,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_reanimate=0.5,
+FE03ECDF,Master Transmute,,200,1,LoreRim - Spells and Magic Effects.esp,False,True,utility_transmute=1,utility_transmute
+FE067829,Water Globe,,200,1,Requiem - Obscure Magic - Magic Redone Patch.esp,False,True,damage_magicka=0.142,
+FE069800,Reverbra,,200,1,Requiem - Sonic Mage - Magic Redone Patch.esp,False,True,damage_health_magic=0.114;control_disarm=1,control_disarm
+FE06B81D,Strider's Shroud,,200,1,Wildwaker Magic - Requiem Magic Redone Patch.esp,False,True,damage_health_poison=0.523;movement_speed=0.0198,movement_speed
+FE06B81F,Floral Blockade,,200,2,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.0253;control_stagger=0.135,control_stagger
+FE06B821,Blinding Spores,,200,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.16;control_stagger=0.508,control_stagger
+2343530B,Conjure Putrid Mass,,200,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+2349AEE4,Infuse Ingredient,,200,1,LoreRim - Spells and Magic Effects.esp,False,True,utility_transmute=1,utility_transmute
+23435308,Conjure Shade,,200,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+2557F8EA,Night Eye,,200,1,LoreRim - Spells and Magic Effects.esp,False,True,vision_night_eye=0.502,
+2E04E6D9,Lesser Encase In Nightmare,,200,1,Sleepwalking - Requiem Patch.esp,False,True,damage_health_shock=0.941;soul_trap=0.293,soul_trap
+2F020698,Unlock Container,,200,1,Gray Cowl of Nocturnal - Requiem Patch.esp,False,True,utility_unlock=0.5,
+30116729,Conjure Atrocnah of Ordrer,,200,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_shock=0.339;summon_creature=0.339,
+3012BB6F,Conjure Daedroth,,200,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+3012BB70,Conjure Scamp,,200,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+3013B4EF,Conjure Bone Storm,,200,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+3013B4F1,Conjure Bone Wheel,,200,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+303FB794,Hidden Body,,200,1,Lorerim - Vigilant Patch.esp,False,True,stealth_invisibility=0.293,
+3003B39F,Conjure Bloodlich,,200,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+3003B39D,Conjure Bloodknight,,200,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+3003B39C,Conjure Bloodfiend,,200,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+3051D5D1,Conjure Festered Ogrim,,200,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+300D429B,Conjure Guardian of Wasteland,,200,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+300D69F6,Blinding Fireball,,200,1,Lorerim - Vigilant Patch.esp,False,True,damage_health_fire=0.0194,
+300DE93A,Dull Ember,,200,1,Lorerim - Vigilant Patch.esp,False,True,control_slow=0.0493,control_slow
+3010831A,Conjure Ancient Flame Lurker,,200,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+3010831C,Conjure Ancient Flame Atronach,,200,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+512BB6F3,Bound Pike,,200,1,NewArmoury - Magic Redone.esp,False,True,summon_bound_weapon=0.502,
+512BB706,Bound Halberd,,200,1,NewArmoury - Magic Redone.esp,False,True,summon_bound_weapon=0.502,
+512BB70A,Bound QuarterStaff,,200,1,NewArmoury - Magic Redone.esp,False,True,summon_bound_weapon=0.502,
+5131BDB6,Bound Whip,,200,1,Requiem - NewArmoury.esp,False,True,summon_bound_weapon=0.586,
+5131BDB7,Bound Whip Dual,,200,1,Requiem - NewArmoury.esp,False,True,summon_bound_weapon=0.586,
+671AF89A,Witch Bolt,,200,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.779;damage_stamina=0.00108;weaken_regen_health=0.692;control_stagger=0.135,weaken_regen_health;control_stagger
+671CDEED,Exile,,200,1,Triumvirate - Magic Redone Patch.esp,False,True,fortify_combat_attack_damage=0.548;influence_rally=0.069,
+67205A91,Holy Fire,,200,1,Triumvirate - Magic Redone Patch.esp,False,True,damage_health_fire=0.884,
+67205A93,Consecrated Ground,,200,1,Triumvirate - Magic Redone Patch.esp,False,True,damage_health_fire=0.779,
+6722E322,Conjure Temple Grim,,200,1,Triumvirate - Magic Redone Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+672A7C1B,Impenetrable Grove,,200,2,Triumvirate - Magic Redone Patch.esp,False,True,,
+6730D2A7,Step Through Shadows,,200,1,Triumvirate - Magic Redone Patch.esp,False,True,weakness_armor=0.195,weakness_armor
+673216CA,Azra's Wrath,,200,1,Triumvirate - Magic Redone Patch.esp,False,True,damage_health_magic=0.114;absorb_magicka=0.5,
+673727C1,Reveal Secrets,,200,1,Triumvirate - Magic Redone Patch.esp,False,True,stealth_invisibility=0.502;movement_speed=0.713,movement_speed
+673A0125,Spirit Fire,,200,1,Triumvirate - Magic Redone Patch.esp,False,True,damage_magicka=0.237,
+673A013E,Stave of Ferocity,,200,1,Triumvirate - Magic Redone Patch.esp,False,True,resist_magic=0.246;weakness_armor=0.915,weakness_armor
+673C38C5,Create Tree Totem,,200,1,Triumvirate - Magic Redone Patch.esp,False,True,summon_creature=0.339,
+FE4D5803,Warming Aura,,200,1,LoreRim - Spells and Magic Effects.esp,False,True,survival_warmth=0.868,
+87027FA4,Open Apprentice Lock,,200,1,Requiem - Magic Redone.esp,True,True,utility_unlock=0.5,
+87028524,Healing Aura on Self,,200,1,Requiem - Magic Redone.esp,False,True,restore_health=0.433;restore_stamina=0.516,
+87028525,Healing Aura on Target,,200,1,Requiem - Magic Redone.esp,False,True,restore_health=0.433;restore_stamina=0.516,
+870461F0,Conjure Spirit Mudcrab,,200,1,LoreRim - Spells and Magic Effects.esp,True,True,summon_creature=0.339,
+870710C0,Conjure Spectral Warhound,,200,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+87270455,Conjure Skeletal Hero,,200,1,LoreRim - Spells and Magic Effects.esp,True,True,summon_creature=0.339,
+87270457,Conjure Skeletal Archer,,200,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+8727CA83,Dire Weakness to Magic,,200,1,Synthesis - Spell Absorption.esp,False,True,weakness_magic=0.575,weakness_magic
+87345B35,Ironflesh on Target,,200,1,Requiem - Magic Redone.esp,False,True,defense_armor=0.232,
+8740198C,Lullaby,,200,1,Synthesis - Spell Absorption.esp,False,True,control_paralysis=0.219;control_sleep=1,control_sleep
+874068C9,Dampening Rune,,200,1,Requiem - Magic Redone.esp,False,True,stealth_muffle=0.502,
+87410740,Blur,,200,1,Requiem - Magic Redone.esp,False,True,defense_armor=0.2;defense_resist_ranged=0.2,defense_resist_ranged
+8D00080F,Corrode,,200,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.861;weakness_armor=0.476,weakness_armor
+8D000816,Fire Shell on Self,,200,1,Requiem - Magic Redone.esp,False,True,resist_fire=0.00806,
+8D000817,Frost Shell on Self,,200,1,Requiem - Magic Redone.esp,False,True,resist_frost=0.0232,
+8D000818,Shock Shell on Self,,200,1,Requiem - Magic Redone.esp,False,True,resist_shock=0.00844,
+8D000822,Waterwalking,,200,1,Requiem - Magic Redone.esp,False,True,movement_water_walking=1,movement_water_walking
+8D00082F,Dire Weakness to Fire,,200,1,Synthesis - Spell Absorption.esp,False,True,weakness_fire=0.5,weakness_fire
+8D000830,Dire Weakness to Frost,,200,1,Synthesis - Spell Absorption.esp,False,True,weakness_frost=0.467,weakness_frost
+8D000831,Dire Weakness to Shock,,200,1,Synthesis - Spell Absorption.esp,False,True,weakness_shock=0.389,weakness_shock
+8D00086E,Burden,,200,1,Synthesis - Spell Absorption.esp,False,True,control_slow=0.0015,control_slow
+8D000892,Jump,,200,1,Requiem - Magic Redone.esp,False,True,movement_jump_fall=0.502,
+8D00597D,Allure,,200,1,Synthesis - Spell Absorption.esp,False,True,influence_calm=0.146,
+8D005987,Alluring Aura,,200,1,Requiem - Magic Redone.esp,False,True,fortify_skill_speech=0.173,
+8D005A1B,Agony,,200,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.966,
+8D005A46,Blindness,,200,1,Synthesis - Spell Absorption.esp,False,True,control_blind=1,control_blind
+8D005CF8,Resist Poison on Self,,200,1,Requiem - Magic Redone.esp,False,True,resist_poison=0.0595,
+8D005D04,Abjuration,,200,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.114;control_stagger=0.898;influence_banish=0.00641,control_stagger
+8D005D9D,Conjure Spirit Ice Wraith,,200,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+8D005DC0,Blink,,200,1,Requiem - Magic Redone.esp,False,True,summon_creature=0.169,
+8D005DD3,Conjure Spirit Chaurus,,200,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+8D005DF3,Silent Steps on Self,,200,1,Requiem - Magic Redone.esp,False,True,stealth_muffle=0.502;movement_speed=0.178,movement_speed
+8D005DF8,Petrify,,200,1,Synthesis - Spell Absorption.esp,False,True,control_paralysis=0.169;control_stagger=0.533,control_stagger
+8D005E5A,Bound Greatsword,,200,1,Requiem - Magic Redone.esp,False,True,summon_bound_weapon=0.502,
+8D005E5B,Bound Warhammer,,200,1,Requiem - Magic Redone.esp,False,True,summon_bound_weapon=0.502,
+8D005E5C,Bound Quarterstaff,,200,1,Requiem - Magic Redone.esp,False,True,summon_bound_weapon=0.502,
+8D005E9E,Chameleon on Self,,200,1,Requiem - Magic Redone.esp,False,True,defense_armor=0.0691;fortify_skill_sneak=0.0977,
+8D005F35,Decoy,,200,1,Requiem - Magic Redone.esp,False,True,summon_creature=0.339,
+8D005FB7,Purify,,200,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.114;control_stagger=0.898,control_stagger
+8D005FDF,Dire Weakness to Poison,,200,1,Synthesis - Spell Absorption.esp,False,True,weakness_poison=0.812,weakness_poison
+8D006046,Conjure Spirit Fire Wyrm,,200,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+8D006058,Soul Burst,,200,1,Requiem - Magic Redone.esp,False,True,soul_trap=0.502,soul_trap
+8D00609E,Conjure Banekin,,200,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature_shock=0.339;summon_creature=0.339,
+8D0061B2,Cure Disease on Self,,200,1,Requiem - Magic Redone.esp,False,True,cure_disease=1,
+8D0061C4,Conjure Spirit Storm Wyrm,,200,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+9811A3E3,Conjure Aetherial Spider,,200,1,LoreRim - World Fixes.esp,False,True,summon_creature=0.339,
+9A3775CC,Divine Intervention,,200,1,Wintersun - Reqtificated.esp,False,True,utility_teleport=1,utility_teleport
+9F24D696,Conjure Shadow Knight,,200,1,LoreRim Dreamstride.esp,False,True,summon_creature=0.339,
+0004DEEC,Rally,,225,1,Requiem - Magic Redone.esp,False,True,regen_stamina=0.147;influence_rally=0.502,
+8D005956,Drain Shadows,,225,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.0799;damage_magicka=0.0803;damage_stamina=0.0281;drain_vital_health=0.146;drain_vital_magicka=0.208;drain_vital_stamina=0.0556,drain_vital_health;drain_vital_magicka;drain_vital_stamina
+8D005A43,Rage,,225,1,Synthesis - Spell Absorption.esp,False,True,influence_frenzy=0.348,influence_frenzy
+8D005EC1,Fog of Disorientation,,225,1,Synthesis - Spell Absorption.esp,False,True,stealth_muffle=1,
+00045F9D,Chain Lightning,,240,1,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.158;damage_magicka=0.0784;control_stagger=0.135,control_stagger
+0001C789,Fireball,,240,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.759;control_stagger=0.135,control_stagger
+020038B6,Sunburst,,240,1,Synthesis - Spell Absorption.esp,False,True,damage_health_sun=0.316,
+FE00985F,Elemental Bolt,,240,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.0194;damage_health_frost=0.0115;damage_health_shock=0.0104;damage_magicka=0.095;control_paralysis=0.0846;control_stagger=0.135;control_slow=0.0371,control_stagger;control_slow
+FE03786A,Banish Undead,,240,1,Synthesis - Spell Absorption.esp,False,True,control_stagger=0.898;influence_banish=0.016,control_stagger
+FE06589D,Essence Drain,,240,1,Synthesis - Spell Absorption.esp,False,True,absorb_health=0.262;absorb_magicka=0.28;absorb_stamina=0.289;control_stagger=0.135,absorb_health;absorb_stamina;control_stagger
+FE06591A,Entropic Flame,,240,1,Ancient Blood - Magic Redone Patch.esp,False,True,damage_health_magic=0.114;weakness_magic=0.325,weakness_magic
+FE066824,Arcane Penance,,240,1,Requiem - Dark Hierophant Magic - Magic Redone Patch.esp,False,True,damage_health_magic=0.114;damage_stamina=0.0335;control_stagger=0.135,control_stagger
+230F40A4,Heavy Flame,,240,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.759;control_stagger=0.135,control_stagger
+230D0989,Expel Shade,,240,1,Synthesis - Spell Absorption.esp,False,True,absorb_health=0.892;control_disarm=1,absorb_health;control_disarm
+230D5A90,Scarlet Shock,,240,1,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.968;absorb_health=0.892;control_stagger=0.135,absorb_health;control_stagger
+231178F8,Spark of Life,,240,1,LoreRim - Spells and Magic Effects.esp,False,True,absorb_health=0.957,absorb_health
+25584017,Ease Burden,,240,1,LoreRim - Spells and Magic Effects.esp,False,True,utility_carry_weight=0.0737,
+2A05839B,Virulent Spray,,240,2,Synthesis - Spell Absorption.esp,False,False,,
+671E742B,Aura of Thorns,,240,2,Triumvirate - Magic Redone Patch.esp,False,True,restore_health=0.12;restore_health_other=0.12,
+67224110,Iron Maiden,,240,1,Triumvirate - Magic Redone Patch.esp,False,True,damage_health_magic=0.918;damage_magicka=0.142,
+6727009A,Call Hound of Hircine,,240,2,Triumvirate - Magic Redone Patch.esp,False,True,summon_creature=0.0846,
+6727F3B8,Spirit of Thornbriar,,240,1,Triumvirate - Magic Redone Patch.esp,False,True,damage_health_poison=0.211,
+6728E6EB,Force of Nature,,240,1,Triumvirate - Magic Redone Patch.esp,False,True,damage_magicka=0.74,
+6735E384,Summon Wind Fylgja,,240,1,Triumvirate - Magic Redone Patch.esp,False,True,damage_magicka=0.991;summon_creature=0.586,
+FE4D5802,Fortify Warmth,,240,1,LoreRim - Spells and Magic Effects.esp,False,True,survival_warmth=0.0526,
+8702A074,Icy Burst,,240,1,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.779;control_paralysis=0.238;control_stagger=0.135;control_slow=0.0062,control_stagger;control_slow
+8D00083E,Cluster Shot,,240,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.399;control_stagger=0.135,control_stagger
+8D005A57,Lightning Burst,,240,1,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.378;damage_magicka=0.0784;control_stagger=0.135,control_stagger
+8D005AD3,Arcane Burst,,240,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.114;control_stagger=0.135,control_stagger
+8D005AD4,Entropic Burst,,240,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.184;damage_stamina=0.0637;control_stagger=0.135,control_stagger
+8D005B7D,Consuming Burst,,240,1,Synthesis - Spell Absorption.esp,False,True,absorb_health=0.539;control_stagger=0.135,absorb_health;control_stagger
+8D005C19,Poison Cloud,,240,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.338;control_paralysis=0.238,
+8D005F24,Necrotic Burst,,240,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.399;control_stagger=0.135,control_stagger
+8D00621F,Meltdown,,240,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.873;weakness_armor=0.195,weakness_armor
+8D006222,Ice Armor,,240,1,Requiem - Magic Redone.esp,False,True,resist_frost=0.00386;defense_armor=0.0691,
+8D006225,Lightning Shackles,,240,1,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.0795;damage_magicka=0.0784;control_slow=0.00133,control_slow
+9F2B2B58,Night Terror,,240,1,Synthesis - Spell Absorption.esp,False,True,influence_frenzy=0.305;influence_rally=0.101,influence_frenzy
+FE066893,Arcane Penance Arm,,245,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_bound_weapon=0.67,
+0005AD5E,Ebonyflesh on Self,,250,1,Requiem - Magic Redone.esp,False,True,defense_armor=0.244,
+00027EB6,Invisibility,,250,1,Requiem - Magic Redone.esp,False,True,defense_armor=0.3;stealth_invisibility=0.293,
+FE037856,Conjure Skeleton Marksman,,250,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+FE06782F,Race Against Time,,250,1,Requiem - Obscure Magic - Magic Redone Patch.esp,False,True,stealth_invisibility=0.197,
+FE067831,Nature's Fury,,250,1,Synthesis - Spell Absorption.esp,False,True,control_stagger=0.494,control_stagger
+2F03A7E7,Conjure Sadraaka the Forgotten Draugr,,250,1,Gray Cowl of Nocturnal - Requiem Patch.esp,False,True,summon_creature_shock=0.339;summon_creature=0.339,
+8703CA1F,Transmute Muscles on Self,,250,1,Requiem - Magic Redone.esp,False,True,fortify_vital_health=0.0375,
+87153D0E,Transmute Muscles on Target,,250,1,Requiem - Magic Redone.esp,False,True,fortify_vital_health=0.0375,
+87270459,Conjure Skeletal Warlock,,250,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+87345B36,Ebonyflesh on Target,,250,1,Requiem - Magic Redone.esp,False,True,defense_armor=0.244,
+8D000811,Bounce on Self,,250,1,LoreRim - Spells and Magic Effects.esp,False,True,defense_reflect=0.0551,defense_reflect
+8D00086A,Accelerate on Self,,250,1,Requiem - Magic Redone.esp,False,True,movement_speed=0.119,movement_speed
+8D005B3B,Disintegrate,,250,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.895;weakness_armor=0.488,weakness_armor
+8D005B4E,Fire Shield on Self,,250,1,Requiem - Magic Redone.esp,False,True,resist_fire=0.0121,
+8D005B4F,Frost Shield on Self,,250,1,Requiem - Magic Redone.esp,False,True,resist_frost=0.027,
+8D005B50,Shock Shield on Self,,250,1,Requiem - Magic Redone.esp,False,True,resist_shock=0.0127,
+8D005B62,Encumber,,250,1,Synthesis - Spell Absorption.esp,False,True,control_slow=0.0157,control_slow
+8D005DD4,Conjure Spirit Chaurus Hunter,,250,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+8D005E71,Bound Armor,,250,1,Requiem - Magic Redone.esp,False,True,defense_armor=0.5,
+8D005F5C,Shadow Runner,,250,1,Requiem - Magic Redone.esp,False,True,stealth_invisibility=0.502;movement_speed=0.0297,movement_speed
+305585A9,Conjure Soul Tormentor,,287.096,1,Vigilant.esm,False,True,summon_creature=0.502,
+0009CE26,Conjure Flaming Wolf,,300,1,LoreRim - Spells and Magic Effects.esp,False,False,,
+0006F953,Command Daedra,,300,1,Synthesis - Spell Absorption.esp,False,True,control_stagger=0.898;influence_command=0.176,control_stagger;influence_command
+0006F952,Expel Daedra,,300,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.184;control_stagger=0.898;influence_banish=0.0128,control_stagger
+0004D3F8,Repel Lesser Undead,,300,1,Synthesis - Spell Absorption.esp,False,True,control_stagger=0.872;influence_turn_undead=0.0144,control_stagger
+000211ED,Bound Heavy Bow,,300,1,Requiem - Magic Redone.esp,False,True,summon_bound_weapon=0.502,
+020045BA,Conjure Boneman,,300,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+FE009858,Hangman's Noose,,300,1,Synthesis - Spell Absorption.esp,False,True,absorb_health=0.875,absorb_health
+FE067823,Aedric Scepter,,300,1,Requiem - Obscure Magic - Magic Redone Patch.esp,False,True,summon_bound_weapon=0.502,
+3010C893,Conjure Blood Scion,,300,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+3010F6B4,Conjure Vernaccus,,300,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+30110C7F,Conjure Aria the Whisperer,,300,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+30110C89,Conjure King of Bloodsucker,,300,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+301125A0,Conjure Warden Uighool,,300,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+30113C4F,Conjure Vigilant Baltholo,,300,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+30116720,Conjure Knight of Ordrer,,300,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_shock=0.339;summon_creature=0.339,
+30116721,Conjure Priest of Ordrer,,300,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_shock=0.339;summon_creature=0.339,
+30116725,Conjure Sentinel of Ordrer,,300,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_shock=0.339;summon_creature=0.339,
+3011E0A4,Conjure Caliburn the Selector,,300,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+301258B0,Bound Flame Bow,,300,1,Lorerim - Vigilant Patch.esp,False,True,summon_bound_weapon=0.502,
+3012A7B8,Conjure Mountain Eater,,300,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+3013B4F3,Conjure Shambles,,300,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+3013B4F5,Conjure Shambles Lord,,300,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+301B9239,Conjure Varla,,300,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+301BA56C,Conjure Paladin Melus,,300,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+301BCBC9,Conjure Gardener,,300,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+30273504,Conjure Auroran,,300,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_shock=0.339;summon_creature=0.339,
+302F2035,Bound Meridia's Bow,,300,1,Lorerim - Vigilant Patch.esp,False,True,summon_bound_weapon=0.502,
+300C5852,Conjure Dionion,,300,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+300D69F8,Blinding Great Fireball,,300,1,Lorerim - Vigilant Patch.esp,False,True,damage_health_fire=0.0194,
+300EFC34,Conjure Vigilant Altano,,300,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+3010831E,Conjure Ancient Flame Queen,,300,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+6730818A,Shadow Dance,,300,1,Triumvirate - Magic Redone Patch.esp,False,True,movement_speed=0.5,movement_speed
+67330A43,Nightblade,,300,1,Triumvirate - Magic Redone Patch.esp,False,True,,
+67423DB0,Fissure,,300,1,Triumvirate - Magic Redone Patch.esp,False,True,control_stagger=0.5,control_stagger
+87028533,Nightmare,,300,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.184;influence_fear=0.176,
+87029006,Greater Blink,,300,1,Requiem - Magic Redone.esp,False,True,summon_creature=0.169,
+87073737,Shadow Stride on Self,,300,1,Requiem - Magic Redone.esp,False,True,stealth_invisibility=0.502;movement_speed=0.119,movement_speed
+87345B2F,Veil of Silence,,300,1,Requiem - Magic Redone.esp,False,True,stealth_muffle=0.502,
+8742936F,Shadow Cloak on Self,,300,1,Requiem - Magic Redone.esp,False,True,defense_armor=0.4;stealth_invisibility=0.339,
+8748263E,Shadow Shield on Self,,300,1,Requiem - Magic Redone.esp,False,True,defense_armor=0.25;defense_resist_ranged=0.25,defense_resist_ranged
+87498AD8,Muffling Sphere,,300,1,Requiem - Magic Redone.esp,False,True,stealth_muffle=0.502;movement_speed=0.178,movement_speed
+87AD3887,Open Adept Lock,,300,1,Requiem - Magic Redone.esp,False,True,utility_unlock=0.5,
+8D00596D,Terror,,300,1,Synthesis - Spell Absorption.esp,False,True,influence_fear=0.961,
+8D005A1E,Command,,300,1,Synthesis - Spell Absorption.esp,False,True,influence_command=0.0294,influence_command
+8D005A47,Serenity,,300,1,Synthesis - Spell Absorption.esp,False,True,influence_calm=0.543,
+8D005B56,Haste on Self,,300,1,Requiem - Magic Redone.esp,False,True,movement_speed=0.178,movement_speed
+8D005B5D,Grow on Self,,300,1,Requiem - Magic Redone.esp,False,True,utility_size=1,utility_size
+8D005B5F,Reduce on Self,,300,1,Requiem - Magic Redone.esp,False,True,utility_size=1,utility_size
+8D005B74,Dimension Door,,300,1,Requiem - Magic Redone.esp,False,True,summon_creature=0.169,
+8D005D00,Fortify Attributes on Self,,300,1,Requiem - Magic Redone.esp,False,True,fortify_vital_health=0.0375;fortify_vital_magicka=0.00373;fortify_vital_stamina=0.00382,
+8D005D0A,Greater Abjuration,,300,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.184;control_stagger=0.898;influence_banish=0.0128,control_stagger
+8D005DA7,Bound Light Bow,,300,1,Requiem - Magic Redone.esp,False,True,summon_bound_weapon=0.502,
+8D005E5D,Bound Heavy Crossbow,,300,1,Requiem - Magic Redone.esp,False,True,summon_bound_weapon=0.502,
+8D005E5E,Bound Light Crossbow,,300,1,Requiem - Magic Redone.esp,False,True,summon_bound_weapon=0.502,
+8D005EBD,Fog of Blindness,,300,1,Synthesis - Spell Absorption.esp,False,True,control_blind=1,control_blind
+8D005EC8,Noise Rune,,300,1,Synthesis - Spell Absorption.esp,False,True,stealth_muffle=1,
+8D005ECD,Step through Shadows,,300,1,Requiem - Magic Redone.esp,False,True,weakness_armor=0.0854;utility_teleport=1,weakness_armor;utility_teleport
+8D005EDC,Fog of Pain,,300,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.966,
+8D005EEB,Silence,,300,1,Synthesis - Spell Absorption.esp,False,True,control_silence=1,control_silence
+8D005EF4,Crippling Shadows,,300,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.142;damage_magicka=0.108;damage_stamina=0.0508;drain_vital_health=0.244;drain_vital_magicka=0.333;drain_vital_stamina=0.222,drain_vital_health;drain_vital_magicka;drain_vital_stamina
+8D005FB9,Sanctify,,300,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.184;control_stagger=0.898,control_stagger
+8D005FD7,Ash Cloud,,300,1,Synthesis - Spell Absorption.esp,False,True,control_paralysis=0.169;control_stagger=0.533,control_stagger
+8D00603C,Conjure Scamp,,300,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+8D006190,Conjure Death Hound,,300,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+8D006205,Resist Lesser Magic on Self,,300,1,Requiem - Magic Redone.esp,False,True,resist_magic=0.00493,
+00045F9C,Ice Sphere,,320,1,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.779;control_paralysis=0.238;control_stagger=0.135;control_slow=0.0062,control_stagger;control_slow
+0003AEA3,Lightning Cloak,,320,1,Requiem - Magic Redone.esp,False,True,damage_health_shock=0.971;resist_shock=0.00422,
+0003AEA2,Frost Cloak,,320,1,Requiem - Magic Redone.esp,False,True,damage_health_frost=0.985;resist_fire=0.00403,
+0003AE9F,Flame Cloak,,320,1,Requiem - Magic Redone.esp,False,True,damage_health_fire=0.981;resist_frost=0.00772,
+020038B5,Sunfire Cloak,,320,1,LoreRim - Spells and Magic Effects.esp,False,True,defense_armor=0.0244,
+0401772D,Whirlwind Cloak,,320,1,Requiem - Magic Redone.esp,False,True,control_stagger=0.535;movement_speed=0.0594,control_stagger;movement_speed
+FE00985B,Elemental Burst,,320,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.759;damage_health_frost=0.06;damage_health_shock=0.0249;damage_magicka=0.147;control_paralysis=0.0846;control_stagger=0.135;control_slow=0.0375,control_stagger;control_slow
+FE009D64,Paralysis Rune,,320,1,Synthesis - Spell Absorption.esp,False,True,control_paralysis=0.0846,
+FE06590E,Bats Banquet,,320,1,Synthesis - Spell Absorption.esp,False,True,absorb_health=0.539;control_stagger=0.135,absorb_health;control_stagger
+FE066826,Arcane Aura - Fanning,,320,1,Requiem - Dark Hierophant Magic - Magic Redone Patch.esp,False,True,damage_health_magic=0.677,
+FE066827,Arcane Aura - Shielding,,320,1,Requiem - Dark Hierophant Magic - Magic Redone Patch.esp,False,True,damage_health_magic=0.677;defense_ward=0.0606,
+FE067820,Flaming Skull,,320,1,Synthesis - Spell Absorption.esp,True,True,damage_health_fire=0.884;control_stagger=0.135,control_stagger
+FE067822,Elemental Susceptibility,,320,1,Synthesis - Spell Absorption.esp,False,True,drain_vital_health=0.0244;drain_vital_magicka=0.0417;weakness_magic=0.025;control_slow=0.00121,drain_vital_health;drain_vital_magicka;weakness_magic;control_slow
+FE067824,Infernal Mist,,320,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.759;control_stagger=0.135,control_stagger
+FE06782A,Storm Zone,,320,1,Requiem - Obscure Magic - Magic Redone Patch.esp,False,True,damage_health_shock=0.869,
+FE06782C,Blazing Frost,,320,1,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.779;control_paralysis=0.238;control_stagger=0.135;control_slow=0.0191,control_stagger;control_slow
+FE06782E,Hollowjack Lantern,,320,1,Requiem - Obscure Magic - Magic Redone Patch.esp,False,True,influence_fear=0.0707;vision_light=0.5,
+FE06B817,Simmerseed,,320,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.295;damage_stamina=0.271;control_stagger=0.35,control_stagger
+233F352C,Conjure Grave Guardian,,320,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+2A028C72,Necrotic Rejuvenation,,320,1,LoreRim - Spells and Magic Effects.esp,False,True,restore_health=0.386,
+2A04BA5F,Decay,,320,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.523,
+2A0F9B60,Necrotic Sacrifice,,320,1,LoreRim - Spells and Magic Effects.esp,False,True,control_stagger=0.898,control_stagger
+39001950,Miasmic Cloud,,320,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.232;control_paralysis=0.238,
+3900196A,Miasmic Cloak,,320,1,LoreRim - Miasma Patch.esp,False,True,damage_health_poison=0.966;resist_poison=0.0238,
+66140B03,Soul Cloak,,320,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,soul_trap=0.339,soul_trap
+8D005A58,Flame Sphere,,320,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.759;control_stagger=0.135,control_stagger
+8D005A5A,Lightning Sphere,,320,1,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.378;damage_magicka=0.0784;control_stagger=0.135,control_stagger
+8D005B8E,Whirlwind Sphere,,320,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.114;control_stagger=0.519,control_stagger
+8D005C1A,Poison Cloak,,320,1,Requiem - Magic Redone.esp,False,True,damage_stamina=0.98;resist_poison=0.0238,
+8D005C3F,Poison Sphere,,320,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.338;control_paralysis=0.238,
+8D005C98,Radiant Sphere,,320,1,Synthesis - Spell Absorption.esp,False,True,damage_health_sun=0.265,
+8D005CB9,Arcane Cloak,,320,1,Requiem - Magic Redone.esp,False,True,resist_magic=0.0197,
+8D005CBA,Entropic Cloak,,320,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.927;resist_magic=0.00985,
+8D005CF4,Arcane Sphere,,320,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.114;control_stagger=0.135,control_stagger
+8D005CF5,Entropic Sphere,,320,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.184;damage_stamina=0.0637;control_stagger=0.135,control_stagger
+8D005D87,Absorbing Cloak,,320,1,Requiem - Magic Redone.esp,False,True,fortify_vital_health=0.0375;absorb_health=0.982,absorb_health
+8D005FC6,Earth Cloak,,320,1,Requiem - Magic Redone.esp,False,True,defense_armor=0.061;control_stagger=0.535,control_stagger
+8D005FE4,Necrotic Sphere,,320,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.399;control_stagger=0.135,control_stagger
+8D006051,Necrotic Cloak,,320,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.927,
+0010F7EE,Thunderbolt,,330,1,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.578;damage_magicka=0.093;control_stagger=0.135,control_stagger
+0010F7ED,Incinerate,,330,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.884;control_stagger=0.135,control_stagger
+0010F7EC,Icy Spear,,330,1,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.909;control_paralysis=0.268;control_stagger=0.135;control_slow=0.0072,control_stagger;control_slow
+39001976,Miasmic Missile,,330,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.359;control_paralysis=0.268,
+87025F29,Venomous Strike,,330,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.43;control_stagger=0.135,control_stagger
+87027FA8,Devour Magicka,,330,1,Synthesis - Spell Absorption.esp,False,True,absorb_magicka=0.963,
+87027FAA,Devour Stamina,,330,1,Synthesis - Spell Absorption.esp,False,True,absorb_stamina=0.979,absorb_stamina
+8D00085B,Telekinetic Strike,,330,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.0695;control_stagger=0.519,control_stagger
+8D00088D,Transmute Disintegration,,330,1,Synthesis - Spell Absorption.esp,False,True,drain_vital_health=0.293,drain_vital_health
+8D005A9A,Searing Flames,,330,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.932,
+8D005A9B,Freezing Cold,,330,1,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.947;control_paralysis=0.268;control_slow=0.0072,control_slow
+8D005A9C,Electrocute,,330,1,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.87;damage_magicka=0.093,
+8D005ACF,Arcane Strike,,330,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.184;control_stagger=0.135,control_stagger
+8D005AD0,Entropic Strike,,330,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.421;damage_stamina=0.13;control_stagger=0.135,control_stagger
+8D005B84,Devour Health,,330,1,Synthesis - Spell Absorption.esp,False,True,absorb_health=0.87;control_stagger=0.135,absorb_health;control_stagger
+8D005C1B,Viperbolt,,330,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.468;control_paralysis=0.268,
+8D005C62,Contamination,,330,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.625;control_paralysis=0.268,
+8D005C6F,Radiant Strike,,330,1,Synthesis - Spell Absorption.esp,False,True,damage_health_sun=0.456,
+8D005CC6,Searing Sunburn,,330,1,Synthesis - Spell Absorption.esp,False,True,damage_health_sun=0.706,
+8D005D18,Arcane Discharge,,330,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.421,
+8D005D19,Entropic Discharge,,330,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.688;damage_stamina=0.152,
+8D005D5E,Greater Healing,,330,1,Requiem - Magic Redone.esp,False,True,restore_health=0.386;restore_stamina=0.501,
+8D005F23,Necrotic Bolt,,330,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.677;control_stagger=0.135,control_stagger
+8D005F90,Whirlwind Strike,,330,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.184;control_stagger=0.519,control_stagger
+8D005FC2,Boulder Strike,,330,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.677;control_stagger=0.135,control_stagger
+8D005FF4,Ice Cage,,330,1,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.0668;control_paralysis=0.169,
+8D00605F,Necrotic Drain,,330,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.779,
+0004DEEE,Frenzy,,340,1,Synthesis - Spell Absorption.esp,False,True,influence_frenzy=0.348,influence_frenzy
+67191252,Wildshape,,360,1,Triumvirate - Magic Redone Patch.esp,False,True,movement_speed=0.5,movement_speed
+00065BD7,Reanimate Corpse,,400,1,Requiem - Magic Redone.esp,False,True,summon_creature=0.502;summon_reanimate=0.224,
+0005DD60,Repel Undead,,400,1,Synthesis - Spell Absorption.esp,False,True,control_stagger=0.898;influence_turn_undead=0.0202,control_stagger
+0005312D,Circle of Protection,,400,1,Requiem - Magic Redone.esp,False,True,influence_fear=0.0335,
+040177AF,Ash Rune,,400,1,Synthesis - Spell Absorption.esp,False,True,control_paralysis=0.169;control_stagger=0.533,control_stagger
+FE001805,Conjure Putrid Zombie,,400,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+FE009857,Touch of Death,,400,1,Synthesis - Spell Absorption.esp,False,True,absorb_health=0.91,absorb_health
+FE06481D,Aura of Dark Dreams,,400,1,Frostbitten Dreams - Magic Redone Patch.esp,False,True,weakness_armor=0.256;influence_fear=0.0267,weakness_armor
+FE064861,Fluttering Shadows,,400,1,Frostbitten Dreams - Magic Redone Patch.esp,False,True,weakness_armor=0.256;influence_fear=0.0692,weakness_armor
+FE065818,Bats Form,,400,1,Ancient Blood - Magic Redone Patch.esp,False,False,,
+FE06583A,Cascading Torment,,400,2,Synthesis - Spell Absorption.esp,False,True,damage_magicka=0.0793;absorb_health=0.266,absorb_health
+FE066822,Arcane Absolution,,400,2,Requiem - Dark Hierophant Magic - Magic Redone Patch.esp,False,True,damage_health_magic=0.0429;damage_stamina=0.00972,
+FE067821,Radiant Oppression,,400,2,Synthesis - Spell Absorption.esp,False,True,damage_health_sun=0.11,
+FE06B818,Nocturne Pollen,,400,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.43;control_stagger=0.494,control_stagger
+2A002D5A,Summon Wispmother,,400,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+2A04BA68,Poison Shroud,,400,1,LoreRim - Spells and Magic Effects.esp,False,True,damage_health_poison=0.966,
+67205A94,Holy Shock,,400,1,Triumvirate - Magic Redone Patch.esp,False,True,damage_health_shock=0.977,
+6721EFFF,Life Tap,,400,1,Triumvirate - Magic Redone Patch.esp,False,True,damage_health_magic=0.0695;damage_magicka=0.0784;damage_stamina=0.0194;absorb_health=0.972,absorb_health
+6722E324,Conjure Ravagor,,400,1,Triumvirate - Magic Redone Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+6727F3B4,Bramble Growth,,400,2,Triumvirate - Magic Redone Patch.esp,False,True,damage_health_poison=0.62,
+6735E36E,Create Earth Totem,,400,1,Triumvirate - Magic Redone Patch.esp,False,True,summon_creature=0.339,
+673B9685,Spirit Storm,,400,2,Synthesis - Spell Absorption.esp,False,True,restore_stamina=0.0438;damage_health_magic=0.114;damage_magicka=0.142,
+8702851A,Dispel on Self,,400,1,Requiem - Magic Redone.esp,False,True,cure_dispel=1,
+8706F5B9,Conjure Spectral Archer,,400,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+8706F5C4,Conjure Spectral Warrior,,400,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+872F173F,Greater Healing Aura on Self,,400,1,Requiem - Magic Redone.esp,False,True,restore_health=0.755;restore_stamina=0.711,
+872F1743,Greater Healing Aura on Target,,400,1,Requiem - Magic Redone.esp,False,True,restore_health=0.755;restore_stamina=0.711,
+8A000836,Summon Ghostly Warmaiden,,400,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.268,
+8D00084C,Enlarge on Self,,400,1,Requiem - Magic Redone.esp,False,True,utility_size=1,utility_size
+8D000857,Shrink on Self,,400,1,Requiem - Magic Redone.esp,False,True,utility_size=1,utility_size
+8D005953,Shadow Wolf,,400,1,Requiem - Magic Redone.esp,True,True,summon_creature=0.268,
+8D005B2A,Open Expert Lock,,400,1,Requiem - Magic Redone.esp,False,True,utility_unlock=0.5,
+8D005D07,Greater Fortify Attributes on Self,,400,1,Requiem - Magic Redone.esp,False,True,fortify_vital_health=0.0403;fortify_vital_magicka=0.00746;fortify_vital_stamina=0.00763,
+8D005D9E,Conjure Spirit Sabrecat,,400,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+8D005EC2,Blind Rune,,400,1,Synthesis - Spell Absorption.esp,False,True,control_blind=1,control_blind
+8D005ED0,Shadow Door,,400,1,Requiem - Magic Redone.esp,False,True,utility_teleport=1,utility_teleport
+8D005EDD,Pain Rune,,400,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.966,
+8D005EE9,Sleep,,400,1,Synthesis - Spell Absorption.esp,False,True,control_paralysis=0.219;control_sleep=1,control_sleep
+8D005F0F,Dominate,,400,1,Synthesis - Spell Absorption.esp,False,True,influence_command=0.0588,influence_command
+8D005F4B,Hallucination,,400,1,Requiem - Magic Redone.esp,False,True,summon_creature=0.339,
+8D006207,Resist Magic on Self,,400,1,Requiem - Magic Redone.esp,False,True,resist_magic=0.0148,
+9811A3E8,Conjure Aetherial Sphere,,400,1,LoreRim - World Fixes.esp,False,True,summon_creature=0.339,
+9F270DDF,Conjure Lesser Shadow Omen,,400,1,LoreRim Dreamstride.esp,False,True,summon_creature_shock=0.339;summon_creature=0.339,
+FE945824,Conjure Titanic Frost Atronach,,400,1,Ryn's Mods - Reqtificated.esp,False,True,summon_creature_frost=0.339;summon_creature=0.339,
+0004DEEF,Rout,,450,1,Synthesis - Spell Absorption.esp,False,True,influence_fear=0.961,
+0004DEED,Pacify,,450,1,Synthesis - Spell Absorption.esp,False,True,influence_calm=0.543,
+040177B7,Frenzy Rune,,450,1,Synthesis - Spell Absorption.esp,False,True,influence_frenzy=0.348,influence_frenzy
+8701B7C2,Invisibility Sphere,,450,1,Requiem - Magic Redone.esp,False,True,defense_armor=0.4;stealth_invisibility=0.339,
+8D005EEC,Fog of Silence,,450,1,Synthesis - Spell Absorption.esp,False,True,control_silence=1,control_silence
+8D005F15,Fog of Shadows,,450,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.142;damage_magicka=0.108;damage_stamina=0.0508;drain_vital_health=0.244;drain_vital_magicka=0.333;drain_vital_stamina=0.222,drain_vital_health;drain_vital_magicka;drain_vital_stamina
+0007E8E5,Lightning Vortex,,480,2,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.58;damage_magicka=0.105,
+FE009855,Mara's Wrath,,480,1,LoreRim - Spells and Magic Effects.esp,False,True,damage_health_fire=0.945,
+FE009856,Elemental Blast,,480,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.759;damage_health_frost=0.0783;damage_health_shock=0.0436;damage_magicka=0.192;control_paralysis=0.0846;control_stagger=0.135;control_slow=0.0375,control_stagger;control_slow
+FE063820,Sunlight Targe,,480,1,Requiem - Holy Templar Magic - Magic Redone Patch.esp,False,True,damage_health_sun=0.926,
+6730D2A4,Pull Through Shadows,,480,1,Synthesis - Spell Absorption.esp,False,True,weakness_armor=0.585;control_stagger=0.136,weakness_armor;control_stagger
+673AF459,Visions of Healing,,480,1,Triumvirate - Magic Redone Patch.esp,False,True,restore_health=0.837;restore_stamina=0.0284,
+8701BD25,Arcane Vortex,,480,2,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.191,
+87026495,Flame Vortex,,480,2,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.888,
+87028529,Venomous Shock,,480,2,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.456,
+87029B02,Frost Vortex,,480,2,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.911;control_paralysis=0.293;control_slow=0.00802,control_slow
+8D005AF4,Entropic Vortex,,480,2,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.428;damage_stamina=0.133,
+8D005C55,Poison Vortex,,480,2,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.456;control_paralysis=0.293,
+8D005C95,Solar Vortex,,480,2,Synthesis - Spell Absorption.esp,False,True,damage_health_sun=0.544,
+8D005F26,Necrotic Vortex,,480,2,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.684,
+000B62EE,Grand Healing,,495,1,Requiem - Magic Redone.esp,False,True,restore_health=0.386;restore_stamina=0.501;restore_health_other=0.386,
+00035D81,Lightning Wall,,495,2,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.158;damage_magicka=0.093,
+00035D80,Frost Wall,,495,2,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.374;control_paralysis=0.268;control_slow=0.0072,control_slow
+00035D7F,Fire Wall,,495,2,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.364,
+FE065843,Leeching Aurora,,495,1,Synthesis - Spell Absorption.esp,False,True,absorb_health=0.947;control_stagger=0.483;control_slow=0.144,absorb_health;control_stagger;control_slow
+FE065906,Blood Tendrils,,495,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.0695,
+FE067827,Celestial Vortex,,495,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.114,
+87027FB0,Telekinetic Disarm,,495,1,Synthesis - Spell Absorption.esp,False,True,control_stagger=0.898,control_stagger
+87027FB2,Telekinetic Nova,,495,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.0799;control_stagger=0.519,control_stagger
+87029AF5,Fire Nova,,495,1,Requiem - Magic Redone.esp,False,True,damage_health_fire=0.892;control_stagger=0.135,control_stagger
+8D000887,Greater Empowered Weapon,,495,1,Requiem - Magic Redone.esp,False,False,,
+8D005A8F,Frost Nova,,495,1,Requiem - Magic Redone.esp,False,True,damage_health_frost=0.915;control_paralysis=0.268;control_stagger=0.135;control_slow=0.0072,control_stagger;control_slow
+8D005A90,Lightning Nova,,495,1,Requiem - Magic Redone.esp,False,True,damage_health_shock=0.732;damage_magicka=0.093;control_stagger=0.135,control_stagger
+8D005AD5,Arcane Nova,,495,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.21;control_stagger=0.135,control_stagger
+8D005AD6,Entropic Nova,,495,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.564;damage_stamina=0.141;control_stagger=0.135,control_stagger
+8D005B89,Devouring Nova,,495,1,Requiem - Magic Redone.esp,False,True,absorb_health=0.875;control_stagger=0.135,absorb_health;control_stagger
+8D005B93,Whirlwind Nova,,495,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.21;control_stagger=0.519,control_stagger
+8D005B99,Devouring Weapon,,495,1,Requiem - Magic Redone.esp,False,False,,
+8D005BC3,Greater Fire Weapon,,495,1,Requiem - Magic Redone.esp,False,False,,
+8D005BC4,Greater Frost Weapon,,495,1,Requiem - Magic Redone.esp,False,False,,
+8D005BC5,Greater Lightning Weapon,,495,1,Requiem - Magic Redone.esp,False,False,,
+8D005C11,Greater Arcane Weapon,,495,1,Requiem - Magic Redone.esp,False,False,,
+8D005C12,Greater Entropic Weapon,,495,1,Requiem - Magic Redone.esp,False,False,,
+8D005C24,Poison Wall,,495,2,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.211;control_paralysis=0.268,
+8D005C46,Greater Poison Weapon,,495,1,Requiem - Magic Redone.esp,False,False,,
+8D005C4A,Poison Nova,,495,1,Requiem - Magic Redone.esp,False,True,damage_health_poison=0.54;control_paralysis=0.268;control_stagger=0.135,control_stagger
+8D005C7F,Radiant Nova,,495,1,LoreRim - Spells and Magic Effects.esp,False,True,damage_health_sun=0.574;control_stagger=0.135,control_stagger
+8D005C8C,Radiant Wall,,495,2,Synthesis - Spell Absorption.esp,False,True,damage_health_sun=0.265,
+8D005CCD,Greater Radiant Weapon,,495,1,Requiem - Magic Redone.esp,False,False,,
+8D005CEC,Arcane Wall,,495,2,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.0695,
+8D005CED,Entropic Wall,,495,2,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.126;damage_stamina=0.0378,
+8D005F25,Necrotic Nova,,495,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.695;control_stagger=0.135,control_stagger
+8D005FCD,Tremor,,495,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.695;control_stagger=0.135,control_stagger
+8D005FFA,Eruption,,495,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.0709;control_stagger=0.135,control_stagger
+8D005FFF,Lightning Hook,,495,1,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.0318;damage_magicka=0.093,
+8D006060,Necrotic Weapon,,495,1,Requiem - Magic Redone.esp,False,False,,
+8D006069,Necrotic Wall,,495,2,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.184,
+8D0060BD,Telekinetic Weapon,,495,1,Requiem - Magic Redone.esp,False,False,,
+8D0060C1,Wind Weapon,,495,1,Requiem - Magic Redone.esp,False,False,,
+0401CDF6,Conjure Ash Spawn,,500,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+FE037854,Conjure Tomb Guardian,,500,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+FE037877,Conjure Skeleton Champion,,500,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+FE06481E,Shadow Familiar,,500,1,Frostbitten Dreams - Magic Redone Patch.esp,False,True,summon_creature=0.339,
+FE065816,Conjure Stone Gargoyle,,500,1,Ancient Blood - Magic Redone Patch.esp,False,True,summon_creature=0.339,
+2D096172,Summon Swamp Spriggan,,500,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+2E0495AC,Encase In Nightmare,,500,1,Sleepwalking - Requiem Patch.esp,False,True,damage_health_shock=0.974;soul_trap=0.293,soul_trap
+2F000815,Summon Goron,,500,1,Gray Cowl of Nocturnal - Requiem Patch.esp,False,True,summon_creature=0.339,
+3010D83A,Conjure Laza of Ordrer,,500,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_shock=0.339;summon_creature=0.339,
+3010D83B,Conjure Laza of Ordrer (Twin Fang),,500,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_shock=0.339;summon_creature=0.339,
+3010F6AC,Conjure Child of Oblivion,,500,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+30110C70,Conjure Menta Na,,500,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+30110C75,Conjure Sir Casimir,,500,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+30110C7A,Conjure Maram the Massacrer,,500,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+30110C84,Conjure Vigilant Aredhel,,500,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+30115EBB,Conjure Abbot Cosmas,,500,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+30116723,Conjure Great Atronach of Ordrer,,500,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_shock=0.339;summon_creature=0.339,
+3013B505,Conjure Wizard Manthar,,500,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+3013BAAF,Conjure Bourlor,,500,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+30152143,Conjure Sir Juncan,,500,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+3019EB9A,Conjure Grey Prince,,500,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+301BCBD1,Conjure Sir Torolf,,500,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+301E2C32,Conjure Gallant Figure of Gorieus,,500,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+3023611A,Conjure Ritho,,500,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+302C2410,Conjure Auroran Battlelord,,500,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_shock=0.339;summon_creature=0.339,
+302C2411,Conjure Auroran Guardian,,500,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_shock=0.339;summon_creature=0.339,
+302C2413,Conjure Auroran Valkyrie,,500,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_shock=0.339;summon_creature=0.339,
+300F6B56,Conjure Dregas the Foolkiller,,500,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+300FD09E,Conjure Deathbringer,,500,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+3010832B,Conjure Ancient Flame Lord,,500,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+87027FB4,Detect Aura,,500,1,Requiem - Magic Redone.esp,False,True,vision_detect_life=0.222,vision_detect_life
+8703DA6B,Telekinetic Grab,,500,2,Requiem - Magic Redone.esp,False,True,control_grab=1,control_grab
+87AD3886,Open Master Lock,,500,1,Requiem - Magic Redone.esp,False,True,utility_unlock=0.5,
+8D005DD2,Conjure Spirit Spider,,500,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+8D005DE2,Conjure Ghostly Scourge,,500,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+8D006211,Control,,500,1,Synthesis - Spell Absorption.esp,False,True,influence_command=0.109,influence_command
+00096D94,Reanimate Revenant,,600,1,Requiem - Magic Redone.esp,False,True,summon_creature=0.502;summon_reanimate=0.239,
+000204C3,Conjure Flame Atronach,,600,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+020045B8,Conjure Mistman,,600,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+FE001807,Conjure Dread Zombie,,600,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+FE00984F,Fenrik's Welcome,,600,1,LoreRim - Spells and Magic Effects.esp,False,True,stealth_invisibility=0.293,
+FE064819,Insomnia,,600,1,Frostbitten Dreams - Magic Redone Patch.esp,False,True,damage_health_frost=0.909;weakness_armor=0.317;control_slow=0.0911;influence_fear=0.222,weakness_armor;control_slow
+FE06A814,Celestial Rays,,600,1,Synthesis - Spell Absorption.esp,False,True,damage_health_sun=0.699,
+FE06A815,Stardust,,600,1,Synthesis - Spell Absorption.esp,False,True,damage_health_sun=0.544,
+FE06B81A,Twilight Sickle,,600,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.295;control_stagger=0.35,control_stagger
+FE06C80B,Apparition,,600,1,Requiem - Wizarding Traversal - Magic Redone Patch.esp,False,False,,
+FE06C80D,Mist Apparition,,600,1,Requiem - Wizarding Traversal - Magic Redone Patch.esp,False,False,,
+FE06C80E,Apparition Travel,,600,1,Requiem - Wizarding Traversal - Magic Redone Patch.esp,False,False,,
+254A9F3C,Ice Volley,,600,1,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.901;control_paralysis=0.169;control_stagger=0.135;control_slow=0.0911,control_stagger;control_slow
+254A9F35,Transmogrify,,600,1,LoreRim - Spells and Magic Effects.esp,False,True,,
+254A9EA2,Fade Other,,600,1,LoreRim - Spells and Magic Effects.esp,False,True,stealth_invisibility=0.419,
+671A0588,Cloudkill,,600,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.56;damage_stamina=0.137,
+671D8106,Obedience,,600,1,Triumvirate - Magic Redone Patch.esp,False,True,influence_rally=0.0817;influence_command=0.0797,influence_command
+6722E326,Conjure Magister,,600,1,Triumvirate - Magic Redone Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+6731C5C1,Draining Shroud,,600,1,Triumvirate - Magic Redone Patch.esp,False,True,absorb_magicka=0.979,
+673F637F,Possession,,600,1,Triumvirate - Magic Redone Patch.esp,False,True,fortify_combat_attack_damage=0.484;control_stagger=0.452;influence_frenzy=0.349,control_stagger;influence_frenzy
+87026499,Lightning Cascade,,600,1,Synthesis - Spell Absorption.esp,False,True,control_stagger=0.874,control_stagger
+87027FAC,Absorb Essence,,600,1,Synthesis - Spell Absorption.esp,False,True,absorb_health=0.539;absorb_magicka=0.583;absorb_stamina=0.589;control_stagger=0.135,absorb_health;absorb_stamina;control_stagger
+8702C0F3,Whispers of Death,,600,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.421;influence_fear=0.251,
+87343391,Polymorph,,600,1,Requiem - Magic Redone.esp,False,True,,
+87417E1E,Fog of Sleep,,600,1,Synthesis - Spell Absorption.esp,False,True,control_paralysis=0.219;control_sleep=1,control_sleep
+875BF693,Shadow Sanctuary,,600,1,Requiem - Magic Redone.esp,False,True,defense_ethereal=0.219;movement_speed=0.0099,movement_speed
+8D005A25,Calm Rune,,600,1,Synthesis - Spell Absorption.esp,False,True,influence_calm=0.543,
+8D005A2C,Fear Rune,,600,1,Synthesis - Spell Absorption.esp,False,True,influence_fear=0.961,
+8D005D9B,Conjure Spirit Bear,,600,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+8D005DDB,Conjure Spriggan,,600,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+8D005DE3,Conjure Ghostly Deathlord,,600,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+8D005EED,Silence Rune,,600,1,Synthesis - Spell Absorption.esp,False,True,control_silence=1,control_silence
+8D005F16,Shadow Rune,,600,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.142;damage_magicka=0.108;damage_stamina=0.0508;drain_vital_health=0.244;drain_vital_magicka=0.333;drain_vital_stamina=0.222,drain_vital_health;drain_vital_magicka;drain_vital_stamina
+FE06584C,Blood Whirlwind,,660,1,Synthesis - Spell Absorption.esp,False,True,absorb_health=0.0899,absorb_health
+FE06589C,Blood Extraction,,660,1,Synthesis - Spell Absorption.esp,False,True,absorb_health=0.892;control_stagger=0.135,absorb_health;control_stagger
+233BB989,Overbearing Flames,,660,1,LoreRim - Spells and Magic Effects.esp,False,True,damage_health_fire=0.965;control_slow=0.182,control_slow
+FE08C816,Supercharged Sprites,,660,1,Elemental Mastery Magic - Magic Redone Patch.esp,False,True,damage_health_shock=0.0104,
+FE08C825,Diamond Splash,,660,1,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.945;control_paralysis=0.169;control_stagger=0.533,control_stagger
+FE08C829,Flare Storm,,660,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.158;control_stagger=0.135,control_stagger
+87027FAE,Telekinetic Blast,,660,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.0695;control_stagger=0.519,control_stagger
+870688F9,Greater Fire Rune,,660,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.884,
+870688FA,Greater Frost Rune,,660,1,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.909;control_paralysis=0.268;control_slow=0.0072,control_slow
+870688FC,Greater Lightning Rune,,660,1,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.578;damage_magicka=0.093;control_stagger=0.135,control_stagger
+87270465,Teleport Vitals,,660,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.421;utility_teleport=1,utility_teleport
+8D005AC2,Fire Blast,,660,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.884;control_stagger=0.135,control_stagger
+8D005AC5,Frost Blast,,660,1,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.909;control_paralysis=0.268;control_stagger=0.135;control_slow=0.0072,control_stagger;control_slow
+8D005AC6,Lightning Blast,,660,1,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.578;damage_magicka=0.093;control_stagger=0.135,control_stagger
+8D005AEE,Arcane Blast,,660,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.184;control_stagger=0.135,control_stagger
+8D005AEF,Entropic Blast,,660,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.421;damage_stamina=0.13;control_stagger=0.135,control_stagger
+8D005B86,Devouring Blast,,660,1,Synthesis - Spell Absorption.esp,False,True,absorb_health=0.87;control_stagger=0.135,absorb_health;control_stagger
+8D005B96,Whirlwind Blast,,660,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.184;control_stagger=0.519,control_stagger
+8D005C44,Greater Poison Rune,,660,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.468;control_paralysis=0.268,
+8D005C4F,Poison Blast,,660,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.468;control_paralysis=0.268,
+8D005C83,Radiant Blast,,660,1,Synthesis - Spell Absorption.esp,False,True,damage_health_sun=0.456,
+8D005C8E,Greater Sun Rune,,660,1,Synthesis - Spell Absorption.esp,False,True,damage_health_sun=0.544,
+8D005CAF,Greater Arcane Rune,,660,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.184,
+8D005CB0,Greater Entropic Rune,,660,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.421;damage_stamina=0.13,
+8D005DB3,Conjure Oblivion Flame,,660,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.884,
+8D005DB4,Conjure Oblivion Frost,,660,1,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.909,
+8D005DB5,Conjure Oblivion Storm,,660,1,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.578,
+8D005FB0,Necrotic Rune,,660,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.677,
+8D005FB4,Dispel Soul Gem on Target,,660,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.677;control_stagger=0.503,control_stagger
+8D00605E,Necrotic Blast,,660,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.677;control_stagger=0.135,control_stagger
+000204C4,Conjure Frost Atronach,,700,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature_frost=0.339;summon_creature=0.339,
+FE037870,Conjure Cursed Spectre,,700,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+FE03784E,Conjure Skeleton Warlock,,700,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+2E04E6DB,Greater Encase In Nightmare,,700,1,Sleepwalking - Requiem Patch.esp,False,True,damage_health_shock=0.988;soul_trap=0.293,soul_trap
+8726DC9B,Shadow Executioner,,700,1,Requiem - Magic Redone.esp,False,True,summon_creature=0.238,
+8D005D9C,Conjure Spirit Troll,,700,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+8D005DDC,Conjure Spriggan Matron,,700,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+8D005F17,Shadow Assassin,,700,1,Requiem - Magic Redone.esp,False,True,summon_creature=0.238,
+8D006191,Conjure Gargoyle,,700,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+FE70280C,Summon Spider Daedra,,700,1,LoreRim - NPCs and Races.esp,False,True,summon_creature_shock=0.339;summon_creature=0.339,
+000CDB70,Dragonhide on Self,,800,1,Requiem - Magic Redone.esp,False,True,defense_armor=0.256,
+00096D95,Reanimate Dread Zombie,,800,1,Requiem - Magic Redone.esp,False,True,regen_health=0.00649;summon_creature=0.502;summon_reanimate=0.463,
+000204C5,Conjure Storm Atronach,,800,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature_shock=0.339;summon_creature=0.339,
+020045B3,Conjure Wrathman,,800,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+04017782,Conjure Ash Guardian,,800,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+0C000870,Conjure Dark Seducer Archer,,800,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+0C00086F,Conjure Golden Saint Archer,,800,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+FE063822,Hallowed Flare,,800,1,Requiem - Holy Templar Magic - Magic Redone Patch.esp,False,True,damage_health_sun=0.441,
+FE064816,Mind Terror,,800,1,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.901;weakness_armor=0.256;control_slow=0.0615;influence_fear=0.0598,weakness_armor;control_slow
+FE06481A,Midnight Globe,,800,1,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.0567;weakness_armor=0.317,weakness_armor
+FE065888,Conjure Herald of Torment,,800,1,Ancient Blood - Magic Redone Patch.esp,False,True,summon_creature=0.339,
+FE06A817,Gravity Diamond,,800,1,Synthesis - Spell Absorption.esp,False,True,control_slow=0.166,control_slow
+FE06B819,Hailthorns,,800,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.338;control_paralysis=0.419;control_stagger=0.135;control_slow=0.175,control_stagger;control_slow
+2742E819,Shapeshift: Argonian,,800,1,LoreRim - Spells and Magic Effects.esp,False,True,stealth_disguise=0.635,stealth_disguise
+27438A2D,Shapeshift: Breton,,800,1,LoreRim - Spells and Magic Effects.esp,False,True,stealth_disguise=0.635,stealth_disguise
+27438A3A,Shapeshift: Dark Elf,,800,1,LoreRim - Spells and Magic Effects.esp,False,True,stealth_disguise=0.635,stealth_disguise
+27438A3B,Shapeshift: High Elf,,800,1,LoreRim - Spells and Magic Effects.esp,False,True,stealth_disguise=0.635,stealth_disguise
+27438A3D,Shapeshift: Imperial,,800,1,LoreRim - Spells and Magic Effects.esp,False,True,stealth_disguise=0.635,stealth_disguise
+27438A3F,Shapeshift: Khajiit,,800,1,LoreRim - Spells and Magic Effects.esp,False,True,stealth_disguise=0.635,stealth_disguise
+27438A41,Shapeshift: Nord,,800,1,LoreRim - Spells and Magic Effects.esp,False,True,stealth_disguise=0.635,stealth_disguise
+27438A43,Shapeshift: Orc,,800,1,LoreRim - Spells and Magic Effects.esp,False,True,stealth_disguise=0.635,stealth_disguise
+27438A45,Shapeshift: Redguard,,800,1,LoreRim - Spells and Magic Effects.esp,False,True,stealth_disguise=0.635,stealth_disguise
+27438A47,Shapeshift: Wood Elf,,800,1,LoreRim - Spells and Magic Effects.esp,False,True,stealth_disguise=0.635,stealth_disguise
+2A04BA63,Enervate,,800,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.734;control_slow=0.182,control_slow
+671D2FF0,Spirit Guardian,,800,1,Triumvirate - Magic Redone Patch.esp,False,True,summon_creature=1,
+6728E6E7,Chase the Horizon,,800,1,Triumvirate - Magic Redone Patch.esp,False,True,utility_teleport=1,utility_teleport
+673AF45F,Stave of Binding,,800,1,Triumvirate - Magic Redone Patch.esp,False,True,control_paralysis=1,
+8702851B,Dispel on Target,,800,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.758;cure_dispel=1,
+87029003,Etherealize on Self,,800,1,Requiem - Magic Redone.esp,False,True,defense_ethereal=0.502,
+87029004,Etherealize on Target,,800,1,Requiem - Magic Redone.esp,False,True,defense_ethereal=0.502,
+87029019,Conjure Spirit Steed,,800,1,Requiem - Magic Redone.esp,False,False,,
+8702CBC9,Teleport,,800,1,Requiem - Magic Redone.esp,False,True,summon_creature=0.169,
+87345B38,Dragonhide on Target,,800,1,Requiem - Magic Redone.esp,False,True,defense_armor=0.256,
+8D000893,Jump Mountains,,800,1,Requiem - Magic Redone.esp,False,True,movement_jump_fall=0.219,
+8D005DDD,Conjure Spriggan Earth Mother,,800,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+8D005EEA,Sleep Rune,,800,1,Synthesis - Spell Absorption.esp,False,True,control_paralysis=0.219;control_sleep=1,control_sleep
+8D00607C,Conjure Spirit Wispmother,,800,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+8D0060A3,Conjure Burnt Spriggan,,800,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+0010DDEC,Conjure Dremora Lord,,1000,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature_shock=0.339;summon_creature=0.339,
+00109111,Transmute Ore,,1000,1,Requiem - Magic Redone.esp,False,True,utility_transmute=1,utility_transmute
+0007E8DD,Call to Arms,,1000,1,Requiem - Magic Redone.esp,False,True,regen_stamina=0.176;influence_rally=0.502,
+FE065819,Harvest of Bats,,1000,1,Ancient Blood - Magic Redone Patch.esp,False,False,,
+FE066823,Arcane Retribution,,1000,1,Requiem - Dark Hierophant Magic - Magic Redone Patch.esp,False,True,restore_stamina=0.0613;damage_health_magic=0.00464;control_stagger=0.483,control_stagger
+FE066829,Arcane Inhibition,,1000,1,Requiem - Dark Hierophant Magic - Magic Redone Patch.esp,False,True,damage_magicka=0.252,
+FE06981F,Novasphere,,1000,1,Requiem - Sonic Mage - Magic Redone Patch.esp,False,True,damage_health_magic=0.399;control_stagger=0.898;control_disarm=1,control_stagger;control_disarm
+30113C46,Conjure Jyggalag,,1000,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_shock=0.339;summon_creature=0.339,
+3012A7B3,Conjure Mary the Dark Virgin,,1000,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature=0.339,
+301404FE,Sealed Sun,,1000,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.974;control_stagger=0.135,control_stagger
+30140503,Conjure Pelinal,,1000,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+30194C39,Conjure Morihaus,,1000,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+3022A059,Conjure Pope Megus,,1000,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+302C2415,Conjure Umaril,,1000,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_shock=0.339;summon_creature=0.339,
+67224113,Decrepify,,1000,1,Triumvirate - Magic Redone Patch.esp,False,True,damage_stamina=0.991;weakness_magic=0.175,weakness_magic
+870461E5,Conjure Dremora Headhunter,,1000,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature_shock=0.339;summon_creature=0.339,
+870461F5,Conjure Spirit Werewolf,,1000,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+8715B3E3,Veil of Shadows,,1000,1,Requiem - Magic Redone.esp,False,True,defense_armor=0.5;stealth_invisibility=0.339,
+8752D476,Fog of Nightmare,,1000,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.677;influence_fear=0.345,
+8756DAAA,Mistress of the Dark,,1000,1,Requiem - Magic Redone.esp,False,True,summon_creature=0.197,
+875BA754,Tormenting Storm,,1000,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.976,
+8D000864,Titanize,,1000,1,Requiem - Magic Redone.esp,False,True,utility_size=1,utility_size
+8D005D11,Divine Intervention,,1000,1,Requiem - Magic Redone.esp,False,True,summon_creature=0.169,
+8D00620C,Vanish,,1000,1,Requiem - Magic Redone.esp,False,True,stealth_invisibility=1,
+000B62E6,Paralyzing Storm,,1200,1,Requiem - Magic Redone.esp,False,True,control_paralysis=0.0846;control_stagger=0.533,control_stagger
+0007E8E4,Blizzard,,1200,1,Requiem - Magic Redone.esp,False,True,damage_health_frost=0.949;control_paralysis=0.293;control_stagger=0.135,control_stagger
+0007E5D5,Conjure Flame Thrall,,1200,1,Requiem - Magic Redone.esp,False,True,summon_creature_fire=0.697;summon_creature=0.697,
+04033C66,Conjure Seeker,,1200,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature_shock=0.339;summon_creature=0.339,
+FE037852,Conjure Ancient Deathpriest,,1200,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+FE037861,Conjure Bone Colossus,,1200,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+0C000A0B,Conjure Dark Seducer,,1200,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+0C0008CB,Conjure Golden Saint,,1200,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+0C19D3FA,Conjure Staada,,1200,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.238,
+FE064818,Colors of Nightmare,,1200,1,Frostbitten Dreams - Magic Redone Patch.esp,False,True,damage_health_frost=0.949;weakness_armor=0.476;control_slow=0.158,weakness_armor;control_slow
+FE06589A,Blood Implosion,,1200,1,Ancient Blood - Magic Redone Patch.esp,False,True,absorb_health=0.958,absorb_health
+FE066820,Arcane Cross,,1200,1,LoreRim - Spells and Magic Effects.esp,False,True,damage_health_magic=0.829;damage_stamina=0.469;control_stagger=0.135,control_stagger
+2557F904,Call of the Wild,,1200,1,LoreRim - Spells and Magic Effects.esp,False,True,influence_command=0.21,influence_command
+25581C45,Call of the Dead,,1200,1,LoreRim - Spells and Magic Effects.esp,False,True,influence_command=0.21,influence_command
+67025EB2,Night Gate,,1200,1,Triumvirate - Magic Redone Patch.esp,False,True,utility_teleport=1,utility_teleport
+671AF898,Hurl Into Oblivion,,1200,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.939;damage_stamina=0.151;weaken_regen_health=0.462;control_stagger=0.875,weaken_regen_health;control_stagger
+67214DC5,Storm of Vengeance,,1200,1,Triumvirate - Magic Redone Patch.esp,False,True,damage_health_fire=0.884,
+6722E328,Conjure Leviathan,,1200,1,Triumvirate - Magic Redone Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+672ACD25,Sacred Hearth,,1200,1,Triumvirate - Magic Redone Patch.esp,False,True,utility_teleport=1,utility_teleport
+67330A2E,Draining Mist,,1200,1,Triumvirate - Magic Redone Patch.esp,False,True,absorb_magicka=0.999,
+673AF461,Shield of Awe,,1200,1,Triumvirate - Magic Redone Patch.esp,False,True,,
+87029B0E,Meteor Strike,,1200,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.925;control_stagger=0.135,control_stagger
+8702D134,Transmute Corpus,,1200,1,Synthesis - Spell Absorption.esp,False,True,drain_vital_health=0.317,drain_vital_health
+8702F1C2,Telekinetic Execution,,1200,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.114;control_stagger=0.519,control_stagger
+870461E6,Conjure Dremora Archmage,,1200,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature_shock=0.339;summon_creature=0.339,
+8706F5CD,Conjure Ghostly Frost Lich,,1200,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+8D00085E,Tornado,,1200,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.399;control_stagger=0.519;utility_unlock=0.5,control_stagger
+8D005BA8,Mark and Recall,,1200,1,Requiem - Magic Redone.esp,False,True,summon_creature=0.169,
+8D005DBE,Greater Teleport,,1200,1,Requiem - Magic Redone.esp,False,True,summon_creature=0.169,
+8D005DC5,Conjure Spirit Broodmother,,1200,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+8D005E1C,Conjure Ghostly Flame Lich,,1200,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+8D005E1D,Conjure Ghostly Storm Lich,,1200,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+8D005FA6,Control Weather,,1200,1,Requiem - Magic Redone.esp,False,True,influence_command=0.5,influence_command
+8D005FD0,Earthquake,,1200,1,Requiem - Magic Redone.esp,False,True,utility_telekinesis=1,utility_telekinesis
+8D005FDA,Ash Storm,,1200,1,Requiem - Magic Redone.esp,False,True,control_paralysis=0.169;control_stagger=0.533,control_stagger
+8D006218,Shadow Clone,,1200,1,Requiem - Magic Redone.esp,False,True,summon_creature=0.197,
+FE696806,Shadow Clone on Self,,1200,1,Shadow Clone on Self.esp,False,False,,
+000E0CCF,Guardian Circle,,1500,1,Requiem - Magic Redone.esp,False,True,influence_fear=0.104,
+0008C1AB,Bane of the Undead,,1500,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.677;control_stagger=0.899;influence_turn_undead=0.0593,control_stagger
+0007E8DE,Hysteria,,1500,1,Requiem - Magic Redone.esp,False,True,influence_fear=0.962,
+0007E8DB,Harmony,,1500,1,Requiem - Magic Redone.esp,False,True,influence_calm=0.565,
+0007E8DA,Mayhem,,1500,1,Requiem - Magic Redone.esp,False,True,influence_frenzy=0.697,influence_frenzy
+0007E5D6,Conjure Frost Thrall,,1500,1,Requiem - Magic Redone.esp,False,True,summon_creature_frost=0.697;summon_creature=0.697,
+87027FA1,Bend Time,,1500,1,Requiem - Magic Redone.esp,False,True,utility_slow_time=0.169,utility_slow_time
+8D005A16,Enthrall,,1500,1,Synthesis - Spell Absorption.esp,False,True,influence_command=0.5,influence_command
+8D005F48,Shadow Storm,,1500,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.21;damage_magicka=0.146;damage_stamina=0.0734;drain_vital_health=0.293;drain_vital_magicka=0.417;drain_vital_stamina=0.278,drain_vital_health;drain_vital_magicka;drain_vital_stamina
+0007E8DF,Reanimate Dead Thrall,,1600,1,Requiem - Magic Redone.esp,False,True,regen_health=0.104;summon_creature=0.978;summon_reanimate=0.672,
+FE063829,Wrath of the Heavens,,1600,1,Requiem - Holy Templar Magic - Magic Redone Patch.esp,False,True,damage_health_sun=0.993,
+6727F3B6,Spirit of the Sun,,1600,1,Triumvirate - Magic Redone Patch.esp,False,True,restore_health=0.961,
+0007E5D7,Conjure Storm Thrall,,1800,1,Requiem - Magic Redone.esp,False,True,summon_creature_shock=0.697;summon_creature=0.697,
+0007A82B,Fire Storm,,1800,1,Requiem - Magic Redone.esp,False,True,damage_health_fire=0.945;control_stagger=0.135,control_stagger
+0B147D95,Conjure Ayleid Lich,,1800,1,LoreRim - Spells and Magic Effects.esp,False,True,summon_creature=0.339,
+3010C89E,Conjure Molag Bal,,1800,1,Lorerim - Vigilant Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+671DD20C,Exodus,,1800,1,Triumvirate - Magic Redone Patch.esp,False,True,fortify_combat_attack_damage=0.839;influence_rally=0.241,
+671EC531,Mass Immortality,,1800,1,Triumvirate - Magic Redone Patch.esp,False,True,restore_health=0.996;restore_health_other=0.996,
+6731C5B8,Nightfall,,1800,1,Triumvirate - Magic Redone Patch.esp,False,True,defense_armor=0.2,
+8702958D,Arcane Storm,,1800,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.677;control_stagger=0.135,control_stagger
+87029AF4,Venomous Storm,,1800,1,Requiem - Magic Redone.esp,False,True,damage_health_poison=0.734;control_stagger=0.135,control_stagger
+875C1E31,Phantasmal Miasma,,1800,1,Requiem - Magic Redone.esp,False,True,control_paralysis=0.219;control_sleep=1,control_sleep
+8D00085F,Whirlwind Storm,,1800,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.677;control_stagger=0.519,control_stagger
+8D00087B,Telekinetic Storm,,1800,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.184;control_stagger=0.519,control_stagger
+8D005AB7,Lightning Storm,,1800,1,Requiem - Magic Redone.esp,False,True,damage_health_shock=0.94;damage_magicka=0.105;control_stagger=0.135,control_stagger
+8D005ABD,Ice Storm,,1800,1,Requiem - Magic Redone.esp,False,True,damage_health_frost=0.951;control_paralysis=0.293;control_stagger=0.135;control_slow=0.00802,control_stagger;control_slow
+8D005AF9,Entropic Storm,,1800,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.779;damage_stamina=0.272;control_stagger=0.135,control_stagger
+8D005BA3,Devouring Storm,,1800,1,Requiem - Magic Redone.esp,False,True,absorb_health=0.919;control_stagger=0.135,absorb_health;control_stagger
+8D005C1C,Poison Storm,,1800,1,Requiem - Magic Redone.esp,False,True,damage_health_poison=0.747;control_paralysis=0.293;control_stagger=0.135,control_stagger
+8D005C91,Solar Storm,,1800,1,LoreRim - Spells and Magic Effects.esp,False,True,damage_health_sun=0.721;control_stagger=0.135,control_stagger
+8D005D0E,Mass Healing,,1800,1,Requiem - Magic Redone.esp,False,True,restore_health=0.562;restore_stamina=0.665;restore_health_other=0.562,
+8D005F27,Necrotic Storm,,1800,1,Requiem - Magic Redone.esp,False,True,damage_health_magic=0.829;control_stagger=0.135,control_stagger
+FE063825,Sanctuary,,2000,1,Requiem - Holy Templar Magic - Magic Redone Patch.esp,False,True,damage_health_magic=0.184,
+FE065900,The Eternal Legion,,2000,1,Ancient Blood - Magic Redone Patch.esp,False,True,summon_creature=0.339,
+FE06682A,Arcane Mass Inhibition,,2000,1,Requiem - Dark Hierophant Magic - Magic Redone Patch.esp,False,True,damage_magicka=0.252,
+FE069809,Mega Reverbra,,2000,1,Requiem - Sonic Mage - Magic Redone Patch.esp,False,True,damage_health_magic=0.758;control_stagger=0.898;control_disarm=1;influence_frenzy=0.271,control_stagger;control_disarm;influence_frenzy
+FE06B81C,Reaper,,2000,1,Synthesis - Spell Absorption.esp,False,True,restore_health=0.279;restore_health_other=0.279;damage_health_poison=0.295;control_stagger=0.35,control_stagger
+FE08C82F,Chaos Furnace,,2000,1,Elemental Mastery Magic - Magic Redone Patch.esp,False,True,damage_health_magic=0.779;control_stagger=0.135,control_stagger
+673BE7AA,Summon Sun Fylgja,,2000,1,Triumvirate - Magic Redone Patch.esp,False,True,damage_magicka=1;summon_creature=0.67,
+FE066821,Arcane Light,,4000,1,Requiem - Dark Hierophant Magic - Magic Redone Patch.esp,False,True,damage_magicka=0.000979,
+FE06A812,Supernova,,4800,1,Requiem - Constellation Magic - Magic Redone Patch.esp,False,True,damage_health_shock=0.94,
+6600541E,Transmutate Stride,Alteration,10,2,Apocalypse - Requiem & Magic Redone Patch.esp,True,True,movement_speed=0.881,movement_speed
+660AAF9E,Grace of Water,Alteration,25,2,Apocalypse - Magic of Skyrim.esp,False,True,fortify_combat_weapon_speed=0.857,
+660DD9E7,Loot Magnet,Alteration,37.1981,1,Apocalypse - Magic of Skyrim.esp,False,True,,
+660064A2,Telepathic Instinct,Alteration,50,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,,
+6600CC14,Raise Wall,Alteration,50,2,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,,
+660AE5B7,Natural Barrier,Alteration,60,2,Apocalypse - Magic of Skyrim.esp,False,True,,
+6600D6F5,Transmutate Strength,Alteration,80,2,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,utility_transmute=1,utility_transmute
+6600B646,Drop Zone,Alteration,100,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,movement_jump_fall=1,
+66098FFF,Tremble,Alteration,132.67,1,Apocalypse - Magic of Skyrim.esp,False,True,damage_stamina=0.999,
+6612649C,Wither,Alteration,150,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,weaken_combat_attack_damage=0.6,weaken_combat_attack_damage
+66007FFD,Transmutate Adventure Gear,Alteration,150,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,utility_transmute=1,utility_transmute
+660803F2,Perilous Path,Alteration,200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,control_stagger=0.5,control_stagger
+66002E31,Undermine,Alteration,200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,control_stagger=0.5,control_stagger
+66006FA6,Ocato's Recital,Alteration,200,1,Apocalypse - Requiem & Magic Redone Patch.esp,True,True,,
+66007A8C,Thundering Hooves,Alteration,200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,regen_stamina=0.154,
+66007A94,Transmutate Fins,Alteration,200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,utility_transmute=1,utility_transmute
+6600C143,Locate Object,Alteration,200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,vision_clairvoyance=1,vision_clairvoyance
+66002E25,Tharn's Prison,Alteration,320,1,Synthesis - Spell Absorption.esp,False,True,control_stagger=0.137,control_stagger
+66085570,Lodesphere,Alteration,384.627,1,Apocalypse - Magic of Skyrim.esp,False,True,utility_telekinesis=1,utility_telekinesis
+66074B84,Hold,Alteration,520,1,Apocalypse - Magic of Skyrim.esp,False,True,control_paralysis=0.293,
+66002E2A,Malviser's Gauntlet,Alteration,600,1,Synthesis - Spell Absorption.esp,False,True,weakness_magic=0.175;control_grab=1,weakness_magic;control_grab
+66003902,Fabricate Object,Alteration,600,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,,
+6600A5EB,Tumble Magnet,Alteration,600,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,,
+6600C13D,Hethoth's Grimoire,Alteration,700,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,,
+66046DBB,Teleport,Alteration,710,1,Apocalypse - Magic of Skyrim.esp,False,True,utility_teleport=1,utility_teleport
+6605ECEE,Battletide,Alteration,800,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,weakness_armor=0.22,weakness_armor
+66005F2B,Wind Running,Alteration,800,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,movement_jump_fall=0.339,
+6600AB69,Detonate Lock,Alteration,800,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,utility_unlock=0.5,
+6600CC16,Knowledge is Power,Alteration,800,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,,
+6607FE79,Talons of Nirn,Alteration,1000,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_stamina=0.988,
+66084A9C,Control Weather,Alteration,1000,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature=1,
+66086B60,Sotha's Maelstrom,Alteration,1000,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,weakness_magic=0.325,weakness_magic
+66124EC7,Thrumming Stone,Alteration,1000,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,control_stagger=0.533,control_stagger
+66124EC9,Acceleration Rune,Alteration,1000,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,control_stagger=0.5,control_stagger
+66003907,Deep Storage,Alteration,1200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,,
+660A59D5,Milestones,Alteration,1400,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,utility_teleport=1,utility_teleport
+660AF0A4,Mark and Recall,Alteration,1450,1,Apocalypse - Magic of Skyrim.esp,False,True,utility_teleport=1,utility_teleport
+6604581C,Entomb,Alteration,1800,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,control_stagger=0.533;influence_fear=0.211,control_stagger
+66006A30,Spell Twine,Alteration,1800,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,,
+66088694,Azure Reconstruction,Conjuration,20,2,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,restore_health=0.12;restore_health_other=0.12;damage_stamina=0.0475;absorb_stamina=0.821,absorb_stamina
+66016F92,Consuming Power,Conjuration,100,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,fortify_combat_attack_damage=0.129;summon_reanimate=0.731,
+660BB97E,Daedric Mind,Conjuration,113.754,1,Apocalypse - Magic of Skyrim.esp,False,True,fortify_vital_health=0.141,
+66017A8E,Conjure Avenging Wraith,Conjuration,200,1,Apocalypse - Requiem & Magic Redone Patch.esp,True,True,summon_creature=0.339,
+66027144,Conjure Cat Totem,Conjuration,200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature=0.339,
+6602CD7E,Atronach Mark,Conjuration,200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,utility_teleport=1,utility_teleport
+66062DA4,Conjure Spirit Cat,Conjuration,215.322,1,Apocalypse - Magic of Skyrim.esp,False,True,summon_creature=0.502,
+66037E17,Conjure Deadeye Captain,Conjuration,250,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature=0.339,
+66012359,Conjure Dremora Churl,Conjuration,250,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+661212EB,Corpse Explosion,Conjuration,300,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_magic=0.5,
+6601A0A4,Bound Daedric Crescent,Conjuration,400,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,,
+66124EC5,Summoning Rune,Conjuration,400,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature=0.0846,
+6607C84E,Bond of Summoning,Conjuration,450,1,Apocalypse - Magic of Skyrim.esp,False,True,summon_creature=1,
+661228A8,Conjure Xivilai Sorcerer,Conjuration,500,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+66012364,Conjure Dremora Pit Fighter,Conjuration,500,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+6601236A,Conjure Lesser Lich,Conjuration,500,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature=0.339,
+6605E222,Rampage,Conjuration,591.503,1,Apocalypse - Magic of Skyrim.esp,False,True,absorb_health=0.972;summon_creature=0.293,absorb_health
+660BB983,Conjure Gateway Wraith,Conjuration,648.879,1,Apocalypse - Magic of Skyrim.esp,False,True,summon_creature=0.635,
+660BA392,Flames of Oblivion,Conjuration,773.447,1,Apocalypse - Magic of Skyrim.esp,False,True,damage_health_magic=0.918,
+660133D6,Conjure Dremora Honor Guard,Conjuration,800,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+66018AE7,Oathbound Guardian,Conjuration,800,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature=0.339,
+660C64B1,Conjure Dremora Mentor,Conjuration,800,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature=0.339,
+66012370,Conjure Xivilai Lord,Conjuration,800,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+660128DF,Conjure Dremora Champion,Conjuration,800,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+660128E8,Conjure Herne,Conjuration,800,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+6608868C,Conjure Battlemage,Conjuration,1000,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature=0.339,
+6604734D,Conjure Bear Totem,Conjuration,1100,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature=0.339,
+6601857E,Power of the Master,Conjuration,1200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_reanimate=0.5,
+6608FDED,Conjure Weeping Daedra,Conjuration,1200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+66100032,Conjure Kyrkrim,Conjuration,1200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature=0.502,
+66123E5B,Conjure Craftlord,Conjuration,1200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature=0.339,
+660128F7,Conjure Dremora Assassin,Conjuration,1200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+660128FA,Conjure Nether Lich,Conjuration,1500,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature=0.339,
+66016F95,Conjure Necrowitch,Conjuration,1500,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature=0.339,
+66019B2D,Conjure Lord of Bindings,Conjuration,1500,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature_fire=0.339;summon_creature=0.339,
+66092B91,Banish Living,Conjuration,2000,1,Synthesis - Spell Absorption.esp,False,True,control_stagger=0.522,control_stagger
+660BB94E,Carbonize,Destruction,39.3306,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.575;control_stagger=0.135,control_stagger
+6602E634,Hailstone,Destruction,50,1,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.0668;control_paralysis=0.268;control_stagger=0.135;control_slow=0.0911,control_stagger;control_slow
+66085594,Unbound Fire,Destruction,50,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.333;control_stagger=0.135,control_stagger
+66109653,Crackle,Destruction,50,1,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.974;damage_magicka=0.0245;control_stagger=0.135,control_stagger
+6601FCD9,Welling Blood,Destruction,80,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,,
+660253C2,Rift Bolt,Destruction,80,1,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.0208;damage_magicka=0.0333;control_stagger=0.135,control_stagger
+6607C83B,Thundercrack,Destruction,80,1,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.378;damage_magicka=0.0333;control_stagger=0.35,control_stagger
+660BDFA7,Pyroclasm,Destruction,98.8018,2,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_fire=0.932,
+661124B7,Firebloom,Destruction,114.955,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.874;control_stagger=0.135,control_stagger
+66106B29,Skull Trap,Destruction,118.301,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_fire=0.873;control_stagger=0.135,control_stagger
+66024E49,Scattershock,Destruction,120,2,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.0795;damage_magicka=0.0784;control_stagger=0.135,control_stagger
+66022DAB,Inferno,Destruction,130,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_fire=0.989,
+66024361,Dragon's Teeth,Destruction,135,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.884;control_stagger=0.135,control_stagger
+660279BD,Creeping Cold,Destruction,135,2,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.374;control_paralysis=0.134;control_slow=0.0911,control_slow
+660279C0,Fracture,Destruction,135,1,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.59;control_paralysis=0.268;control_stagger=0.135;control_slow=0.0911,control_stagger;control_slow
+6602388C,Scorching Hands,Destruction,240,2,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.364,
+66024B44,Ice Shiv,Destruction,240,1,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.165;control_paralysis=0.268;control_stagger=0.135;control_slow=0.0911,control_stagger;control_slow
+66027F2E,Sleet Storm,Destruction,240,2,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.374;control_paralysis=0.134;control_slow=0.0455,control_slow
+660294CD,Bolide,Destruction,240,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.0582,
+660294D4,Bombardment,Destruction,240,2,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.158,
+66044D44,Blood Boil,Destruction,240,2,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_magic=0.138,
+66085910,Incendiary Flow,Destruction,320,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.938;control_stagger=0.789,control_stagger
+661347EE,Frost Nova,Destruction,320,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_frost=0.165;control_paralysis=0.268;control_slow=0.0911,control_slow
+66001879,Electrosphere,Destruction,320,1,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.378;damage_magicka=0.0784;control_stagger=0.135,control_stagger
+66108627,Shattering Crystal,Destruction,330,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_frost=0.945;control_paralysis=0.268,
+6600186D,Shock Nova,Destruction,330,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_shock=0.158;damage_magicka=0.093;control_stagger=0.135,control_stagger
+66002878,Lightning Blast,Destruction,330,1,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.578;damage_magicka=0.093;control_stagger=0.135,control_stagger
+66083A2C,Howling Blast,Destruction,480,2,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.799;weakness_frost=0.5;control_paralysis=0.134;control_slow=0.0911,weakness_frost;control_slow
+660B5D28,Ride the Lightning,Destruction,619.968,1,Apocalypse - Magic of Skyrim.esp,False,True,damage_health_shock=0.988,
+66023316,Apocalypse,Destruction,800,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,,
+660137BE,Fingers of the Mountain,Destruction,1200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_shock=0.998;damage_magicka=0.105;control_stagger=0.135,control_stagger
+6602D068,Cyclonic Rift,Destruction,1200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_shock=0.991;damage_magicka=0.105;control_stagger=0.135,control_stagger
+6602E0C0,Flamestrike,Destruction,1200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_fire=0.925,
+6604733C,Volcano,Destruction,1200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_fire=0.759,
+66048398,Bloodseeker,Destruction,1200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_magic=0.5,
+66083A22,Static Dome,Destruction,1200,1,Synthesis - Spell Absorption.esp,False,True,damage_health_shock=0.131;damage_magicka=0.105;control_stagger=0.135,control_stagger
+66120FA8,Third Era Apocalypse,Destruction,1323.81,1,Apocalypse - Magic of Skyrim.esp,False,True,damage_health_magic=0.984,
+66020A58,Frozen Orb,Destruction,1800,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_frost=0.977;control_paralysis=0.268,
+6602D5DB,Twister,Destruction,1800,1,Synthesis - Spell Absorption.esp,False,True,damage_health_frost=0.993;weaken_regen_stamina=0.154;control_paralysis=0.268;control_slow=0.0911,weaken_regen_stamina;control_slow
+66044264,Forbidden Sun,Destruction,1800,1,Synthesis - Spell Absorption.esp,False,True,damage_health_fire=0.938;control_stagger=0.135,control_stagger
+6603682F,Illusory Flames,Illusion,30,2,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.0429;drain_vital_health=0.2,drain_vital_health
+66037332,Evil Twin,Illusion,80,2,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature=0.0846;stealth_invisibility=1,
+660378A9,Mind Vision,Illusion,100,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,influence_calm=0.274;stealth_invisibility=0.293,
+66058655,Compelling Whispers,Illusion,100,2,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,fortify_combat_attack_damage=0.774;influence_command=0.0423,influence_command
+6600BB25,Dispel Magic,Illusion,100,1,Apocalypse - Requiem & Magic Redone Patch.esp,True,True,damage_magicka=0.105;control_silence=1,control_silence
+660BB953,Deliver Unto Vaermina,Illusion,141.149,1,Synthesis - Spell Absorption.esp,False,True,control_stagger=0.35;influence_rally=0.139,control_stagger
+66017509,Curse of the Silent,Illusion,150,1,Synthesis - Spell Absorption.esp,False,True,damage_magicka=0.19;control_silence=0.169,control_silence
+661132DA,Backlash,Illusion,150,1,Synthesis - Spell Absorption.esp,False,True,damage_magicka=0.237;control_stagger=0.483,control_stagger
+6608558A,Pale Shadow,Illusion,200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_magic=0.5,
+6600BB22,Thoughtsteal,Illusion,200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,weakness_magic=0.175;control_silence=0.339,weakness_magic;control_silence
+6600C0AC,Shared Trauma,Illusion,200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_magic=0.5;weakness_armor=0.0122,weakness_armor
+66032C8B,Illusory Pyre,Illusion,225,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.114;drain_vital_health=0.2,drain_vital_health
+66031C4D,Shadowbond,Illusion,300,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,stealth_invisibility=0.293;movement_speed=0.772,movement_speed
+66043CE1,Figment of Pain,Illusion,300,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_magic=0.5;weakness_armor=0.0244,weakness_armor
+6600AAE8,Ghostwalk,Illusion,300,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,stealth_invisibility=0.293;movement_speed=0.0594,movement_speed
+660A4EF7,Empathic Agony,Illusion,450,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_magic=0.5;absorb_health=0.909,absorb_health
+66127FA7,Blood for Blood,Illusion,450,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature=1,
+6603789F,Seidstone,Illusion,600,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature=0.339,
+660378AE,Mind Control,Illusion,600,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,influence_command=0.0797,influence_command
+66037E24,Vanish,Illusion,600,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,stealth_invisibility=1,
+660416BF,Last Word,Illusion,600,1,Synthesis - Spell Absorption.esp,False,True,control_stagger=0.483;control_silence=0.293,control_stagger;control_silence
+661274CF,Mimic's Cloak,Illusion,600,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,defense_spell_absorb=0.0625,
+660306AC,Enslave the Weak,Illusion,800,1,Synthesis - Spell Absorption.esp,False,True,control_stagger=0.483;influence_command=0.353,control_stagger;influence_command
+66085579,Spectral Warband,Illusion,1000,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature=0.339,
+66085B03,Pull From Eternity,Illusion,1000,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,summon_creature=0.339,
+660C74EA,Harrowing Dirge,Illusion,1000,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_magic=0.5;weakness_armor=0.0732,weakness_armor
+660DD94B,Shroudwalk,Illusion,1000,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,stealth_invisibility=0.339,
+660321BA,Scream of Pain,Illusion,1200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_magic=0.5;absorb_health=0.909,absorb_health
+66129554,Geas Rune,Illusion,1321.48,1,Apocalypse - Magic of Skyrim.esp,False,True,influence_rally=0.288,
+66096A0F,Death March,Illusion,1471.36,1,Apocalypse - Magic of Skyrim.esp,False,True,drain_vital_health=0.122,drain_vital_health
+6605E21C,Wyrd,Illusion,1800,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_magic=0.5,
+66037E1A,Mirror Entity,Illusion,2000,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,influence_command=0.169,influence_command
+6600B5B7,Magicka Void,Illusion,2000,1,Synthesis - Spell Absorption.esp,False,True,damage_health_magic=0.00348;absorb_magicka=0.981,
+66046DC4,Hidden Cobra,Illusion,2400,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_magic=0.0429;stealth_invisibility=0.293,
+66082483,Wild Healing,Restoration,60,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,restore_health=0.163;restore_stamina=0.501,
+6603527C,Holy Spirit,Restoration,100,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_sun=0.963,
+66036A05,Circle of Strength,Restoration,100,1,Apocalypse - Requiem & Magic Redone Patch.esp,True,True,absorb_stamina=0.996,absorb_stamina
+66003E0F,Slay Living,Restoration,100,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_magic=0.5,
+660BB960,Biorhythm,Restoration,120,1,Apocalypse - Magic of Skyrim.esp,False,True,,
+660E8B77,Mystic Wind,Restoration,120,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,restore_magicka=0.278;restore_stamina=0.00438,
+66034D12,Necroplague,Restoration,150,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_poison=0.481;control_paralysis=0.197,
+66036A03,Lamb of Mara,Restoration,150,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,restore_health=0.5;restore_health_other=0.5,
+6613E4FD,Leech Seed,Restoration,150,1,LoreRim - Spells and Magic Effects.esp,False,True,restore_health=0.356;restore_health_other=0.356;absorb_health=0.909;absorb_stamina=0.969;control_paralysis=0.197,absorb_health;absorb_stamina
+660BB95A,Withershins,Restoration,167.418,1,Apocalypse - Magic of Skyrim.esp,False,True,damage_health_magic=0.5,
+6601E701,Resurgence,Restoration,196.653,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,restore_health=0.755;restore_stamina=0.757,
+66035452,Finger of Death,Restoration,200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_magic=0.5,
+66111CFB,Circle of the Moons,Restoration,200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,absorb_magicka=0.972,
+66012214,Horrid Wilting,Restoration,200,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.211;control_paralysis=0.238,
+660159D8,Ruin,Restoration,250,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,,
+6601FCCA,Sealed Resolve,Restoration,250,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,utility_unlock=0.5,
+6613DA15,Tree Rings,Restoration,300,1,LoreRim - Spells and Magic Effects.esp,False,True,fortify_vital_health=0.0259,
+66095F40,Devastate,Restoration,338.951,1,Apocalypse - Magic of Skyrim.esp,False,True,,
+660BFABE,Hemorrhage,Restoration,361.432,1,Apocalypse - Magic of Skyrim.esp,False,True,damage_health_magic=0.114,
+660BB95D,Circle of Glory,Restoration,379.381,1,Apocalypse - Magic of Skyrim.esp,False,True,,
+6601FCCE,Channel Energies,Restoration,400,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,,
+6605F74D,Healing Blossom,Restoration,400,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,restore_health=0.837;restore_stamina=0.794,
+6612B063,Breath of Arkay,Restoration,400,2,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,restore_health=0.137,
+660BFABC,Heart of Thorns,Restoration,406.611,1,Apocalypse - Magic of Skyrim.esp,False,True,damage_health_poison=0.966;damage_health_disease=1;control_stagger=0.35,control_stagger
+6601F1FB,Decompose,Restoration,495,1,Synthesis - Spell Absorption.esp,False,True,absorb_health=0.972,absorb_health
+660A1D9E,Valkyrie's Embrace,Restoration,583.681,1,Apocalypse - Magic of Skyrim.esp,False,True,restore_magicka=1,
+660BAE7D,Hallowed Weapon,Restoration,585.965,1,Apocalypse - Magic of Skyrim.esp,False,True,fortify_combat_attack_damage=0.806,
+6602F66E,Infinite Light,Restoration,600,2,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,restore_health=0.622;restore_health_other=0.622,
+660012DC,Nature's Balance,Restoration,800,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,,
+660B9344,Culling Rune,Restoration,1133.4,1,Synthesis - Spell Absorption.esp,False,True,damage_health_poison=0.857,
+66033CCA,King's Heart,Restoration,1200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,restore_health=0.755,
+66083FA8,Life's Finale,Restoration,1200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_poison=0.954;control_paralysis=0.293,
+6611122C,Dust To Dust,Restoration,1200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_magic=0.5,
+6601220F,Circle of Death,Restoration,1200,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_magic=0.861,
+660B8DCF,Bone Storm,Restoration,1219,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_magic=0.999,
+660BA90B,Defy Death,Restoration,1353.53,1,Apocalypse - Magic of Skyrim.esp,False,True,restore_health=0.957,
+6612CB8D,Worm Shroud,Restoration,1453.12,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,,
+660362C7,Meridia's Wrath,Restoration,1800,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,damage_health_sun=0.934,
+6606C9DA,Resurrection,Restoration,1800,1,Apocalypse - Magic of Skyrim.esp,False,True,summon_reanimate=0.5,
+66086B2E,Godform,Restoration,1800,1,Apocalypse - Requiem & Magic Redone Patch.esp,False,True,restore_magicka=0.796,

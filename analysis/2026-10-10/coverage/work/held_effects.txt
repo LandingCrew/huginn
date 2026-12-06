@@ -1,0 +1,833 @@
+## FECCC01D Weapon Staff of Wandering Stars (held 3920, picks 123) wt=6
+## 00012FCC Spell Healing (held 3920, picks 63) wt=
+     Restore Health[a0 Health mag=16 dur=1 area=0 det=0 hid=0] -> restore_health (data)
+     Respite[a0 Stamina mag=8 dur=1 area=0 det=0 hid=1] -> restore_stamina (data)
+## 0002B96C Spell Ice Spike (held 3562, picks 40) wt=
+     Ice Spike[a5 Health mag=30 dur=0 area=0 det=1 hid=0] -> damage_health_frost (data)
+     Slow[a1  mag=5 dur=2 area=0 det=1 hid=1] -> control_slow (keyword)
+     Deep Freeze[a21 Paralysis mag=0 dur=1 area=0 det=0 hid=1] -> control_paralysis (data)
+     Deep Freeze[a34 Health mag=0 dur=4 area=0 det=1 hid=1] -> control_paralysis (name)
+     Stagger[a33  mag=0.25 dur=0 area=0 det=0 hid=1] -> control_stagger (data)
+     madAbsorbHit1[a1  mag=0 dur=1 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+## 87270455 Spell Conjure Skeletal Hero (held 1503, picks 35) wt=
+     Conjure Skeletal Hero[a18  mag=0 dur=15 area=0 det=0 hid=0] -> summon_creature (data)
+## 37076FA6  Arcane Anchor (held 33, picks 33) wt=
+     Arcane Anchor - Damage Health[a0 Health mag=1 dur=9 area=0 det=1 hid=1] -> damage_health_magic (data)
+     Restore Magicka[a0 Magicka mag=1 dur=9 area=0 det=0 hid=1] -> restore_magicka (data)
+     Arcane Anchor - Movespeed[a0 SpeedMult mag=0 dur=9 area=0 det=1 hid=1] -> control_slow (data)
+## 0005AD5C Spell Oakflesh on Self (held 3920, picks 28) wt=
+     Armor[a34 DamageResist mag=100 dur=60 area=0 det=0 hid=0] -> defense_armor (data)
+     Improved Mage Armor[a34 DamageResist mag=50 dur=60 area=0 det=0 hid=1] -> defense_armor (data)
+     Improved Mage Armor[a34 DamageResist mag=20 dur=60 area=0 det=0 hid=1] -> defense_armor (data)
+     Dispel Armor[a34 DamageResist mag=0 dur=0 area=0 det=0 hid=0] -> defense_armor (data)
+## 87270454 Spell Conjure Skeletal Soldier (held 3920, picks 27) wt=
+     Conjure Skeletal Soldier[a18  mag=0 dur=15 area=0 det=0 hid=0] -> summon_creature (data)
+## 000640B6 Spell Conjure Spirit Wolf (held 3920, picks 26) wt=
+     Conjure Spirit Wolf[a18  mag=0 dur=15 area=0 det=0 hid=0] -> summon_creature (data)
+     Conjure Potent Spirit Wolf[a18  mag=0 dur=15 area=0 det=0 hid=0] -> summon_creature (data)
+## FE350801 Food Waterskin (Full) (held 3712, picks 26) wt=
+     Hydrated[a1  mag=20 dur=900 area=0 det=0 hid=0] -> survival_thirst (name)
+     Restore Thirst[a1  mag=100 dur=0 area=0 det=0 hid=1] -> survival_thirst (name)
+     Waterskin[a1  mag=0 dur=0 area=0 det=0 hid=1] ->  (unmapped)
+## 8D005B76 Spell Absorb Health (held 3920, picks 24) wt=
+     Absorb Health[a4 Health mag=8 dur=0 area=0 det=1 hid=0] -> absorb_health (data)
+     Absorb Health[a0 Fame mag=0 dur=1 area=0 det=1 hid=1] -> absorb_health (name)
+     madAbsorbHit1Conc[a1  mag=0 dur=1 area=0 det=1 hid=1] ->  (helper)
+     [a40  mag=0 dur=1 area=0 det=0 hid=1] ->  (wrapper)
+     [a40  mag=0 dur=1 area=0 det=0 hid=1] ->  (wrapper)
+     [a1  mag=0 dur=1 area=0 det=1 hid=1] ->  (helper)
+## 66017A8E Spell Conjure Avenging Wraith (held 3920, picks 19) wt=
+     Conjure Avenging Wraith[a18  mag=0 dur=15 area=0 det=0 hid=0] -> summon_creature (data)
+## 0002DD2A Spell Sparks (held 3920, picks 14) wt=
+     Sparks[a5 Health mag=16 dur=0 area=0 det=1 hid=0] -> damage_health_shock (data)
+     Electrostatic Discharge[a0 Magicka mag=5 dur=0 area=0 det=1 hid=1] -> damage_magicka (data)
+     Shock Damage[a0 Fame mag=0 dur=1 area=0 det=1 hid=1] -> damage_health_shock (keyword)
+     madAbsorbHit1Conc[a1  mag=0 dur=1 area=0 det=1 hid=1] ->  (helper)
+     [a40  mag=0 dur=1 area=0 det=0 hid=1] ->  (wrapper)
+     [a40  mag=0 dur=1 area=0 det=0 hid=1] ->  (wrapper)
+     [a1  mag=0 dur=1 area=0 det=1 hid=1] ->  (helper)
+## 66036A05 Spell Circle of Strength (held 3920, picks 14) wt=
+     Circle of Strength[a40  mag=4 dur=30 area=0 det=0 hid=0] ->  (wrapper)
+## 06000EFE Food Raw Crab Meat (held 1937, picks 12) wt=
+     Weak Stomach[a5 Stamina mag=20 dur=0 area=0 det=1 hid=0] -> damage_stamina (data)
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 0004DEE2 Weapon Staff of Sparks (held 3920, picks 11) wt=8
+     Sparks[a5 Health mag=16 dur=0 area=0 det=1 hid=0] -> damage_health_shock (data)
+     Electrostatic Discharge[a0 Magicka mag=5 dur=0 area=0 det=1 hid=1] -> damage_magicka (data)
+     Shock Damage[a0 Fame mag=0 dur=1 area=0 det=1 hid=1] -> damage_health_shock (keyword)
+     madAbsorbHit1Conc[a1  mag=0 dur=1 area=0 det=1 hid=1] ->  (helper)
+     [a40  mag=0 dur=1 area=0 det=0 hid=1] ->  (wrapper)
+     [a40  mag=0 dur=1 area=0 det=0 hid=1] ->  (wrapper)
+     [a1  mag=0 dur=1 area=0 det=1 hid=1] ->  (helper)
+## 0003EADE Potion Potion of Restore Health (Faint) (held 3446, picks 10) wt=
+     Restore Health[a34 Health mag=5 dur=20 area=0 det=0 hid=0] -> restore_health (data)
+## 0004DEEB Spell Fury (held 3920, picks 8) wt=
+     Frenzy (Single)[a34 Fame mag=0 dur=5 area=0 det=0 hid=0] -> influence_frenzy (keyword)
+     Frenzy (Dual)[a34 Fame mag=0 dur=5 area=0 det=0 hid=1] -> influence_frenzy (keyword)
+     Frenzy (Improved)[a1  mag=4 dur=0 area=0 det=0 hid=0] -> influence_frenzy (name)
+     madAbsorbHit1[a1  mag=0 dur=1 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+## 0002F3B8 Spell Fast Healing (held 3162, picks 8) wt=
+     Restore Health[a0 Health mag=30 dur=0 area=0 det=0 hid=0] -> restore_health (data)
+     Respite[a0 Stamina mag=15 dur=0 area=0 det=0 hid=1] -> restore_stamina (data)
+## 0008F3EB Spell Muffle (held 3545, picks 7) wt=
+     Muffle[a5 Fame mag=20 dur=60 area=0 det=0 hid=0] -> stealth_muffle (keyword)
+     Muffle (Improved)[a34 SpeedMult mag=2 dur=60 area=0 det=0 hid=0] -> movement_speed (data)
+## 0003EADF Potion Potion of Restore Health (Fair) (held 1791, picks 7) wt=
+     Restore Health[a34 Health mag=8 dur=20 area=0 det=0 hid=0] -> restore_health (data)
+## 00064B3B Food Roasted Salmon Fillet (held 1674, picks 7) wt=
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Regenerate Magicka[a34 MagickaRateMult mag=25 dur=900 area=0 det=0 hid=0] -> regen_magicka (data)
+     Fortify Health[a34 Health mag=10 dur=900 area=0 det=0 hid=0] -> fortify_vital_health (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 6600541E Spell Transmutate Stride (held 3920, picks 6) wt=
+     Longstride[a0 SpeedMult mag=10 dur=0 area=0 det=0 hid=0] -> movement_speed (data)
+     Longstride - Out of Combat[a0 SpeedMult mag=20 dur=0 area=0 det=0 hid=1] -> movement_speed (data)
+## 0005D175 Spell Waterbreathing (held 3040, picks 6) wt=
+     Waterbreathing[a34 WaterBreathing mag=0 dur=60 area=0 det=0 hid=0] -> utility_water_breathing (data)
+## 0300353D Food Potato Soup (held 1157, picks 5) wt=
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Restore Stamina[a34 Stamina mag=1 dur=900 area=0 det=0 hid=0] -> restore_stamina (data)
+     Resist Poison[a34 PoisonResist mag=10 dur=900 area=0 det=0 hid=0] -> resist_poison (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Fortify Warmth[a34 Variable09 mag=10 dur=120 area=0 det=0 hid=0] -> survival_warmth (keyword)
+     Restore Cold[a0 Mood mag=20 dur=0 area=0 det=0 hid=0] -> survival_warmth (keyword)
+     Restore Stamina[a1  mag=1 dur=900 area=0 det=0 hid=0] -> restore_stamina (name)
+     Restore Thirst[a1  mag=100 dur=0 area=0 det=0 hid=1] -> survival_thirst (name)
+## 8D005B42 Spell Feather on Self (held 903, picks 5) wt=
+     Feather[a34 CarryWeight mag=8 dur=60 area=0 det=0 hid=0] -> utility_carry_weight (data)
+## 00065C98 Food Bread, Half (held 848, picks 5) wt=
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Fortify Stamina[a34 Stamina mag=10 dur=900 area=0 det=0 hid=0] -> fortify_vital_stamina (data)
+     Fortify Carry Weight[a34 CarryWeight mag=15 dur=900 area=0 det=0 hid=0] -> utility_carry_weight (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Restore Stamina[a1  mag=1 dur=900 area=0 det=0 hid=0] -> restore_stamina (name)
+## 00064B32 Food Eidar Cheese Wedge (held 721, picks 5) wt=
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Regenerate Magicka[a34 MagickaRateMult mag=50 dur=900 area=0 det=0 hid=0] -> regen_magicka (data)
+     Fortify Magicka[a34 Magicka mag=20 dur=900 area=0 det=0 hid=0] -> fortify_vital_magicka (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 00064B40 Food Carrot (held 1325, picks 4) wt=
+     Nutrition[a0 Stamina mag=10 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Resist Poison[a34 PoisonResist mag=10 dur=450 area=0 det=0 hid=0] -> resist_poison (data)
+     Resist Disease[a34 DiseaseResist mag=20 dur=450 area=0 det=0 hid=0] -> resist_disease (data)
+     Restore Hunger Very Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Restore Stamina[a1  mag=1 dur=450 area=0 det=0 hid=0] -> restore_stamina (name)
+## 00064B3E Food Roasted Leek (held 431, picks 4) wt=
+     Nutrition[a0 Stamina mag=10 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Resist Poison[a34 PoisonResist mag=10 dur=900 area=0 det=0 hid=0] -> resist_poison (data)
+     Resist Disease[a34 DiseaseResist mag=20 dur=900 area=0 det=0 hid=0] -> resist_disease (data)
+     Restore Hunger Very Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Restore Stamina[a1  mag=1 dur=900 area=0 det=0 hid=0] -> restore_stamina (name)
+## 0001398E Weapon Orcish Dagger (held 3920, picks 3) wt=2
+## FE72581E Armor College of Winterhold Hood (held 3085, picks 3) wt=
+     College of Winterhold Hood[a1  mag=0 dur=0 area=0 det=0 hid=0] -> fortify_vital_magicka (desc)
+     Fortify Magicka[a34 Magicka mag=30 dur=0 area=0 det=0 hid=1] -> fortify_vital_magicka (data)
+     Fortify Magicka[a34 Magicka mag=10 dur=0 area=0 det=0 hid=1] -> fortify_vital_magicka (data)
+     Fortify Magicka[a34 Magicka mag=20 dur=0 area=0 det=0 hid=1] -> fortify_vital_magicka (data)
+     Fortify Magicka[a34 Magicka mag=30 dur=0 area=0 det=0 hid=1] -> fortify_vital_magicka (data)
+     Fortify Magicka[a34 Magicka mag=40 dur=0 area=0 det=0 hid=1] -> fortify_vital_magicka (data)
+     Fortify Magicka[a34 Magicka mag=50 dur=0 area=0 det=0 hid=1] -> fortify_vital_magicka (data)
+## FE725821 Armor College of Winterhold Gloves (held 3085, picks 3) wt=
+     College of Winterhold Gloves[a1  mag=0 dur=0 area=0 det=0 hid=0] ->  (unmapped)
+## 0003EAE7 Potion Potion of Restore Stamina (Fair) (held 2812, picks 3) wt=
+     Restore Stamina[a34 Stamina mag=8 dur=20 area=0 det=0 hid=0] -> restore_stamina (data)
+## 0007224E Food Roasted Horker Steak (held 1315, picks 3) wt=
+     Nutrition[a0 Stamina mag=40 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Fortify Health[a34 Health mag=20 dur=1800 area=0 det=0 hid=0] -> fortify_vital_health (data)
+     Regeneration[a34 HealRateMult mag=50 dur=1800 area=0 det=0 hid=0] -> regen_health (data)
+     Restore Hunger Medium[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 00039BE5 Potion Potion of Restore Health (Surpassing) (held 1142, picks 3) wt=
+     Restore Health[a34 Health mag=14 dur=20 area=0 det=0 hid=0] -> restore_health (data)
+     Restore Health[a0 Health mag=9999 dur=0 area=0 det=0 hid=1] -> restore_health (data)
+## 00043324 Spell Candlelight (held 962, picks 3) wt=
+     Light Toggle[a1  mag=100 dur=1 area=0 det=0 hid=1] ->  (helper)
+     Light[a12  mag=5 dur=300 area=0 det=0 hid=0] -> vision_light (data)
+     Light[a12  mag=5 dur=300 area=0 det=0 hid=0] -> vision_light (data)
+## 000722C2 Food Roasted Rabbit Haunch (held 884, picks 3) wt=
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Fortify Stamina[a34 Stamina mag=10 dur=900 area=0 det=0 hid=0] -> fortify_vital_stamina (data)
+     Fortify Health[a34 Health mag=10 dur=900 area=0 det=0 hid=0] -> fortify_vital_health (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 00064B2E Food Red Apple (held 359, picks 3) wt=
+     Nutrition[a0 Stamina mag=10 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Regeneration[a34 HealRateMult mag=25 dur=450 area=0 det=0 hid=0] -> regen_health (data)
+     Resist Disease[a34 DiseaseResist mag=20 dur=450 area=0 det=0 hid=0] -> resist_disease (data)
+     Restore Hunger Very Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Restore Stamina[a1  mag=1 dur=450 area=0 det=0 hid=0] -> restore_stamina (name)
+## 00065A64 Potion Potion of Cure Poison (held 3577, picks 2) wt=
+     Cure Poison[a29  mag=0 dur=0 area=0 det=0 hid=0] -> cure_poison (data)
+## FE72581F Armor College of Winterhold Boots (held 3085, picks 2) wt=
+     College of Winterhold Boots[a1  mag=0 dur=0 area=0 det=0 hid=0] -> defense_spell_absorb (desc)
+     Magicka Shield[a34 AbsorbChance mag=5 dur=0 area=0 det=0 hid=1] -> defense_spell_absorb (data)
+     Magicka Shield[a34 AbsorbChance mag=3 dur=0 area=0 det=0 hid=1] -> defense_spell_absorb (data)
+     Magicka Shield[a34 AbsorbChance mag=6 dur=0 area=0 det=0 hid=1] -> defense_spell_absorb (data)
+     Magicka Shield[a34 AbsorbChance mag=9 dur=0 area=0 det=0 hid=1] -> defense_spell_absorb (data)
+     Magicka Shield[a34 AbsorbChance mag=12 dur=0 area=0 det=0 hid=1] -> defense_spell_absorb (data)
+     Magicka Shield[a34 AbsorbChance mag=15 dur=0 area=0 det=0 hid=1] -> defense_spell_absorb (data)
+## 000211F1 Spell Greater Ward (held 3033, picks 2) wt=
+     Ward[a32 WardPower mag=75 dur=0 area=0 det=0 hid=0] -> defense_ward (data)
+     Ward[a34 DamageResist mag=75 dur=0 area=0 det=0 hid=0] -> defense_armor (data)
+## 00064B42 Food Tomato (held 1019, picks 2) wt=
+     Nutrition[a0 Stamina mag=10 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Regeneration[a34 HealRateMult mag=25 dur=450 area=0 det=0 hid=0] -> regen_health (data)
+     Resist Disease[a34 DiseaseResist mag=20 dur=450 area=0 det=0 hid=0] -> resist_disease (data)
+     Restore Hunger Very Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Restore Stamina[a1  mag=1 dur=450 area=0 det=0 hid=0] -> restore_stamina (name)
+## 000EDB2E Food Raw Canine Meat (held 937, picks 2) wt=
+     Weak Stomach[a5 Stamina mag=20 dur=0 area=0 det=1 hid=0] -> damage_stamina (data)
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 87027FA4 Spell Open Apprentice Lock (held 893, picks 2) wt=
+     Open Apprentice Lock[a1  mag=0 dur=0 area=0 det=0 hid=0] -> utility_unlock (desc)
+## 00039BE4 Potion Potion of Restore Health (Remarkable) (held 836, picks 2) wt=
+     Restore Health[a34 Health mag=12 dur=20 area=0 det=0 hid=0] -> restore_health (data)
+## 87072152 Weapon Wooden Battlestaff of Sparks (held 796, picks 2) wt=8
+     Sparks[a5 Health mag=16 dur=0 area=0 det=1 hid=0] -> damage_health_shock (data)
+     Electrostatic Discharge[a0 Magicka mag=5 dur=0 area=0 det=1 hid=1] -> damage_magicka (data)
+     Shock Damage[a0 Fame mag=0 dur=1 area=0 det=1 hid=1] -> damage_health_shock (keyword)
+     madAbsorbHit1Conc[a1  mag=0 dur=1 area=0 det=1 hid=1] ->  (helper)
+     [a40  mag=0 dur=1 area=0 det=0 hid=1] ->  (wrapper)
+     [a40  mag=0 dur=1 area=0 det=0 hid=1] ->  (wrapper)
+     [a1  mag=0 dur=1 area=0 det=1 hid=1] ->  (helper)
+## 00026C3B Armor Mystic Tuning Gloves (held 489, picks 2) wt=
+## 000722B0 Food Roasted Meat (held 482, picks 2) wt=
+     Nutrition[a0 Stamina mag=40 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Fortify Health[a34 Health mag=20 dur=1800 area=0 det=0 hid=0] -> fortify_vital_health (data)
+     Regeneration[a34 HealRateMult mag=50 dur=1800 area=0 det=0 hid=0] -> regen_health (data)
+     Restore Hunger Medium[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 8D005953 Spell Shadow Wolf (held 478, picks 2) wt=
+     Shadow Wolf[a18  mag=0 dur=8 area=0 det=0 hid=0] -> summon_creature (data)
+## 0001397E Weapon Iron Dagger (held 470, picks 2) wt=2
+## FE067820 Spell Flaming Skull (held 165, picks 2) wt=
+     Flaming Skull[a0 Health mag=60 dur=0 area=0 det=1 hid=0] -> damage_health_fire (data)
+     Stagger[a33  mag=0.25 dur=0 area=0 det=0 hid=1] -> control_stagger (data)
+     Cremation[a0 Health mag=2 dur=3 area=0 det=1 hid=0] -> damage_health_fire (data)
+     madAbsorbHit1[a1  mag=0 dur=1 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+## 00013996 Weapon Dwarven Dagger (held 143, picks 2) wt=2
+## 000FC027 Armor Circlet of Eminent Magicka (held 131, picks 2) wt=
+     Fortify Magicka (Rank I)[a34 Magicka mag=70 dur=0 area=0 det=0 hid=0] -> fortify_vital_magicka (data)
+## 0003EAE0 Potion Potion of Restore Magicka (Diluted) (held 75, picks 2) wt=
+     Restore Magicka[a34 Magicka mag=3 dur=20 area=0 det=0 hid=0] -> restore_magicka (data)
+## 00064B3A Food Cooked Potato (held 11, picks 2) wt=
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Resist Poison[a34 PoisonResist mag=10 dur=900 area=0 det=0 hid=0] -> resist_poison (data)
+     Resist Disease[a34 DiseaseResist mag=20 dur=900 area=0 det=0 hid=0] -> resist_disease (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Restore Stamina[a1  mag=1 dur=900 area=0 det=0 hid=0] -> restore_stamina (name)
+## FF002712  Potion of Restore Magicka (held 0, picks 2) wt=
+## 8702851F Spell Healing Touch (held 3920, picks 1) wt=
+     Restore Health[a0 Health mag=16 dur=1 area=0 det=0 hid=0] -> restore_health (data)
+     Respite[a0 Stamina mag=8 dur=1 area=0 det=0 hid=1] -> restore_stamina (data)
+## 000AE723 Potion Potion of Cure Disease (held 3577, picks 1) wt=
+     Cure Disease[a1  mag=0 dur=0 area=0 det=0 hid=0] -> cure_disease (name)
+## 66006FA6 Spell Ocato's Recital (held 3556, picks 1) wt=
+     Ocato's Recital[a1  mag=0 dur=0 area=0 det=0 hid=0] ->  (unmapped)
+     Ocato's Recital - Add Spell[a1  mag=0 dur=0 area=0 det=0 hid=1] ->  (unmapped)
+     Ocato's Recital - Add Spell[a1  mag=0 dur=0 area=0 det=0 hid=1] ->  (unmapped)
+     Ocato's Recital - Add Spell[a1  mag=0 dur=0 area=0 det=0 hid=1] ->  (unmapped)
+     Ocato's Recital - Fail Spell[a1  mag=0 dur=0 area=0 det=0 hid=1] ->  (unmapped)
+     Ocato's Recital - Revert[a1  mag=0 dur=0 area=0 det=0 hid=1] ->  (unmapped)
+## 0002E4E3 SoulGem Soul Gem I - Petty (held 3451, picks 1) wt=
+## FE012810 Armor Thief Backpack with Bedroll (held 3318, picks 1) wt=
+     Fortify Carry Weight[a34 CarryWeight mag=40 dur=0 area=0 det=0 hid=0] -> utility_carry_weight (data)
+     Fortify Sneak[a5 SneakMod mag=25 dur=0 area=0 det=0 hid=0] -> fortify_skill_sneak (data)
+     Fortify Health Regeneration[a34 HealRateMult mag=25 dur=0 area=0 det=0 hid=0] -> regen_health (data)
+## 000261C1 Armor Gloves (held 3179, picks 1) wt=
+## 0003EB30 Potion Potion of Fortify Speed (Diluted) (held 3172, picks 1) wt=
+     Fortify Speed[a34 SpeedMult mag=6 dur=120 area=0 det=0 hid=0] -> movement_speed (data)
+## FE62C8C1 Scroll Iron Throwing Knife (held 3172, picks 1) wt=
+     Iron Throwing Knife[a0 Fame mag=24 dur=0 area=0 det=1 hid=0] -> damage_health_physical (desc)
+     [a1  mag=0 dur=0 area=0 det=1 hid=1] ->  (helper)
+     Power Shot[a33  mag=0.01 dur=0 area=0 det=0 hid=1] -> control_stagger (data)
+     Power Shot[a33  mag=0.01 dur=0 area=0 det=0 hid=1] -> control_stagger (data)
+     Power Shot[a33  mag=0.5 dur=0 area=0 det=0 hid=1] -> control_stagger (data)
+     [a1  mag=0 dur=0 area=0 det=0 hid=1] ->  (helper)
+## 0004D3F2 Spell Healing Hands (held 3087, picks 1) wt=
+     Restore Health[a0 Health mag=24 dur=1 area=0 det=0 hid=0] -> restore_health (data)
+     Respite[a0 Stamina mag=12 dur=1 area=0 det=0 hid=1] -> restore_stamina (data)
+## FE725820 Armor College of Winterhold Robes (held 3085, picks 1) wt=
+     College of Winterhold Robes[a1  mag=0 dur=0 area=0 det=0 hid=0] -> regen_magicka (desc)
+     Regenerate Magicka[a34 MagickaRateMult mag=50 dur=0 area=0 det=0 hid=1] -> regen_magicka (data)
+     Regenerate Magicka[a34 MagickaRateMult mag=10 dur=0 area=0 det=0 hid=1] -> regen_magicka (data)
+     Regenerate Magicka[a34 MagickaRateMult mag=20 dur=0 area=0 det=0 hid=1] -> regen_magicka (data)
+     Regenerate Magicka[a34 MagickaRateMult mag=30 dur=0 area=0 det=0 hid=1] -> regen_magicka (data)
+     Regenerate Magicka[a34 MagickaRateMult mag=40 dur=0 area=0 det=0 hid=1] -> regen_magicka (data)
+     Regenerate Magicka[a34 MagickaRateMult mag=50 dur=0 area=0 det=0 hid=1] -> regen_magicka (data)
+     Toggle Mages Guild Boon[a1  mag=0 dur=0 area=0 det=0 hid=1] ->  (unmapped)
+## 87225F3B Spell Lesser Ward (held 3077, picks 1) wt=
+     Ward[a32 WardPower mag=25 dur=0 area=0 det=0 hid=0] -> defense_ward (data)
+     Ward[a34 DamageResist mag=25 dur=0 area=0 det=0 hid=0] -> defense_armor (data)
+## 0003EAE5 Potion Potion of Restore Stamina (Diluted) (held 2175, picks 1) wt=
+     Restore Stamina[a34 Stamina mag=3 dur=20 area=0 det=0 hid=0] -> restore_stamina (data)
+## 000EBA02 Food Boiled Cabbage Soup (held 1926, picks 1) wt=
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Restore Stamina[a34 Stamina mag=1 dur=900 area=0 det=0 hid=0] -> restore_stamina (data)
+     Restore Hunger Very Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Fortify Warmth[a34 Variable09 mag=10 dur=120 area=0 det=0 hid=0] -> survival_warmth (keyword)
+     Restore Cold[a0 Mood mag=25 dur=0 area=0 det=0 hid=0] -> survival_warmth (keyword)
+     Restore Stamina[a1  mag=1 dur=900 area=0 det=0 hid=0] -> restore_stamina (name)
+     Restore Thirst[a1  mag=100 dur=0 area=0 det=0 hid=1] -> survival_thirst (name)
+## 0002E4FB SoulGem Soul Gem IV - Greater (held 1751, picks 1) wt=
+## 8D00639A Scroll Scroll of Sparks (held 1542, picks 1) wt=
+     Sparks[a5 Health mag=16 dur=2 area=0 det=1 hid=0] -> damage_health_shock (data)
+     Electrostatic Discharge[a0 Magicka mag=5 dur=0 area=0 det=1 hid=1] -> damage_magicka (data)
+     Shock Damage[a0 Fame mag=0 dur=0 area=0 det=1 hid=1] -> damage_health_shock (keyword)
+## 00064B3C Food Roasted Slaughterfish Fillet (held 1528, picks 1) wt=
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Regenerate Magicka[a34 MagickaRateMult mag=25 dur=900 area=0 det=0 hid=0] -> regen_magicka (data)
+     Fortify Health[a34 Health mag=10 dur=900 area=0 det=0 hid=0] -> fortify_vital_health (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 000721E8 Food Roasted Beef Steak (held 1358, picks 1) wt=
+     Nutrition[a0 Stamina mag=40 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Fortify Health[a34 Health mag=20 dur=1800 area=0 det=0 hid=0] -> fortify_vital_health (data)
+     Regeneration[a34 HealRateMult mag=50 dur=1800 area=0 det=0 hid=0] -> regen_health (data)
+     Restore Hunger Medium[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 000F431B Food Cabbage Potato Stew (held 1176, picks 1) wt=
+     Nutrition[a0 Stamina mag=40 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Restore Stamina[a34 Stamina mag=1 dur=1800 area=0 det=0 hid=0] -> restore_stamina (data)
+     Resist Poison[a34 PoisonResist mag=10 dur=1800 area=0 det=0 hid=0] -> resist_poison (data)
+     Restore Hunger Medium[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Fortify Warmth[a34 Variable09 mag=10 dur=120 area=0 det=0 hid=0] -> survival_warmth (keyword)
+     Restore Cold[a0 Mood mag=25 dur=0 area=0 det=0 hid=0] -> survival_warmth (keyword)
+     Restore Stamina[a1  mag=1 dur=1800 area=0 det=0 hid=0] -> restore_stamina (name)
+     Restore Thirst[a1  mag=100 dur=0 area=0 det=0 hid=1] -> survival_thirst (name)
+## 000722C7 Food Roasted Pheasant Breast (held 935, picks 1) wt=
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Fortify Stamina[a34 Stamina mag=10 dur=900 area=0 det=0 hid=0] -> fortify_vital_stamina (data)
+     Fortify Health[a34 Health mag=10 dur=900 area=0 det=0 hid=0] -> fortify_vital_health (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## FE793D6C Armor Steel Elven Battle Mage Armored Hood (held 926, picks 1) wt=
+## 28099C69 Food Mushroom Soup (held 912, picks 1) wt=
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Restore Stamina[a34 Stamina mag=0.75 dur=900 area=0 det=0 hid=0] -> restore_stamina (data)
+     Resist Poison[a34 PoisonResist mag=10 dur=900 area=0 det=0 hid=0] -> resist_poison (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Fortify Warmth[a34 Variable09 mag=10 dur=120 area=0 det=0 hid=0] -> survival_warmth (keyword)
+     Restore Cold[a0 Mood mag=25 dur=0 area=0 det=0 hid=0] -> survival_warmth (keyword)
+     Restore Stamina[a1  mag=1 dur=900 area=0 det=0 hid=0] -> restore_stamina (name)
+     Restore Thirst[a1  mag=100 dur=0 area=0 det=0 hid=1] -> survival_thirst (name)
+## 000877F1 Armor Gold Diamond Necklace (held 851, picks 1) wt=
+## 000F431C Food Tomato Soup (held 787, picks 1) wt=
+     Nutrition[a0 Stamina mag=40 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Restore Stamina[a34 Stamina mag=1 dur=1800 area=0 det=0 hid=0] -> restore_stamina (data)
+     Regeneration[a34 HealRateMult mag=50 dur=1800 area=0 det=0 hid=0] -> regen_health (data)
+     Restore Hunger Medium[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Fortify Warmth[a34 Variable09 mag=10 dur=120 area=0 det=0 hid=0] -> survival_warmth (keyword)
+     Restore Cold[a0 Mood mag=25 dur=0 area=0 det=0 hid=0] -> survival_warmth (keyword)
+     Restore Stamina[a1  mag=1 dur=1800 area=0 det=0 hid=0] -> restore_stamina (name)
+     Restore Thirst[a1  mag=100 dur=0 area=0 det=0 hid=1] -> survival_thirst (name)
+## 00064B31 Food Goat Cheese Wedge (held 718, picks 1) wt=
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Regenerate Magicka[a34 MagickaRateMult mag=50 dur=900 area=0 det=0 hid=0] -> regen_magicka (data)
+     Fortify Magicka[a34 Magicka mag=20 dur=900 area=0 det=0 hid=0] -> fortify_vital_magicka (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 00065C9F Food Raw Salmon Fillet (held 663, picks 1) wt=
+     Weak Stomach[a5 Stamina mag=20 dur=0 area=0 det=1 hid=0] -> damage_stamina (data)
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 0600087E Food Roasted Carp (held 544, picks 1) wt=
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Regenerate Magicka[a34 MagickaRateMult mag=25 dur=900 area=0 det=0 hid=0] -> regen_magicka (data)
+     Fortify Health[a34 Health mag=10 dur=900 area=0 det=0 hid=0] -> fortify_vital_health (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 00064B35 Food Goat Cheese Wheel, Sliced (held 523, picks 1) wt=
+     Nutrition[a0 Stamina mag=40 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Regenerate Magicka[a34 MagickaRateMult mag=50 dur=1800 area=0 det=0 hid=0] -> regen_magicka (data)
+     Fortify Magicka[a34 Magicka mag=20 dur=1800 area=0 det=0 hid=0] -> fortify_vital_magicka (data)
+     Restore Hunger Medium[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 0010CFAE Armor Hide Cuirass of Minor Destruction (held 470, picks 1) wt=
+     Fortify Destruction[a34 DestructionMod mag=4 dur=0 area=0 det=0 hid=0] -> fortify_skill_destruction (data)
+## 0401CD98 Armor Nordic Gauntlets (held 470, picks 1) wt=
+## 000F4314 Food Beef Stew (held 388, picks 1) wt=
+     Nutrition[a0 Stamina mag=80 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Restore Stamina[a34 Stamina mag=1.25 dur=3600 area=0 det=0 hid=0] -> restore_stamina (data)
+     Fortify Health[a34 Health mag=30 dur=3600 area=0 det=0 hid=0] -> fortify_vital_health (data)
+     Restore Hunger Large[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Fortify Warmth[a34 Variable09 mag=10 dur=120 area=0 det=0 hid=0] -> survival_warmth (keyword)
+     Restore Cold[a0 Mood mag=25 dur=0 area=0 det=0 hid=0] -> survival_warmth (keyword)
+     Restore Thirst[a1  mag=100 dur=0 area=0 det=0 hid=1] -> survival_thirst (name)
+## 000F4315 Food Horker Stew (held 350, picks 1) wt=
+     Nutrition[a0 Stamina mag=80 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Restore Stamina[a34 Stamina mag=1.25 dur=3600 area=0 det=0 hid=0] -> restore_stamina (data)
+     Fortify Health[a34 Health mag=30 dur=3600 area=0 det=0 hid=0] -> fortify_vital_health (data)
+     Restore Hunger Large[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Fortify Warmth[a34 Variable09 mag=10 dur=120 area=0 det=0 hid=0] -> survival_warmth (keyword)
+     Restore Cold[a0 Mood mag=25 dur=0 area=0 det=0 hid=0] -> survival_warmth (keyword)
+     Restore Thirst[a1  mag=100 dur=0 area=0 det=0 hid=1] -> survival_thirst (name)
+## 000FC020 Armor Circlet of Major Illusion (held 336, picks 1) wt=
+     Fortify Illusion[a34 IllusionMod mag=10 dur=0 area=0 det=0 hid=0] -> fortify_skill_illusion (data)
+## 00039BE6 Potion Potion of Restore Magicka (Remarkable) (held 303, picks 1) wt=
+     Restore Magicka[a34 Magicka mag=12 dur=20 area=0 det=0 hid=0] -> restore_magicka (data)
+## 0003EAE1 Potion Potion of Restore Magicka (Faint) (held 189, picks 1) wt=
+     Restore Magicka[a34 Magicka mag=5 dur=20 area=0 det=0 hid=0] -> restore_magicka (data)
+## 0002E4E5 SoulGem Soul Gem II - Lesser (held 188, picks 1) wt=
+## 000669A5 Food Leek (held 185, picks 1) wt=
+     Nutrition[a0 Stamina mag=10 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Resist Poison[a34 PoisonResist mag=10 dur=450 area=0 det=0 hid=0] -> resist_poison (data)
+     Resist Disease[a34 DiseaseResist mag=20 dur=450 area=0 det=0 hid=0] -> resist_disease (data)
+     Restore Hunger Very Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Restore Stamina[a1  mag=1 dur=450 area=0 det=0 hid=0] -> restore_stamina (name)
+## 8D005CAA Spell Entropic Rune (held 171, picks 1) wt=
+     Entropic Rune[a0 Health mag=22.5 dur=0 area=0 det=1 hid=0] -> damage_health_magic (data)
+     Entropic Disarray[a5 Stamina mag=22.5 dur=0 area=0 det=1 hid=1] -> damage_stamina (data)
+     madAbsorbHit1[a1  mag=0 dur=1 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+## 87AD3A53 Potion Potion of Resist Poison (held 129, picks 1) wt=
+     Resist Poison[a34 PoisonResist mag=75 dur=120 area=0 det=0 hid=0] -> resist_poison (data)
+## 000E8947 Food Roasted Chicken Breast (held 104, picks 1) wt=
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Fortify Stamina[a34 Stamina mag=10 dur=900 area=0 det=0 hid=0] -> fortify_vital_stamina (data)
+     Fortify Health[a34 Health mag=10 dur=900 area=0 det=0 hid=0] -> fortify_vital_health (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 0003EAE3 Potion Potion of Restore Health (Good) (held 72, picks 1) wt=
+     Restore Health[a34 Health mag=10 dur=20 area=0 det=0 hid=0] -> restore_health (data)
+## 87AD3A54 Potion Potion of Dispel (held 43, picks 1) wt=
+     Dispel[a3  mag=0 dur=0 area=0 det=0 hid=0] -> cure_disease (data)
+## 00064B43 Food Apple Pie (held 29, picks 1) wt=
+     Nutrition[a0 Stamina mag=40 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Fortify Carry Weight[a34 CarryWeight mag=30 dur=1800 area=0 det=0 hid=0] -> utility_carry_weight (data)
+     Fortify Magicka[a34 Magicka mag=20 dur=1800 area=0 det=0 hid=0] -> fortify_vital_magicka (data)
+     Restore Hunger Medium[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 03003540 Food Raw Mudcrab Legs (held 15, picks 1) wt=
+     Weak Stomach[a5 Stamina mag=20 dur=0 area=0 det=1 hid=0] -> damage_stamina (data)
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 00039BE8 Potion Potion of Restore Stamina (Faint) (held 14, picks 1) wt=
+     Restore Stamina[a34 Stamina mag=5 dur=20 area=0 det=0 hid=0] -> restore_stamina (data)
+## 0009659C Scroll Scroll of Oakflesh on Self (held 4, picks 1) wt=
+     Armor[a34 DamageResist mag=100 dur=60 area=0 det=0 hid=0] -> defense_armor (data)
+     Improved Mage Armor[a34 DamageResist mag=50 dur=60 area=0 det=0 hid=1] -> defense_armor (data)
+     Improved Mage Armor[a34 DamageResist mag=20 dur=60 area=0 det=0 hid=1] -> defense_armor (data)
+     Dispel Armor[a34 DamageResist mag=0 dur=0 area=0 det=0 hid=0] -> defense_armor (data)
+## 0002E4E2 SoulGem Soul Gem I - Petty (held 3920, picks 0) wt=
+## 0002E4E6 SoulGem Soul Gem III - Common (held 3920, picks 0) wt=
+## 00039B8A Potion Potion of Resist Frost (Diluted) (held 3920, picks 0) wt=
+     Resist Frost[a34 FrostResist mag=20 dur=120 area=0 det=0 hid=0] -> resist_frost (data)
+## 0003AC30 Potion Potion of Waterbreathing (Fair) (held 3920, picks 0) wt=
+     Waterbreathing[a34 WaterBreathing mag=0 dur=240 area=0 det=0 hid=0] -> utility_water_breathing (data)
+## 8D005982 Spell Charming Aura (held 3920, picks 0) wt=
+     Charming Aura[a34 Speechcraft mag=10 dur=60 area=0 det=0 hid=0] -> fortify_skill_speech (data)
+     Charming Aura (Improved)[a34 Speechcraft mag=15 dur=60 area=0 det=0 hid=0] -> fortify_skill_speech (data)
+## 0003EADD Potion Potion of Restore Health (Diluted) (held 3858, picks 0) wt=
+     Restore Health[a34 Health mag=3 dur=20 area=0 det=0 hid=0] -> restore_health (data)
+## 00073F31 Poison Poison of Damage Health (Faint) (held 3789, picks 0) wt=
+     Damage Health[a0 Health mag=40 dur=0 area=0 det=1 hid=0] -> damage_health_poison (data)
+## 0003994E Potion Potion of Fortify Marksman (Good) (held 3451, picks 0) wt=
+     Fortify Marksman[a34 MarksmanPowerMod mag=25 dur=120 area=0 det=0 hid=0] -> fortify_skill_archery (data)
+## 87273318 Potion Potion of Restore Health (Depleted) (held 3428, picks 0) wt=
+     Restore Health[a34 Health mag=1 dur=20 area=0 det=0 hid=0] -> restore_health (data)
+## 0002E4F4 SoulGem Soul Gem IV - Greater (held 3016, picks 0) wt=
+## 00057A7A Potion Skooma (held 2233, picks 0) wt=
+     Fortify One-Handed[a34 OneHandedPowerMod mag=30 dur=180 area=0 det=0 hid=0] -> fortify_skill_one_handed (data)
+     Fortify Two-Handed[a34 TwoHandedPowerMod mag=30 dur=180 area=0 det=0 hid=0] -> fortify_skill_two_handed (data)
+     Fortify Unarmed[a34 UnarmedDamage mag=15 dur=180 area=0 det=0 hid=0] -> fortify_combat_unarmed (data)
+     Damage Maximum Magicka[a34 Magicka mag=100 dur=1800 area=0 det=1 hid=0] -> drain_vital_magicka (data)
+     Damage Maximum Stamina[a34 Stamina mag=100 dur=1800 area=0 det=1 hid=0] -> drain_vital_stamina (data)
+     Fortify Stamina[a34 Stamina mag=300 dur=180 area=0 det=0 hid=0] -> fortify_vital_stamina (data)
+     Damage Health[a0 Health mag=1e+06 dur=6 area=0 det=1 hid=0] -> damage_health_poison (data)
+     Paralysis[a21 Paralysis mag=0 dur=180 area=0 det=0 hid=0] -> control_paralysis (data)
+     Spiritedness[a34 StaminaRateMult mag=5 dur=180 area=0 det=0 hid=1] -> regen_stamina (data)
+## 00073F37 Poison Poison of Lingering Damage Health (Good) (held 2107, picks 0) wt=
+     Lingering Damage Health[a0 Health mag=16 dur=15 area=0 det=1 hid=0] -> damage_health_poison (data)
+## 0009659F Scroll Scroll of Conjure Spirit Wolf (held 1896, picks 0) wt=
+     Conjure Spirit Wolf[a18  mag=0 dur=15 area=0 det=0 hid=0] -> summon_creature (data)
+     Conjure Potent Spirit Wolf[a18  mag=0 dur=15 area=0 det=0 hid=0] -> summon_creature (data)
+## 00039954 Potion Potion of Fortify One-Handed (Faint) (held 1628, picks 0) wt=
+     Fortify One-Handed[a34 OneHandedPowerMod mag=15 dur=120 area=0 det=0 hid=0] -> fortify_skill_one_handed (data)
+## 0003EB40 Potion Potion of Invisibility (Faint) (held 1545, picks 0) wt=
+     Invisibility[a11 Invisibility mag=0 dur=30 area=0 det=0 hid=0] -> stealth_invisibility (data)
+## 6600BB25 Spell Dispel Magic (held 1512, picks 0) wt=
+     Dispel Magic[a1  mag=0 dur=0 area=40 det=1 hid=0] -> control_silence (keyword)
+     Dispel Magic (Improved)[a0 Magicka mag=5 dur=5 area=0 det=1 hid=0] -> damage_magicka (data)
+## 0007224C Food Roasted Goat Leg (held 1499, picks 0) wt=
+     Nutrition[a0 Stamina mag=40 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Fortify Health[a34 Health mag=20 dur=1800 area=0 det=0 hid=0] -> fortify_vital_health (data)
+     Regeneration[a34 HealRateMult mag=50 dur=1800 area=0 det=0 hid=0] -> regen_health (data)
+     Restore Hunger Medium[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 000C8915 Armor Amulet of Dibella (held 1488, picks 0) wt=
+     Fortify Speech[a34 Speechcraft mag=15 dur=0 area=0 det=0 hid=0] -> fortify_skill_speech (data)
+## 870461F0 Spell Conjure Spirit Mudcrab (held 1484, picks 0) wt=
+     Conjure Spirit Mudcrab[a18  mag=0 dur=15 area=0 det=0 hid=0] -> summon_creature (data)
+     Conjure Potent Spirit Mudcrab[a18  mag=0 dur=15 area=0 det=0 hid=0] -> summon_creature (data)
+## 00073F39 Poison Poison of Damage Magicka (Faint) (held 1480, picks 0) wt=
+     Damage Magicka[a5 Magicka mag=80 dur=0 area=0 det=1 hid=0] -> damage_magicka (data)
+## 0003EAED Potion Potion of Resist Frost (Faint) (held 1340, picks 0) wt=
+     Resist Frost[a34 FrostResist mag=30 dur=120 area=0 det=0 hid=0] -> resist_frost (data)
+## 0003EAF0 Potion Potion of Resist Frost (Good) (held 1340, picks 0) wt=
+     Resist Frost[a34 FrostResist mag=50 dur=120 area=0 det=0 hid=0] -> resist_frost (data)
+## 0003EB3E Potion Potion of Invisibility (Diluted) (held 1340, picks 0) wt=
+     Invisibility[a11 Invisibility mag=0 dur=20 area=0 det=0 hid=0] -> stealth_invisibility (data)
+## 000E41B8 Poison Venom of a Spider (held 1338, picks 0) wt=
+     Frostbite Venom[a5 Health mag=2 dur=60 area=0 det=1 hid=0] -> damage_health_poison (data)
+     Paralysis[a21 Paralysis mag=0 dur=3 area=0 det=0 hid=0] -> control_paralysis (data)
+## 00073F35 Poison Poison of Lingering Damage Health (Faint) (held 1306, picks 0) wt=
+     Lingering Damage Health[a0 Health mag=8 dur=15 area=0 det=1 hid=0] -> damage_health_poison (data)
+## 00065C9E Food Raw Rabbit Leg (held 1247, picks 0) wt=
+     Weak Stomach[a5 Stamina mag=20 dur=0 area=0 det=1 hid=0] -> damage_stamina (data)
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 00039904 Potion Potion of Fortify Speed (Good) (held 1242, picks 0) wt=
+     Fortify Speed[a34 SpeedMult mag=15 dur=120 area=0 det=0 hid=0] -> movement_speed (data)
+## 03003534 Food Jug of Milk (held 1197, picks 0) wt=
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Fortify Stamina[a34 Stamina mag=10 dur=900 area=0 det=0 hid=0] -> fortify_vital_stamina (data)
+     Hydrated[a1  mag=20 dur=900 area=0 det=0 hid=0] -> survival_thirst (name)
+     Restore Hunger Very Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 0001397F Ammo Steel Arrow (held 1177, picks 0) wt=
+## 00034182 Ammo Ancient Nord Arrow (held 1165, picks 0) wt=
+## 000877AB Armor Silver Garnet Ring (held 1160, picks 0) wt=
+## 000139A6 Weapon Glass Dagger (held 1136, picks 0) wt=2
+## 00064B2F Food Green Apple (held 1113, picks 0) wt=
+     Nutrition[a0 Stamina mag=10 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Regeneration[a34 HealRateMult mag=25 dur=450 area=0 det=0 hid=0] -> regen_health (data)
+     Resist Disease[a34 DiseaseResist mag=20 dur=450 area=0 det=0 hid=0] -> resist_disease (data)
+     Restore Hunger Very Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Restore Stamina[a1  mag=1 dur=450 area=0 det=0 hid=0] -> restore_stamina (name)
+## 0010CF5E Armor Dwarven Heavy Cuirass of Eminent Alteration (held 1045, picks 0) wt=
+     Fortify Alteration[a34 AlterationMod mag=14 dur=0 area=0 det=0 hid=0] -> fortify_skill_alteration (data)
+## 0003EB32 Potion Potion of Fortify Block (Diluted) (held 992, picks 0) wt=
+     Fortify Block[a34 BlockPowerMod mag=10 dur=120 area=0 det=0 hid=0] -> fortify_skill_block (data)
+## 0003EB05 Potion Potion of Fortify Carry Weight (Faint) (held 956, picks 0) wt=
+     Fortify Carry Weight[a34 CarryWeight mag=20 dur=600 area=0 det=0 hid=0] -> utility_carry_weight (data)
+## 0001398A Weapon Steel Warhammer (held 950, picks 0) wt=6
+## 8D006394 Scroll Scroll of Entropic Beam (held 944, picks 0) wt=
+     Entropic Beam[a0 Health mag=12 dur=2 area=0 det=1 hid=0] -> damage_health_magic (data)
+     Entropic Disarray[a5 Stamina mag=12 dur=2 area=0 det=1 hid=1] -> damage_stamina (data)
+     Entropic Damage[a0 Fame mag=0 dur=2 area=0 det=1 hid=1] -> damage_health_magic (keyword)
+## 0007A91A Weapon Scimitar (held 915, picks 0) wt=1
+## 000C5D11 Armor Black Mage Robes (held 888, picks 0) wt=
+     Fortify Magicka Regeneration[a34 MagickaRateMult mag=80 dur=0 area=0 det=0 hid=0] -> regen_magicka (data)
+## 000C5D12 Armor Black Mage Boots (held 888, picks 0) wt=
+## 00039B4A Potion Potion of Resist Fire (Diluted) (held 880, picks 0) wt=
+     Resist Fire[a34 FireResist mag=20 dur=120 area=0 det=0 hid=0] -> resist_fire (data)
+## FE625807 Poison Oil of Fire (held 880, picks 0) wt=
+     Oil of Fire[a0 Health mag=20 dur=5 area=0 det=1 hid=0] -> damage_health_fire (data)
+     Oil of Fire[a0 Health mag=40 dur=5 area=0 det=1 hid=0] -> damage_health_fire (data)
+## 0003EB03 Potion Potion of Fortify Carry Weight (Fair) (held 867, picks 0) wt=
+     Fortify Carry Weight[a34 CarryWeight mag=30 dur=600 area=0 det=0 hid=0] -> utility_carry_weight (data)
+## FE00E9E7 Food Hot Beef Stew (held 867, picks 0) wt=
+     Nutrition[a0 Stamina mag=80 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Restore Stamina[a34 Stamina mag=1.25 dur=3600 area=0 det=0 hid=0] -> restore_stamina (data)
+     Fortify Health[a34 Health mag=30 dur=3600 area=0 det=0 hid=0] -> fortify_vital_health (data)
+     Restore Hunger Large[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Fortify Warmth[a34 Variable09 mag=25 dur=480 area=0 det=0 hid=0] -> survival_warmth (keyword)
+     Restore Cold[a0 Mood mag=75 dur=0 area=0 det=0 hid=0] -> survival_warmth (keyword)
+     Restore Thirst[a1  mag=100 dur=0 area=0 det=0 hid=1] -> survival_thirst (name)
+## 0001397D Ammo Iron Arrow (held 862, picks 0) wt=
+## 0600084F Weapon Fishing Rod (held 858, picks 0) wt=1
+## 000877A7 Armor Silver Amethyst Ring (held 855, picks 0) wt=
+## 0002E4E4 SoulGem Soul Gem II - Lesser (held 827, picks 0) wt=
+## 00064B36 Food Eidar Cheese Wheel, Sliced (held 827, picks 0) wt=
+     Nutrition[a0 Stamina mag=40 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Regenerate Magicka[a34 MagickaRateMult mag=50 dur=1800 area=0 det=0 hid=0] -> regen_magicka (data)
+     Fortify Magicka[a34 Magicka mag=20 dur=1800 area=0 det=0 hid=0] -> fortify_vital_magicka (data)
+     Restore Hunger Medium[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 00073F5A Poison Poison of Frenzy (Faint) (held 825, picks 0) wt=
+     Frenzy[a8 Aggression mag=10 dur=15 area=0 det=1 hid=0] -> influence_frenzy (data)
+## 0300353E Food Clam Chowder (held 787, picks 0) wt=
+     Nutrition[a0 Stamina mag=40 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Restore Stamina[a34 Stamina mag=1 dur=1800 area=0 det=0 hid=0] -> restore_stamina (data)
+     Regenerate Magicka[a34 MagickaRateMult mag=50 dur=1800 area=0 det=0 hid=0] -> regen_magicka (data)
+     Restore Hunger Medium[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Fortify Warmth[a34 Variable09 mag=10 dur=120 area=0 det=0 hid=0] -> survival_warmth (keyword)
+     Restore Cold[a0 Mood mag=25 dur=0 area=0 det=0 hid=0] -> survival_warmth (keyword)
+     Restore Thirst[a1  mag=100 dur=0 area=0 det=0 hid=1] -> survival_thirst (name)
+## 2804CF16 Food Cheese Soup (held 787, picks 0) wt=
+     Nutrition[a0 Stamina mag=40 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Restore Stamina[a34 Stamina mag=1 dur=1800 area=0 det=0 hid=0] -> restore_stamina (data)
+     Fortify Magicka[a34 Magicka mag=20 dur=1800 area=0 det=0 hid=0] -> fortify_vital_magicka (data)
+     Restore Hunger Medium[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Fortify Warmth[a34 Variable09 mag=10 dur=120 area=0 det=0 hid=0] -> survival_warmth (keyword)
+     Restore Cold[a0 Mood mag=20 dur=0 area=0 det=0 hid=0] -> survival_warmth (keyword)
+     Restore Thirst[a1  mag=100 dur=0 area=0 det=0 hid=1] -> survival_thirst (name)
+## 810085A9 Food Salmon in Oil (Small) (held 787, picks 0) wt=
+     Nutrition[a0 Stamina mag=10 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Regenerate Magicka[a34 MagickaRateMult mag=25 dur=450 area=0 det=0 hid=0] -> regen_magicka (data)
+     Fortify Health[a34 Health mag=10 dur=450 area=0 det=0 hid=0] -> fortify_vital_health (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 02000BB3 Ammo Steel Bolt (held 769, picks 0) wt=
+## 0010C698 Armor Hooded Thalmor Robes (held 747, picks 0) wt=
+     Fortify Destruction[a34 DestructionMod mag=4 dur=0 area=0 det=0 hid=0] -> fortify_skill_destruction (data)
+## FE01280A Armor Adventurer Backpack with Bedroll (held 747, picks 0) wt=
+     Fortify Carry Weight[a34 CarryWeight mag=40 dur=0 area=0 det=0 hid=0] -> utility_carry_weight (data)
+     Fortify Health (Rank I)[a34 Health mag=20 dur=0 area=0 det=0 hid=0] -> fortify_vital_health (data)
+     Fortify Health Regeneration[a34 HealRateMult mag=25 dur=0 area=0 det=0 hid=0] -> regen_health (data)
+## 000E8448 Food Charred Skeever Meat (held 744, picks 0) wt=
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Fortify Stamina[a34 Stamina mag=10 dur=900 area=0 det=0 hid=0] -> fortify_vital_stamina (data)
+     Fortify Health[a34 Health mag=10 dur=900 area=0 det=0 hid=0] -> fortify_vital_health (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Restore Health & Stamina[a5 Health mag=5 dur=30 area=0 det=0 hid=1] -> restore_health (data)
+     Restore Magicka[a0 Magicka mag=5 dur=30 area=0 det=0 hid=1] -> restore_magicka (data)
+     Movement Speed[a0 SpeedMult mag=10 dur=30 area=0 det=0 hid=1] -> movement_speed (data)
+## 00074A38 Poison Poison of Paralysis (Faint) (held 736, picks 0) wt=
+     Paralysis[a21 Paralysis mag=0 dur=2 area=0 det=0 hid=0] -> control_paralysis (data)
+## 8D005C3B Spell Poisonous Touch (held 734, picks 0) wt=
+     Poisonous Touch[a5 Health mag=4.8 dur=6 area=0 det=1 hid=0] -> damage_health_poison (data)
+     Paralyzing Poison[a21 Paralysis mag=0 dur=1 area=0 det=0 hid=1] -> control_paralysis (data)
+     Paralyzing Poison[a34 Health mag=0 dur=2 area=0 det=1 hid=1] -> control_paralysis (name)
+     Destructive Blow[a33  mag=0.25 dur=0 area=0 det=0 hid=1] -> control_stagger (data)
+     madAbsorbHit1[a1  mag=0 dur=1 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+## 0010D666 Food Gourd (held 696, picks 0) wt=
+     Nutrition[a0 Stamina mag=10 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Resist Poison[a34 PoisonResist mag=10 dur=450 area=0 det=0 hid=0] -> resist_poison (data)
+     Resist Disease[a34 DiseaseResist mag=20 dur=450 area=0 det=0 hid=0] -> resist_disease (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Restore Stamina[a1  mag=1 dur=450 area=0 det=0 hid=0] -> restore_stamina (name)
+## 00087833 Armor Silver Emerald Necklace (held 655, picks 0) wt=
+## 00013914 Armor Hide Shield (held 638, picks 0) wt=
+## FE782806 Armor Fur-lined Steel Boots (held 637, picks 0) wt=
+## 00064B3F Food Cabbage (held 587, picks 0) wt=
+     Nutrition[a0 Stamina mag=10 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Resist Poison[a34 PoisonResist mag=10 dur=450 area=0 det=0 hid=0] -> resist_poison (data)
+     Resist Disease[a34 DiseaseResist mag=20 dur=450 area=0 det=0 hid=0] -> resist_disease (data)
+     Restore Hunger Very Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Restore Stamina[a1  mag=1 dur=450 area=0 det=0 hid=0] -> restore_stamina (name)
+## 00065C9D Food Raw Pheasant Breast (held 552, picks 0) wt=
+     Weak Stomach[a5 Stamina mag=20 dur=0 area=0 det=1 hid=0] -> damage_stamina (data)
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 000F9642 Potion Ice Wraith Essence (held 500, picks 0) wt=
+     Resist Frost[a34 FrostResist mag=75 dur=30 area=0 det=0 hid=0] -> resist_frost (data)
+## 00064B41 Food Raw Potato (held 476, picks 0) wt=
+     Weak Stomach[a5 Stamina mag=10 dur=0 area=0 det=1 hid=0] -> damage_stamina (data)
+     Restore Stamina[a0 Stamina mag=10 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Restore Hunger Very Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Restore Stamina[a1  mag=1 dur=900 area=0 det=0 hid=0] -> restore_stamina (name)
+## 000F431E Food Vegetable Soup (held 461, picks 0) wt=
+     Nutrition[a0 Stamina mag=40 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Restore Stamina[a34 Stamina mag=1 dur=1800 area=0 det=0 hid=0] -> restore_stamina (data)
+     Resist Poison[a34 PoisonResist mag=10 dur=1800 area=0 det=0 hid=0] -> resist_poison (data)
+     Restore Hunger Medium[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Fortify Warmth[a34 Variable09 mag=10 dur=120 area=0 det=0 hid=0] -> survival_warmth (keyword)
+     Restore Cold[a0 Mood mag=25 dur=0 area=0 det=0 hid=0] -> survival_warmth (keyword)
+     Restore Stamina[a1  mag=1 dur=1800 area=0 det=0 hid=0] -> restore_stamina (name)
+     Restore Thirst[a1  mag=100 dur=0 area=0 det=0 hid=1] -> survival_thirst (name)
+## 0007BC15 Armor Alik'r Boots (held 452, picks 0) wt=
+## 8D00634D Scroll Scroll of Conjure Skeletal Hero (held 452, picks 0) wt=
+     Conjure Skeletal Hero[a18  mag=0 dur=15 area=0 det=0 hid=0] -> summon_creature (data)
+## 0003133B Food Alto Noir Wine (held 452, picks 0) wt=
+     Alcohol[a5 DamageResist mag=120 dur=600 area=0 det=0 hid=0] -> defense_armor (data)
+     Inebriation[a5 StaminaRateMult mag=90 dur=1200 area=0 det=1 hid=0] -> weaken_regen_stamina (data)
+     Restore Hunger Very Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Restore Thirst[a1  mag=100 dur=0 area=0 det=0 hid=1] -> survival_thirst (name)
+## 0010D6A4 Armor Mantled College Robes (held 404, picks 0) wt=
+## 0003EAFC Potion Potion of Fortify Magicka (Good) (held 375, picks 0) wt=
+     Fortify Magicka[a34 Magicka mag=80 dur=300 area=0 det=0 hid=0] -> fortify_vital_magicka (data)
+## 8D006471 Scroll Scroll of Healing (held 356, picks 0) wt=
+     Restore Health[a0 Health mag=16 dur=2 area=0 det=0 hid=0] -> restore_health (data)
+     Respite[a0 Stamina mag=8 dur=2 area=0 det=0 hid=1] -> restore_stamina (data)
+## 0001CF2B Armor Gold Ring (held 352, picks 0) wt=
+## 000209A6 Armor Clothes (held 325, picks 0) wt=
+## 0003EB38 Potion Potion of Fortify Destruction (Diluted) (held 285, picks 0) wt=
+     Fortify Destruction[a34 Destruction mag=10 dur=120 area=0 det=0 hid=0] -> fortify_skill_destruction (data)
+## 8D00633B Scroll Scroll of Conjure Skeletal Soldier (held 283, picks 0) wt=
+     Conjure Skeletal Soldier[a18  mag=0 dur=15 area=0 det=0 hid=0] -> summon_creature (data)
+## 000EBA03 Food Raw Clam Meat (held 265, picks 0) wt=
+     Weak Stomach[a5 Stamina mag=20 dur=0 area=0 det=1 hid=0] -> damage_stamina (data)
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## FE012805 Armor Dark Leather Backpack (held 262, picks 0) wt=
+     Fortify Carry Weight[a34 CarryWeight mag=40 dur=0 area=0 det=0 hid=0] -> utility_carry_weight (data)
+     Resist Fire[a34 FireResist mag=10 dur=0 area=0 det=0 hid=0] -> resist_fire (data)
+## 000965A5 Scroll Scroll of Conjure Flame Atronach (held 252, picks 0) wt=
+     Conjure Flame Atronach[a18  mag=0 dur=15 area=0 det=0 hid=0] -> summon_creature_fire+summon_creature (data)
+     Conjure Potent Flame Atronach[a18  mag=0 dur=15 area=0 det=0 hid=0] -> summon_creature_fire+summon_creature (data)
+## 8D006932 Weapon Staff of Entropic Sphere (held 252, picks 0) wt=8
+     Entropic Sphere[a0 Health mag=60 dur=0 area=15 det=1 hid=0] -> damage_health_magic (data)
+     Entropic Disarray[a5 Stamina mag=60 dur=0 area=15 det=1 hid=1] -> damage_stamina (data)
+     Stagger[a33  mag=0.5 dur=0 area=15 det=0 hid=1] -> control_stagger (data)
+     madAbsorbHit1[a1  mag=0 dur=1 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+     [a1  mag=0 dur=4 area=0 det=1 hid=1] ->  (helper)
+## 06000898 Food Raw Carp (held 240, picks 0) wt=
+     Weak Stomach[a5 Stamina mag=20 dur=0 area=0 det=1 hid=0] -> damage_stamina (data)
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 00065C97 Food Bread (held 225, picks 0) wt=
+     Nutrition[a0 Stamina mag=40 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Fortify Stamina[a34 Stamina mag=20 dur=1800 area=0 det=0 hid=0] -> fortify_vital_stamina (data)
+     Fortify Carry Weight[a34 CarryWeight mag=30 dur=1800 area=0 det=0 hid=0] -> utility_carry_weight (data)
+     Restore Hunger Medium[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Restore Stamina[a1  mag=1 dur=1800 area=0 det=0 hid=0] -> restore_stamina (name)
+## 000A734C Weapon Hunting Bow of Draining (held 216, picks 0) wt=7
+     Magicka Damage[a0 Magicka mag=70 dur=0 area=0 det=1 hid=0] -> damage_magicka (data)
+## 000A44A0 Scroll Scroll of Conjure Frost Atronach (held 204, picks 0) wt=
+     Conjure Frost Atronach[a18  mag=0 dur=15 area=0 det=0 hid=0] -> summon_creature_frost+summon_creature (data)
+     Conjure Potent Frost Atronach[a18  mag=0 dur=15 area=0 det=0 hid=0] -> summon_creature_frost+summon_creature (data)
+## 000508CA Food Honningbrew Mead (held 193, picks 0) wt=
+     Alcohol[a5 DamageResist mag=80 dur=450 area=0 det=0 hid=0] -> defense_armor (data)
+     Inebriation[a5 StaminaRateMult mag=60 dur=900 area=0 det=1 hid=0] -> weaken_regen_stamina (data)
+     Restore Hunger Very Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Restore Thirst[a1  mag=100 dur=0 area=0 det=0 hid=1] -> survival_thirst (name)
+## 0003EB2C Potion Potion of Fortify Marksman (Diluted) (held 186, picks 0) wt=
+     Fortify Marksman[a34 MarksmanPowerMod mag=10 dur=120 area=0 det=0 hid=0] -> fortify_skill_archery (data)
+## 0007BC1A Armor Redguard Hood (held 182, picks 0) wt=
+## 8D005E58 Spell Bound War Axe (held 176, picks 0) wt=
+     Bound War Axe[a17  mag=0 dur=60 area=0 det=0 hid=0] -> summon_bound_weapon (data)
+     Mystic War Axe[a17  mag=0 dur=60 area=0 det=0 hid=0] -> summon_bound_weapon (data)
+     Dread War Axe[a17  mag=0 dur=60 area=0 det=0 hid=0] -> summon_bound_weapon (data)
+## 000C5349 Food Alto Blanc Wine (held 174, picks 0) wt=
+     Alcohol[a5 DamageResist mag=120 dur=600 area=0 det=0 hid=0] -> defense_armor (data)
+     Inebriation[a5 StaminaRateMult mag=90 dur=1200 area=0 det=1 hid=0] -> weaken_regen_stamina (data)
+     Restore Hunger Very Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Restore Thirst[a1  mag=100 dur=0 area=0 det=0 hid=1] -> survival_thirst (name)
+## 87030D05 Food Raw Skeever Meat (held 164, picks 0) wt=
+     Weak Stomach[a5 Stamina mag=20 dur=0 area=0 det=1 hid=0] -> damage_stamina (data)
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Restore Health & Stamina[a5 Health mag=5 dur=30 area=0 det=0 hid=1] -> restore_health (data)
+     Restore Magicka[a0 Magicka mag=5 dur=30 area=0 det=0 hid=1] -> restore_magicka (data)
+     Movement Speed[a0 SpeedMult mag=10 dur=30 area=0 det=0 hid=1] -> movement_speed (data)
+## 000965A0 Scroll Scroll of Courage (held 147, picks 0) wt=
+     Rally[a38 Confidence mag=500 dur=60 area=0 det=0 hid=0] -> influence_rally (data)
+     Rally[a34 Stamina mag=10 dur=60 area=0 det=0 hid=0] -> influence_rally (name)
+     Rally[a34 Magicka mag=10 dur=60 area=0 det=0 hid=1] -> influence_rally (name)
+     Rally (Improved)[a34 StaminaRateMult mag=20 dur=60 area=0 det=0 hid=0] -> regen_stamina (data)
+     Rally (Improved)[a34 MagickaRateMult mag=20 dur=60 area=0 det=0 hid=1] -> regen_magicka (data)
+## 0009171B Armor Silver Necklace (held 146, picks 0) wt=
+## FE012809 Armor Adventurer Backpack (held 145, picks 0) wt=
+     Fortify Carry Weight[a34 CarryWeight mag=40 dur=0 area=0 det=0 hid=0] -> utility_carry_weight (data)
+     Fortify Health (Rank I)[a34 Health mag=20 dur=0 area=0 det=0 hid=0] -> fortify_vital_health (data)
+## 8D006473 Scroll Scroll of Poison Spray (held 143, picks 0) wt=
+     Poison Spray[a5 Health mag=16 dur=2 area=0 det=1 hid=0] -> damage_health_poison (data)
+     Paralyzing Poison[a34 Health mag=0 dur=2 area=0 det=1 hid=1] -> control_paralysis (name)
+     Poison Damage[a0 Fame mag=0 dur=2 area=0 det=1 hid=1] -> damage_health_poison (name)
+## 0300353B Food Snowberry Crostata (held 139, picks 0) wt=
+     Nutrition[a0 Stamina mag=40 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Resist Frost[a34 FrostResist mag=10 dur=1800 area=0 det=0 hid=0] -> resist_frost (data)
+     Fortify Magicka[a34 Magicka mag=20 dur=1800 area=0 det=0 hid=0] -> fortify_vital_magicka (data)
+     Restore Hunger Medium[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## FECC882F Food Bag of Salt (held 139, picks 0) wt=
+     Weak Stomach[a5 Stamina mag=50 dur=0 area=0 det=1 hid=0] -> damage_stamina (data)
+     Restore Stamina[a0 Stamina mag=50 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Restore Hunger Very Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 0007A0F1 Armor Iron Boots of Resist Frost (held 139, picks 0) wt=
+     Resist Frost[a34 FrostResist mag=10 dur=0 area=0 det=0 hid=0] -> resist_frost (data)
+## 000FC01F Armor Circlet of Illusion (held 139, picks 0) wt=
+     Fortify Illusion[a34 IllusionMod mag=7 dur=0 area=0 det=0 hid=0] -> fortify_skill_illusion (data)
+## 000C5348 Food Village White Wine (held 130, picks 0) wt=
+     Alcohol[a5 DamageResist mag=120 dur=600 area=0 det=0 hid=0] -> defense_armor (data)
+     Inebriation[a5 StaminaRateMult mag=90 dur=1200 area=0 det=1 hid=0] -> weaken_regen_stamina (data)
+     Restore Hunger Very Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+     Restore Thirst[a1  mag=100 dur=0 area=0 det=0 hid=1] -> survival_thirst (name)
+## 0010D671 Armor Novice Robes of Illusion (held 118, picks 0) wt=
+     Fortify Illusion[a34 IllusionMod mag=3 dur=0 area=0 det=0 hid=0] -> fortify_skill_illusion (data)
+     Regenerate Magicka[a34 MagickaRateMult mag=30 dur=0 area=0 det=0 hid=0] -> regen_magicka (data)
+## 00065C9C Food Raw Meat (held 95, picks 0) wt=
+     Weak Stomach[a5 Stamina mag=20 dur=0 area=0 det=1 hid=0] -> damage_stamina (data)
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 0003B562 Weapon Long Bow (held 80, picks 0) wt=7
+## 02011D58 Weapon Staff of the Flame Atronach (held 66, picks 0) wt=8
+     Conjure Flame Atronach[a18  mag=0 dur=15 area=0 det=0 hid=0] -> summon_creature_fire+summon_creature (data)
+     Conjure Potent Flame Atronach[a18  mag=0 dur=15 area=0 det=0 hid=0] -> summon_creature_fire+summon_creature (data)
+## 00013985 Weapon Hunting Light Bow (held 65, picks 0) wt=7
+## 00038341 Ammo Falmer Arrow (held 62, picks 0) wt=
+## FE79DD65 Armor Rogue Nord Boots (held 54, picks 0) wt=
+## 00038340 Weapon Falmer Heavy Bow (held 52, picks 0) wt=7
+## FE62C8C2 Scroll Steel Throwing Knife (held 49, picks 0) wt=
+     Steel Throwing Knife[a0 Fame mag=30 dur=0 area=0 det=1 hid=0] -> damage_health_physical (desc)
+     [a1  mag=0 dur=0 area=0 det=1 hid=1] ->  (helper)
+     Power Shot[a33  mag=0.01 dur=0 area=0 det=0 hid=1] -> control_stagger (data)
+     Power Shot[a33  mag=0.01 dur=0 area=0 det=0 hid=1] -> control_stagger (data)
+     Power Shot[a33  mag=0.5 dur=0 area=0 det=0 hid=1] -> control_stagger (data)
+     [a1  mag=0 dur=0 area=0 det=0 hid=1] ->  (helper)
+## 00073F38 Poison Poison of Lingering Damage Health (Remarkable) (held 48, picks 0) wt=
+     Lingering Damage Health[a0 Health mag=20 dur=15 area=0 det=1 hid=0] -> damage_health_poison (data)
+## 00064B34 Food Eidar Cheese Wheel (held 40, picks 0) wt=
+     Nutrition[a0 Stamina mag=80 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Regenerate Magicka[a34 MagickaRateMult mag=75 dur=3600 area=0 det=0 hid=0] -> regen_magicka (data)
+     Fortify Magicka[a34 Magicka mag=30 dur=3600 area=0 det=0 hid=0] -> fortify_vital_magicka (data)
+     Restore Hunger Large[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 00065C9A Food Raw Goat Leg (held 40, picks 0) wt=
+     Weak Stomach[a5 Stamina mag=20 dur=0 area=0 det=1 hid=0] -> damage_stamina (data)
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## 00100DFD Armor Ring of Extreme Conjuration (held 27, picks 0) wt=
+     Fortify Conjuration[a34 ConjurationMod mag=17 dur=0 area=0 det=0 hid=0] -> fortify_skill_conjuration (data)
+## 0003EAE2 Potion Potion of Restore Magicka (Fair) (held 27, picks 0) wt=
+     Restore Magicka[a34 Magicka mag=8 dur=20 area=0 det=0 hid=0] -> restore_magicka (data)
+## 0005BEFC Weapon Iron War Axe of Aversion (held 27, picks 0) wt=3
+     Turn Undead[a24 Confidence mag=15 dur=5 area=0 det=0 hid=0] -> influence_turn_undead (data)
+     Turn Undead[a0 Health mag=30 dur=0 area=0 det=0 hid=0] -> influence_turn_undead (name)
+## 000896B7 Weapon Iron Greatsword of Scorching (held 27, picks 0) wt=5
+     Fire Damage[a0 Health mag=25 dur=0 area=0 det=1 hid=0] -> damage_health_fire (data)
+## 000A44AE Scroll Scroll of Fireball (held 24, picks 0) wt=
+     Fireball[a0 Health mag=80 dur=0 area=15 det=1 hid=0] -> damage_health_fire (data)
+     Cremation[a0 Health mag=4 dur=4 area=15 det=1 hid=0] -> damage_health_fire (data)
+     Stagger[a33  mag=0.5 dur=0 area=15 det=0 hid=1] -> control_stagger (data)
+## 870E958E Ammo Orcish Arrow of Shock (held 24, picks 0) wt=
+## 0003EAFA Potion Potion of Fortify Magicka (Faint) (held 3, picks 0) wt=
+     Fortify Magicka[a34 Magicka mag=40 dur=300 area=0 det=0 hid=0] -> fortify_vital_magicka (data)
+## 000398AD Potion Potion of Fortify Conjuration (Faint) (held 3, picks 0) wt=
+     Fortify Conjuration[a34 Conjuration mag=15 dur=120 area=0 det=0 hid=0] -> fortify_skill_conjuration (data)
+## 87ADDD68 Armor Chainmail Gauntlets (held 1, picks 0) wt=
+## 00065C9B Food Raw Horker Meat (held 1, picks 0) wt=
+     Weak Stomach[a5 Stamina mag=20 dur=0 area=0 det=1 hid=0] -> damage_stamina (data)
+     Nutrition[a0 Stamina mag=20 dur=0 area=0 det=0 hid=0] -> restore_stamina (data)
+     Restore Hunger Small[a0 Mood mag=0 dur=0 area=0 det=0 hid=0] -> survival_hunger (keyword)
+## FE78A8D9 Armor Northern Hide Boots (held 1, picks 0) wt=
+## 8D005B23  Oakflesh on Target (held 0, picks 0) wt=
+     Armor[a34 DamageResist mag=100 dur=60 area=0 det=0 hid=0] -> defense_armor (data)
+     Improved Mage Armor[a34 DamageResist mag=50 dur=60 area=0 det=0 hid=1] -> defense_armor (data)
+     Improved Mage Armor[a34 DamageResist mag=20 dur=60 area=0 det=0 hid=1] -> defense_armor (data)
+     Dispel Armor Target[a34 DamageResist mag=0 dur=0 area=0 det=0 hid=0] -> defense_armor (data)
+## FE62CA7F  Unarmed (held 0, picks 0) wt=0
+## FF00298D   (held 0, picks 0) wt=
+## FF00298F   (held 0, picks 0) wt=
+## FF00299E   (held 0, picks 0) wt=
+## FF000C5D   (held 0, picks 0) wt=
+## 8D005B43  Feather on Target (held 0, picks 0) wt=
+     Feather[a34 CarryWeight mag=8 dur=60 area=0 det=0 hid=0] -> utility_carry_weight (data)
+## FF0033BA   (held 0, picks 0) wt=
+## FF0033C1   (held 0, picks 0) wt=
+## FF0033C5   (held 0, picks 0) wt=
+## FF00301C   (held 0, picks 0) wt=
+## FF002FC0   (held 0, picks 0) wt=

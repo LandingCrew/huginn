@@ -1,0 +1,33 @@
+# One tick of the update loop: when does the pipeline actually run?
+direction: down
+
+tick: "Every 100 ms\nthe game calls Huginn" {shape: oval}
+
+read: "Read the world" {
+  label: "Read the world\n\nhealth, enemies, terrain, inventory\nupdate the need vector\nconfirm what the player just picked"
+}
+
+outer: "Did anything move?\n\na sensor changed, the page changed,\nor a forced run is due" {shape: diamond}
+
+gather: "Gather a snapshot\nof the situation"
+
+inner: "Is the snapshot different\nfrom the last run?" {shape: diamond}
+
+run: "Run the pipeline\n\nfind, filter, rank, place, show" {
+  style.fill: "#d8efd8"
+  style.stroke: "#2e7d32"
+  style.bold: true
+}
+
+idle: "Do nothing.\nThe keys keep what they show." {
+  style.fill: "#eeeeee"
+  style.stroke: "#9e9e9e"
+}
+
+tick -> read
+read -> outer
+outer -> gather: yes
+outer -> idle: no
+gather -> inner
+inner -> run: yes
+inner -> idle: no

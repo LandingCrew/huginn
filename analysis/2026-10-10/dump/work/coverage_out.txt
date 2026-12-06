@@ -1,0 +1,280 @@
+in-scope forms 24494 Counter({'Weapon': 10110, 'Armor': 8577, 'Staff': 2518, 'Scroll': 1173, 'Spell': 1061, 'Food': 397, 'Potion': 317, 'Ammo': 169, 'Poison': 128, 'SoulGem': 39, 'Light': 5})
+
+=== UNPAIRED effect columns (specific/family) by population ===
+                          column    level  forms_in_cap  forms_kept_row  Spell  Scroll  Staff  Potion  Poison  Food  Weapon  Armor  Ammo  SoulGem  Light
+                         control   family          2661               0    281     326    755       1      15     0    1276      7     0        0      0
+                          absorb   family          2075               0     44      43     91       0       0     0    1894      3     0        0      0
+                       influence   family          1908               0     72      72    299       0      11     0    1454      0     0        0      0
+             damage_health_frost specific          1492            1480     46      62    161       0       3     0    1218      2     0        0      0
+                 control_stagger specific          1448            1428    200     257    588       0       0     0     400      3     0        0      0
+             damage_health_shock specific          1447            1443     47      63    165       0       2     0    1168      2     0        0      0
+                    control_slow specific          1123            1117     48      51    165       0       2     0     855      2     0        0      0
+                 summon_creature specific          1035             739    240     260    531       0       0     0       0      4     0        0      0
+                          resist   family           985               0     21      32     58      25       0    64       1    784     0        0      0
+             damage_health_magic specific           919             886    149     150    293       0       0     0     325      2     0        0      0
+                       soul_trap specific           831             831      5       5     22       0       1     0     798      0     0        0      0
+                   absorb_health specific           798             782     35      34     70       0       0     0     656      3     0        0      0
+                  absorb_stamina specific           674             670      7       7     18       0       0     0     642      0     0        0      0
+                         defense   family           425               0     33      41     64       9       0    56       0    222     0        0      0
+                        survival   family           398               0      2       2      4       5       0   383       1      1     0        0      0
+                         utility   family           393               0     44      43     69      19       0    17       0    201     0        0      0
+            damage_health_poison specific           240             232     55      47     95       0      27     0      16      0     0        0      0
+                         stealth   family           195               0     45      39     68      14       0     0       0     29     0        0      0
+                        weakness   family           189               0     37      39     82       0      22     0       8      1     0        0      0
+                       self_harm   family           180              83      0       0      0      40       0   140       0      0     0        0      0
+                        movement   family           146               0     25      31     56       9       0     7       0     18     0        0      0
+            summon_creature_fire specific           138             138     33      34     71       0       0     0       0      0     0        0      0
+           summon_creature_shock specific           135             135     27      29     79       0       0     0       0      0     0        0      0
+                  movement_speed specific           113             109     19      23     46       4       0     7       0     14     0        0      0
+                 defense_reflect specific           111             111      1       3      4       4       0     0       0     99     0        0      0
+                          vision   family            97               0     17      16     41       0       0     0       0     23     0        0      0
+fortify_combat_armor_penetration specific            96              96      0       0      0       0       0     0       1     95     0        0      0
+               self_harm_stamina specific            85              85      0       0      0       5       0    80       0      0     0        0      0
+                  weakness_armor specific            82              82     19      19     42       0       0     0       2      0     0        0      0
+                summon_reanimate specific            82              82     11      11     59       0       0     0       1      0     0        0      0
+        fortify_skill_pickpocket specific            79              79      1       1      2      10       0     0       0     65     0        0      0
+                influence_frenzy specific            72              66     11      12     41       0       6     0       2      0     0        0      0
+               influence_command specific            57              57     13      14     30       0       0     0       0      0     0        0      0
+                     drain_vital   family            51               0     12      11     20       0       2     0       1      5     0        0      0
+              drain_vital_health specific            49              49     12      11     20       0       2     0       0      4     0        0      0
+                  resist_disease specific            49              49      0       0      0       0       0    18       0     31     0        0      0
+                            cure   family            43               0      4       8     18       9       0     4       0      0     0        0      0
+                  weakness_magic specific            42              36      9       9     16       0       6     0       2      0     0        0      0
+                 control_silence specific            38              38      8       9     16       0       5     0       0      0     0        0      0
+          fortify_combat_unarmed specific            38              38      0       0      0       7       0     2       0     29     0        0      0
+    fortify_combat_attack_damage specific            36              36      6       5      8      10       0     0       0      7     0        0      0
+                utility_teleport specific            35              35     16       9     10       0       0     0       0      0     0        0      0
+                    weaken_regen   family            33               0      4       5      8       0      12     0       0      4     0        0      0
+          damage_health_physical specific            31              30      1      13      3       0       5     0       9      0     0        0      0
+                    utility_size specific            30              30      5       9     16       0       0     0       0      0     0        0      0
+               utility_transmute specific            27              27      7       8     12       0       0     0       0      0     0        0      0
+             drain_vital_magicka specific            24              24      6       6     10       0       0     0       1      1     0        0      0
+           summon_creature_frost specific            23              23      3       2     18       0       0     0       0      0     0        0      0
+                   control_sleep specific            22              22      6       6     10       0       0     0       0      0     0        0      0
+              vision_detect_life specific            20              20      5       4      8       0       0     0       0      3     0        0      0
+                  weakness_frost specific            19              19      3       3      7       0       5     0       0      1     0        0      0
+                  weakness_shock specific            18              18      2       2      5       0       5     0       4      0     0        0      0
+             drain_vital_stamina specific            18              18      5       5      8       0       0     0       0      0     0        0      0
+                   control_blind specific            16              16      4       4      8       0       0     0       0      0     0        0      0
+                 weakness_poison specific            16              16      2       4      9       0       1     0       0      0     0        0      0
+                  control_disarm specific            16              16      4       4      8       0       0     0       0      0     0        0      0
+                   weakness_fire specific            14              14      2       2      5       0       5     0       0      0     0        0      0
+                  shout_recovery specific            13              13      0       0      0       0       0     0       0     13     0        0      0
+               self_harm_magicka specific            13              13      0       0      0      13       0     0       0      0     0        0      0
+            weaken_regen_stamina specific            13              13      1       1      2       0       6     0       0      3     0        0      0
+                           shout   family            13               0      0       0      0       0       0     0       0     13     0        0      0
+             weaken_regen_health specific            13              13      3       3      6       0       0     0       0      1     0        0      0
+                self_harm_health specific            12              12      0       0      0      10       0     2       0      0     0        0      0
+           defense_resist_ranged specific            11              11      2       3      6       0       0     0       0      0     0        0      0
+                   weaken_combat   family            10               0      2       3      5       0       0     0       0      0     0        0      0
+                stealth_disguise specific            10              10     10       0      0       0       0     0       0      0     0        0      0
+             vision_clairvoyance specific            10              10      3       3      4       0       0     0       0      0     0        0      0
+     weaken_combat_attack_damage specific            10              10      2       3      5       0       0     0       0      0     0        0      0
+                    control_grab specific             9               9      2       2      4       0       0     0       0      1     0        0      0
+          movement_water_walking specific             8               8      1       1      2       1       0     0       0      3     0        0      0
+            weaken_regen_magicka specific             8               8      0       1      0       0       6     0       0      1     0        0      0
+       fortify_skill_heavy_armor specific             7               7      1       1      2       0       0     0       0      3     0        0      0
+       fortify_skill_light_armor specific             7               7      1       1      2       0       0     0       0      3     0        0      0
+     fortify_combat_weapon_speed specific             7               7      2       2      3       0       0     0       0      0     0        0      0
+             utility_telekinesis specific             5               5      2       1      2       0       0     0       0      0     0        0      0
+           survival_intoxication specific             5               5      0       0      0       3       0     1       0      1     0        0      0
+                            meta   family             3               0      0       0      0       1       0     0       0      2     0        0      0
+                    meta_xp_gain specific             3               3      0       0      0       1       0     0       0      2     0        0      0
+               utility_slow_time specific             3               3      1       1      0       0       0     0       0      1     0        0      0
+                     drain_skill specific             3               3      0       0      0       0       0     0       2      1     0        0      0
+           damage_health_disease specific             2               2      1       0      0       0       0     0       1      0     0        0      0
+             fortify_combat_crit specific             2               2      0       0      0       0       0     0       0      2     0        0      0
+                       transform   family             1               0      0       0      0       1       0     0       0      0     0        0      0
+     fortify_combat_power_attack specific             1               1      0       0      0       0       0     0       0      1     0        0      0
+              transform_werewolf specific             1               1      0       0      0       1       0     0       0      0     0        0      0
+
+=== unpaired modifier/item/stat columns ===
+                  column        level  forms_in_cap  Spell  Scroll  Staff  Potion  Poison  Food  Weapon  Armor  Ammo  SoulGem  Light
+                 hostile     modifier         10925    513     574   1382       0     120     0    8331      5     0        0      0
+            weapon_speed  weapon_stat         10110      0       0      0       0       0     0   10110      0     0        0      0
+            weapon_reach  weapon_stat         10110      0       0      0       0       0     0   10110      0     0        0      0
+             weapon_crit  weapon_stat         10105      0       0      0       0       0     0   10105      0     0        0      0
+                duration     modifier          9990    855     896   2023     271     103   312    5526      4     0        0      0
+          delivery_touch     modifier          8953     10      10     14       0       0     0    8919      0     0        0      0
+             kind_armour item_feature          8577      0       0      0       0       0     0       0   8577     0        0      0
+          timing_instant     modifier          7311    335     370   1004      44      20   287    5251      0     0        0      0
+           delivery_self     modifier          6268    289     289    398     299     122   395       3   4473     0        0      0
+           armour_rating  armour_stat          5784      0       0      0       0       0     0       0   5784     0        0      0
+         timing_constant     modifier          4474      0       0      0       0       0     0       0   4474     0        0      0
+  armour_weight_clothing  armour_stat          2968      0       0      0       0       0     0       0   2968     0        0      0
+       weapon_type_sword  weapon_stat          2942      0       0      0       0       0     0    2942      0     0        0      0
+     armour_weight_heavy  armour_stat          2909      0       0      0       0       0     0       0   2909     0        0      0
+     armour_weight_light  armour_stat          2700      0       0      0       0       0     0       0   2700     0        0      0
+        armour_slot_body  armour_stat          2607      0       0      0       0       0     0       0   2607     0        0      0
+              gold_value     modifier          2215      0    1173      0     315     122   397       0      0   169       39      0
+              consumable     modifier          2215      0    1173      0     315     122   397       0      0   169       39      0
+        armour_slot_head  armour_stat          1938      0       0      0       0       0     0       0   1938     0        0      0
+   weapon_type_warhammer  weapon_stat          1413      0       0      0       0       0     0    1413      0     0        0      0
+  weapon_type_greatsword  weapon_stat          1263      0       0      0       0       0     0    1263      0     0        0      0
+      school_conjuration item_feature          1242    295     304    643       0       0     0       0      0     0        0      0
+   weapon_type_battleaxe  weapon_stat          1227      0       0      0       0       0     0    1227      0     0        0      0
+        armour_slot_feet  armour_stat          1224      0       0      0       0       0     0       0   1224     0        0      0
+       armour_slot_hands  armour_stat          1223      0       0      0       0       0     0       0   1223     0        0      0
+             kind_scroll item_feature          1173      0    1173      0       0       0     0       0      0     0        0      0
+      school_destruction item_feature          1118    225     250    643       0       0     0       0      0     0        0      0
+        weapon_type_mace  weapon_stat          1052      0       0      0       0       0     0    1052      0     0        0      0
+            magicka_cost     modifier          1049   1049       0      0       0       0     0       0      0     0        0      0
+delivery_target_location     modifier          1023    249     249    525       0       0     0       0      0     0        0      0
+             armour_cold  armour_stat           750      0       0      0       0       0     0       0    750     0        0      0
+      school_restoration item_feature           700    153     166    381       0       0     0       0      0     0        0      0
+         school_illusion item_feature           699    158     163    378       0       0     0       0      0     0        0      0
+       school_alteration item_feature           660    171     169    320       0       0     0       0      0     0        0      0
+     weapon_type_war_axe  weapon_stat           601      0       0      0       0       0     0     601      0     0        0      0
+             kind_potion item_feature           315      0       0      0     315       0     0       0      0     0        0      0
+        armour_slot_ring  armour_stat           284      0       0      0       0       0     0       0    284     0        0      0
+      armour_slot_amulet  armour_stat           281      0       0      0       0       0     0       0    281     0        0      0
+             ammo_damage  weapon_stat           169      0       0      0       0       0     0       0      0   169        0      0
+             ground_area     modifier           153     41      38     72       0       0     0       2      0     0        0      0
+              ammo_arrow  weapon_stat           111      0       0      0       0       0     0       0      0   111        0      0
+           concentration     modifier           102    102       0      0       0       0     0       0      0     0        0      0
+    weapon_type_crossbow  weapon_stat            86      0       0      0       0       0     0      86      0     0        0      0
+               ammo_bolt  weapon_stat            58      0       0      0       0       0     0       0      0    58        0      0
+            kind_soulgem item_feature            39      0       0      0       0       0     0       0      0     0       39      0
+        soulgem_capacity item_feature            36      0       0      0       0       0     0       0      0     0       36      0
+            cure_instant     modifier            27      2       5     12       7       0     1       0      0     0        0      0
+            full_restore     modifier             6      0       0      0       6       0     0       0      0     0        0      0
+            long_lasting     modifier             6      1       1      4       0       0     0       0      0     0        0      0
+            light_radius item_feature             5      0       0      0       0       0     0       0      0     0        0      5
+
+=== columns never present ===
+                     column        level    paired_needs
+defense_resist_power_attack     specific                
+     defense_resist_stagger     specific                
+        fortify_combat_bash     specific                
+ weaken_combat_weapon_speed     specific                
+             cure_paralysis     specific                
+                cure_injury     specific                
+           survival_fatigue     specific         fatigue
+     transform_vampire_lord     specific                
+       meta_potion_duration     specific                
+           overshoot_health item_feature  health_deficit
+          overshoot_magicka item_feature magicka_deficit
+          overshoot_stamina item_feature stamina_deficit
+           school_fortified item_feature                
+      ammo_matches_launcher item_feature loadout_archery
+                stack_count item_feature                
+              weapon_charge  weapon_stat                
+
+unpaired specifics whose family IS paired:
+                          column  forms_in_cap                                                                             family_pairs
+             damage_health_frost          1492                                     in_combat; enemy_mid; target_health_low; hands_empty
+             damage_health_shock          1447                                     in_combat; enemy_mid; target_health_low; hands_empty
+                 summon_creature          1035 health_falling; in_combat; combat_onset; enemy_count; enemy_close; enemy_mid; boss_fight
+             damage_health_magic           919                                     in_combat; enemy_mid; target_health_low; hands_empty
+            damage_health_poison           240                                     in_combat; enemy_mid; target_health_low; hands_empty
+            summon_creature_fire           138 health_falling; in_combat; combat_onset; enemy_count; enemy_close; enemy_mid; boss_fight
+           summon_creature_shock           135 health_falling; in_combat; combat_onset; enemy_count; enemy_close; enemy_mid; boss_fight
+fortify_combat_armor_penetration            96                                                                                in_combat
+                summon_reanimate            82 health_falling; in_combat; combat_onset; enemy_count; enemy_close; enemy_mid; boss_fight
+        fortify_skill_pickpocket            79                                    magicka_burn; combat_onset; boss_fight; loadout_staff
+          fortify_combat_unarmed            38                                                                                in_combat
+    fortify_combat_attack_damage            36                                                                                in_combat
+          damage_health_physical            31                                     in_combat; enemy_mid; target_health_low; hands_empty
+           summon_creature_frost            23 health_falling; in_combat; combat_onset; enemy_count; enemy_close; enemy_mid; boss_fight
+       fortify_skill_heavy_armor             7                                    magicka_burn; combat_onset; boss_fight; loadout_staff
+       fortify_skill_light_armor             7                                    magicka_burn; combat_onset; boss_fight; loadout_staff
+     fortify_combat_weapon_speed             7                                                                                in_combat
+           damage_health_disease             2                                     in_combat; enemy_mid; target_health_low; hands_empty
+             fortify_combat_crit             2                                                                                in_combat
+     fortify_combat_power_attack             1                                                                                in_combat
+
+=== needs by answering forms ===
+                   need  n_cols  forms_answering                                                                                                                                          paired_columns                                                                                        kinds
+        target_spectral       0                0                                                                                                                                                                                                                                                     
+       target_construct       0                0                                                                                                                                                                                                                                                     
+         target_monster       0                0                                                                                                                                                                                                                                                     
+ workstation_enchanting       1                4                                                                                                                             fortify_skill_enchanting(4)                                                                   Staff:2; Spell:1; Scroll:1
+   workstation_smithing       1                6                                                                                                                               fortify_skill_smithing(6)                                                          Staff:2; Armor:2; Spell:1; Scroll:1
+  ore_vein_in_crosshair       1                7                                                                                                                                       weapon_pickaxe(7)                                                                                     Weapon:7
+               diseased       1               20                                                                                                                                        cure_disease(20)                                                 Potion:7; Staff:6; Food:4; Scroll:2; Spell:1
+             drop_ahead       2               37                                                                                                             defense_ethereal(9); movement_jump_fall(28)                                              Scroll:11; Staff:10; Spell:8; Potion:4; Armor:4
+       deep_water_ahead       1               38                                                                                                                             utility_water_breathing(38)                                       Armor:29; Potion:4; Staff:2; Spell:1; Scroll:1; Food:1
+               darkness       3               73                                                                                                   vision_light(56); vision_night_eye(13); kind_light(5)                                              Staff:29; Armor:20; Spell:10; Scroll:9; Light:5
+                   cold       1               76                                                                                                                                     survival_warmth(76)                                                Food:67; Staff:4; Spell:2; Scroll:2; Potion:1
+  merchant_in_crosshair       1               77                                                                                                                                fortify_skill_speech(77)                                      Armor:54; Potion:10; Staff:6; Spell:3; Scroll:3; Food:1
+           ally_injured       1               93                                                                                                                                restore_health_other(93)                                                                Staff:50; Scroll:24; Spell:19
+       target_arthropod       2               99                                                                                                                      resist_poison(86); cure_poison(14)                                    Armor:36; Food:26; Staff:16; Scroll:10; Spell:6; Potion:5
+                 thirst       1              102                                                                                                                                    survival_thirst(102)                                                                           Food:101; Weapon:1
+      lock_in_crosshair       2              122                                                                                                       fortify_skill_lockpicking(85); utility_unlock(37)                                           Armor:71; Staff:19; Potion:12; Spell:10; Scroll:10
+         loadout_shield       2              150                                                                                                              defense_ward(33); fortify_skill_block(118)                                             Armor:118; Staff:14; Spell:7; Scroll:7; Potion:4
+       follower_present       2              151                                                                                                           restore_health_other(93); influence_rally(58)                                                                Staff:88; Scroll:33; Spell:30
+    workstation_alchemy       1              194                                                                                                                              fortify_skill_alchemy(194)                                                        Armor:190; Staff:2; Spell:1; Scroll:1
+          target_daedra       1              199                                                                                                                                      weapon_silver(199)                                                                                   Weapon:199
+       target_werebeast       1              199                                                                                                                                      weapon_silver(199)                                                                                   Weapon:199
+            encumbrance       1              219                                                                                                                               utility_carry_weight(219)                                   Armor:172; Food:16; Potion:13; Staff:10; Scroll:5; Spell:3
+   target_element_shock       1              237                                                                                                                                       resist_shock(237)                                     Armor:207; Staff:10; Food:6; Potion:6; Scroll:5; Spell:3
+    target_element_fire       1              249                                                                                                                                        resist_fire(249)                           Armor:216; Staff:10; Food:8; Potion:6; Scroll:5; Spell:3; Weapon:1
+          enemy_casting       3              254                                                                                           resist_magic(203); defense_ward(33); defense_spell_absorb(18)                                   Armor:181; Staff:30; Scroll:15; Spell:13; Potion:9; Food:6
+   target_element_frost       1              259                                                                                                                                       resist_frost(259)                                    Armor:218; Food:12; Staff:12; Scroll:7; Potion:6; Spell:4
+                falling       3              277                                                                                        restore_health(240); defense_ethereal(9); movement_jump_fall(28)                        Staff:96; Scroll:60; Spell:45; Potion:44; Food:16; Armor:14; Poison:2
+             underwater       2              278                                                                                                        restore_health(240); utility_water_breathing(38)                        Staff:88; Scroll:50; Potion:44; Armor:39; Spell:38; Food:17; Poison:2
+    enemy_casting_shock       3              288                                                                                           resist_shock(237); defense_ward(33); defense_spell_absorb(18)                                   Armor:230; Staff:24; Scroll:12; Spell:10; Food:6; Potion:6
+     enemy_casting_fire       3              300                                                                                            resist_fire(249); defense_ward(33); defense_spell_absorb(18)                         Armor:239; Staff:24; Scroll:12; Spell:10; Food:8; Potion:6; Weapon:1
+               swimming       2              302                                                                                                 fortify_vital_stamina(264); utility_water_breathing(38)                                   Armor:205; Food:55; Potion:24; Staff:10; Scroll:5; Spell:3
+    enemy_casting_frost       3              310                                                                                           resist_frost(259); defense_ward(33); defense_spell_absorb(18)                                  Armor:241; Staff:26; Scroll:14; Food:12; Spell:11; Potion:6
+        target_summoned       1              312                                                                                                                                   influence_banish(312)                                                      Weapon:271; Staff:31; Spell:5; Scroll:5
+    combat_ended_recent       5              319                                                         restore_health(240); restore_magicka(55); cure_disease(20); cure_poison(14); soulgem_charge(16)           Staff:102; Potion:60; Scroll:56; Spell:44; Food:24; SoulGem:16; Armor:15; Poison:2
+                 hunger       1              378                                                                                                                                    survival_hunger(378)                                                                           Food:377; Potion:1
+ restore_pending_health       2              395                                                                                                                  restore_health(240); regen_health(155)                       Armor:112; Staff:99; Scroll:51; Potion:48; Food:44; Spell:39; Poison:2
+        loadout_archery       3              407                                                                                    fortify_skill_archery(238); kind_ammo(169); ammo_matches_launcher(0)                           Armor:222; Ammo:169; Potion:11; Staff:2; Spell:1; Scroll:1; Food:1
+           drain_health       5              435                                                              restore_health(240); regen_health(155); cure_disease(20); cure_poison(14); cure_dispel(11)                      Staff:117; Armor:112; Scroll:59; Potion:56; Food:46; Spell:43; Poison:2
+   vampire_sun_exposure       3              490                                                                                       restore_health(240); regen_health(155); stealth_invisibility(101)                      Staff:139; Armor:112; Scroll:76; Spell:61; Potion:56; Food:44; Poison:2
+      magic_damage_rate       4              492                                                                      restore_health(240); resist_magic(203); defense_ward(33); defense_spell_absorb(18)                      Armor:191; Staff:116; Scroll:64; Spell:50; Potion:47; Food:22; Poison:2
+               poisoned       4              492                                                                              restore_health(240); regen_health(155); resist_poison(86); cure_poison(14)                      Armor:147; Staff:115; Food:70; Scroll:61; Potion:52; Spell:45; Poison:2
+       fire_damage_rate       3              520                                                                                                 restore_health(240); resist_fire(249); defense_ward(33)            Armor:234; Staff:108; Scroll:60; Spell:46; Potion:45; Food:24; Poison:2; Weapon:1
+      shock_damage_rate       4              542                                                                           restore_health(240); restore_magicka(55); resist_shock(237); defense_ward(33)                      Armor:230; Staff:112; Scroll:62; Potion:57; Spell:51; Food:28; Poison:2
+     loadout_one_handed       3              577                                                                                     defense_armor(275); fortify_skill_one_handed(182); kind_poison(122)                     Armor:262; Poison:122; Food:57; Staff:56; Scroll:33; Spell:28; Potion:19
+restore_pending_stamina       2              588                                                                                                                restore_stamina(457); regen_stamina(133)             Food:320; Armor:93; Staff:88; Potion:31; Spell:27; Scroll:27; Poison:1; Weapon:1
+          drain_stamina       3              599                                                                                               restore_stamina(457); regen_stamina(133); cure_dispel(11)             Food:320; Staff:94; Armor:93; Potion:31; Scroll:30; Spell:29; Poison:1; Weapon:1
+        healing_blocked       3              610                                                                                         restore_health(240); survival_hunger(378); survival_thirst(102)             Food:385; Staff:86; Scroll:49; Potion:40; Spell:37; Armor:10; Poison:2; Weapon:1
+restore_pending_magicka       2              636                                                                                                                 restore_magicka(55); regen_magicka(585)                                    Armor:509; Food:89; Potion:26; Spell:5; Staff:4; Scroll:3
+          drain_magicka       3              647                                                                                                restore_magicka(55); regen_magicka(585); cure_dispel(11)                                   Armor:509; Food:89; Potion:26; Staff:10; Spell:7; Scroll:6
+                fatigue       3              669                                                                                   restore_stamina(457); fortify_vital_stamina(264); survival_fatigue(0)                      Food:324; Armor:182; Staff:70; Potion:40; Scroll:27; Spell:25; Poison:1
+           target_giant       2              772                                                                                                                      kind_ammo(169); weapon_ranged(603)                                                                         Weapon:603; Ammo:169
+           stamina_burn       3              785                                                                                    restore_stamina(457); fortify_vital_stamina(264); regen_stamina(133)            Food:326; Armor:255; Staff:96; Potion:46; Scroll:31; Spell:29; Poison:1; Weapon:1
+        stamina_deficit       4              785                                                              restore_stamina(457); fortify_vital_stamina(264); regen_stamina(133); overshoot_stamina(0)            Food:326; Armor:255; Staff:96; Potion:46; Scroll:31; Spell:29; Poison:1; Weapon:1
+       loadout_illusion       3              856                                                                                    restore_magicka(55); regen_magicka(585); fortify_skill_illusion(299)                                    Armor:721; Food:89; Potion:30; Spell:6; Staff:6; Scroll:4
+     loadout_alteration       3              857                                                                                  restore_magicka(55); regen_magicka(585); fortify_skill_alteration(298)                                    Armor:722; Food:89; Potion:30; Spell:6; Staff:6; Scroll:4
+      frost_damage_rate       4              867                                                                          restore_health(240); restore_stamina(457); resist_frost(259); defense_ward(33)                     Food:329; Armor:238; Staff:120; Scroll:67; Potion:58; Spell:52; Poison:3
+    loadout_restoration       3              868                                                                                 restore_magicka(55); regen_magicka(585); fortify_skill_restoration(305)                                    Armor:733; Food:89; Potion:30; Spell:6; Staff:6; Scroll:4
+    loadout_destruction       3              868                                                                                 restore_magicka(55); regen_magicka(585); fortify_skill_destruction(327)                          Armor:732; Food:89; Potion:30; Spell:6; Staff:6; Scroll:4; Weapon:1
+    loadout_conjuration       3              873                                                                                 restore_magicka(55); regen_magicka(585); fortify_skill_conjuration(331)                                    Armor:738; Food:89; Potion:30; Spell:6; Staff:6; Scroll:4
+         health_deficit       6              989                            restore_health(240); fortify_vital_health(351); regen_health(155); defense_armor(275); defense_ward(33); overshoot_health(0)                     Armor:396; Food:177; Staff:175; Scroll:96; Spell:76; Potion:67; Poison:2
+          target_undead       3             1002                                                                                  damage_health_sun(151); influence_turn_undead(688); weapon_silver(199)                                Weapon:778; Staff:134; Scroll:45; Spell:41; Poison:2; Armor:2
+         sneak_detected       5             1059                                        fortify_skill_sneak(135); influence_fear(696); influence_calm(54); stealth_invisibility(101); stealth_muffle(84)                   Weapon:586; Staff:179; Armor:137; Scroll:69; Spell:64; Potion:19; Poison:5
+     loadout_two_handed       4             1081                                                     restore_stamina(457); fortify_vital_stamina(264); defense_armor(275); fortify_skill_two_handed(147)           Armor:409; Food:379; Staff:126; Scroll:60; Spell:53; Potion:50; Poison:2; Weapon:2
+   physical_damage_rate       4             1130                                                              restore_health(240); defense_armor(275); fortify_skill_block(118); armour_slot_shield(582)                      Armor:722; Staff:140; Scroll:81; Food:72; Spell:64; Potion:49; Poison:2
+          target_dragon       4             1260                                                                                 resist_fire(249); resist_frost(259); kind_ammo(169); weapon_ranged(603)            Weapon:604; Armor:415; Ammo:169; Staff:22; Food:20; Scroll:12; Potion:11; Spell:7
+          target_animal       3             1322                                                                                             influence_fear(696); influence_calm(54); weapon_ranged(603)                                        Weapon:1158; Staff:105; Spell:27; Scroll:27; Poison:5
+       regen_suppressed       3             1380                                                                                                              restore(614); regen(855); cure_disease(20)           Armor:691; Food:328; Staff:145; Potion:94; Scroll:65; Spell:53; Poison:3; Weapon:1
+           target_troll       1             1500                                                                                                                                damage_health_fire(1500)                               Weapon:1180; Staff:186; Scroll:71; Spell:59; Poison:3; Armor:1
+        target_humanoid       4             1666                                                                       control_paralysis(807); influence_fear(696); influence_calm(54); kind_poison(122)                  Weapon:998; Staff:330; Poison:122; Spell:113; Scroll:101; Potion:1; Armor:1
+             surrounded       5             1792                                                                       defense_armor(275); influence_fear(696); influence_calm(54); area(710); aura(126)         Weapon:600; Staff:503; Scroll:270; Spell:245; Armor:106; Food:56; Potion:7; Poison:5
+               sneaking       6             1841 fortify_skill_sneak(135); fortify_combat_sneak_attack(2); stealth_invisibility(101); stealth_muffle(84); weapon_type_dagger(1009); weapon_type_bow(517)                             Weapon:1526; Armor:139; Staff:76; Scroll:43; Spell:38; Potion:19
+                mounted       4             2070                                                                        fortify_skill_archery(238); kind_spell(1061); kind_ammo(169); weapon_ranged(603)            Spell:1061; Weapon:603; Armor:222; Ammo:169; Potion:11; Staff:2; Scroll:1; Food:1
+          loadout_staff       2             2594                                                                                                                 fortify_skill(2578); soulgem_charge(16)   Armor:2456; Potion:86; SoulGem:16; Staff:14; Scroll:7; Spell:6; Food:5; Weapon:3; Poison:1
+            enemy_count       5             2599                                                             summon(1119); influence_fear(696); influence_calm(54); stealth_invisibility(101); area(710)                   Staff:988; Weapon:601; Scroll:506; Spell:478; Potion:16; Poison:5; Armor:5
+         warmth_deficit       2             2682                                                                                                                  survival_warmth(76); armour_warm(2606)                                    Armor:2606; Food:67; Staff:4; Spell:2; Scroll:2; Potion:1
+           magicka_burn       4             3076                                                                fortify_skill(2578); restore_magicka(55); fortify_vital_magicka(269); regen_magicka(585)          Armor:2781; Food:119; Potion:119; Staff:26; Scroll:14; Spell:13; Weapon:3; Poison:1
+         health_falling       6             3140                                    summon(1119); restore_health(240); defense_armor(275); defense_ward(33); control_paralysis(807); influence_fear(696)       Weapon:999; Staff:984; Scroll:463; Spell:437; Armor:124; Food:72; Potion:46; Poison:15
+        magicka_deficit       5             3377                                             restore_magicka(55); fortify_vital_magicka(269); regen_magicka(585); kind_staff(2518); overshoot_magicka(0)                                Staff:2518; Armor:692; Food:117; Potion:36; Spell:7; Scroll:7
+              enemy_far       4             3566                                                                    fortify_skill_archery(238); delivery_aimed(2560); kind_ammo(169); weapon_ranged(603)        Staff:1489; Weapon:604; Scroll:588; Spell:481; Armor:223; Ammo:169; Potion:11; Food:1
+           combat_onset       5             4809                                                                    fortify_vital(796); fortify_skill(2578); summon(1119); defense_armor(275); aura(126)       Armor:3044; Staff:686; Scroll:372; Spell:344; Food:229; Potion:129; Weapon:4; Poison:1
+               downtime       2             4894                                                                                                                  kind_food(397); armour_enchanted(4497)                                                                         Armor:4497; Food:397
+     target_stamina_low       3             5688                                                                                    damage_stamina(922); control_paralysis(807); weapon_two_handed(4506)                  Weapon:5148; Staff:285; Spell:125; Scroll:108; Poison:19; Armor:2; Potion:1
+      target_health_low       3             7356                                                                                                damage(6604); control_paralysis(807); weapon_ranged(603)                Weapon:5377; Staff:1017; Scroll:465; Spell:415; Poison:70; Armor:11; Potion:1
+              enemy_mid       3             7935                                                                                                                   damage(6604); summon(1119); area(710)                Weapon:4722; Staff:1616; Scroll:795; Spell:721; Poison:64; Armor:15; Potion:2
+               ammo_low       3             9736                                                                                             summon_bound_weapon(60); kind_ammo(169); weapon_melee(9507)                                          Weapon:9507; Ammo:169; Spell:26; Scroll:26; Staff:8
+          target_caster       4             9761                                                                       resist_magic(203); defense_ward(33); defense_spell_absorb(18); weapon_melee(9507)                      Weapon:9507; Armor:181; Staff:30; Scroll:15; Spell:13; Potion:9; Food:6
+     target_magicka_low       4             9913                                                                         damage_magicka(1021); absorb_magicka(675); defense_ward(33); weapon_melee(9507)                              Weapon:9564; Staff:195; Spell:71; Scroll:63; Poison:11; Armor:9
+             boss_fight       5            10199                                                         fortify_vital(796); fortify_skill(2578); summon(1119); timing_over_time(7019); kind_poison(122) Weapon:3675; Armor:2945; Staff:1435; Scroll:789; Spell:704; Food:266; Potion:263; Poison:122
+          target_archer       5            10485                                    defense_armor(275); fortify_skill_block(118); stealth_invisibility(101); weapon_melee(9507); armour_slot_shield(582)                    Weapon:9507; Armor:712; Staff:88; Food:56; Scroll:53; Spell:46; Potion:23
+  weapon_charge_deficit       2            11442                                                                                                             soulgem_charge(16); weapon_enchanted(11426)                                                          Weapon:8946; Staff:2480; SoulGem:16
+            enemy_close       7            11929             summon(1119); fortify_skill_block(118); control_paralysis(807); influence_fear(696); aura(126); weapon_melee(9507); armour_slot_shield(582)                Weapon:9574; Staff:896; Armor:623; Scroll:413; Spell:405; Poison:13; Potion:5
+            hands_empty       3            12053                                                                                               damage(6604); summon_bound_weapon(60); kind_weapon(10110)                          Weapon:10110; Staff:973; Scroll:474; Spell:422; Poison:64; Armor:10
+              in_combat       5            13542                                                               damage(6604); fortify_combat(182); summon(1119); defense_armor(275); weapon_damage(10109)    Weapon:10109; Staff:1570; Scroll:774; Spell:698; Armor:249; Poison:64; Food:56; Potion:22

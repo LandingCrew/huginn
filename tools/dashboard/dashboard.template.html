@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Huginn: under the hood</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #17171a; --card: #1e1e22; --pane: #2a2c33; --well: #141417;
+  --line: #3b3b42; --line-soft: #2c2c32;
+  --ink: #f0efec; --ink-2: #c3c2b7; --ink-3: #8f8e86;
+  --accent: #c3b1ea; --accent-soft: #3a3350;
+  --sage: #b9c98f; --sky: #9dbfe6;
+  --pos: #3987e5; --neg: #d95926;
+  --k0: #3987e5; --k1: #d95926; --k2: #199e70; --k3: #c98500;
+  --k4: #d55181; --k5: #008300; --k6: #9085e9; --k7: #77767a;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --sans: "Segoe UI", system-ui, sans-serif;
+  --slow: 2.25;   /* Fig. 1's pace: every transition, the stagger and Play's step scale with it */
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.45 var(--sans); }
+main { max-width: 1280px; margin: 0 auto; padding: 22px 20px 60px; }
+button, select { font: inherit; color: var(--ink); }
+
+.mast { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+.mast h1 { font: 400 26px var(--serif); margin: 0; }
+.mast .meta { font: 11px var(--mono); color: var(--ink-3); }
+
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 26px; }
+.stat { background: var(--card); border: 1px solid var(--line-soft); border-radius: 8px; padding: 10px 14px; }
+.stat .v { font: 400 26px var(--serif); }
+.stat .l { color: var(--ink-2); }
+.stat .s { font: 11px var(--mono); color: var(--ink-3); }
+
+.fig { border-top: 1px solid var(--line-soft); padding-top: 12px; margin-bottom: 34px; }
+.fighead { display: flex; align-items: baseline; gap: 12px; }
+.fignum { font: 600 11px var(--mono); letter-spacing: .1em; color: var(--sage); }
+.fighead h2 { font: 400 22px var(--serif); margin: 0; }
+.figsub { font: 11px var(--mono); color: var(--ink-3); margin: 2px 0 10px; }
+
+.bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin: 8px 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.controls { margin-left: auto; display: flex; gap: 6px; }
+.btn { background: var(--card); border: 1px solid var(--line); border-radius: 7px; padding: 6px 14px; cursor: pointer; }
+.btn:hover { background: var(--pane); }
+.btn:disabled { color: var(--ink-3); cursor: progress; }
+.recording .fig button, .recording .track, .recording #strip { pointer-events: none; }
+.btn:focus-visible, .seg button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.caption { min-height: 42px; font: 15px/1.35 var(--serif); color: var(--ink); max-width: 1000px; margin-bottom: 8px; }
+
+.scaler { position: relative; overflow: hidden; }
+.stage { position: relative; width: 1240px; height: 470px; transform-origin: 0 0; }
+.card {
+  position: absolute; top: 0; height: 462px; background: var(--card);
+  border: 1px solid var(--line); border-radius: 6px;
+  box-shadow: 3px 3px 0 -1px var(--card), 3px 3px 0 0 var(--line), 6px 6px 0 -1px var(--card), 6px 6px 0 0 var(--line-soft);
+}
+.card > .t { position: absolute; left: 0; right: 0; top: 0; height: 26px; padding: 5px 9px; font: 600 11px var(--mono);
+  letter-spacing: .1em; border-bottom: 1px solid var(--line-soft); }
+.t.a { color: var(--sage); } .t.b { color: var(--sky); } .t.c { color: var(--accent); }
+.pane { position: absolute; border-radius: 4px; background: var(--pane); }
+.pane .pl { position: absolute; left: 7px; top: 3px; font: 600 10.5px var(--sans); color: var(--ink-2); }
+.pane.dark { background: var(--well); border: 1px solid var(--line-soft); }
+.pane.hatch { background-image: repeating-linear-gradient(135deg, transparent 0 5px, rgba(185,201,143,.07) 5px 6px); }
+
+.need { position: absolute; left: 10px; right: 10px; height: 23px; transition: opacity calc(.35s * var(--slow)); }
+.need .nm { font: 11px var(--sans); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 38px; }
+.need .val { position: absolute; right: 0; top: 0; font: 10.5px var(--mono); color: var(--ink-2); }
+.need .tr { position: absolute; left: 0; right: 0; bottom: 2px; height: 4px; background: var(--well); border-radius: 2px; }
+.need .fl { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ink-2); border-radius: 2px; transition: width calc(.5s * var(--slow)); }
+.need .on { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--ink-3); }
+.chips { position: absolute; left: 10px; right: 10px; bottom: 8px; font: 10.5px/1.5 var(--mono); color: var(--ink-3); transition: opacity calc(.35s * var(--slow)); }
+
+.reason { position: absolute; left: 8px; font: 10.5px var(--mono); color: var(--ink-2); white-space: nowrap; transition: opacity calc(.35s * var(--slow)); }
+
+.rrow { position: absolute; left: 8px; right: 8px; height: 22px; transition: opacity calc(.35s * var(--slow)); }
+.rrow .ghost { position: absolute; left: 0; top: 3px; width: 15px; height: 15px; border: 1px dashed var(--line); border-radius: 3px; }
+.rrow .n { position: absolute; left: 22px; top: 3px; width: 128px; font-size: 11px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rrow .plot { position: absolute; left: 154px; right: 0; top: 0; height: 22px; }
+.rrow .wh { position: absolute; top: 10px; height: 2px; background: var(--ink-3); border-radius: 1px; }
+.rrow .dot { position: absolute; top: 7px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--card); }
+.axis { position: absolute; left: 162px; right: 8px; font: 10px var(--mono); color: var(--ink-3); display: flex; justify-content: space-between; transition: opacity calc(.35s * var(--slow)); }
+
+.key { position: absolute; left: 8px; width: 168px; height: 41px; background: var(--well); border: 1px solid var(--line-soft); border-radius: 4px; transition: border-color calc(.3s * var(--slow)), background calc(.3s * var(--slow)); }
+.key.hit { border-color: var(--accent); background: var(--accent-soft); }
+.key .num { position: absolute; left: 5px; top: 3px; font: 10px var(--mono); color: var(--ink-3); }
+.key .n { position: absolute; left: 40px; right: 5px; top: 4px; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.key .why { position: absolute; left: 40px; right: 5px; top: 21px; font: 10px var(--mono); color: var(--ink-3); white-space: nowrap; }
+.akey { position: absolute; left: 182px; width: 94px; height: 41px; padding: 4px 5px; font-size: 10.5px; line-height: 1.25; color: var(--ink-2); overflow: hidden;
+  border: 1px dashed var(--line); border-radius: 4px; transition: opacity calc(.35s * var(--slow)), border-color calc(.3s * var(--slow)); }
+.akey.hit { border-color: var(--accent); color: var(--ink); }
+.colhead { position: absolute; top: 31px; font: 600 10.5px var(--sans); color: var(--ink-2); transition: opacity calc(.35s * var(--slow)); }
+.outside { position: absolute; left: 8px; right: 8px; bottom: 7px; height: 34px; border: 1px dashed var(--line); border-radius: 4px;
+  padding: 3px 6px 3px 28px; font-size: 10.5px; line-height: 1.25; color: var(--ink-2); overflow: hidden; transition: opacity calc(.35s * var(--slow)); }
+
+.tile { position: absolute; left: 0; top: 0; width: 15px; height: 15px; border-radius: 3px; border: 1px solid var(--k);
+  background: color-mix(in srgb, var(--k) 58%, #17171a); color: var(--ink);
+  font: 600 9px/13px var(--mono); text-align: center; cursor: default; will-change: transform;
+  transition: transform calc(.75s * var(--slow)) cubic-bezier(.3,.8,.25,1), opacity calc(.4s * var(--slow)); }
+.tile.kept { outline: 1.5px dashed var(--ink); outline-offset: 1px; }
+.tile.pick { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); z-index: 5; }
+.still .tile, .still .need, .still .rrow, .still .fl { transition: none !important; }
+
+.track { display: block; width: 100%; height: auto; margin-top: 4px; }
+.track text { font-family: var(--sans); }
+.track .step { cursor: pointer; }
+.track .mono { font-family: var(--mono); }
+
+.filters { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 16px 0 6px; }
+.seg { display: inline-flex; background: var(--well); border: 1px solid var(--line); border-radius: 9px; padding: 3px; }
+.seg button { border: 0; background: none; color: var(--ink-2); padding: 5px 13px; border-radius: 6px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--pane); color: var(--ink); }
+.seg button:disabled { color: var(--ink-3); cursor: default; }
+.navinfo { font: 11px var(--mono); color: var(--ink-3); }
+#strip { display: block; width: 100%; height: 96px; }
+
+.matrixwrap { display: grid; grid-template-columns: 1fr 250px; gap: 14px; background: var(--well); border: 1px solid var(--line-soft); border-radius: 8px; padding: 12px; }
+.mtools { grid-column: 1 / -1; display: flex; gap: 14px; justify-content: center; align-items: center; flex-wrap: wrap; }
+#iso { width: 100%; height: auto; display: block; }
+select { background: var(--card); border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; max-width: 280px; }
+.side h3 { font: 600 11px var(--mono); letter-spacing: .1em; color: var(--ink-2); margin: 6px 0 2px; }
+.side .sub { font-size: 11px; color: var(--ink-3); margin-bottom: 8px; }
+.vrow { position: relative; height: 31px; }
+.vrow .n { font-size: 11px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 44px; }
+.vrow .val { position: absolute; right: 0; top: 0; font: 10.5px var(--mono); color: var(--ink); }
+.vrow .tr { position: absolute; left: 0; right: 0; bottom: 6px; height: 6px; }
+.vrow .mid { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--ink-3); }
+.vrow .b { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
+.scale { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); margin-top: 10px; }
+.scale span { display: inline-flex; gap: 5px; align-items: center; }
+.sw { width: 11px; height: 11px; border-radius: 2px; display: inline-block; }
+.formula { grid-column: 1 / -1; font: 12.5px/1.7 var(--mono); color: var(--ink-2); padding: 8px 12px 2px; overflow-x: auto; white-space: nowrap; }
+.formula b { color: var(--ink); font-weight: 600; }
+
+details { margin-top: 14px; color: var(--ink-2); }
+summary { cursor: pointer; }
+table { border-collapse: collapse; width: 100%; margin-top: 8px; font: 11.5px var(--mono); }
+th, td { text-align: left; padding: 3px 10px 3px 0; border-bottom: 1px solid var(--line-soft); }
+th { color: var(--ink-3); font-weight: 400; }
+
+#tip { position: fixed; z-index: 20; pointer-events: none; display: none; max-width: 320px; background: #0f0f12; border: 1px solid var(--line);
+  border-radius: 6px; padding: 7px 9px; font: 11px/1.5 var(--mono); color: var(--ink-2); }
+#tip b { display: block; font: 600 12.5px var(--sans); color: var(--ink); }
+
+@media (max-width: 860px) { .tiles { grid-template-columns: repeat(2, 1fr); } .matrixwrap { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .tile, .need, .rrow, .fl { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="mast">
+    <h1>Huginn, under the hood</h1>
+    <div class="meta" id="meta"></div>
+  </div>
+  <div class="tiles" id="stats"></div>
+
+  <section class="fig" aria-labelledby="f1">
+    <div class="fighead"><span class="fignum">FIG. 1</span><h2 id="f1">From a situation to a key</h2></div>
+    <div class="figsub" id="sub1"></div>
+    <div class="bar">
+      <div class="legend" id="legend"></div>
+      <div class="controls">
+        <button class="btn" id="back" title="Previous step (left arrow)" aria-label="Previous step">&larr;</button>
+        <button class="btn" id="play" title="Play (space)">Play</button>
+        <button class="btn" id="fwd" title="Next step (right arrow)" aria-label="Next step">&rarr;</button>
+        <button class="btn" id="reset">Reset</button>
+        <button class="btn" id="gif" title="Play this decision through and save it as an animated GIF">Save GIF</button>
+      </div>
+    </div>
+    <div class="caption" id="caption" aria-live="polite"></div>
+    <div class="scaler" id="scaler"><div class="stage" id="stage"></div></div>
+    <svg class="track" id="track" viewBox="0 0 1240 142" role="img" aria-label="The pipeline's stages"></svg>
+
+    <div class="filters">
+      <div class="seg" id="filter"></div>
+      <button class="btn" id="prev" title="Previous decision (j)">&lsaquo; Previous</button>
+      <button class="btn" id="next" title="Next decision (k)">Next &rsaquo;</button>
+      <span class="navinfo" id="navinfo"></span>
+    </div>
+    <svg id="strip" role="img" aria-label="Every decision in the logs, by time and outcome. Click a mark to open it."></svg>
+  </section>
+
+  <section class="fig" id="fig2" aria-labelledby="f2">
+    <div class="fighead"><span class="fignum">FIG. 2</span><h2 id="f2">The matrix behind the score</h2></div>
+    <div class="figsub" id="sub2"></div>
+    <div class="matrixwrap">
+      <div class="mtools">
+        <div class="seg" id="mode"></div>
+        <label>Item <select id="item"></select></label>
+      </div>
+      <div><canvas id="iso" width="1880" height="1120" role="img" aria-label="Isometric bar field of need by effect column weights"></canvas>
+        <div class="scale" id="scale"></div></div>
+      <div class="side" id="side"></div>
+      <div class="formula" id="formula"></div>
+    </div>
+    <details><summary>Table: the ranking and the page for this decision</summary><div id="table"></div></details>
+  </section>
+</main>
+<div id="tip" role="status"></div>
+
+<script type="application/json" id="data">/*__HUGINN_DATA__*/null</script>
+<script>
+'use strict';
+const DATA = JSON.parse(document.getElementById('data').textContent);
+const $ = id => document.getElementById(id);
+const el = (tag, cls, parent, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+};
+const SVGNS = 'http://www.w3.org/2000/svg';
+const svg = (tag, attrs, parent) => {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+};
+const fix = (v, d = 2) => (v === null || v === undefined) ? 'n/a' : Number(v).toFixed(d);
+const sign = (v, d = 3) => (v >= 0 ? '+' : '') + Number(v).toFixed(d);
+
+// Row columns, as build_dashboard.py Collector.row writes them.
+const F = 0, K = 1, FL = 2, SLOT = 3, FB = 4, MU = 5, SD = 6, EXN = 7, EXC = 8, BR = 9, AR = 10, AK = 11, BK = 12, CAP = 13, X = 14;
+const ELIGIBLE = 1, WILDCARD = 32, OVERRIDE = 64, REMEMBERED = 128, FAVORITE = 512;
+const LETTERS = ['S', 'P', 'R', 'F', 'X', 'W', 'A', 'O'];
+const OUT_LABEL = { key: 'Huginn key', wheel: 'Huginn wheel', menu: 'outside the page', nothing: 'no selection' };
+const STEPS = ['Sense', 'Gather', 'Filter', 'Rank', 'Allocate', 'Hold', 'Outcome'];
+
+const nameOf = r => { const f = DATA.forms[r[F]]; return f.n || 'form ' + f.f; };
+const pretty = s => String(s).replace(/_/g, ' ');
+
+// --- Tooltip ----------------------------------------------------------------
+const tip = $('tip');
+function showTip(ev, title, lines) {
+  tip.textContent = '';
+  el('b', '', tip, title);
+  for (const l of lines) el('div', '', tip, l);
+  tip.style.display = 'block';
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.min(ev.clientX + 14, innerWidth - w - 8) + 'px';
+  tip.style.top = Math.min(ev.clientY + 14, innerHeight - h - 8) + 'px';
+}
+const hideTip = () => { tip.style.display = 'none'; };
+function rowLines(r) {
+  const lines = [DATA.kinds[r[K]] + ' · ' + DATA.forms[r[F]].f];
+  if (r[MU] !== null) lines.push('μ ' + fix(r[MU], 3) + ' ± ' + fix(r[SD], 3));
+  if (r[BR]) lines.push('rank: live ' + r[BR] + (r[AR] ? ' · engine A ' + r[AR] : ''));
+  if (r[EXN] >= 0) lines.push('largest term: ' + pretty(DATA.needs[r[EXN]]) + ' × ' + pretty(DATA.cols[r[EXC]]));
+  if (r[FB] >= 0) lines.push('dropped by: ' + pretty(DATA.filters[r[FB]]));
+  if (!(r[FL] & ELIGIBLE) && r[FB] < 0) lines.push('not a candidate this run');
+  if (r[SLOT] >= 0) lines.push('on key ' + (r[SLOT] + 1));
+  return lines;
+}
+
+// --- The header -------------------------------------------------------------
+function header() {
+  const c = DATA.counts, s = DATA.shadow, total = c.key + c.wheel + c.menu + c.nothing;
+  const builds = [...new Set(DATA.launches.map(l => l.build).filter(Boolean))];
+  $('meta').textContent = `${DATA.files.join(' + ')} · character ${DATA.char} · built ${DATA.built}`
+    + (Object.keys(DATA.damage).length ? ' · damaged log: ' + JSON.stringify(DATA.damage) : '');
+  const stat = (v, l, sub) => { const d = el('div', 'stat', $('stats')); el('div', 'v', d, v); el('div', 'l', d, l); el('div', 's', d, sub); };
+  stat(total.toLocaleString(), 'Decisions logged', `${DATA.launches.length} launches · ${builds.slice(-1)[0] || ''}`);
+  stat((c.key + c.wheel).toLocaleString(), 'Picks from Huginn', `${c.key} key · ${c.wheel} wheel`);
+  stat(String(s.reach.n + s.reachNoShadow), 'Menu reach-ins', `${c.menu} picks outside the page in all`);
+  stat(s.reach.n ? `${s.reach.onA} / ${s.reach.onB0}` : 'n/a', 'Reach-ins on A / B memoryless page',
+    `of ${s.reach.n} with the shadow on`);
+}
+
+// --- Fig. 1: the stage ------------------------------------------------------
+const SLOW = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--slow')) || 1;
+const STEP_MS = Math.round(1700 * SLOW);   // Play's time per step
+const stage = $('stage');
+const GRID = { x: 274, y: 52, w: 362, lines: 11 };
+const TRAY = { x: 274, y: 276, w: 364, h: 176 };
+const RANK = { x: 662, y: 30, rowH: 24, n: 12, foldY: 360, foldCols: 26, foldPitch: 10.5 };
+const PAGE = { x: 962, y: 50, rowH: 45 };
+const NEED_ROWS = 13, OUT_POS = { x: PAGE.x + 15, y: 430, s: 1 };
+
+function card(x, w, title, cls) {
+  const c = el('div', 'card', stage);
+  c.style.left = x + 'px'; c.style.width = w + 'px';
+  el('div', 't ' + cls, c, title);
+  return c;
+}
+function pane(parent, x, y, w, h, label, cls) {
+  const p = el('div', 'pane ' + (cls || ''), parent);
+  Object.assign(p.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+  if (label) el('div', 'pl', p, label);
+  return p;
+}
+const cSit = card(0, 250, 'SITUATION', 'a');
+const cCand = card(262, 388, 'CANDIDATES', 'b');
+const cRank = card(662, 288, 'RANKED ON μ', 'c');
+const cPage = card(962, 278, 'PAGE', 'a');
+pane(cCand, 6, 32, 376, 200, 'On hand');
+const trayPane = pane(cCand, 6, 238, 376, 216, 'Dropped by a filter', 'dark hatch');
+
+const needEls = [];
+for (let i = 0; i < NEED_ROWS; i++) {
+  const n = el('div', 'need', cSit); n.style.top = 34 + i * 27 + 'px';
+  const nm = el('div', 'nm', n), val = el('div', 'val', n), tr = el('div', 'tr', n);
+  const fl = el('div', 'fl', tr); el('div', 'on', tr);
+  needEls.push({ n, nm, val, fl });
+}
+const chips = el('div', 'chips', cSit);
+
+const reasonEls = [];
+for (let i = 0; i < 10; i++) { const r = el('div', 'reason', cCand); reasonEls.push(r); }
+
+const rrowEls = [];
+for (let i = 0; i < RANK.n; i++) {
+  const r = el('div', 'rrow', cRank); r.style.top = RANK.y + 4 + i * RANK.rowH + 'px';
+  el('div', 'ghost', r);
+  const n = el('div', 'n', r), plot = el('div', 'plot', r), wh = el('div', 'wh', plot), dot = el('div', 'dot', plot);
+  rrowEls.push({ r, n, wh, dot });
+}
+const axis = el('div', 'axis', cRank); axis.style.top = RANK.y + 4 + RANK.n * RANK.rowH + 'px';
+const axLo = el('span', '', axis), axMid = el('span', '', axis, 'μ ± sd'), axHi = el('span', '', axis);
+const foldLabel = el('div', 'reason', cRank); foldLabel.style.top = '345px';
+
+const headLive = el('div', 'colhead', cPage); headLive.style.left = '10px';
+const headA = el('div', 'colhead', cPage, 'Shadow A'); headA.style.left = '184px';
+const keyEls = [], akeyEls = [];
+for (let i = 0; i < 8; i++) {
+  const k = el('div', 'key', cPage); k.style.top = PAGE.y - 2 + i * PAGE.rowH + 'px';
+  el('div', 'num', k, String(i + 1));
+  keyEls.push({ k, n: el('div', 'n', k), why: el('div', 'why', k) });
+  const a = el('div', 'akey', cPage); a.style.top = PAGE.y - 2 + i * PAGE.rowH + 'px';
+  akeyEls.push(a);
+}
+const outside = el('div', 'outside', cPage);
+
+let tiles = [];
+function tilePool(n) {
+  while (tiles.length < n) {
+    const t = el('div', 'tile', stage);
+    t.addEventListener('mousemove', ev => { if (t._row) showTip(ev, nameOf(t._row), rowLines(t._row)); });
+    t.addEventListener('mouseleave', hideTip);
+    tiles.push(t);
+  }
+}
+
+// --- The current decision ---------------------------------------------------
+const S = { d: 0, step: 7, mode: 2, item: -1, filter: 'picks', timer: 0 };
+let det, ctx, rows, chosen, ranked, gridOrder, trayGroups;
+
+function openDecision(i) {
+  S.d = i;
+  det = DATA.details[i];
+  ctx = DATA.ctxs[det.ctx];
+  rows = ctx.rows.concat(det.add);
+  chosen = det.row >= 0 ? rows[det.row] : null;
+  ranked = rows.filter(r => r[FL] & ELIGIBLE).sort((a, b) =>
+    (a[BR] || 1e9) - (b[BR] || 1e9) || (b[MU] ?? -1e9) - (a[MU] ?? -1e9));
+  gridOrder = rows.slice().sort((a, b) => a[K] - b[K] || a[F] - b[F]);
+  const groups = new Map();
+  for (const r of rows) if (r[FB] >= 0) { if (!groups.has(r[FB])) groups.set(r[FB], []); groups.get(r[FB]).push(r); }
+  trayGroups = [...groups.entries()].sort((a, b) => b[1].length - a[1].length);
+  tilePool(rows.length);
+  tiles.forEach((t, n) => { if (n >= rows.length) { t.style.opacity = 0; t._row = null; } });
+  S.item = chosen ? rows.indexOf(chosen) : rows.findIndex(r => r[SLOT] === 0);
+  fillItemSelect();
+  draw();
+  drawMatrix(true);
+  drawTable();
+  markStrip();
+  location.replace('#d=' + i + '&s=' + S.step + '&m=' + S.mode);
+}
+
+function rankPos(i) {
+  if (i < RANK.n) return { x: RANK.x + 9, y: RANK.y + 8 + i * RANK.rowH, s: 1 };
+  const j = i - RANK.n;
+  return { x: RANK.x + 8 + (j % RANK.foldCols) * RANK.foldPitch, y: RANK.foldY + 4 + Math.floor(j / RANK.foldCols) * RANK.foldPitch, s: .58 };
+}
+function gridPos(i) {
+  const cols = Math.max(22, Math.ceil(rows.length / GRID.lines)), pitch = GRID.w / cols;
+  return { x: GRID.x + (i % cols) * pitch, y: GRID.y + Math.floor(i / cols) * 16.4, s: Math.min(1, pitch / 16) };
+}
+const keyPos = k => ({ x: PAGE.x + 22, y: PAGE.y + 9 + k * PAGE.rowH, s: 1 });
+
+function trayLayout() {
+  const pos = new Map();
+  const line = Math.min(18, (TRAY.h - 6) / Math.max(1, trayGroups.length));
+  const x0 = TRAY.x + 118, w = TRAY.w - 118 - 30;
+  trayGroups.forEach(([, list], g) => {
+    const pitch = Math.min(16, w / Math.max(1, list.length));
+    list.forEach((r, i) => pos.set(r, { x: x0 + i * pitch, y: TRAY.y + g * line, s: line < 16 ? line / 17 : 1 }));
+  });
+  return { pos, line };
+}
+
+function keptReason(r) {
+  if (r[FL] & OVERRIDE) return 'override';
+  if (r[FL] & WILDCARD) return 'wildcard';
+  if (r[FL] & REMEMBERED) return 'remembered';
+  if (r[BK] === -1) return 'held';
+  return null;
+}
+
+function draw() {
+  const step = S.step;
+  const useBk = rows.some(r => r[BK] !== null);
+  const tray = trayLayout();
+  const rankIdx = new Map(ranked.map((r, i) => [r, i]));
+  const gridIdx = new Map(gridOrder.map((r, i) => [r, i]));
+
+  gridOrder.forEach((r, gi) => {
+    const t = tiles[gi];
+    t._row = r;
+    t.textContent = LETTERS[r[K]];
+    t.style.setProperty('--k', `var(--k${r[K]})`);
+    let p = gridPos(gridIdx.get(r)), op = 1;
+    const candidate = r[FL] & ELIGIBLE, dropped = r[FB] >= 0;
+    if (step <= 1) op = 0;
+    if (step >= 3 && dropped) p = tray.pos.get(r) || p;
+    if (step >= 3 && !candidate && !dropped) op = .26;
+    if (step >= 4 && candidate) p = rankPos(rankIdx.get(r));
+    let onPage = false;
+    const k = step === 5 ? (useBk ? r[BK] : r[SLOT]) : step >= 6 ? r[SLOT] : -1;
+    if (k !== null && k >= 0 && k < 8) { p = keyPos(k); onPage = true; op = 1; }
+    const isPick = step >= 7 && r === chosen;
+    if (isPick && !onPage) { p = OUT_POS; op = 1; }
+    t.classList.toggle('kept', step >= 6 && onPage && !!keptReason(r));
+    t.classList.toggle('pick', isPick);
+    t.style.zIndex = onPage || isPick ? 4 : 2;
+    t.style.opacity = op;
+    t.style.transform = `translate(${p.x}px,${p.y}px) scale(${p.s})`;
+    t.style.transitionDelay = S.still ? '0ms' : (gi % 40) * 4 * SLOW + 'ms';
+  });
+
+  // Situation
+  const nn = ctx.needs.slice(0, NEED_ROWS);
+  needEls.forEach((e, i) => {
+    const v = nn[i];
+    e.n.style.opacity = step >= 1 && v ? 1 : 0;
+    if (!v) return;
+    e.nm.textContent = pretty(DATA.needs[v[0]]);
+    e.val.textContent = fix(v[1]);
+    e.fl.style.width = (step >= 1 ? v[1] * 100 : 0) + '%';
+  });
+  const env = ctx.env;
+  chips.style.opacity = step >= 1 ? 1 : 0;
+  chips.textContent = [ctx.why === 'menu' ? 'menu: ' + (ctx.menu || '') : 'taken at: ' + ctx.why,
+    env ? (env.interior ? 'interior' : 'exterior') + ' · ' + fix(env.hour, 1) + ' h' : '',
+    ctx.race ? 'target: ' + ctx.race : '', `${ctx.needs.filter(n => n[1] >= .5).length} needs above onset`]
+    .filter(Boolean).join(' · ');
+
+  // The tray's labels
+  reasonEls.forEach((e, i) => {
+    const g = trayGroups[i];
+    e.style.opacity = step >= 3 && g ? 1 : 0;
+    if (!g) return;
+    e.textContent = `${pretty(DATA.filters[g[0]])} ${g[1].length}`;
+    e.style.top = TRAY.y + i * tray.line + 1 + 'px';
+    e.style.left = '14px';
+  });
+
+  // The ranking
+  const top = ranked.slice(0, RANK.n), withMu = top.filter(r => r[MU] !== null);
+  const lo = Math.min(0, ...withMu.map(r => r[MU] - (r[SD] || 0)));
+  const hi = Math.max(1, ...withMu.map(r => r[MU] + (r[SD] || 0)));
+  const sx = v => (v - lo) / (hi - lo) * 100;
+  rrowEls.forEach((e, i) => {
+    const r = top[i];
+    e.r.style.opacity = step >= 4 && r ? 1 : 0;
+    if (!r) return;
+    e.n.textContent = nameOf(r);
+    if (r[MU] === null) { e.dot.style.display = e.wh.style.display = 'none'; return; }
+    e.dot.style.display = e.wh.style.display = '';
+    e.dot.style.left = sx(r[MU]) + '%';
+    e.wh.style.left = sx(r[MU] - (r[SD] || 0)) + '%';
+    e.wh.style.width = sx(r[MU] + (r[SD] || 0)) - sx(r[MU] - (r[SD] || 0)) + '%';
+  });
+  axis.style.opacity = step >= 4 && withMu.length ? 1 : 0;
+  axLo.textContent = fix(lo, 1); axHi.textContent = fix(hi, 1);
+  foldLabel.style.opacity = step >= 4 ? 1 : 0;
+  foldLabel.textContent = ranked.length > RANK.n ? `then ${ranked.length - RANK.n} more, best first` : '';
+
+  // The page
+  const shownBy = new Map();
+  for (const r of rows) {
+    const k = step === 5 ? (useBk ? r[BK] : r[SLOT]) : r[SLOT];
+    if (k !== null && k >= 0) shownBy.set(k, r);
+  }
+  headLive.style.opacity = step >= 5 ? 1 : 0;
+  headLive.textContent = step === 5 ? 'Memoryless page' : 'Live page';
+  headA.style.opacity = step >= 7 ? 1 : 0;
+  keyEls.forEach((e, i) => {
+    const r = step >= 5 ? shownBy.get(i) : null;
+    e.n.textContent = r ? nameOf(r) : '';
+    const why = r && step >= 6 ? keptReason(r) : null;
+    e.why.textContent = !r ? '' : (why || '') + (why && r[BR] ? ' · ' : '') + (r[BR] ? 'rank ' + r[BR] : '');
+    e.k.classList.toggle('hit', step >= 7 && !!chosen && r === chosen);
+  });
+  const aBy = new Map();
+  for (const r of rows) if (r[AK] !== null && r[AK] >= 0) aBy.set(r[AK], r);
+  akeyEls.forEach((e, i) => {
+    const r = aBy.get(i);
+    e.style.opacity = step >= 7 && aBy.size ? 1 : 0;
+    e.textContent = r ? nameOf(r) : '';
+    e.classList.toggle('hit', !!chosen && r === chosen);
+  });
+  const offPage = step >= 7 && chosen && chosen[SLOT] < 0;
+  outside.style.opacity = offPage ? 1 : 0;
+  outside.textContent = '';
+  if (offPage) {
+    el('div', '', outside, nameOf(chosen));
+    el('div', '', outside, (det.via || 'outside the page') + (chosen[BR] ? ' · rank ' + chosen[BR] : ' · not ranked'));
+  }
+
+  $('caption').textContent = narrate(step);
+  $('sub1').textContent = `${det.utc} UTC · ${DATA.launches[det.launch].list || ''} · ${DATA.launches[det.launch].build || ''} · page ${ctx.page ?? '?'}, ${ctx.ageMs ?? '?'} ms old when logged`;
+  drawTrack();
+}
+
+function narrate(step) {
+  const held = rows.length, el2 = ranked.length, dropped = rows.filter(r => r[FB] >= 0).length;
+  const top = ranked[0], n0 = ctx.needs[0];
+  switch (step) {
+    case 0: return S.recording ? 'One logged decision, from the situation to the key.' : 'Press Play, or step through one logged decision.';
+    case 1: return `${ctx.needs.filter(n => n[1] >= .05).length} needs are on; ${n0 ? pretty(DATA.needs[n0[0]]) + ' is highest at ' + fix(n0[1]) : 'none is high'}. The ticks mark 0.5, where an episode opens.`;
+    case 2: return `The player can choose from ${held} items.`;
+    case 3: {
+      const g = trayGroups[0];
+      return `${el2} candidates pass. The filters drop ${dropped}${g ? ', most of them ' + pretty(DATA.filters[g[0]]) + ' (' + g[1].length + ')' : ''}. The rest of the items, dimmed, were never candidates.`;
+    }
+    case 4: return top ? `${nameOf(top)} ranks first at μ ${fix(top[MU])} ± ${fix(top[SD])}` + (top[EXN] >= 0 ? `, led by ${pretty(DATA.needs[top[EXN]])} × ${pretty(DATA.cols[top[EXC]])}.` : '.') : 'Nothing ranked in this run.';
+    case 5: return 'With no memory, the slot classes alone would seat this page: no hold, no Remembrance, no wildcard.';
+    case 6: {
+      const n = rows.filter(r => r[SLOT] >= 0 && keptReason(r)).length;
+      return n ? `${n} of the keys the player saw came from memory or a draw, not this ranking (dashed).` : 'The live page matches the memoryless one: nothing was held.';
+    }
+    default: {
+      if (det.out === 'nothing') return `No selection. ${det.ep ? pretty(det.ep.need) + ' stayed on for ' + fix(det.ep.durSec, 1) + ' s and peaked at ' + fix(det.ep.peak) + '.' : ''}`;
+      if (!chosen) return `${det.name}: not in this context's rows.`;
+      const onLive = chosen[SLOT] >= 0, a = chosen[AK], b = chosen[BK];
+      const where = onLive ? `from key ${chosen[SLOT] + 1}` : `from ${det.via || 'outside the page'}, not on the page`;
+      const shadow = a === null ? '' : ` Engine A's page ${a >= 0 ? 'had it' : 'did not have it'}; the live ranking's memoryless page ${b >= 0 ? 'did' : 'did not'}.`;
+      return `The player chose ${det.name} ${where} (live rank ${chosen[BR] || 'none'}).${shadow}`;
+    }
+  }
+}
+
+// --- The stage track --------------------------------------------------------
+const STEP_X = [70, 225, 380, 560, 760, 915, 1130];
+const GROUPS = [
+  { x0: 8, x1: 150, name: 'Situation', steps: [1] },
+  { x0: 162, x1: 470, name: 'Candidates', steps: [2, 3] },
+  { x0: 482, x1: 640, name: 'Ranking', steps: [4] },
+  { x0: 652, x1: 1020, name: 'Page', steps: [5, 6] },
+  { x0: 1032, x1: 1232, name: 'Outcome', steps: [7] },
+];
+function groupValue(g) {
+  switch (g.name) {
+    case 'Situation': return `${ctx.needs.filter(n => n[1] >= .5).length} above onset`;
+    case 'Candidates': return `${rows.length} → ${ranked.length}`;
+    case 'Ranking': return ranked[0] && ranked[0][MU] !== null ? `top μ ${fix(ranked[0][MU])}` : 'n/a';
+    case 'Page': return `${rows.filter(r => r[SLOT] >= 0).length} keys · ${rows.filter(r => r[SLOT] >= 0 && keptReason(r)).length} from memory or a draw`;
+    default: return OUT_LABEL[det.out] || det.out;
+  }
+}
+function drawTrack() {
+  const s = $('track');
+  s.textContent = '';
+  const yLabel = 16, yBar = 88;
+  GROUPS.forEach(g => {
+    const active = g.steps.includes(S.step);
+    svg('rect', { x: g.x0, y: yBar - 3, width: g.x1 - g.x0, height: 6, rx: 3, fill: active ? '#3a3350' : '#1e1e22', stroke: active ? '#c3b1ea' : '#6d6d74' }, s);
+    const t = svg('text', { x: g.x0 + 2, y: yBar + 20, fill: '#f0efec', 'font-size': 12, 'font-weight': 600 }, s); t.textContent = g.name;
+    const v = svg('text', { x: g.x0 + 2, y: yBar + 34, fill: '#c3c2b7', 'font-size': 11, class: 'mono' }, s); v.textContent = groupValue(g);
+  });
+  STEPS.forEach((name, i) => {
+    const n = i + 1, active = S.step === n, x = STEP_X[i];
+    const g = GROUPS.find(q => q.steps.includes(n));
+    const within = g.steps.indexOf(n), ax = g.x0 + (g.x1 - g.x0) * (within + 1) / (g.steps.length + 1);
+    const col = active ? '#c3b1ea' : '#4c4c54';
+    svg('polyline', { points: `${x},${yLabel + 12} ${x},${yLabel + 24} ${ax},${yBar - 24} ${ax},${yBar - 4}`, fill: 'none', stroke: col, 'stroke-width': active ? 1.5 : 1 }, s);
+    const grp = svg('g', { class: 'step', tabindex: 0, role: 'button', 'aria-label': name }, s);
+    const w = name.length * 7 + 18;
+    svg('rect', { x: x - w / 2, y: yLabel - 11, width: w, height: 22, rx: 4, fill: active ? '#3a3350' : 'transparent' }, grp);
+    const t = svg('text', { x, y: yLabel + 4, 'text-anchor': 'middle', fill: active ? '#f0efec' : S.step >= n ? '#c3c2b7' : '#8f8e86', 'font-size': 12 }, grp);
+    t.textContent = name;
+    const go = () => { stop(); setStep(n); };
+    grp.addEventListener('click', go);
+    grp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+  });
+  const l = DATA.launches[det.launch];
+  const f = svg('text', { x: 1232, y: 139, 'text-anchor': 'end', fill: '#8f8e86', 'font-size': 10.5, class: 'mono' }, s);
+  f.textContent = `counts from the log, not time: per-stage timing lives in Tracy captures · launch ${l.id}`;
+}
+
+function setStep(n) {
+  S.step = Math.max(0, Math.min(7, n));
+  draw();
+  location.replace('#d=' + S.d + '&s=' + S.step + '&m=' + S.mode);
+}
+function stop() { clearInterval(S.timer); S.timer = 0; $('play').textContent = 'Play'; }
+function play() {
+  if (S.timer) return stop();
+  if (S.step >= 7) setStep(0);
+  $('play').textContent = 'Pause';
+  S.timer = setInterval(() => { if (S.step >= 7) stop(); else setStep(S.step + 1); }, STEP_MS);
+  setStep(S.step + 1);
+}
+$('back').onclick = () => { stop(); setStep(S.step - 1); };
+$('fwd').onclick = () => { stop(); setStep(S.step + 1); };
+$('play').onclick = play;
+$('reset').onclick = () => { stop(); setStep(0); };
+
+// --- The session strip ------------------------------------------------------
+const FILTERS = [
+  ['picks', 'All picks', m => m[1] !== 3],
+  ['reach', 'Reach-ins', m => m[3] === 1],
+  ['key', 'Key', m => m[1] === 0],
+  ['wheel', 'Wheel', m => m[1] === 1],
+  ['menu', 'Menu', m => m[1] === 2],
+  ['nothing', 'Nothing', m => m[1] === 3],
+];
+const filterFn = () => FILTERS.find(f => f[0] === S.filter)[2];
+const LANES = { 2: 16, 1: 36, 0: 56, 3: 80 };
+let stripX, stripCursor;
+
+function drawStrip() {
+  const s = $('strip'), W = 1240, H = 96, left = 66;
+  s.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  s.textContent = '';
+  // Launches side by side, each as wide as it ran; the gaps between them are dropped.
+  const span = new Map();
+  for (const m of DATA.marks) {
+    const v = span.get(m[4]) || [m[0], m[0]];
+    span.set(m[4], [Math.min(v[0], m[0]), Math.max(v[1], m[0])]);
+  }
+  const ids = [...span.keys()].sort((a, b) => span.get(a)[0] - span.get(b)[0]);
+  const gap = 10, minDur = 60000;
+  const dur = id => Math.max(minDur, span.get(id)[1] - span.get(id)[0]);
+  const total = ids.reduce((a, id) => a + dur(id), 0);
+  const avail = W - left - 6 - gap * Math.max(0, ids.length - 1);
+  let x = left; const start = new Map();
+  for (const id of ids) {
+    const w = dur(id) / total * avail;
+    start.set(id, [x, w]);
+    svg('rect', { x, y: 4, width: w, height: H - 8, rx: 3, fill: '#1e1e22' }, s);
+    x += w + gap;
+  }
+  stripX = m => { const [x0, w] = start.get(m[4]); return x0 + (m[0] - span.get(m[4])[0]) / dur(m[4]) * w; };
+  for (const [o, label] of [[2, 'menu'], [1, 'wheel'], [0, 'key'], [3, 'nothing']]) {
+    const t = svg('text', { x: 0, y: LANES[o] + 4, fill: '#c3c2b7', 'font-size': 11 }, s); t.textContent = label;
+  }
+  let path = '';
+  for (const m of DATA.marks) if (m[1] === 3) path += `M${stripX(m).toFixed(1)} ${LANES[3] - 5}v10`;
+  svg('path', { d: path, stroke: '#6d6d74', 'stroke-width': 1, opacity: .7 }, s);
+  stripCursor = svg('line', { y1: 4, y2: H - 4, stroke: '#c3b1ea', 'stroke-width': 1.5 }, s);
+  const fn = filterFn();
+  for (const m of DATA.marks) {
+    if (m[1] === 3 && m[2] < 0) continue;
+    const mx = stripX(m), y = LANES[m[1]], on = fn(m);
+    const g = svg('g', { style: 'cursor:pointer', opacity: on ? 1 : .22 }, s);
+    const fill = '#f0efec';
+    if (m[1] === 2) svg('path', { d: `M${mx} ${y - 6}l6 6l-6 6l-6-6z`, fill: m[3] ? '#c3b1ea' : 'none', stroke: '#c3b1ea', 'stroke-width': 1.5 }, g);
+    else svg('line', { x1: mx, x2: mx, y1: y - 6, y2: y + 6, stroke: fill, 'stroke-width': 1.25 }, g);
+    svg('rect', { x: mx - 6, y: y - 9, width: 12, height: 18, fill: 'transparent' }, g);
+    g.addEventListener('mousemove', ev => showTip(ev, m[5] || DATA.outcomes[m[1]], [
+      DATA.outcomes[m[1]] + (m[3] ? ' · reach-in' : ''), new Date(m[0]).toISOString().slice(0, 19).replace('T', ' ') + ' UTC']));
+    g.addEventListener('mouseleave', hideTip);
+    if (m[2] >= 0) g.addEventListener('click', () => { stop(); openDecision(m[2]); });
+  }
+  markStrip();
+}
+function markStrip() {
+  if (!stripCursor) return;
+  const m = DATA.marks.find(q => q[2] === S.d);
+  if (m) { const x = stripX(m); stripCursor.setAttribute('x1', x); stripCursor.setAttribute('x2', x); }
+  const list = DATA.marks.filter(q => q[2] >= 0 && filterFn()(q));
+  const at = list.findIndex(q => q[2] === S.d);
+  $('navinfo').textContent = `${at >= 0 ? at + 1 : '-'} of ${list.length} · ${det.out}${det.name ? ': ' + det.name : ''}`;
+}
+function jump(dir) {
+  const list = DATA.marks.filter(q => q[2] >= 0 && filterFn()(q));
+  if (!list.length) return;
+  const cur = DATA.marks.find(q => q[2] === S.d);
+  const later = list.filter(q => dir > 0 ? q[0] > cur[0] : q[0] < cur[0]);
+  const to = later.length ? (dir > 0 ? later[0] : later[later.length - 1]) : (dir > 0 ? list[0] : list[list.length - 1]);
+  stop();
+  openDecision(to[2]);
+}
+$('prev').onclick = () => jump(-1);
+$('next').onclick = () => jump(1);
+function segment(host, options, current, onPick) {
+  host.textContent = '';
+  for (const [id, label, disabled] of options) {
+    const b = el('button', '', host, label);
+    b.setAttribute('aria-pressed', String(id === current));
+    if (disabled) b.disabled = true;
+    b.onclick = () => onPick(id);
+  }
+}
+function drawFilters() {
+  segment($('filter'), FILTERS.map(f => [f[0], f[1], !DATA.marks.some(m => m[2] >= 0 && f[2](m))]), S.filter, id => {
+    S.filter = id; drawFilters(); drawStrip();
+    const list = DATA.marks.filter(q => q[2] >= 0 && filterFn()(q));
+    if (list.length && !list.some(q => q[2] === S.d)) { stop(); openDecision(list[list.length - 1][2]); }
+  });
+}
+
+// --- Fig. 2: the matrix -----------------------------------------------------
+const boot = DATA.boot;
+const R = 12, C = 18;
+const iso = $('iso'), g2 = iso.getContext('2d');
+const ISO = { w: 940, h: 560, s: 22, ox: 375, oy: 168, maxH: 132 };
+let cells = [], cur = [], target = [], animating = 0, hover = null, matScale = 1;
+
+const itemRow = () => rows[S.item] || null;
+function aOf(r) {
+  // a(item) = cap(i) + the runtime cross-features, by bootstrap column.
+  const a = new Map();
+  if (!r) return a;
+  if (r[CAP] >= 0) for (const [j, v] of DATA.caps[r[CAP]]) a.set(j, v);
+  if (r[X]) for (const [j, v] of r[X]) a.set(j, (a.get(j) || 0) + v);
+  return a;
+}
+function needVec() {
+  const K2 = boot.needs.length, n = new Float64Array(K2);
+  for (const [k, v] of ctx.needs) if (k < K2) n[k] = v;
+  return n;
+}
+function vVec(n) {
+  const J = boot.cols.length, v = new Float64Array(J);
+  for (let k = 0; k < n.length; k++) if (n[k]) { const row = boot.theta[k]; for (let j = 0; j < J; j++) v[j] += n[k] * row[j]; }
+  return v;
+}
+function pickGrid() {
+  const n = needVec(), a = aOf(itemRow()), J = boot.cols.length;
+  const rowMass = boot.theta.map(row => row.reduce((s, x) => s + Math.abs(x), 0));
+  const needs = [...n.keys()].sort((p, q) => n[q] - n[p] || rowMass[q] - rowMass[p]).slice(0, R);
+  const colScore = new Float64Array(J), itemScore = new Float64Array(J);
+  for (const k of needs) for (let j = 0; j < J; j++) {
+    colScore[j] += n[k] * Math.abs(boot.theta[k][j]);
+    itemScore[j] += n[k] * Math.abs(boot.theta[k][j]) * (a.get(j) || 0);
+  }
+  const byItem = [...itemScore.keys()].filter(j => itemScore[j] > 0).sort((p, q) => itemScore[q] - itemScore[p]).slice(0, 10);
+  const rest = [...colScore.keys()].filter(j => !byItem.includes(j)).sort((p, q) => colScore[q] - colScore[p]);
+  return { needs, cols: byItem.concat(rest).slice(0, C), n, a };
+}
+function cellValue(grid, k, j) {
+  const th = boot.theta[k][j];
+  return S.mode === 0 ? th : S.mode === 1 ? grid.n[k] * th : grid.n[k] * th * (grid.a.get(j) || 0);
+}
+function drawMatrix(rebuild) {
+  if (!boot) return;
+  const grid = pickGrid();
+  cells = [];
+  grid.needs.forEach((k, r) => grid.cols.forEach((j, c) => cells.push({ r, c, k, j, v: cellValue(grid, k, j), n: grid.n[k], a: grid.a.get(j) || 0 })));
+  // θ and n·θ share one scale, so the toggle shows the need vector flattening
+  // the matrix; the item's terms are far smaller and get their own, stated below.
+  const base = Math.max(1e-6, ...grid.needs.flatMap(k => grid.cols.map(j => Math.abs(boot.theta[k][j]))));
+  matScale = S.mode === 2 ? Math.max(1e-6, ...cells.map(c => Math.abs(c.v))) : base;
+  target = cells.map(c => Math.abs(c.v) / matScale * ISO.maxH);
+  if (rebuild || cur.length !== target.length) cur = target.map(() => 0);
+  if (S.still) cur = target.slice();
+  drawSide(grid);
+  if (!animating) { animating = 1; requestAnimationFrame(tick); }
+}
+function tick() {
+  let moving = false;
+  for (let i = 0; i < cur.length; i++) {
+    const d = target[i] - cur[i];
+    if (Math.abs(d) > .3) { cur[i] += d * .16; moving = true; } else cur[i] = target[i];
+  }
+  paint();
+  if (moving) requestAnimationFrame(tick); else animating = 0;
+}
+const proj = (r, c) => ({ x: ISO.ox + (c - r) * ISO.s * .866, y: ISO.oy + (c + r) * ISO.s * .5 });
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16), ch = s => Math.round(((n >> s) & 255) * f);
+  return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
+}
+function barPolys(i) {
+  const c = cells[i], h = cur[i];
+  const a = proj(c.r, c.c), b = proj(c.r, c.c + 1), d = proj(c.r + 1, c.c + 1), e = proj(c.r + 1, c.c);
+  const up = p => ({ x: p.x, y: p.y - h });
+  return { top: [up(a), up(b), up(d), up(e)], left: [up(e), up(d), d, e], right: [up(d), up(b), b, d] };
+}
+function poly(pts, fill, stroke) {
+  g2.beginPath();
+  pts.forEach((p, i) => i ? g2.lineTo(p.x, p.y) : g2.moveTo(p.x, p.y));
+  g2.closePath();
+  g2.fillStyle = fill; g2.fill();
+  if (stroke) { g2.strokeStyle = stroke; g2.lineWidth = .6; g2.stroke(); }
+}
+function paint() {
+  const sc = iso.width / ISO.w;
+  g2.setTransform(sc, 0, 0, sc, 0, 0);
+  g2.clearRect(0, 0, ISO.w, ISO.h);
+  if (!cells.length) return;
+  const grid = pickGrid();
+  // Back to front: the far corner has the smallest r + c.
+  const order = cells.map((_, i) => i).sort((p, q) => (cells[p].r + cells[p].c) - (cells[q].r + cells[q].c));
+  for (const i of order) {
+    const c = cells[i], p = barPolys(i), hot = hover === i, lit = hover !== null && (cells[hover].r === c.r || cells[hover].c === c.c);
+    if (cur[i] < .8) { poly(p.top, hot ? '#3a3350' : lit ? '#2a2c33' : '#1c1c20', '#2c2c32'); continue; }
+    const base = c.v >= 0 ? '#3987e5' : '#d95926', f = hot ? 1.2 : 1;
+    poly(p.left, shade(base, .5 * f), 'rgba(0,0,0,.25)');
+    poly(p.right, shade(base, .68 * f), 'rgba(0,0,0,.25)');
+    poly(p.top, shade(base, .95 * f), 'rgba(255,255,255,.18)');
+  }
+  // The rows and columns, named along the two near edges.
+  g2.font = '10.5px "Segoe UI", sans-serif';
+  grid.needs.forEach((k, r) => {
+    const p = proj(r + .5, C);
+    g2.textAlign = 'left';
+    g2.fillStyle = hover !== null && cells[hover].r === r ? '#f0efec' : grid.n[k] >= .05 ? '#c3c2b7' : '#8f8e86';
+    g2.fillText(pretty(boot.needs[k]), p.x + 8, p.y + 7);
+  });
+  grid.cols.forEach((j, c) => {
+    const p = proj(R, c + .5);
+    g2.textAlign = 'right';
+    g2.fillStyle = hover !== null && cells[hover].c === c ? '#f0efec' : grid.a.has(j) ? '#f0efec' : '#8f8e86';
+    g2.fillText(pretty(boot.cols[j]), p.x - 8, p.y + 7);
+  });
+  // The tallest bar, named at its head.
+  let top = 0;
+  target.forEach((t, i) => { if (t > target[top]) top = i; });
+  if (target[top] > 4) {
+    const p = barPolys(top).top[0], c = cells[top];
+    g2.strokeStyle = '#8f8e86'; g2.setLineDash([3, 3]); g2.lineWidth = .8;
+    g2.beginPath(); g2.moveTo(p.x, p.y - 2); g2.lineTo(p.x + 30, p.y - 22); g2.stroke(); g2.setLineDash([]);
+    g2.fillStyle = '#f0efec'; g2.font = '600 11px "Segoe UI", sans-serif'; g2.textAlign = 'left';
+    g2.fillText(`${pretty(boot.needs[c.k])} × ${pretty(boot.cols[c.j])}`, p.x + 33, p.y - 26);
+    g2.font = '10.5px ui-monospace, Consolas, monospace'; g2.fillStyle = '#c3c2b7';
+    g2.fillText(sign(c.v), p.x + 33, p.y - 13);
+  }
+  g2.textAlign = 'left';
+}
+function inPoly(pts, x, y) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const a = pts[i], b = pts[j];
+    if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+iso.addEventListener('mousemove', ev => {
+  const box = iso.getBoundingClientRect(), x = (ev.clientX - box.left) / box.width * ISO.w, y = (ev.clientY - box.top) / box.height * ISO.h;
+  let hit = null;
+  const order = cells.map((_, i) => i).sort((p, q) => (cells[q].r + cells[q].c) - (cells[p].r + cells[p].c));
+  for (const i of order) {
+    const p = barPolys(i);
+    if (inPoly(p.top, x, y) || inPoly(p.left, x, y) || inPoly(p.right, x, y)) { hit = i; break; }
+  }
+  if (hit !== hover) { hover = hit; paint(); }
+  if (hit === null) return hideTip();
+  const c = cells[hit];
+  showTip(ev, `${pretty(boot.needs[c.k])} × ${pretty(boot.cols[c.j])}`, [
+    `θ ${sign(boot.theta[c.k][c.j])}`, `n ${fix(c.n, 3)}`, `n·θ ${sign(c.n * boot.theta[c.k][c.j])}`,
+    `a(item) ${fix(c.a, 3)}`, `n·θ·a ${sign(c.n * boot.theta[c.k][c.j] * c.a)}`]);
+});
+iso.addEventListener('mouseleave', () => { hover = null; hideTip(); paint(); });
+
+function drawSide(grid) {
+  const side = $('side'), v = vVec(grid.n);
+  side.textContent = '';
+  const item = itemRow();
+  const J = boot.cols.length;
+  const terms = [...v.keys()].map(j => ({ j, x: S.mode === 2 ? v[j] * (grid.a.get(j) || 0) : v[j] }))
+    .filter(t => t.x !== 0).sort((p, q) => Math.abs(q.x) - Math.abs(p.x)).slice(0, 10);
+  el('h3', '', side, S.mode === 2 ? 'WHY THIS ITEM' : 'WHAT THE SITUATION WANTS');
+  el('div', 'sub', side, S.mode === 2 ? 'The largest v_j · a_j terms of its score' : 'The largest v_j: every need, summed down each column');
+  const max = Math.max(1e-6, ...terms.map(t => Math.abs(t.x)));
+  for (const t of terms) {
+    const r = el('div', 'vrow', side);
+    el('div', 'n', r, pretty(boot.cols[t.j]));
+    el('div', 'val', r, sign(t.x, 2));
+    const tr = el('div', 'tr', r), b = el('div', 'b', tr);
+    el('div', 'mid', tr);
+    const w = Math.abs(t.x) / max * 50;
+    b.style.width = w + '%';
+    b.style.left = t.x >= 0 ? '50%' : 50 - w + '%';
+    b.style.background = t.x >= 0 ? 'var(--pos)' : 'var(--neg)';
+  }
+
+  const sc = $('scale');
+  sc.textContent = '';
+  const add = (color, text) => { const s = el('span', '', sc); el('i', 'sw', s).style.background = color; s.append(text); };
+  add('var(--pos)', 'raises the score');
+  add('var(--neg)', 'lowers the score');
+  el('span', '', sc, `tallest bar on this scale: ${fix(matScale, 3)}`);
+
+  const f = $('formula');
+  f.textContent = '';
+  const line = html => { const d = el('div', '', f); html.forEach(([t, bold]) => { if (bold) el('b', '', d, t); else d.append(t); }); };
+  const top = terms[0];
+  if (top) {
+    const parts = [...grid.n.keys()].filter(k => grid.n[k] * boot.theta[k][top.j] !== 0)
+      .sort((p, q) => Math.abs(grid.n[q] * boot.theta[q][top.j]) - Math.abs(grid.n[p] * boot.theta[p][top.j])).slice(0, 3);
+    line([['v(' + pretty(boot.cols[top.j]) + ') = Σ n_k θ[k][j] = ', 0],
+      [parts.map(k => `${fix(grid.n[k])} × ${fix(boot.theta[k][top.j], 3)}`).join(' + ') + ' + … = ', 0], [sign(v[top.j]), 1]]);
+  }
+  if (item) {
+    let need = 0;
+    for (let j = 0; j < J; j++) need += v[j] * (grid.a.get(j) || 0);
+    if (item[MU] !== null) {
+      line([[`μ(${nameOf(item)}) = `, 0], [fix(need, 3), 1], [' (need term, bootstrap θ) ', 0],
+        [sign(item[MU] - need), 1], [' (b, recent, covered, θ learned since) = ', 0], [fix(item[MU], 3), 1], [' as logged', 0]]);
+    } else {
+      line([[`Need term for ${nameOf(item)}, bootstrap θ: `, 0], [fix(need, 3), 1], ['. No μ logged: it was not a candidate this run.', 0]]);
+    }
+  }
+}
+function fillItemSelect() {
+  const sel = $('item');
+  sel.textContent = '';
+  const list = rows.filter(r => r[SLOT] >= 0).sort((a, b) => a[SLOT] - b[SLOT]);
+  if (chosen && !list.includes(chosen)) list.unshift(chosen);
+  for (const r of list) {
+    const o = el('option', '', sel, (r === chosen ? 'Picked: ' : `Key ${r[SLOT] + 1}: `) + nameOf(r));
+    o.value = rows.indexOf(r);
+  }
+  sel.value = S.item;
+}
+$('item').onchange = e => { S.item = +e.target.value; drawMatrix(true); };
+function drawModes() {
+  segment($('mode'), [[0, 'θ'], [1, 'n · θ'], [2, 'n · θ · cap(item)']], S.mode, id => { S.mode = id; drawModes(); drawMatrix(false); drawSubtitle(); });
+}
+function drawSubtitle() {
+  const what = ['the raw weights', 'the weights scaled by this situation\'s needs', 'the terms of this item\'s score'][S.mode];
+  $('sub2').textContent = `Height = |value| · ${what} · ${R} of ${boot.needs.length} needs × ${C} of ${boot.cols.length} effect columns, the ones that matter here · θ from the bootstrap of ${boot.created}`;
+}
+function drawTable() {
+  const host = $('table');
+  host.textContent = '';
+  const t = el('table', '', host), h = el('tr', '', t);
+  ['Rank', 'Item', 'Kind', 'μ', 'sd', 'Rank A', 'Key', 'Largest term'].forEach(c => el('th', '', h, c));
+  const list = ranked.slice(0, 20);
+  for (const r of rows) if (r[SLOT] >= 0 && !list.includes(r)) list.push(r);
+  if (chosen && !list.includes(chosen)) list.push(chosen);
+  for (const r of list) {
+    const tr = el('tr', '', t);
+    [r[BR] || '', nameOf(r) + (r === chosen ? ' (picked)' : ''), DATA.kinds[r[K]], fix(r[MU], 3), fix(r[SD], 3), r[AR] || '',
+      r[SLOT] >= 0 ? r[SLOT] + 1 : '', r[EXN] >= 0 ? pretty(DATA.needs[r[EXN]]) + ' × ' + pretty(DATA.cols[r[EXC]]) : ''].forEach(c => el('td', '', tr, c));
+  }
+}
+
+// --- Save as GIF ------------------------------------------------------------
+// Fig. 1 is played through frame by frame: every CSS transition is paused and stepped, each
+// frame is painted onto a canvas from the computed styles of the live page, and the frames go
+// into an animated GIF (a palette per frame, only the pixels that changed). No library, no network.
+const GIF = { fps: 20, stepMs: STEP_MS, lastMs: Math.max(4500, STEP_MS + 1500), firstMs: 1000, pad: 18 };
+const colorCache = new Map();
+const cc = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+function rgba(str) {   // any computed colour as 'rgba(...)' plus its alpha
+  let v = colorCache.get(str);
+  if (!v) {
+    cc.clearRect(0, 0, 1, 1); cc.fillStyle = '#000'; cc.fillStyle = str; cc.fillRect(0, 0, 1, 1);
+    const d = cc.getImageData(0, 0, 1, 1).data;
+    v = { css: `rgba(${d[0]},${d[1]},${d[2]},${d[3] / 255})`, a: d[3] / 255 };
+    colorCache.set(str, v);
+  }
+  return v;
+}
+function boxShadows(v) {
+  if (!v || v === 'none') return [];
+  return v.split(/,(?![^(]*\))/).map(s => {
+    const color = (s.match(/(rgba?|color|hsla?)\([^)]*\)/) || ['transparent'])[0];
+    const n = s.replace(color, '').replace('inset', '').trim().split(/\s+/).map(parseFloat);
+    return { color, x: n[0] || 0, y: n[1] || 0, spread: n[3] || 0, inset: s.includes('inset') };
+  });
+}
+function roundRect(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, Math.max(0, w), Math.max(0, h), Math.max(0, Math.min(r, w / 2, h / 2))); }
+
+function paintBox(g, cs, r, s, alpha) {
+  const rad = (parseFloat(cs.borderTopLeftRadius) || 0) * s;
+  g.globalAlpha = alpha;
+  const sh = boxShadows(cs.boxShadow).filter(q => !q.inset);
+  for (let i = sh.length - 1; i >= 0; i--) {   // the first listed shadow is on top
+    const q = sh[i], sp = q.spread * s, c = rgba(q.color);
+    if (!c.a) continue;
+    roundRect(g, r.x + q.x * s - sp, r.y + q.y * s - sp, r.w + 2 * sp, r.h + 2 * sp, rad + sp);
+    g.fillStyle = c.css; g.fill();
+  }
+  const bg = rgba(cs.backgroundColor);
+  if (bg.a) { roundRect(g, r.x, r.y, r.w, r.h, rad); g.fillStyle = bg.css; g.fill(); }
+  if (cs.backgroundImage.includes('repeating-linear-gradient')) {   // the filter tray's hatch
+    const stops = (cs.backgroundImage.match(/(rgba?|color)\([^)]*\)/g) || []).filter(c => rgba(c).a);
+    g.save(); roundRect(g, r.x, r.y, r.w, r.h, rad); g.clip();
+    g.strokeStyle = stops.length ? rgba(stops[0]).css : 'rgba(185,201,143,.07)'; g.lineWidth = s;
+    g.beginPath();
+    for (let c = 0; c < r.w + r.h; c += 6 * Math.SQRT2 * s) { g.moveTo(r.x + c, r.y); g.lineTo(r.x + c - r.h, r.y + r.h); }
+    g.stroke(); g.restore();
+  }
+  const sides = ['Top', 'Right', 'Bottom', 'Left'].map(k => ({
+    w: cs[`border${k}Style`] === 'none' ? 0 : (parseFloat(cs[`border${k}Width`]) || 0) * s,
+    c: cs[`border${k}Color`], dashed: cs[`border${k}Style`] === 'dashed' }));
+  const uniform = sides.every(q => q.w === sides[0].w && q.c === sides[0].c);
+  if (uniform && sides[0].w > 0) {
+    const w = sides[0].w, c = rgba(sides[0].c);
+    if (c.a) {
+      roundRect(g, r.x + w / 2, r.y + w / 2, r.w - w, r.h - w, rad - w / 2);
+      g.strokeStyle = c.css; g.lineWidth = w;
+      g.setLineDash(sides[0].dashed ? [3 * w, 3 * w] : []); g.stroke(); g.setLineDash([]);
+    }
+  } else if (!uniform) {
+    sides.forEach((q, i) => {
+      const c = rgba(q.c);
+      if (!q.w || !c.a) return;
+      g.fillStyle = c.css;
+      if (i === 0) g.fillRect(r.x, r.y, r.w, q.w);
+      else if (i === 1) g.fillRect(r.x + r.w - q.w, r.y, q.w, r.h);
+      else if (i === 2) g.fillRect(r.x, r.y + r.h - q.w, r.w, q.w);
+      else g.fillRect(r.x, r.y, q.w, r.h);
+    });
+  }
+}
+function paintOutline(g, cs, r, s, alpha) {
+  if (cs.outlineStyle === 'none') return;
+  const w = (parseFloat(cs.outlineWidth) || 0) * s, off = (parseFloat(cs.outlineOffset) || 0) * s, c = rgba(cs.outlineColor);
+  if (!w || !c.a) return;
+  const e = off + w / 2;
+  g.globalAlpha = alpha; g.strokeStyle = c.css; g.lineWidth = w;
+  g.setLineDash(cs.outlineStyle === 'dashed' ? [3 * w, 2 * w] : []);
+  g.strokeRect(r.x - e, r.y - e, r.w + 2 * e, r.h + 2 * e); g.setLineDash([]);
+}
+
+const rng = document.createRange();
+function paintText(g, tn, el, cs, s, alpha, O, box) {
+  const text = tn.data;
+  if (!text.trim()) return;
+  const c = rgba(cs.color);
+  if (!c.a) return;
+  g.globalAlpha = alpha; g.fillStyle = c.css; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.font = `${cs.fontStyle} ${cs.fontWeight} ${parseFloat(cs.fontSize) * s}px ${cs.fontFamily}`;
+  g.letterSpacing = cs.letterSpacing === 'normal' ? '0px' : parseFloat(cs.letterSpacing) * s + 'px';
+  const put = (str, rect) => {
+    const m = g.measureText(str), asc = m.fontBoundingBoxAscent, desc = m.fontBoundingBoxDescent;
+    g.fillText(str, rect.left - O.x, rect.top - O.y + (rect.height - asc - desc) / 2 + asc);
+  };
+  if (cs.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth) {   // one line, cut with an ellipsis
+    rng.selectNodeContents(tn);
+    const rect = rng.getClientRects()[0];
+    if (!rect) return;
+    const right = box.x + box.w - ((parseFloat(cs.paddingRight) || 0) + (parseFloat(cs.borderRightWidth) || 0)) * s;
+    const room = right - (rect.left - O.x);
+    let t = text.trim();
+    while (t && g.measureText(t + '…').width > room) t = t.slice(0, -1);
+    put(t.trimEnd() + '…', rect);
+    return;
+  }
+  for (const m of text.matchAll(/\S+/g)) {   // word by word, each where the page laid it out
+    rng.setStart(tn, m.index); rng.setEnd(tn, m.index + m[0].length);
+    const rect = rng.getBoundingClientRect();
+    if (rect.width || rect.height) put(m[0], rect);
+  }
+}
+
+function paintSvg(g, root, r, alpha) {
+  const vb = root.viewBox.baseVal, k = vb && vb.width ? r.w / vb.width : 1;
+  g.save(); g.translate(r.x, r.y); g.scale(k, k); g.globalAlpha = alpha;
+  const paint = v => v && v !== 'none' && v !== 'transparent';
+  for (const n of root.querySelectorAll('rect, polyline, line, circle, text')) {
+    const A = a => n.getAttribute(a), fill = A('fill'), stroke = A('stroke');
+    g.lineWidth = +A('stroke-width') || 1;
+    if (n.tagName === 'text') {
+      const cs = getComputedStyle(n);
+      g.font = `${A('font-weight') || 400} ${A('font-size') || parseFloat(cs.fontSize)}px ${cs.fontFamily}`;
+      g.letterSpacing = '0px';
+      g.textAlign = { middle: 'center', end: 'right' }[A('text-anchor')] || 'left';
+      g.textBaseline = 'alphabetic';
+      g.fillStyle = paint(fill) ? fill : '#000';
+      g.fillText(n.textContent, +A('x'), +A('y'));
+      continue;
+    }
+    g.beginPath();
+    if (n.tagName === 'rect') g.roundRect(+A('x'), +A('y'), +A('width'), +A('height'), +A('rx') || 0);
+    else if (n.tagName === 'circle') g.arc(+A('cx'), +A('cy'), +A('r'), 0, 2 * Math.PI);
+    else if (n.tagName === 'line') { g.moveTo(+A('x1'), +A('y1')); g.lineTo(+A('x2'), +A('y2')); }
+    else A('points').trim().split(/\s+/).forEach((p, i) => { const [x, y] = p.split(',').map(Number); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    if (paint(fill) && n.tagName !== 'polyline' && n.tagName !== 'line') { g.fillStyle = fill; g.fill(); }
+    if (paint(stroke)) { g.strokeStyle = stroke; g.stroke(); }
+  }
+  g.restore();
+}
+
+function paintEl(g, el, s, alpha, O) {
+  if (el.classList.contains('controls')) return;
+  const cs = getComputedStyle(el);
+  if (cs.display === 'none' || cs.visibility === 'hidden') return;
+  alpha *= +cs.opacity;
+  if (alpha < .004) return;
+  const m = cs.transform.match(/^matrix\(([^,]+)/);
+  if (m) s *= +m[1];
+  const b = el.getBoundingClientRect(), r = { x: b.left - O.x, y: b.top - O.y, w: b.width, h: b.height };
+  paintBox(g, cs, r, s, alpha);
+  if (el instanceof SVGSVGElement) { paintSvg(g, el, r, alpha); return; }
+  const clip = cs.overflowX !== 'visible';
+  if (clip) { g.save(); g.beginPath(); g.rect(r.x, r.y, r.w, r.h); g.clip(); }
+  const above = [];
+  for (const c of el.childNodes) {
+    if (c.nodeType === 3) paintText(g, c, el, cs, s, alpha, O, r);
+    else if (c.nodeType === 1) {
+      const z = parseInt(getComputedStyle(c).zIndex);
+      if (z > 0) above.push([z, c]); else paintEl(g, c, s, alpha, O);
+    }
+  }
+  above.sort((p, q) => p[0] - q[0]).forEach(([, c]) => paintEl(g, c, s, alpha, O));
+  if (clip) g.restore();
+  paintOutline(g, cs, r, s, alpha);
+}
+
+// The GIF itself: local colour tables, index 0 transparent (the pixel did not change).
+function gifWriter(W, H) {
+  const frames = [];
+  let prev = null;
+  const B = 1 << 18;   // 6 bits a channel
+  const cnt = new Uint32Array(B), sr = new Uint32Array(B), sg = new Uint32Array(B), sb = new Uint32Array(B), idxOf = new Uint8Array(B);
+  const stamp = new Int32Array(4096 * 256), code = new Int16Array(4096 * 256);
+  let gen = 0;
+
+  function quantize(bins) {   // median cut over the occupied bins, at most 255 colours
+    let boxes = [bins];
+    if (bins.length > 255) {
+      const comp = (bin, ax) => (bin >> (12 - 6 * ax)) & 63;
+      while (boxes.length < 255) {
+        let best = -1, bestScore = -1, bestAx = 0;
+        boxes.forEach((bx, i) => {
+          if (bx.length < 2) return;
+          let n = 0; const lo = [63, 63, 63], hi = [0, 0, 0];
+          for (const v of bx) { n += cnt[v]; for (let a = 0; a < 3; a++) { const c = comp(v, a); if (c < lo[a]) lo[a] = c; if (c > hi[a]) hi[a] = c; } }
+          const rg = hi.map((h, a) => h - lo[a]), ax = rg.indexOf(Math.max(...rg)), score = n * (rg[ax] + 1);
+          if (rg[ax] > 0 && score > bestScore) { best = i; bestScore = score; bestAx = ax; }
+        });
+        if (best < 0) break;
+        const bx = boxes[best].slice().sort((p, q) => comp(p, bestAx) - comp(q, bestAx));
+        let total = 0; for (const v of bx) total += cnt[v];
+        let acc = 0, cut = 1;
+        for (let i = 0; i < bx.length - 1; i++) { acc += cnt[bx[i]]; if (acc >= total / 2) { cut = i + 1; break; } cut = i + 1; }
+        boxes.splice(best, 1, bx.slice(0, cut), bx.slice(cut));
+      }
+    } else boxes = bins.map(v => [v]);
+    const pal = new Uint8Array(768);
+    boxes.forEach((bx, i) => {
+      let n = 0, R = 0, G = 0, Bl = 0;
+      for (const v of bx) { n += cnt[v]; R += sr[v]; G += sg[v]; Bl += sb[v]; idxOf[v] = i + 1; }
+      pal.set([Math.round(R / n), Math.round(G / n), Math.round(Bl / n)], (i + 1) * 3);
+    });
+    return pal;
+  }
+
+  function lzw(idx) {   // minimum code size 8, codes up to 12 bits, in 255-byte sub-blocks
+    const out = [8], clear = 256, eoi = 257;
+    let size = 9, next = 258, acc = 0, nbits = 0, block = [];
+    const byte = v => { block.push(v); if (block.length === 255) { out.push(255, ...block); block = []; } };
+    const emit = c => {
+      acc |= c << nbits; nbits += size;
+      while (nbits >= 8) { byte(acc & 255); acc >>>= 8; nbits -= 8; }
+      if (next > (1 << size) - 1 && size < 12) size++;
+    };
+    gen++;
+    emit(clear);
+    let prefix = idx[0];
+    for (let i = 1; i < idx.length; i++) {
+      const k = idx[i], key = (prefix << 8) | k;
+      if (stamp[key] === gen) { prefix = code[key]; continue; }
+      emit(prefix);
+      if (next < 4096) { stamp[key] = gen; code[key] = next++; }
+      else { emit(clear); gen++; size = 9; next = 258; }
+      prefix = k;
+    }
+    emit(prefix); emit(eoi);
+    if (nbits > 0) byte(acc & 255);
+    if (block.length) out.push(block.length, ...block);
+    out.push(0);
+    return Uint8Array.from(out);
+  }
+
+  return {
+    add(px, ms) {
+      const cur = new Uint32Array(px.buffer.slice(0));
+      let x0 = W, y0 = H, x1 = -1, y1 = -1;
+      if (!prev) { x0 = 0; y0 = 0; x1 = W - 1; y1 = H - 1; }
+      else for (let y = 0; y < H; y++) for (let x = 0, o = y * W; x < W; x++, o++) if (cur[o] !== prev[o]) {
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+      if (x1 < 0) { frames[frames.length - 1].ms += ms; return; }
+      const w = x1 - x0 + 1, h = y1 - y0 + 1, touched = [];
+      for (let y = y0; y <= y1; y++) for (let x = x0, o = y * W + x0; x <= x1; x++, o++) {
+        const v = cur[o];
+        if (prev && v === prev[o]) continue;
+        const r = v & 255, gr = (v >> 8) & 255, bl = (v >> 16) & 255, bin = (r >> 2) << 12 | (gr >> 2) << 6 | (bl >> 2);
+        if (!cnt[bin]) touched.push(bin);
+        cnt[bin]++; sr[bin] += r; sg[bin] += gr; sb[bin] += bl;
+      }
+      const pal = quantize(touched);
+      const idx = new Uint8Array(w * h);
+      for (let y = y0, i = 0; y <= y1; y++) for (let x = x0, o = y * W + x0; x <= x1; x++, o++, i++) {
+        const v = cur[o];
+        if (prev && v === prev[o]) continue;
+        idx[i] = idxOf[(v & 255) >> 2 << 12 | ((v >> 8) & 255) >> 2 << 6 | ((v >> 16) & 255) >> 2];
+      }
+      for (const bin of touched) { cnt[bin] = sr[bin] = sg[bin] = sb[bin] = 0; }
+      frames.push({ x: x0, y: y0, w, h, pal, data: lzw(idx), ms });
+      prev = cur;
+    },
+    hold(ms) { frames[frames.length - 1].ms += ms; },
+    blob() {
+      const parts = [], u16 = v => [v & 255, v >> 8];
+      parts.push(new TextEncoder().encode('GIF89a'), Uint8Array.from([...u16(W), ...u16(H), 0x70, 0, 0]));
+      parts.push(Uint8Array.from([0x21, 0xFF, 11, ...new TextEncoder().encode('NETSCAPE2.0'), 3, 1, 0, 0, 0]));
+      let owed = 0;
+      for (const f of frames) {
+        const exact = f.ms / 10 + owed, cs = Math.max(2, Math.round(exact));
+        owed = exact - cs;
+        parts.push(Uint8Array.from([0x21, 0xF9, 4, 0x05, ...u16(cs), 0, 0,
+          0x2C, ...u16(f.x), ...u16(f.y), ...u16(f.w), ...u16(f.h), 0x87]), f.pal, f.data);
+      }
+      parts.push(Uint8Array.from([0x3B]));
+      return new Blob(parts, { type: 'image/gif' });
+    },
+  };
+}
+
+// Plays the open decision from step 0 to the outcome and returns the GIF.
+async function recordGif(progress) {
+  const parts = [document.querySelector('#f1').parentElement, $('sub1'), $('legend'), $('caption'), $('scaler'), $('track')];
+  const sb = stage.getBoundingClientRect(), f = 1240 / sb.width, P = GIF.pad;
+  const top = parts[0].getBoundingClientRect().top;
+  const W = 1240 + 2 * P, H = Math.round(($('track').getBoundingClientRect().bottom - top) * f + 2 * P + 20);
+  const cv = Object.assign(document.createElement('canvas'), { width: W, height: H });
+  const g = cv.getContext('2d', { willReadFrequently: true });
+  const gif = gifWriter(W, H);
+  const shoot = ms => {
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.fillStyle = '#17171a'; g.fillRect(0, 0, W, H);
+    const O = { x: stage.getBoundingClientRect().left, y: parts[0].getBoundingClientRect().top };
+    g.setTransform(f, 0, 0, f, P, P);
+    for (const p of parts) paintEl(g, p, 1, 1, O);
+    gif.add(g.getImageData(0, 0, W, H).data, ms);
+  };
+  const settle = () => document.getAnimations().forEach(a => a.finish());
+  const dt = 1000 / GIF.fps, yieldUi = () => new Promise(r => setTimeout(r));
+  setStep(0); settle();
+  shoot(GIF.firstMs);
+  for (let n = 1; n <= 7; n++) {
+    setStep(n);
+    const anims = document.getAnimations().filter(a => a instanceof CSSTransition);
+    anims.forEach(a => a.pause());
+    const T = Math.max(0, ...anims.map(a => a.effect.getComputedTiming().endTime));
+    let t = 0, spent = 0;
+    do {
+      t = Math.min(T, t + dt);
+      anims.forEach(a => { a.currentTime = t; });
+      shoot(dt); spent += dt;
+      if (progress) progress(n, t / (T || 1));
+      await yieldUi();
+    } while (t < T);
+    anims.forEach(a => a.finish());
+    gif.hold(Math.max(400, (n === 7 ? GIF.lastMs : GIF.stepMs) - spent));
+  }
+  return gif.blob();
+}
+
+async function saveGif() {
+  if (S.recording) return;
+  stop();
+  const btn = $('gif'), before = S.step, label = btn.textContent;
+  S.recording = true; document.body.classList.add('recording'); btn.disabled = true;
+  try {
+    const blob = await recordGif((n, frac) => { btn.textContent = `Rendering ${Math.round(((n - 1) + frac) / 7 * 100)}%`; });
+    const a = el('a', '', document.body);
+    a.href = URL.createObjectURL(blob);
+    a.download = `huginn-fig1-${det.utc.replace(/\D/g, '').slice(0, 14) || S.d}.gif`;
+    a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  } finally {
+    S.recording = false; document.body.classList.remove('recording');
+    btn.disabled = false; btn.textContent = label;
+    setStep(before);
+  }
+}
+$('gif').onclick = saveGif;
+
+// --- Start ------------------------------------------------------------------
+function fit() {
+  const w = $('scaler').clientWidth, s = Math.min(1, w / 1240);
+  stage.style.transform = `scale(${s})`;
+  $('scaler').style.height = 470 * s + 'px';
+}
+addEventListener('resize', fit);
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT' || S.recording) return;
+  if (e.key === 'ArrowLeft') { stop(); setStep(S.step - 1); }
+  else if (e.key === 'ArrowRight') { stop(); setStep(S.step + 1); }
+  else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); play(); }
+  else if (e.key === 'j') jump(-1);
+  else if (e.key === 'k') jump(1);
+});
+function legend() {
+  const l = $('legend');
+  DATA.kinds.forEach((k, i) => {
+    const s = el('span', '', l), t = el('i', 'tile', s, LETTERS[i]);
+    t.style.cssText = `position:static;font-style:normal;--k:var(--k${i});transition:none`;
+    s.append(k);
+  });
+  const s = el('span', '', l), t = el('i', 'tile kept', s, '');
+  t.style.cssText = 'position:static;--k:var(--k7);transition:none;margin:2px';
+  s.append('held, wildcard or override');
+}
+(function start() {
+  const hash = new URLSearchParams(location.hash.slice(1));
+  S.still = hash.has('still');
+  if (S.still) document.body.classList.add('still');
+  if (hash.has('s')) S.step = +hash.get('s');
+  if (hash.has('m')) S.mode = +hash.get('m');
+  header(); legend(); fit();
+  if (!boot) $('fig2').hidden = true; else { drawModes(); drawSubtitle(); }
+  drawFilters();
+  const picks = DATA.marks.filter(m => m[2] >= 0 && m[1] !== 3);
+  const first = hash.has('d') ? +hash.get('d') : (picks.length ? picks[picks.length - 1][2] : DATA.details.length - 1);
+  openDecision(first);
+  drawStrip();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,197 @@
+{
+ "log": "C:\\Users\\psuba\\huginn\\traces\\2026-10-10\\selections-v3-after-trace-04.jsonl",
+ "decisions_total": 4335,
+ "reader_stats": {
+  "bad_lines": 0,
+  "skipped": 0,
+  "lost_heads": 0,
+  "truncated": 0
+ },
+ "excluded_other_char_or_list": 7,
+ "lorerim_char_outcomes": {
+  "nothing": 3638,
+  "key": 412,
+  "wheel": 135,
+  "menu": 143
+ },
+ "filtered_picks": {
+  "repeat (30 s re-equip)": 21,
+  "Arcane Anchor (transient tome spell)": 31,
+  "chosen not in catalog": 2
+ },
+ "picks_used": {
+  "key+wheel": 526,
+  "menu": 110,
+  "key": 392,
+  "wheel": 134,
+  "key+wheel(uniform)": 526,
+  "key+wheel|in_combat": 305,
+  "key+wheel|out_of_combat": 221
+ },
+ "nothing_records": 3638,
+ "launches": [
+  "20261009-141228",
+  "20261009-150014",
+  "20261009-160938",
+  "20261009-200402",
+  "20261009-203815",
+  "20261010-004325",
+  "20261010-012403",
+  "20261010-150156",
+  "20261010-171420",
+  "20261010-184609",
+  "20261010-223917"
+ ],
+ "logged_hours_first_to_last_record": 8.64,
+ "picks_per_hour": {
+  "key+wheel": 60.8,
+  "menu": 12.7,
+  "key": 45.3,
+  "wheel": 15.5,
+  "key+wheel(uniform)": 60.8,
+  "key+wheel|in_combat": 35.3,
+  "key+wheel|out_of_combat": 25.6
+ },
+ "menu_picks_of_a_shown_item": 11,
+ "choice_set_size_mean": {
+  "key": 7.9,
+  "wheel": 7.9,
+  "menu": 68.7
+ },
+ "slot_weights": {
+  "key": {
+   "0": 0.4684343434343434,
+   "1": 0.2563131313131313,
+   "2": 0.1452020202020202,
+   "3": 0.06439393939393939,
+   "4": 0.026515151515151516,
+   "5": 0.021464646464646464,
+   "6": 0.013888888888888888,
+   "7": 0.003787878787878788
+  },
+  "wheel": {
+   "0": 0.07664233576642336,
+   "1": 0.09854014598540146,
+   "2": 0.12043795620437957,
+   "3": 0.12773722627737227,
+   "4": 0.14233576642335766,
+   "5": 0.12773722627737227,
+   "6": 0.18613138686131386,
+   "7": 0.12043795620437957
+  }
+ },
+ "worn_armour_columns_that_vary": [
+  "fortify_vital",
+  "resist",
+  "defense",
+  "fortify_skill",
+  "fortify_vital_health",
+  "fortify_vital_magicka",
+  "regen_magicka",
+  "resist_shock",
+  "defense_spell_absorb",
+  "fortify_skill_archery",
+  "fortify_skill_sneak",
+  "fortify_skill_destruction",
+  "armour_slot_head",
+  "armour_slot_hands",
+  "armour_slot_amulet",
+  "armour_weight_heavy",
+  "armour_weight_light",
+  "armour_rating",
+  "armour_warm"
+ ],
+ "obvious_overall": {
+  "no evidence (no exposure)": 128,
+  "no evidence (too few)": 76,
+  "inconclusive": 44,
+  "supported": 10,
+  "contradicted": 6
+ },
+ "obvious_by_source": {
+  "key+wheel": {
+   "no evidence (no exposure)": 162,
+   "no evidence (too few)": 44,
+   "supported": 8,
+   "inconclusive": 34,
+   "inconclusive (leans against)": 5,
+   "contradicted": 6,
+   "inconclusive (leans toward)": 5
+  },
+  "menu": {
+   "no evidence (no exposure)": 147,
+   "no evidence (too few)": 101,
+   "inconclusive": 13,
+   "supported": 3
+  },
+  "key": {
+   "no evidence (no exposure)": 166,
+   "no evidence (too few)": 51,
+   "supported": 10,
+   "contradicted": 8,
+   "inconclusive": 29
+  },
+  "wheel": {
+   "no evidence (no exposure)": 185,
+   "inconclusive": 23,
+   "no evidence (too few)": 50,
+   "supported": 4,
+   "contradicted": 2
+  },
+  "key+wheel(uniform)": {
+   "no evidence (no exposure)": 162,
+   "no evidence (too few)": 43,
+   "supported": 10,
+   "inconclusive": 39,
+   "contradicted": 10
+  },
+  "key+wheel|in_combat": {
+   "no evidence (no exposure)": 178,
+   "no evidence (too few)": 53,
+   "inconclusive": 28,
+   "inconclusive (leans against)": 1,
+   "supported": 2,
+   "contradicted": 1,
+   "inconclusive (leans toward)": 1
+  },
+  "key+wheel|out_of_combat": {
+   "no evidence (no exposure)": 219,
+   "no evidence (too few)": 28,
+   "inconclusive": 13,
+   "contradicted": 3,
+   "inconclusive (leans toward)": 1
+  }
+ },
+ "permutation_null": {
+  "key+wheel": {
+   "observed_unpaired_hits": 656,
+   "testable_unpaired": 2493,
+   "observed_obvious_hits": 24,
+   "testable_obvious": 58,
+   "null_unpaired_hits_mean": 321.8,
+   "null_unpaired_hits_p90": 375.7,
+   "null_testable_unpaired_mean": 2594.7,
+   "null_obvious_hits_mean": 6.2,
+   "B_null": 300,
+   "permutations": 20
+  },
+  "menu": {
+   "observed_unpaired_hits": 140,
+   "testable_unpaired": 694,
+   "observed_obvious_hits": 3,
+   "testable_obvious": 16,
+   "null_unpaired_hits_mean": 68.2,
+   "null_unpaired_hits_p90": 106.30000000000001,
+   "null_testable_unpaired_mean": 730.6,
+   "null_obvious_hits_mean": 1.7,
+   "B_null": 300,
+   "permutations": 20
+  }
+ },
+ "candidates_dedup": {
+  "key+wheel -": 80,
+  "key+wheel +": 45,
+  "menu +": 20,
+  "menu -": 17
+ }
+}

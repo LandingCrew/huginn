@@ -1,0 +1,272 @@
+formID,name,kindx,effectName_w,dw,effectName,mp,dp,effectColumn,effectRoute
+000E0CCF,Guardian Circle,Spell,Guardian Circle,60.0,Guardian Circle,12.0,10.0,influence_turn_undead,data
+0005312D,Circle of Protection,Spell,Circle of Protection,60.0,Circle of Protection,9.0,10.0,influence_turn_undead,data
+0003AEA3,Lightning Cloak,Spell,Lightning Cloak,20.0,Sparks,20.0,1.0,damage_health_shock,data
+0003AEA2,Frost Cloak,Spell,Frost Cloak,20.0,Frostbite,20.0,1.0,damage_health_frost,data
+0003AE9F,Flame Cloak,Spell,Flame Cloak,20.0,Flames,20.0,1.0,damage_health_fire,data
+020038B5,Sunfire Cloak,Spell,Sunfire Cloak,20.0,Sunfire Cloak,25.0,1.0,damage_health_sun,data
+020038B5,Sunfire Cloak,Spell,Sunfire Cloak,20.0,Scorching Light,12.5,1.0,damage_health_sun,data
+0401772D,Whirlwind Cloak,Spell,Whirlwind Cloak,20.0,Wind Damage,10.0,1.0,damage_health_magic,data
+0401772D,Whirlwind Cloak,Spell,Whirlwind Cloak,20.0,Wind Knockdown,0.0,0.0,control_stagger,name
+0401772D,Whirlwind Cloak,Spell,Whirlwind Cloak,20.0,Wind Stagger,0.625,0.0,control_stagger,data
+0401772D,Whirlwind Cloak,Spell,Whirlwind Cloak,20.0,Wind Stagger,12.5,0.0,control_stagger,data
+FE009855,Mara's Wrath,Spell,Mara's Wrath,30.0,Flames,30.0,1.0,damage_health_fire,data
+FE009855,Mara's Wrath,Spell,Mara's Wrath,30.0,Turn Undead Fear,99.0,30.0,influence_fear,data
+FE009855,Mara's Wrath,Spell,Mara's Wrath,30.0,Fear,99.0,15.0,influence_fear,data
+FE00980D,Unbounded Freezing,Spell,Unbounded Freeze,0.0,Unbounded Frostbite,50.0,1.0,damage_health_frost,data
+FE00980D,Unbounded Freezing,Spell,Unbounded Freeze,0.0,Paralyze,0.0,1.0,control_paralysis,data
+FE063825,Sanctuary,Spell,Sanctuary,30.0,Cleansing Aura,8.0,1.0,damage_health_sun,data
+FE063825,Sanctuary,Spell,Sanctuary,30.0,Cleansing Aura,16.0,1.0,damage_health_sun,data
+FE063825,Sanctuary,Spell,Sanctuary,30.0,Cleansing Aura,24.0,1.0,damage_health_sun,data
+FE063825,Sanctuary,Spell,Sanctuary,30.0,Cleansing Aura,8.0,1.0,damage_health_sun,data
+FE063825,Sanctuary,Spell,Sanctuary,30.0,Cleansing Aura,16.0,1.0,damage_health_sun,data
+FE063825,Sanctuary,Spell,Sanctuary,30.0,Cleansing Aura,24.0,1.0,damage_health_sun,data
+FE063825,Sanctuary,Spell,Sanctuary,30.0,Scorching Light,0.25,0.0,control_stagger,data
+FE063825,Sanctuary,Spell,Sanctuary,30.0,Scorching Light,2.0,3.0,damage_health_sun,data
+FE06481D,Aura of Dark Dreams,Spell,Aura of Dark Dreams,30.0,Mistral,5.0,4.0,damage_health_frost,data
+FE06481D,Aura of Dark Dreams,Spell,Aura of Dark Dreams,30.0,Slow,50.0,4.0,control_slow,keyword
+FE06481D,Aura of Dark Dreams,Spell,Aura of Dark Dreams,30.0,Nightmare,20.0,15.0,influence_fear,data
+FE06481D,Aura of Dark Dreams,Spell,Aura of Dark Dreams,30.0,Fear (Improved),75.0,15.0,weakness_armor,data
+FE06782E,Hollowjack Lantern,Spell,Hollowjack Lantern,15.0,Spook,14.0,5.0,influence_fear,data
+FE06782E,Hollowjack Lantern,Spell,Hollowjack Lantern,15.0,Fear (Improved),60.0,0.0,influence_fear,name
+FE069820,Resona,Spell,Resona - Cloak,0.0,Biting Whispers,2.0,1.0,damage_health_magic,data
+FE06B81D,Strider's Shroud,Spell,Strider's Shroud,20.0,Pollen,4.0,1.0,damage_health_poison,data
+2A04BA68,Poison Shroud,Spell,Poison Cloak,60.0,Poison Cloak Damage,10.0,1.0,damage_health_poison,data
+300DE93A,Dull Ember,Spell,Dull Embers,60.0,Flames,16.0,1.0,damage_health_fire,data
+300DE93A,Dull Ember,Spell,Dull Embers,60.0,Fear,99.0,15.0,influence_fear,data
+300DE93A,Dull Ember,Spell,Dull Embers,60.0,Slow,50.0,8.0,control_slow,keyword
+6601F1FB,Decompose,Spell,Decompose,30.0,Life from Death,15.0,1.0,absorb_health,data
+66036A05,Circle of Strength,Spell,Circle of Strength,30.0,Circle of Strength,4.0,1.0,absorb_stamina,data
+6607FE79,Talons of Nirn,Spell,Talons of Nirn,15.0,Talons of Nirn,150.0,0.0,damage_stamina,data
+66086B60,Sotha's Maelstrom,Spell,Sotha's Maelstrom,15.0,Sotha's Maelstrom,2.5,1.0,weakness_magic,desc
+660BFABE,Hemorrhage,Spell,Hemorrhage,20.0,Hemorrhage,20.0,1.0,damage_health_physical,desc
+660BFABE,Hemorrhage,Spell,Hemorrhage,20.0,Hemorrhage - Conditional Damage on Enemies,20.0,1.0,damage_health_magic,data
+66111CFB,Circle of the Moons,Spell,Circle of the Moons,30.0,Circle of the Moons,8.0,1.0,absorb_magicka,data
+66007A8C,Thundering Hooves,Spell,Thundering Hooves,300.0,Thundering Hooves,30.0,1.0,movement_speed,data
+6601220F,Circle of Death,Spell,Circle of Death,30.0,Circle of Death,5.0,0.0,fortify_vital_health,data
+67205A93,Consecrated Ground,Spell,Consecrated Ground,15.0,Fire Damage,3.0,10.0,damage_health_fire,data
+67205A93,Consecrated Ground,Spell,Consecrated Ground,15.0,Sun Damage,3.0,10.0,damage_health_magic,data
+67205A93,Consecrated Ground,Spell,Consecrated Ground,15.0,Scorching Light,1.5,0.0,damage_health_sun,data
+67205A93,Consecrated Ground,Spell,Consecrated Ground,15.0,Scorching Light,0.25,0.0,control_stagger,data
+67205A93,Consecrated Ground,Spell,Consecrated Ground,15.0,Scorching Light,2.0,4.0,damage_health_sun,data
+67205A93,Consecrated Ground,Spell,Consecrated Ground,15.0,Cremation,2.0,4.0,damage_health_fire,data
+6731C5C1,Draining Shroud,Spell,Draining Shroud,30.0,Absorb Health,10.0,1.0,absorb_health,data
+6731C5C1,Draining Shroud,Spell,Draining Shroud,30.0,Absorb Magicka,10.0,1.0,absorb_magicka,data
+6731C5C1,Draining Shroud,Spell,Draining Shroud,30.0,Strife,0.0,1.0,influence_frenzy,name
+67330A2E,Draining Mist,Spell,Draining Mist,60.0,Absorb Health,20.0,1.0,absorb_health,data
+67330A2E,Draining Mist,Spell,Draining Mist,60.0,Absorb Magicka,20.0,1.0,absorb_magicka,data
+67330A2E,Draining Mist,Spell,Draining Mist,60.0,Strife,0.0,1.0,influence_frenzy,name
+673AF461,Shield of Awe,Spell,TAWOL ATHODU EK ERILAZ,120.0,Drain Defenses,25.0,2.0,weakness_magic,data
+8D005C1A,Poison Cloak,Spell,Poison Cloak,20.0,Poison,20.0,1.0,damage_health_poison,data
+8D005CB9,Arcane Cloak,Spell,Arcane Cloak,20.0,Arcane Damage,10.0,1.0,damage_health_magic,data
+8D005CBA,Entropic Cloak,Spell,Entropic Cloak,20.0,Entropic Damage,15.0,1.0,damage_health_magic,data
+8D005D87,Absorbing Cloak,Spell,Absorbing Cloak,20.0,Absorb Health,10.0,1.0,absorb_health,data
+8D005FC6,Earth Cloak,Spell,Earth Cloak,20.0,Physical Damage,20.0,1.0,damage_health_magic,data
+8D005FC6,Earth Cloak,Spell,Earth Cloak,20.0,Physical Stagger,0.625,0.0,control_stagger,data
+8D005FC6,Earth Cloak,Spell,Earth Cloak,20.0,Physical Stagger,12.5,0.0,control_stagger,data
+8D005FD0,Earthquake,Spell,Earthquake,10.0,Earthquake Damage,10.0,1.0,damage_health_magic,data
+8D005FD0,Earthquake,Spell,Earthquake,10.0,Physical Stagger,0.25,0.0,control_stagger,data
+8D005FD0,Earthquake,Spell,Earthquake,10.0,Physical Stagger,0.25,0.0,control_stagger,data
+8D006051,Necrotic Cloak,Spell,Necrotic Cloak,20.0,Necrotic Damage,20.0,1.0,damage_health_magic,data
+8D006051,Necrotic Cloak,Spell,Necrotic Cloak,20.0,Necropotence,10.0,1.0,damage_health_magic,data
+000E0CD5,Scroll of Guardian Circle,Scroll,Guardian Circle,60.0,Guardian Circle,12.0,10.0,influence_turn_undead,data
+000A44C3,Scroll of Circle of Protection,Scroll,Circle of Protection,60.0,Circle of Protection,9.0,10.0,influence_turn_undead,data
+000A44AD,Scroll of Lightning Cloak,Scroll,Lightning Cloak,40.0,Sparks,20.0,1.0,damage_health_shock,data
+000A44AC,Scroll of Frost Cloak,Scroll,Frost Cloak,40.0,Frostbite,20.0,1.0,damage_health_frost,data
+000A44AB,Scroll of Flame Cloak,Scroll,Flame Cloak,40.0,Flames,20.0,1.0,damage_health_fire,data
+000967E3,J'zargo's Flame Cloak Scroll,Scroll,J'zargo's Flame Cloak,30.0,Fire Damage,30.0,5.0,damage_health_fire,data
+66047E27,Scroll of Talons of Nirn,Scroll,Talons of Nirn,15.0,Talons of Nirn,150.0,0.0,damage_stamina,data
+66095F45,Scroll of Decompose,Scroll,Decompose,30.0,Life from Death,15.0,1.0,absorb_health,data
+6603AF33,Scroll of Circle of Strength,Scroll,Circle of Strength,30.0,Circle of Strength,4.0,1.0,absorb_stamina,data
+6603AF41,Scroll of Circle of the Moons,Scroll,Circle of the Moons,30.0,Circle of the Moons,8.0,1.0,absorb_magicka,data
+6603B4B8,Scroll of Circle of Death,Scroll,Circle of Death,30.0,Circle of Death,5.0,0.0,fortify_vital_health,data
+8A0008C2,Scroll of Sunfire Cloak,Scroll,Sunfire Cloak,40.0,Sunfire Cloak,25.0,1.0,damage_health_sun,data
+8A0008C2,Scroll of Sunfire Cloak,Scroll,Sunfire Cloak,40.0,Scorching Light,12.5,1.0,damage_health_sun,data
+8D0062F4,Scroll of Earth Cloak,Scroll,Earth Cloak,40.0,Physical Damage,20.0,1.0,damage_health_magic,data
+8D0062F4,Scroll of Earth Cloak,Scroll,Earth Cloak,40.0,Physical Stagger,0.625,0.0,control_stagger,data
+8D0062F4,Scroll of Earth Cloak,Scroll,Earth Cloak,40.0,Physical Stagger,12.5,0.0,control_stagger,data
+8D006306,Scroll of Whirlwind Cloak,Scroll,Whirlwind Cloak,40.0,Wind Damage,10.0,1.0,damage_health_magic,data
+8D006306,Scroll of Whirlwind Cloak,Scroll,Whirlwind Cloak,40.0,Wind Knockdown,0.0,0.0,control_stagger,name
+8D006306,Scroll of Whirlwind Cloak,Scroll,Whirlwind Cloak,40.0,Wind Stagger,0.625,0.0,control_stagger,data
+8D006306,Scroll of Whirlwind Cloak,Scroll,Whirlwind Cloak,40.0,Wind Stagger,12.5,0.0,control_stagger,data
+8D00632D,Scroll of Earthquake,Scroll,Earthquake,10.0,Earthquake Damage,10.0,1.0,damage_health_magic,data
+8D00632D,Scroll of Earthquake,Scroll,Earthquake,10.0,Physical Stagger,0.25,0.0,control_stagger,data
+8D00632D,Scroll of Earthquake,Scroll,Earthquake,10.0,Physical Stagger,0.25,0.0,control_stagger,data
+8D00635B,Scroll of Necrotic Cloak,Scroll,Necrotic Cloak,20.0,Necrotic Damage,20.0,1.0,damage_health_magic,data
+8D00635B,Scroll of Necrotic Cloak,Scroll,Necrotic Cloak,20.0,Necropotence,10.0,1.0,damage_health_magic,data
+8D0063AE,Scroll of Absorbing Cloak,Scroll,Absorbing Cloak,40.0,Absorb Health,10.0,1.0,absorb_health,data
+8D0063B3,Scroll of Arcane Cloak,Scroll,Arcane Cloak,40.0,Arcane Damage,10.0,1.0,damage_health_magic,data
+8D0063B8,Scroll of Entropic Cloak,Scroll,Entropic Cloak,40.0,Entropic Damage,15.0,1.0,damage_health_magic,data
+8D006494,Scroll of Poison Cloak,Scroll,Poison Cloak,40.0,Poison,20.0,1.0,damage_health_poison,data
+8D0064A0,Scroll of Sunfire Cloak,Scroll,Sunfire Cloak,40.0,Sunfire Cloak,25.0,1.0,damage_health_sun,data
+8D0064A0,Scroll of Sunfire Cloak,Scroll,Sunfire Cloak,40.0,Scorching Light,12.5,1.0,damage_health_sun,data
+FECCB8A1,Scroll of Dull Ember,Scroll,Dull Embers,60.0,Flames,16.0,1.0,damage_health_fire,data
+FECCB8A1,Scroll of Dull Ember,Scroll,Dull Embers,60.0,Fear,99.0,15.0,influence_fear,data
+FECCB8A1,Scroll of Dull Ember,Scroll,Dull Embers,60.0,Slow,50.0,8.0,control_slow,keyword
+FECCB8E1,Scroll of Sotha's Maelstrom,Scroll,Sotha's Maelstrom,45.0,Sotha's Maelstrom,2.5,1.0,weakness_magic,desc
+FECCB960,Scroll of Thundering Hooves,Scroll,Thundering Hooves,600.0,Thundering Hooves,30.0,1.0,movement_speed,data
+FECCB996,Scroll of Shield of Awe,Scroll,TAWOL ATHODU EK ERILAZ,30.0,Drain Defenses,25.0,2.0,weakness_magic,data
+FECCB9B2,Scroll of Draining Mist,Scroll,Draining Mist,60.0,Absorb Health,20.0,1.0,absorb_health,data
+FECCB9B2,Scroll of Draining Mist,Scroll,Draining Mist,60.0,Absorb Magicka,20.0,1.0,absorb_magicka,data
+FECCB9B2,Scroll of Draining Mist,Scroll,Draining Mist,60.0,Strife,0.0,1.0,influence_frenzy,name
+FECCB9B6,Scroll of Draining Shroud,Scroll,Draining Shroud,30.0,Absorb Health,10.0,1.0,absorb_health,data
+FECCB9B6,Scroll of Draining Shroud,Scroll,Draining Shroud,30.0,Absorb Magicka,10.0,1.0,absorb_magicka,data
+FECCB9B6,Scroll of Draining Shroud,Scroll,Draining Shroud,30.0,Strife,0.0,1.0,influence_frenzy,name
+FECCB9F0,Scroll of Consecrated Ground,Scroll,Consecrated Ground,15.0,Fire Damage,3.0,10.0,damage_health_fire,data
+FECCB9F0,Scroll of Consecrated Ground,Scroll,Consecrated Ground,15.0,Sun Damage,3.0,10.0,damage_health_magic,data
+FECCB9F0,Scroll of Consecrated Ground,Scroll,Consecrated Ground,15.0,Scorching Light,1.5,0.0,damage_health_sun,data
+FECCB9F0,Scroll of Consecrated Ground,Scroll,Consecrated Ground,15.0,Scorching Light,0.25,0.0,control_stagger,data
+FECCB9F0,Scroll of Consecrated Ground,Scroll,Consecrated Ground,15.0,Scorching Light,2.0,4.0,damage_health_sun,data
+FECCB9F0,Scroll of Consecrated Ground,Scroll,Consecrated Ground,15.0,Cremation,2.0,4.0,damage_health_fire,data
+FECCBA2D,Scroll of Resona,Scroll,Resona - Cloak,10.0,Biting Whispers,2.0,1.0,damage_health_magic,data
+FECCBA54,Scroll of Sanctuary,Scroll,Sanctuary,30.0,Cleansing Aura,8.0,1.0,damage_health_sun,data
+FECCBA54,Scroll of Sanctuary,Scroll,Sanctuary,30.0,Cleansing Aura,16.0,1.0,damage_health_sun,data
+FECCBA54,Scroll of Sanctuary,Scroll,Sanctuary,30.0,Cleansing Aura,24.0,1.0,damage_health_sun,data
+FECCBA54,Scroll of Sanctuary,Scroll,Sanctuary,30.0,Cleansing Aura,8.0,1.0,damage_health_sun,data
+FECCBA54,Scroll of Sanctuary,Scroll,Sanctuary,30.0,Cleansing Aura,16.0,1.0,damage_health_sun,data
+FECCBA54,Scroll of Sanctuary,Scroll,Sanctuary,30.0,Cleansing Aura,24.0,1.0,damage_health_sun,data
+FECCBA54,Scroll of Sanctuary,Scroll,Sanctuary,30.0,Scorching Light,0.25,0.0,control_stagger,data
+FECCBA54,Scroll of Sanctuary,Scroll,Sanctuary,30.0,Scorching Light,2.0,3.0,damage_health_sun,data
+FECCBA60,Scroll of Hollowjack Lantern,Scroll,Hollowjack Lantern,15.0,Spook,14.0,5.0,influence_fear,data
+FECCBA60,Scroll of Hollowjack Lantern,Scroll,Hollowjack Lantern,15.0,Fear (Improved),60.0,0.0,influence_fear,name
+FECCBA90,Scroll of Strider's Shroud,Scroll,Strider's Shroud,20.0,Pollen,4.0,1.0,damage_health_poison,data
+FECCBA9E,Scroll of Aura of Dark Dreams,Scroll,Aura of Dark Dreams,30.0,Mistral,5.0,4.0,damage_health_frost,data
+FECCBA9E,Scroll of Aura of Dark Dreams,Scroll,Aura of Dark Dreams,30.0,Slow,50.0,4.0,control_slow,keyword
+FECCBA9E,Scroll of Aura of Dark Dreams,Scroll,Aura of Dark Dreams,30.0,Nightmare,20.0,15.0,influence_fear,data
+FECCBA9E,Scroll of Aura of Dark Dreams,Scroll,Aura of Dark Dreams,30.0,Fear (Improved),75.0,15.0,weakness_armor,data
+FECCBAE2,Scroll of Mara's Wrath,Scroll,Mara's Wrath,75.0,Flames,30.0,1.0,damage_health_fire,data
+FECCBAE2,Scroll of Mara's Wrath,Scroll,Mara's Wrath,75.0,Turn Undead Fear,99.0,30.0,influence_fear,data
+FECCBAE2,Scroll of Mara's Wrath,Scroll,Mara's Wrath,75.0,Fear,99.0,15.0,influence_fear,data
+FECCBAEC,Scroll of Unbounded Freezing,Scroll,Unbounded Freeze,2.0,Unbounded Frostbite,50.0,1.0,damage_health_frost,data
+FECCBAEC,Scroll of Unbounded Freezing,Scroll,Unbounded Freeze,2.0,Paralyze,0.0,1.0,control_paralysis,data
+FECCBB07,Scroll of Poison Shroud,Scroll,Poison Cloak,120.0,Poison Cloak Damage,10.0,1.0,damage_health_poison,data
+6607A7B1,Staff of Decomposition,Staff,Decompose,30.0,Life from Death,15.0,1.0,absorb_health,data
+8D006886,Staff of Earth Cloak,Staff,Earth Cloak,40.0,Physical Damage,20.0,1.0,damage_health_magic,data
+8D006886,Staff of Earth Cloak,Staff,Earth Cloak,40.0,Physical Stagger,0.625,0.0,control_stagger,data
+8D006886,Staff of Earth Cloak,Staff,Earth Cloak,40.0,Physical Stagger,12.5,0.0,control_stagger,data
+8D006899,Staff of Whirlwind Cloak,Staff,Whirlwind Cloak,40.0,Wind Damage,10.0,1.0,damage_health_magic,data
+8D006899,Staff of Whirlwind Cloak,Staff,Whirlwind Cloak,40.0,Wind Knockdown,0.0,0.0,control_stagger,name
+8D006899,Staff of Whirlwind Cloak,Staff,Whirlwind Cloak,40.0,Wind Stagger,0.625,0.0,control_stagger,data
+8D006899,Staff of Whirlwind Cloak,Staff,Whirlwind Cloak,40.0,Wind Stagger,12.5,0.0,control_stagger,data
+8D0068BB,Staff of Earthquake,Staff,Earthquake,10.0,Earthquake Damage,10.0,1.0,damage_health_magic,data
+8D0068BB,Staff of Earthquake,Staff,Earthquake,10.0,Physical Stagger,0.25,0.0,control_stagger,data
+8D0068BB,Staff of Earthquake,Staff,Earthquake,10.0,Physical Stagger,0.25,0.0,control_stagger,data
+8D0068DA,Staff of Necrotic Cloak,Staff,Necrotic Cloak,20.0,Necrotic Damage,20.0,1.0,damage_health_magic,data
+8D0068DA,Staff of Necrotic Cloak,Staff,Necrotic Cloak,20.0,Necropotence,10.0,1.0,damage_health_magic,data
+8D00692A,Staff of Absorbing Cloak,Staff,Absorbing Cloak,40.0,Absorb Health,10.0,1.0,absorb_health,data
+8D00692F,Staff of Arcane Cloak,Staff,Arcane Cloak,40.0,Arcane Damage,10.0,1.0,damage_health_magic,data
+8D006934,Staff of Entropic Cloak,Staff,Entropic Cloak,40.0,Entropic Damage,15.0,1.0,damage_health_magic,data
+8D006939,Staff of Flame Cloak,Staff,Flame Cloak,40.0,Flames,20.0,1.0,damage_health_fire,data
+8D00693F,Staff of Frost Cloak,Staff,Frost Cloak,40.0,Frostbite,20.0,1.0,damage_health_frost,data
+8D006948,Staff of Lightning Cloak,Staff,Lightning Cloak,40.0,Sparks,20.0,1.0,damage_health_shock,data
+8D0069EA,Staff of Poison Cloak,Staff,Poison Cloak,40.0,Poison,20.0,1.0,damage_health_poison,data
+8D0069F6,Staff of Sunfire Cloak,Staff,Sunfire Cloak,40.0,Sunfire Cloak,25.0,1.0,damage_health_sun,data
+8D0069F6,Staff of Sunfire Cloak,Staff,Sunfire Cloak,40.0,Scorching Light,12.5,1.0,damage_health_sun,data
+8D006A13,Staff of Circle of Protection,Staff,Circle of Protection,60.0,Circle of Protection,9.0,10.0,influence_turn_undead,data
+8D006A45,Wand of Earth Cloak,Staff,Earth Cloak,40.0,Physical Damage,20.0,1.0,damage_health_magic,data
+8D006A45,Wand of Earth Cloak,Staff,Earth Cloak,40.0,Physical Stagger,0.625,0.0,control_stagger,data
+8D006A45,Wand of Earth Cloak,Staff,Earth Cloak,40.0,Physical Stagger,12.5,0.0,control_stagger,data
+8D006A58,Wand of Whirlwind Cloak,Staff,Whirlwind Cloak,40.0,Wind Damage,10.0,1.0,damage_health_magic,data
+8D006A58,Wand of Whirlwind Cloak,Staff,Whirlwind Cloak,40.0,Wind Knockdown,0.0,0.0,control_stagger,name
+8D006A58,Wand of Whirlwind Cloak,Staff,Whirlwind Cloak,40.0,Wind Stagger,0.625,0.0,control_stagger,data
+8D006A58,Wand of Whirlwind Cloak,Staff,Whirlwind Cloak,40.0,Wind Stagger,12.5,0.0,control_stagger,data
+8D006A7A,Wand of Earthquake,Staff,Earthquake,10.0,Earthquake Damage,10.0,1.0,damage_health_magic,data
+8D006A7A,Wand of Earthquake,Staff,Earthquake,10.0,Physical Stagger,0.25,0.0,control_stagger,data
+8D006A7A,Wand of Earthquake,Staff,Earthquake,10.0,Physical Stagger,0.25,0.0,control_stagger,data
+8D006A99,Wand of Necrotic Cloak,Staff,Necrotic Cloak,20.0,Necrotic Damage,20.0,1.0,damage_health_magic,data
+8D006A99,Wand of Necrotic Cloak,Staff,Necrotic Cloak,20.0,Necropotence,10.0,1.0,damage_health_magic,data
+8D006AE9,Wand of Absorbing Cloak,Staff,Absorbing Cloak,40.0,Absorb Health,10.0,1.0,absorb_health,data
+8D006AEE,Wand of Arcane Cloak,Staff,Arcane Cloak,40.0,Arcane Damage,10.0,1.0,damage_health_magic,data
+8D006AF3,Wand of Entropic Cloak,Staff,Entropic Cloak,40.0,Entropic Damage,15.0,1.0,damage_health_magic,data
+8D006AF8,Wand of Flame Cloak,Staff,Flame Cloak,40.0,Flames,20.0,1.0,damage_health_fire,data
+8D006AFE,Wand of Frost Cloak,Staff,Frost Cloak,40.0,Frostbite,20.0,1.0,damage_health_frost,data
+8D006B07,Wand of Lightning Cloak,Staff,Lightning Cloak,40.0,Sparks,20.0,1.0,damage_health_shock,data
+8D006BA9,Wand of Poison Cloak,Staff,Poison Cloak,40.0,Poison,20.0,1.0,damage_health_poison,data
+8D006BB5,Wand of Sunfire Cloak,Staff,Sunfire Cloak,40.0,Sunfire Cloak,25.0,1.0,damage_health_sun,data
+8D006BB5,Wand of Sunfire Cloak,Staff,Sunfire Cloak,40.0,Scorching Light,12.5,1.0,damage_health_sun,data
+8D006BD2,Wand of Circle of Protection,Staff,Circle of Protection,60.0,Circle of Protection,9.0,10.0,influence_turn_undead,data
+FECCA090,Staff of Strider's Shroud,Staff,Strider's Shroud,20.0,Pollen,4.0,1.0,damage_health_poison,data
+FECCA093,Wand of Strider's Shroud,Staff,Strider's Shroud,20.0,Pollen,4.0,1.0,damage_health_poison,data
+FECCA0C8,Staff of Aura of Dark Dreams,Staff,Aura of Dark Dreams,30.0,Mistral,5.0,4.0,damage_health_frost,data
+FECCA0C8,Staff of Aura of Dark Dreams,Staff,Aura of Dark Dreams,30.0,Slow,50.0,4.0,control_slow,keyword
+FECCA0C8,Staff of Aura of Dark Dreams,Staff,Aura of Dark Dreams,30.0,Nightmare,20.0,15.0,influence_fear,data
+FECCA0C8,Staff of Aura of Dark Dreams,Staff,Aura of Dark Dreams,30.0,Fear (Improved),75.0,15.0,weakness_armor,data
+FECCA0CB,Wand of Aura of Dark Dreams,Staff,Aura of Dark Dreams,30.0,Mistral,5.0,4.0,damage_health_frost,data
+FECCA0CB,Wand of Aura of Dark Dreams,Staff,Aura of Dark Dreams,30.0,Slow,50.0,4.0,control_slow,keyword
+FECCA0CB,Wand of Aura of Dark Dreams,Staff,Aura of Dark Dreams,30.0,Nightmare,20.0,15.0,influence_fear,data
+FECCA0CB,Wand of Aura of Dark Dreams,Staff,Aura of Dark Dreams,30.0,Fear (Improved),75.0,15.0,weakness_armor,data
+FECCA1AF,Staff of Mara's Wrath,Staff,Mara's Wrath,75.0,Flames,30.0,1.0,damage_health_fire,data
+FECCA1AF,Staff of Mara's Wrath,Staff,Mara's Wrath,75.0,Turn Undead Fear,99.0,30.0,influence_fear,data
+FECCA1AF,Staff of Mara's Wrath,Staff,Mara's Wrath,75.0,Fear,99.0,15.0,influence_fear,data
+FECCA1B2,Wand of Mara's Wrath,Staff,Mara's Wrath,75.0,Flames,30.0,1.0,damage_health_fire,data
+FECCA1B2,Wand of Mara's Wrath,Staff,Mara's Wrath,75.0,Turn Undead Fear,99.0,30.0,influence_fear,data
+FECCA1B2,Wand of Mara's Wrath,Staff,Mara's Wrath,75.0,Fear,99.0,15.0,influence_fear,data
+FECCA1D2,Staff of Unbounded Freezing,Staff,Unbounded Freeze,0.0,Unbounded Frostbite,50.0,1.0,damage_health_frost,data
+FECCA1D2,Staff of Unbounded Freezing,Staff,Unbounded Freeze,0.0,Paralyze,0.0,1.0,control_paralysis,data
+FECCA1D5,Wand of Unbounded Freezing,Staff,Unbounded Freeze,0.0,Unbounded Frostbite,50.0,1.0,damage_health_frost,data
+FECCA1D5,Wand of Unbounded Freezing,Staff,Unbounded Freeze,0.0,Paralyze,0.0,1.0,control_paralysis,data
+FECCA238,Staff of Poison Shroud,Staff,Poison Cloak,120.0,Poison Cloak Damage,10.0,1.0,damage_health_poison,data
+FECCA23B,Wand of Poison Shroud,Staff,Poison Cloak,120.0,Poison Cloak Damage,10.0,1.0,damage_health_poison,data
+FECCAA0A,Staff of Dull Ember,Staff,Dull Embers,60.0,Flames,16.0,1.0,damage_health_fire,data
+FECCAA0A,Staff of Dull Ember,Staff,Dull Embers,60.0,Fear,99.0,15.0,influence_fear,data
+FECCAA0A,Staff of Dull Ember,Staff,Dull Embers,60.0,Slow,50.0,8.0,control_slow,keyword
+FECCAA0D,Wand of Dull Ember,Staff,Dull Embers,60.0,Flames,16.0,1.0,damage_health_fire,data
+FECCAA0D,Wand of Dull Ember,Staff,Dull Embers,60.0,Fear,99.0,15.0,influence_fear,data
+FECCAA0D,Wand of Dull Ember,Staff,Dull Embers,60.0,Slow,50.0,8.0,control_slow,keyword
+FECCAABC,Staff of Circle of the Moons,Staff,Circle of the Moons,30.0,Circle of the Moons,8.0,1.0,absorb_magicka,data
+FECCAABF,Wand of Circle of the Moons,Staff,Circle of the Moons,30.0,Circle of the Moons,8.0,1.0,absorb_magicka,data
+FECCAAF2,Staff of Sotha's Maelstrom,Staff,Sotha's Maelstrom,45.0,Sotha's Maelstrom,2.5,1.0,weakness_magic,desc
+FECCAAF5,Wand of Sotha's Maelstrom,Staff,Sotha's Maelstrom,45.0,Sotha's Maelstrom,2.5,1.0,weakness_magic,desc
+FECCAB2C,Staff of Talons of Nirn,Staff,Talons of Nirn,15.0,Talons of Nirn,150.0,0.0,damage_stamina,data
+FECCAB2F,Wand of Talons of Nirn,Staff,Talons of Nirn,15.0,Talons of Nirn,150.0,0.0,damage_stamina,data
+FECCAB99,Staff of Circle of Strength,Staff,Circle of Strength,30.0,Circle of Strength,4.0,1.0,absorb_stamina,data
+FECCAB9C,Wand of Circle of Strength,Staff,Circle of Strength,30.0,Circle of Strength,4.0,1.0,absorb_stamina,data
+FECCAC3D,Wand of Decompose,Staff,Decompose,30.0,Life from Death,15.0,1.0,absorb_health,data
+FECCAC97,Staff of Circle of Death,Staff,Circle of Death,30.0,Circle of Death,5.0,0.0,fortify_vital_health,data
+FECCAC9A,Wand of Circle of Death,Staff,Circle of Death,30.0,Circle of Death,5.0,0.0,fortify_vital_health,data
+FECCACEF,Staff of Thundering Hooves,Staff,Thundering Hooves,600.0,Thundering Hooves,30.0,1.0,movement_speed,data
+FECCACF2,Wand of Thundering Hooves,Staff,Thundering Hooves,600.0,Thundering Hooves,30.0,1.0,movement_speed,data
+FECCADE7,Staff of Draining Shroud,Staff,Draining Shroud,30.0,Absorb Health,10.0,1.0,absorb_health,data
+FECCADE7,Staff of Draining Shroud,Staff,Draining Shroud,30.0,Absorb Magicka,10.0,1.0,absorb_magicka,data
+FECCADE7,Staff of Draining Shroud,Staff,Draining Shroud,30.0,Strife,0.0,1.0,influence_frenzy,name
+FECCADEA,Wand of Draining Shroud,Staff,Draining Shroud,30.0,Absorb Health,10.0,1.0,absorb_health,data
+FECCADEA,Wand of Draining Shroud,Staff,Draining Shroud,30.0,Absorb Magicka,10.0,1.0,absorb_magicka,data
+FECCADEA,Wand of Draining Shroud,Staff,Draining Shroud,30.0,Strife,0.0,1.0,influence_frenzy,name
+FECCAE81,Staff of Consecrated Ground,Staff,Consecrated Ground,15.0,Fire Damage,3.0,10.0,damage_health_fire,data
+FECCAE81,Staff of Consecrated Ground,Staff,Consecrated Ground,15.0,Sun Damage,3.0,10.0,damage_health_magic,data
+FECCAE81,Staff of Consecrated Ground,Staff,Consecrated Ground,15.0,Scorching Light,1.5,0.0,damage_health_sun,data
+FECCAE81,Staff of Consecrated Ground,Staff,Consecrated Ground,15.0,Scorching Light,0.25,0.0,control_stagger,data
+FECCAE81,Staff of Consecrated Ground,Staff,Consecrated Ground,15.0,Scorching Light,2.0,4.0,damage_health_sun,data
+FECCAE81,Staff of Consecrated Ground,Staff,Consecrated Ground,15.0,Cremation,2.0,4.0,damage_health_fire,data
+FECCAE84,Wand of Consecrated Ground,Staff,Consecrated Ground,15.0,Fire Damage,3.0,10.0,damage_health_fire,data
+FECCAE84,Wand of Consecrated Ground,Staff,Consecrated Ground,15.0,Sun Damage,3.0,10.0,damage_health_magic,data
+FECCAE84,Wand of Consecrated Ground,Staff,Consecrated Ground,15.0,Scorching Light,1.5,0.0,damage_health_sun,data
+FECCAE84,Wand of Consecrated Ground,Staff,Consecrated Ground,15.0,Scorching Light,0.25,0.0,control_stagger,data
+FECCAE84,Wand of Consecrated Ground,Staff,Consecrated Ground,15.0,Scorching Light,2.0,4.0,damage_health_sun,data
+FECCAE84,Wand of Consecrated Ground,Staff,Consecrated Ground,15.0,Cremation,2.0,4.0,damage_health_fire,data
+FECCAF3E,Staff of Resona,Staff,Resona - Cloak,0.0,Biting Whispers,2.0,1.0,damage_health_magic,data
+FECCAF41,Wand of Resona,Staff,Resona - Cloak,0.0,Biting Whispers,2.0,1.0,damage_health_magic,data
+FECCAFC3,Staff of Sanctuary,Staff,Sanctuary,30.0,Cleansing Aura,8.0,1.0,damage_health_sun,data
+FECCAFC3,Staff of Sanctuary,Staff,Sanctuary,30.0,Cleansing Aura,16.0,1.0,damage_health_sun,data
+FECCAFC3,Staff of Sanctuary,Staff,Sanctuary,30.0,Cleansing Aura,24.0,1.0,damage_health_sun,data
+FECCAFC3,Staff of Sanctuary,Staff,Sanctuary,30.0,Cleansing Aura,8.0,1.0,damage_health_sun,data
+FECCAFC3,Staff of Sanctuary,Staff,Sanctuary,30.0,Cleansing Aura,16.0,1.0,damage_health_sun,data
+FECCAFC3,Staff of Sanctuary,Staff,Sanctuary,30.0,Cleansing Aura,24.0,1.0,damage_health_sun,data
+FECCAFC3,Staff of Sanctuary,Staff,Sanctuary,30.0,Scorching Light,0.25,0.0,control_stagger,data
+FECCAFC3,Staff of Sanctuary,Staff,Sanctuary,30.0,Scorching Light,2.0,3.0,damage_health_sun,data
+FECCAFC6,Wand of Sanctuary,Staff,Sanctuary,30.0,Cleansing Aura,8.0,1.0,damage_health_sun,data
+FECCAFC6,Wand of Sanctuary,Staff,Sanctuary,30.0,Cleansing Aura,16.0,1.0,damage_health_sun,data
+FECCAFC6,Wand of Sanctuary,Staff,Sanctuary,30.0,Cleansing Aura,24.0,1.0,damage_health_sun,data
+FECCAFC6,Wand of Sanctuary,Staff,Sanctuary,30.0,Cleansing Aura,8.0,1.0,damage_health_sun,data
+FECCAFC6,Wand of Sanctuary,Staff,Sanctuary,30.0,Cleansing Aura,16.0,1.0,damage_health_sun,data
+FECCAFC6,Wand of Sanctuary,Staff,Sanctuary,30.0,Cleansing Aura,24.0,1.0,damage_health_sun,data
+FECCAFC6,Wand of Sanctuary,Staff,Sanctuary,30.0,Scorching Light,0.25,0.0,control_stagger,data
+FECCAFC6,Wand of Sanctuary,Staff,Sanctuary,30.0,Scorching Light,2.0,3.0,damage_health_sun,data
+FECCAFED,Staff of Hollowjack Lantern,Staff,Hollowjack Lantern,15.0,Spook,14.0,5.0,influence_fear,data
+FECCAFED,Staff of Hollowjack Lantern,Staff,Hollowjack Lantern,15.0,Fear (Improved),60.0,0.0,influence_fear,name
+FECCAFF0,Wand of Hollowjack Lantern,Staff,Hollowjack Lantern,15.0,Spook,14.0,5.0,influence_fear,data
+FECCAFF0,Wand of Hollowjack Lantern,Staff,Hollowjack Lantern,15.0,Fear (Improved),60.0,0.0,influence_fear,name
+00052794,Ebony Mail,Armor,Boethiah's Embrace,0.0,Ebony Mail Poison Damage,15.0,1.0,damage_health_magic,data
+05000822,Mask of Vivec,Armor,Passion of Vivec,0.0,Mask of Vivec Fire Damage,12.0,1.0,damage_health_fire,data
+06000C07,Vampiric Ring,Armor,Drain Cloak,0.0,Drain Health,5.0,1.0,absorb_health,data
+890292C2,Harkon's Armor,Armor,Molag's Dominance,0.0,Harkon Armor Absorb Damage,12.0,1.0,absorb_health,data
