@@ -275,6 +275,44 @@ writes (deterministic text) and validates the document.
   `provenance`: how the spec was chosen (the data and its digests, the
   yardstick, the gate). Informational; the reader never checks it.
 
+### synth.py -- rule-labelled synthetic decisions
+
+Labels some moments with rules where the log has too few picks, such as fortify and
+resist potions, poisons and cures. The rules live in
+`docs/architecture/9-data/buff-scenarios.csv`, one scenario per row: a condition on the
+need vector, the potions or poisons to insert, the label, and a budget in pseudo-picks.
+`synth.py` finds the real moments, from any character, where the condition holds. Into each
+it inserts pure potions or poisons from the fresh dump, using the item's cap from the log
+(builds 0.24.30 and later) when it has the same specific columns, and the dump's cap
+otherwise. It labels each moment `pick:<role>` or `real` (the real pick stays the pick), and
+weights the decisions so a scenario adds up to its budget (each one at most `--max-weight`,
+default 1). It is seeded and deterministic. It also writes the cross-feature
+`skill_matches_hand`, which the game does not compute yet: 1 when a fortify-skill potion's
+specific column is the skill of a hand in use (`HAND_SKILL` in synth.py).
+
+```sh
+python <repo>/tools/fit/synth.py --dump <SKSE>/Huginn_All.csv   # after v3load.py -> synth.pkl, synth_report.txt
+HUGINN_FIT_SYNTH=synth.pkl python <repo>/tools/fit/cv.py picks  # any script: common.load() merges it
+```
+
+Without `HUGINN_FIT_SYNTH` nothing changes: `build()` adds no key, and the arrays, the
+loss, the folds, the online chunks and the data key are bit-identical to the code before
+synth (tested in `test_fit.py` `SyntheticDecisions`, and checked against the committed
+fitlib on a real log). With it, `fitlib` multiplies each synthetic decision's
+log-likelihood by its weight. A synthetic decision has no outside option and no menu cost,
+reads no b, and moves no b.
+
+**The honest gate never sees them.** Synthetic decisions are trained on and never
+evaluated. `cv_results` returns a stub for them, `online_chunks` never tests them,
+`launch_folds` deals only the real launches (a launch with only synthetic decisions is in
+every training set), A\*'s temperature ignores them, and the metrics skip them. A gate
+number with synthetic data merged is still a number on real picks only.
+
+Still open: the fit has no bounds, so the rules' "buff weights >= 0" and "family x
+situation weights 0" are not enforced. `export.py` with synthetic data merged would write a
+`skill_matches_hand` column the game does not read, and its item precision would count the
+inserted rows. Tests: `python tools/fit/test_synth.py`.
+
 ### Tests
 
 `python tools/fit/test_fit.py` (numpy; exit 0 = pass): the loader's multi-file
@@ -321,8 +359,10 @@ export.py). `--write-golden` rewrites
 | `honest.py` | The honest yardstick: the online (train-on-past) replay beside grouped CV on the same decisions, the yardstick for each, R6's gate. |
 | `curve.py` | The encumbrance curve fit from the carry-weight picks, from the documented prior; writes the `[Needs]` line and `curve_<need>.json`. |
 | `export.py` | Fits a spec on every decision and writes the R8 bootstrap file (θ, u0, κ, recent, features, b by plugin + local FormID, curves). |
+| `synth.py` | Rule-labelled synthetic decisions from `buff-scenarios.csv`, the log and the dump (`synth.pkl`); merged by `common.load()` when `HUGINN_FIT_SYNTH` names it. Trained on, never evaluated. |
 | `bootstrap.py` | The bootstrap format, version 1: document, deterministic text, validation, item keys. No numpy. |
 | `test_fit.py` | The tests above. |
+| `test_synth.py` | synth.py's tests: the scenario file, `skill_matches_hand`, the budget, determinism, the labels, the merge and fitlib's reading. |
 
 ## Reading logs written by 0.23.55 and later
 

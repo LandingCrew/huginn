@@ -11,8 +11,14 @@ Inputs and outputs (nothing is written into the repository):
             path is kept in v3.pkl), else none (those baselines then read NaN).
   csv       effects.csv comes from docs/architecture/9-data/.
 
+  synth     HUGINN_FIT_SYNTH: a synth.pkl written by synth.py (rule-labelled
+            synthetic decisions from real contexts). load() merges it into the
+            log's data when the variable is set, and only then; fitlib trains on
+            those decisions with their weights and never evaluates them.
+
 v3.pkl is written by v3load.py from the player's own log; it is not
-untrusted input, but do not load a v3.pkl from anywhere else.
+untrusted input, but do not load a v3.pkl from anywhere else (nor a
+synth.pkl: synth.py writes it from the same data).
 """
 import datetime as dt
 import os
@@ -27,6 +33,8 @@ NEEDS_CSV = DATA / 'needs.csv'
 
 F = {'eligible': 1, 'scored': 2, 'held': 4, 'equipped': 8, 'shown': 16, 'wildcard': 32,
      'override': 64, 'remembered': 128, 'addedAtPick': 256, 'favorite': 512}
+# A row synth.py inserted into a real context (not a log flag: the game never writes it).
+SYN_ROW = 1 << 20
 # row tuple indices. FB (the filter that dropped a row that is not eligible, by
 # name) and CR (the remaining seconds behind the `covered` cross-feature) start
 # at 0.23.46 and are None on older rows (v3load.py). OLD (0.23.53) is None or a
@@ -80,6 +88,10 @@ def load():
         sys.exit(f'{path} not found: run v3load.py <Huginn_Selections_v3.jsonl> first (same work directory)')
     with open(path, 'rb') as f:
         D = pickle.load(f)
+    syn = os.environ.get('HUGINN_FIT_SYNTH')
+    if syn:
+        import synth             # a sibling script, as the others import common and fitlib
+        print(synth.merge_file(D, syn), file=sys.stderr)
     for d in D['decs']:
         c = D['ctxs'].get(d['ctxkey']) if d['ctxkey'] else None
         d['C'] = c
