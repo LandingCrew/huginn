@@ -13,18 +13,25 @@
 // third frost spell is worth little on a page.
 //
 // The user's rule (2026-12-06): "get the highest per effect". On a Regular key
-// the first item of each (kind, primary effect) on the page keeps its full
-// score; each further item of that kind and effect competes at + ln d, + 2 ln d,
-// ... (`[SlotLocker] fEffectRepeatDiscount` = d on exp(score), the class cap's
-// arithmetic: ClassCapTerm) once `iEffectFreeSlots` of them stand AHEAD of it
-// on the page. Ahead is sticky: an item that holds a key (its seat) stands
-// ahead of every item that does not, and holders keep the order they were
-// seated in (PageMemory::effectRank); among the rest, a higher score is
-// ahead. So the full score stays with the incumbent of a cluster while it
-// holds, and a twin's score moving past it re-rates nobody (review,
-// 2026-12-06: a twin order flip moved a key F1 -> X -> F1). The allocation
-// (core/SlotAllocCore.h) applies it; this file says which items share an
-// effect.
+// the LEADER of each (kind, primary effect) -- the first `iEffectFreeSlots`
+// items of the cluster's order -- keeps its full score; each further item of
+// that kind and effect competes at + ln d, + 2 ln d, ... (`[SlotLocker]
+// fEffectRepeatDiscount` = d on exp(score), the class cap's arithmetic:
+// ClassCapTerm), by its place in that order. The order is the page's memory
+// (PageMemory::effectOrder, the leader map), not what the page shows and not
+// the scores alone: an item moves ahead of the one before it only when its
+// raw score beats that one's by the slot hold's fixed margin, ln(1 +
+// fChallengerMargin) (0.405 at the default), and an item that is
+// not a ranked row for a while (used up, filtered) keeps its place, uncounted,
+// for fHomeKeyMemorySec. Every term is decided once per run, before the
+// allocation places anything. So the leader keeps its full score through an
+// override on its key, the wildcard's seat or a cast that equips it; a twin's
+// score wobbling past it re-rates nobody (review, 2026-12-06: a twin order
+// flip moved a key F1 -> X -> F1); and nothing placed or given way during a
+// run re-rates another row (second review: a holder discounted for a twin
+// that gave way later in the pass, a 2-3 key cascade). The allocation
+// (core/SlotAllocCore.h Engine::DecideEffectTerms) applies it; this file says
+// which items share an effect.
 //
 // The CLUSTER KEY of an item, from cap(i) (the effect catalog's columns,
 // core/EffectColumns.h), its catalog kind and its PRIMARY EFFECT:
@@ -245,7 +252,7 @@ namespace Huginn::Core::EffectRepeat
     }
 
     /// The additive term on an item's score when `above` items of its cluster
-    /// stand ahead of it on the page: 0 while above < free (free < 1 reads as
+    /// stand ahead of it in the cluster order: 0 while above < free (free < 1 reads as
     /// 1), then (above - free + 1) ln d; 0 when the discount is off (d >= 1). The class
     /// cap's arithmetic (ClassCapTerm), on a rank instead of a count.
     [[nodiscard]] inline SlotScore Term(float discount, std::uint32_t free, std::uint32_t above) noexcept

@@ -55,8 +55,8 @@ namespace Huginn::Telemetry
         EffectRepeat,  // 0.24.61: a ranking change (what Expired / Unheld
                        // would count) that the effect repeat discount
                        // decided: the item that took the key got it because
-                       // a better one of the old item's kind and effect was
-                       // already shown (core/EffectRepeat.h). Last, as above.
+                       // a better one of the old item's kind and effect
+                       // leads its cluster (core/EffectRepeat.h). Last, as above.
         Count
     };
 

@@ -128,6 +128,7 @@ namespace Huginn::Slot
             }
             m_departed = {};
             m_homeClaims = {};
+            for (auto& page : m_effectOrder) page.clear();
             m_seatingGeneration = UINT32_MAX;
         }
         SKSE::log::info("[SlotAllocator] Reset to page 0");
@@ -153,6 +154,12 @@ namespace Huginn::Slot
             // Clear all slot locks — stale locks from the previous page's context
             // would prevent the new page's allocations from appearing.
             SlotLocker::GetSingleton().UnlockAll();
+            // 0.24.61: the effect repeat discount's cluster order starts over
+            // (every page's): the page coming up is ranked afresh by score.
+            {
+                std::lock_guard<std::mutex> seatLock(m_seatingMutex);
+                for (auto& page : m_effectOrder) page.clear();
+            }
             Telemetry::SoakMetrics::GetSingleton().RecordPageFlip();
 
             SKSE::log::info("[SlotAllocator] Switched to page {} '{}'",
@@ -526,6 +533,7 @@ namespace Huginn::Slot
                 for (auto& page : m_lastPlaced) page.fill(0);
                 m_departed = {};
                 m_homeClaims = {};
+                for (auto& page : m_effectOrder) page.clear();
             }
             if (in.memoryAvailable) {
                 SetMemoryLocked(pageIndex, out.memory);
@@ -689,8 +697,8 @@ namespace Huginn::Slot
                 if (kept.empty()) {
                     SKSE::log::debug("[EffectRepeat] Page {}: nothing kept off", pageIndex);
                 } else {
-                    SKSE::log::debug("[EffectRepeat] Page {}: kept off, {} better of its kind and effect already "
-                        "shown: {}", pageIndex, settings.effectFree, kept);
+                    SKSE::log::debug("[EffectRepeat] Page {}: kept off, behind the {} leading its kind and "
+                        "effect: {}", pageIndex, settings.effectFree, kept);
                 }
                 m_effectRepeatLog[pageIndex] = std::move(kept);
             }
@@ -959,6 +967,7 @@ namespace Huginn::Slot
         m.seats = m_seating[pageIndex];
         m.lastPlaced = m_lastPlaced[pageIndex];
         m.homeClaims = m_homeClaims[pageIndex];
+        m.effectOrder = m_effectOrder[pageIndex];
         for (size_t j = 0; j < MAX_SLOTS_PER_PAGE; ++j) {
             for (size_t k = 0; k < HOME_MEMORY_PER_SLOT; ++k) {
                 const auto& d = m_departed[pageIndex][j][k];
@@ -976,6 +985,7 @@ namespace Huginn::Slot
         m_seating[pageIndex] = m.seats;
         m_lastPlaced[pageIndex] = m.lastPlaced;
         m_homeClaims[pageIndex] = m.homeClaims;
+        m_effectOrder[pageIndex] = m.effectOrder;
         for (size_t j = 0; j < MAX_SLOTS_PER_PAGE; ++j) {
             for (size_t k = 0; k < HOME_MEMORY_PER_SLOT; ++k) {
                 const auto& d = m.departed[j][k];
@@ -1001,6 +1011,9 @@ namespace Huginn::Slot
                 for (auto& d : m_departed[p][j]) {
                     rekey(d.key);
                 }
+            }
+            for (auto& e : m_effectOrder[p]) {
+                rekey(e.key);
             }
         }
     }

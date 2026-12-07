@@ -381,6 +381,12 @@ namespace Huginn::Slot
         /// (SlotAssignment::seatMoved) -- that move, and the gap-filler it
         /// swaps out, are the only ones that release a lock early.
         mutable std::array<std::array<uint64_t, MAX_SLOTS_PER_PAGE>, MAX_PAGES> m_homeClaims{};
+        /// 0.24.61, the effect repeat discount's cluster order (the leader
+        /// map, Core::SlotAlloc::PageMemory::effectOrder), per page. Same
+        /// mutex and generation as m_seating, in memory only; cleared on a
+        /// game load (Reset), a page switch (SetCurrentPage) and a settings
+        /// reload (the generation: every LoadFromIni bumps it).
+        mutable std::array<std::vector<Core::SlotAlloc::EffectPlace>, MAX_PAGES> m_effectOrder{};
 
         /// One page's seating memory as the slot core's record, and back.
         /// Caller holds m_seatingMutex.

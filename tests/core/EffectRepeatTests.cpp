@@ -367,18 +367,17 @@ TEST_CASE("effect repeat fill: summons and exempt rows are never discounted")
     CHECK(out.effectSkipped.empty());
 }
 
-TEST_CASE("effect repeat fill: a key with a job is not discounted, but what it shows counts")
+TEST_CASE("effect repeat fill: a key with a job is not discounted")
 {
     // Key 0 is a job key (class 5) that only frost spell 2 matches; key 1 is
-    // Regular. The job key shows its frost spell at full score, and it is on
-    // the page first: frost spell 1 is the second of its effect there, even
-    // ranked above it (3.0 - 0.69 = 2.31 < the fire spell's 2.5).
+    // Regular. Frost 2 is the second of its cluster (2.9 < 3.0), but a key
+    // with a job weighs it at full score and shows it; the Regular key shows
+    // the leader, frost 1, at full score too.
     auto in = Page(2, { Cand(1, 3.0, kFrost), Cand(2, 2.9, kFrost, 1u << 5), Cand(3, 2.5, kFire) });
     in.slots[0] = Job(5, 1);
-    CHECK(Shown(in, Allocate(in)) == std::vector<std::uint32_t>{ 2, 3 });
-    // A frost spell well ahead still takes the Regular key (3.4 - 0.69 > 2.5).
-    in.candidates[0].score = 3.4;
-    CHECK(Shown(in, Allocate(in)) == std::vector<std::uint32_t>{ 2, 1 });
+    auto out = Allocate(in);
+    CHECK(Shown(in, out) == std::vector<std::uint32_t>{ 2, 1 });
+    CHECK(out.effectRank == std::vector<std::uint32_t>{ 0, 1, 0 });
 }
 
 TEST_CASE("effect repeat hold: a held second frost spell holds at its discounted score")
@@ -425,56 +424,65 @@ TEST_CASE("effect repeat hold: a held second frost spell holds at its discounted
     }
 }
 
-TEST_CASE("effect repeat hold: a better twin arriving is the one discounted, and takes the second twin's key")
+TEST_CASE("effect repeat order: a better twin within the line stands behind the leader")
 {
-    // Frost 1 (3.0) and frost 2 (2.9) are held, frost 1 the incumbent (it
-    // holds its seat and stands first in its cluster); frost 5 (3.5) is off
-    // the page. Against frost 1 it competes as the second of its cluster
-    // (3.5 - 0.69 = 2.81 < 3.0: no change, the full score stays with the
-    // incumbent); against frost 2, itself discounted (2.21), it clears the
-    // line (0.6 > 0.405) and takes its key. The page shows the best frost
-    // spell either way.
-    auto in = Page(3, { Cand(5, 3.5, kFrost), Cand(1, 3.0, kFrost), Cand(2, 2.9, kFrost), Cand(3, 2.5, kFire) });
-    Seat(in, { 1, 2, 3 });
-    in.memory.effectRank[1] = 1;   // frost 2 stood second
+    // Frost 1 (3.0) leads its cluster, frost 2 (2.9) is second; then frost 5
+    // arrives at 3.3: 0.3 over the leader and 0.4 over frost 2, under the
+    // hold's margin ln 1.5 = 0.405 both times. It joins at the back (third:
+    // 3.3 - 2 ln 2 = 1.91) and nothing on the page moves -- as the plain hold
+    // would not let it take frost 1's key.
+    auto in = Page(3, { Cand(1, 3.0, kFrost), Cand(2, 2.9, kFrost), Cand(3, 2.5, kFire) });
     auto out = Allocate(in);
-    CHECK(Shown(in, out) == std::vector<std::uint32_t>{ 1, 5, 3 });
-    const auto* e = GaveWay(out);
-    REQUIRE(e != nullptr);
-    CHECK(e->a == 1u);
-    CHECK(e->ez == doctest::Approx(std::log(0.5)));
-    CHECK(e->ew == doctest::Approx(std::log(0.5)));
-    // Recorded: frost 1 first, frost 5 second, the fire spell first of its own.
-    CHECK(out.memory.effectRank[0] == 0u);
-    CHECK(out.memory.effectRank[1] == 1u);
-    CHECK(out.memory.effectRank[2] == 0u);
-    // ...and it holds.
+    REQUIRE(Shown(in, out) == std::vector<std::uint32_t>{ 1, 3, 2 });
+    REQUIRE(out.memory.effectOrder.size() == 3u);
+    in.memory = out.memory;
+    in.candidates.insert(in.candidates.begin(), Cand(5, 3.3, kFrost));
+    out = Allocate(in);
+    CHECK(Shown(in, out) == std::vector<std::uint32_t>{ 1, 3, 2 });
+    CHECK(GaveWay(out) == nullptr);
+    CHECK(out.effectRank == std::vector<std::uint32_t>{ 2, 0, 1, 0 });
     for (int run = 0; run < 3; ++run) {
         in.memory = out.memory;
         out = Allocate(in);
-        CHECK(Shown(in, out) == std::vector<std::uint32_t>{ 1, 5, 3 });
+        CHECK(Shown(in, out) == std::vector<std::uint32_t>{ 1, 3, 2 });
+        CHECK(out.effectRank == std::vector<std::uint32_t>{ 2, 0, 1, 0 });
+    }
+}
+
+TEST_CASE("effect repeat order: a twin clearing the line takes the lead")
+{
+    // The same page with frost 5 at 3.5: 0.5 over the leader, past the
+    // margin. It leads; frost 1 and frost 2 are now the second and third of
+    // the cluster (2.31, 1.51). The hold weighs that: frost 5 takes frost 1's
+    // key, and shock 4 (2.4) takes frost 2's.
+    auto in = Page(3, { Cand(1, 3.0, kFrost), Cand(2, 2.9, kFrost), Cand(3, 2.5, kFire), Cand(4, 2.4, kShock) });
+    Seat(in, { 1, 2, 3 });
+    auto out = Allocate(in);
+    REQUIRE(Shown(in, out) == std::vector<std::uint32_t>{ 1, 2, 3 });
+    in.memory = out.memory;
+    in.candidates.insert(in.candidates.begin(), Cand(5, 3.5, kFrost));
+    out = Allocate(in);
+    CHECK(out.effectRank == std::vector<std::uint32_t>{ 0, 1, 2, 0, 0 });
+    CHECK(Shown(in, out) == std::vector<std::uint32_t>{ 5, 4, 3 });
+    for (int run = 0; run < 3; ++run) {
+        in.memory = out.memory;
+        out = Allocate(in);
+        CHECK(Shown(in, out) == std::vector<std::uint32_t>{ 5, 4, 3 });
         CHECK(GaveWay(out) == nullptr);
     }
 }
 
-TEST_CASE("effect repeat hold: the full score stays with the incumbent when its twin's score moves past it")
+TEST_CASE("effect repeat order: the lead stays put while a twin's score wobbles past it")
 {
-    // The review's sequence A (2026-12-06): F1 5.00 and F2 4.95, frost twins,
-    // X 4.25 a fire spell; two keys; the fixed margin at 0 (any lead takes
-    // the key, the challenger rule at tau = 0.5). F2 holds at 4.257 against
-    // X. F1 dips to 4.90 while F2 rises to 5.05: read by score, F1 became the
-    // second frost spell (4.207 < X) and X took its key, then gave it back
-    // when the scores returned -- two changes where without the discount
-    // there are none. F1 holds its seat and stays first of its cluster.
+    // The first review's sequence A, at the default margin: F1 5.00 and F2
+    // 4.95, frost twins; X 4.25 a fire spell; two keys. F2 holds at 4.257
+    // against X. Read off the scores, F2 rising past F1 made F1 the second
+    // frost spell (4.207 < X), X took its key and gave it back when the
+    // scores returned. The lead changes hands only past the hold's margin
+    // (0.405): through these moves F1 leads and nothing moves.
     auto in = Page(2, { Cand(1, 5.00, kFrost), Cand(2, 4.95, kFrost), Cand(3, 4.25, kFire) });
-    in.settings.challengerMargin = 0.0f;
     auto out = Allocate(in);
     CHECK(Shown(in, out) == std::vector<std::uint32_t>{ 1, 2 });
-    in.memory = out.memory;
-    out = Allocate(in);
-    CHECK(Shown(in, out) == std::vector<std::uint32_t>{ 1, 2 });
-    CHECK(out.memory.effectRank[0] == 0u);
-    CHECK(out.memory.effectRank[1] == 1u);
     const double scores[][2] = { { 4.90, 5.05 }, { 5.00, 4.95 }, { 4.80, 5.20 }, { 5.00, 4.95 } };
     for (const auto& sc : scores) {
         in.memory = out.memory;
@@ -483,29 +491,159 @@ TEST_CASE("effect repeat hold: the full score stays with the incumbent when its 
         out = Allocate(in);
         CHECK(Shown(in, out) == std::vector<std::uint32_t>{ 1, 2 });
         CHECK(GaveWay(out) == nullptr);
-        CHECK(out.memory.effectRank[1] == 1u);
+        CHECK(out.effectRank[0] == 0u);
+        CHECK(out.effectRank[1] == 1u);
     }
-    // F1 really falling behind X gives way, as it would without the discount
-    // (it is held at its full score: 4.20 < 4.25).
+    // F2 clearing the margin (5.45 - 5.00 = 0.45) takes the lead: F1 is now
+    // the second (5.00 - 0.69 = 4.31), still over X, and holds its key.
+    in.memory = out.memory;
+    in.candidates[1].score = 5.45;
+    out = Allocate(in);
+    CHECK(out.effectRank[0] == 1u);
+    CHECK(out.effectRank[1] == 0u);
+    CHECK(Shown(in, out) == std::vector<std::uint32_t>{ 1, 2 });
+    // F1 really falling behind X gives way, as it would without the
+    // discount on the scores the run weighs (4.20 - 0.69 < 4.25).
     in.memory = out.memory;
     in.candidates[0].score = 4.20;
     out = Allocate(in);
     CHECK(Shown(in, out) == std::vector<std::uint32_t>{ 3, 2 });
-    const auto* e = GaveWay(out);
-    REQUIRE(e != nullptr);
-    CHECK_FALSE(e->byEffect);
-    // F2 is now first of its cluster: recorded so.
-    CHECK(out.memory.effectRank[1] == 0u);
+    REQUIRE(GaveWay(out) != nullptr);
+}
+
+TEST_CASE("effect repeat order: the leader keeps its full score through a pinned override on its key (review 2, case 1)")
+{
+    // The second review's case 1. Keys 0-2, an HP override pinned to key 0
+    // ([Overrides] bPinHealthToSlot, the default). D (frost 5.0) leads its
+    // cluster on key 0, F2 (frost 4.7) holds key 1 at 4.007, Y (shock 4.5)
+    // key 2; X (fire 4.38) waits off the page (0.37 over F2's 4.007, under
+    // the line). With the lead read off the page, the override took D off
+    // it, F2 became first of its cluster and kept it, and D came back
+    // discounted (4.31) and lost key 0 to X (4.38) for good: X, F2, Y. The
+    // lead is the page's memory, not what it shows: D leads throughout. With
+    // the override up, D at full score takes F2's key (5.0 over 4.007); when
+    // it ends D goes home to key 0 and X fills the key it leaves (4.38 over
+    // F2's 4.007): D, X, Y -- the best of each effect -- and it stays.
+    auto in = Page(3, { Cand(1, 5.0, kFrost), Cand(2, 4.7, kFrost), Cand(4, 4.5, kShock), Cand(3, 4.38, kFire) });
+    in.slots[0].overrideAccept = 1u << 0;   // HP
+    Seat(in, { 1, 2, 4 });
+    auto out = Allocate(in);
+    REQUIRE(Shown(in, out) == std::vector<std::uint32_t>{ 1, 2, 4 });
+
+    SA::OverrideRec o;
+    o.formID = 9;
+    o.dedupKey = 9;
+    o.name = "Urgent";
+    o.category = 0;
+    o.pinnedToSlot = true;
+    o.matchMask = 1u << kRegular;
+    for (int run = 0; run < 4; ++run) {
+        in.memory = out.memory;
+        in.nowNs += 300'000'000LL;
+        in.overridesActive = true;
+        in.overrides = { o };
+        out = Allocate(in);
+        CHECK(out.slots[0].kind == SA::Kind::Override);
+        if (run > 0) CHECK(Shown(in, out) == std::vector<std::uint32_t>{ 9, 1, 4 });
+        CHECK(out.effectRank[0] == 0u);   // D leads
+        CHECK(out.effectRank[1] == 1u);
+    }
+    in.memory = out.memory;
+    in.nowNs += 300'000'000LL;
+    in.overridesActive = false;
+    in.overrides.clear();
+    out = Allocate(in);
+    CHECK(out.effectRank[0] == 0u);
+    const auto page = Shown(in, out);
+    CHECK(page == std::vector<std::uint32_t>{ 1, 3, 4 });   // D back on its key at full score
+    for (int run = 0; run < 3; ++run) {
+        in.memory = out.memory;
+        in.nowNs += 300'000'000LL;
+        const auto again = Allocate(in);
+        CHECK(Shown(in, again) == page);
+        out = again;
+    }
+}
+
+TEST_CASE("effect repeat order: a holder is not discounted for a twin that gives way later in the pass (review 2, case 2)")
+{
+    // The second review's case 2. Key A (key 0) is judged before key B (key
+    // 1). t2 (frost 5.0) leads its cluster on key B, t1 (frost 4.8) holds
+    // key A at 4.107; X (fire 4.55) waits, and Y (shock) rises to 5.5. The
+    // terms were read off the page as the hold went: t1 was weighed as
+    // second while t2 was still held, X took key A (0.443 > 0.405), then Y
+    // took key B from t2, and next run t2 came back at full score over X and
+    // swapped home: A t1 -> X -> Y, B t2 -> Y -> t2. Decided once, before
+    // the hold: Y takes key A from t1 (the best challenger, 5.5 over 4.107),
+    // t2 holds key B against X (4.55 < 5.0), and that is the page: one key
+    // changes, as under the plain hold.
+    auto in = Page(2, { Cand(2, 5.0, kFrost), Cand(1, 4.8, kFrost), Cand(3, 4.55, kFire), Cand(4, 3.0, kShock) });
+    Seat(in, { 1, 2 });
+    in.memory.effectOrder = { { 2, kFrost, in.nowNs }, { 1, kFrost, in.nowNs } };
+    in.candidates[3].score = 5.5;
+    std::stable_sort(in.candidates.begin(), in.candidates.end(),
+        [](const SA::CandidateRec& a, const SA::CandidateRec& b) { return a.score > b.score; });
+    auto out = Allocate(in);
+    CHECK(Shown(in, out) == std::vector<std::uint32_t>{ 4, 2 });
+    int gives = 0;
+    for (const auto& e : out.events) gives += e.kind == SA::EventKind::HoldGaveWay ? 1 : 0;
+    CHECK(gives == 1);
+    for (int run = 0; run < 3; ++run) {
+        in.memory = out.memory;
+        in.nowNs += 300'000'000LL;
+        out = Allocate(in);
+        CHECK(Shown(in, out) == std::vector<std::uint32_t>{ 4, 2 });
+        CHECK(GaveWay(out) == nullptr);
+    }
+    // The plain hold makes the same one change.
+    in.memory = SA::PageMemory{};
+    Seat(in, { 1, 2 });
+    in.settings.effectRepeat = false;
+    CHECK(Shown(in, Allocate(in)) == std::vector<std::uint32_t>{ 4, 2 });
+}
+
+TEST_CASE("effect repeat order: a leader that is not a candidate keeps its place for the home-key window")
+{
+    // D leads frost; it is used up (not a candidate) for 30 s: F2 is the only
+    // ranked frost row, at full score; D back within fHomeKeyMemorySec (60 s)
+    // leads again. Gone past the window, it comes back new, behind F2 (it
+    // is within the margin of it).
+    auto in = Page(2, { Cand(1, 5.0, kFrost), Cand(2, 4.7, kFrost), Cand(3, 4.0, kFire) });
+    auto out = Allocate(in);
+    REQUIRE(out.effectRank == std::vector<std::uint32_t>{ 0, 1, 0 });
+    auto away = in;
+    away.candidates.erase(away.candidates.begin());
+    away.memory = out.memory;
+    away.nowNs += 30'000'000'000LL;
+    out = Allocate(away);
+    CHECK(out.effectRank == std::vector<std::uint32_t>{ 0, 0 });
+    CHECK(out.memory.effectOrder.size() == 3u);   // D kept, uncounted
+    in.memory = out.memory;
+    in.nowNs = away.nowNs + 1'000'000'000LL;
+    out = Allocate(in);
+    CHECK(out.effectRank == std::vector<std::uint32_t>{ 0, 1, 0 });
+
+    away.memory = out.memory;
+    away.nowNs = in.nowNs + 1'000'000'000LL;
+    for (int k = 0; k < 2; ++k) {
+        out = Allocate(away);
+        away.memory = out.memory;
+        away.nowNs += 61'000'000'000LL;
+    }
+    CHECK(out.memory.effectOrder.size() == 2u);   // D dropped
+    in.memory = out.memory;
+    in.nowNs = away.nowNs;
+    out = Allocate(in);
+    CHECK(out.effectRank == std::vector<std::uint32_t>{ 1, 0, 0 });
 }
 
 TEST_CASE("effect repeat hold: an override marking the incumbent in place does not free its twin")
 {
     // F1 (5.0) holds key 0, X (4.5) key 1, Y (4.4) key 2; F1's twin F2 (4.9)
     // waits off the page at 4.21. An override of F1 (ammo, a soul gem: the
-    // quiet prompts mark in place) turns key 0 into an override key. Counted
-    // as ranked rows only, F1 dropped out of its cluster's count, F2 jumped
-    // to its full 4.9 and took Y's key (0.5 > 0.405), and gave it back when
-    // the override ended. F1 still holds its seat: it still counts.
+    // quiet prompts mark in place) turns key 0 into an override key. F1 is a
+    // candidate all along and leads its cluster: F2 stays discounted and
+    // nothing moves, on the way in or out.
     auto in = Page(3, { Cand(1, 5.0, kFrost), Cand(2, 4.9, kFrost), Cand(3, 4.5, kFire), Cand(4, 4.4, kShock) });
     Seat(in, { 1, 3, 4 });
     auto out = Allocate(in);
@@ -539,9 +677,8 @@ TEST_CASE("effect repeat hold: an override marking the incumbent in place does n
 TEST_CASE("effect repeat hold: a Remembrance hold of the incumbent does not free its twin")
 {
     // The same page; the player pressed key 0, and a Remembrance hold shows
-    // F1 there for 15 s (pinned, placed by a rule). F1 still holds its seat,
-    // so it still counts: F2 stays discounted, nothing moves, on the way in
-    // or out.
+    // F1 there for 15 s (pinned, placed by a rule). F1 still leads its
+    // cluster: F2 stays discounted, nothing moves, on the way in or out.
     auto in = Page(3, { Cand(1, 5.0, kFrost), Cand(2, 4.9, kFrost), Cand(3, 4.5, kFire), Cand(4, 4.4, kShock) });
     Seat(in, { 1, 3, 4 });
     auto out = Allocate(in);
@@ -566,9 +703,8 @@ TEST_CASE("effect repeat wildcard: a twin kept off the page is drawn at its disc
     // Three Regular keys, the last the wildcard's seat. Frost 1 is shown;
     // frost 2 (just under frost 1) is the best row not shown. On raw scores
     // it led the draw (rel = logistic(2.95 - 2.5) = 0.61) and raised the
-    // chance of a roll; weighed as the page weighs it, it competes at
-    // 2.95 - 0.69 = 2.26, under the cut (rel 0.44), and the shock spell
-    // (2.45, rel 0.49) leads.
+    // chance of a roll; weighed as the page weighs it, the second of its
+    // cluster, it competes at 2.95 - 0.69 = 2.26, under the cut (rel 0.44).
     auto in = Page(3, { Cand(1, 3.0, kFrost), Cand(2, 2.95, kFrost), Cand(3, 2.9, kFire), Cand(4, 2.6, kFire),
         Cand(5, 2.45, kShock), Cand(6, 2.5, kShock) });
     std::stable_sort(in.candidates.begin(), in.candidates.end(),
@@ -580,14 +716,14 @@ TEST_CASE("effect repeat wildcard: a twin kept off the page is drawn at its disc
     in.wildcard.uDraw = 0.0;   // the first row of the distribution, read below
     // The page before the draw: frost 1, fire 3, shock 6 on the seat (the
     // second frost and the second fire kept off by the discount). Shock 6
-    // leaves the seat, so the cut is its 2.5, and shock 5 has no twin left
-    // on the page: the draw weighs frost 2 at 2.26, fire 4 at 1.91, shock 5
-    // at 2.45 -- shock 5 leads.
+    // leaves the seat, so the cut is its 2.5; the draw weighs each row by
+    // its place in its cluster: frost 2 at 2.26, fire 4 at 1.91, shock 5
+    // (second to shock 6) at 1.76 -- frost 2 leads, under the cut.
     const auto out = Allocate(in);
     REQUIRE(out.wildcard.rolled);
     CHECK(out.wildcard.pool == 3u);
     namespace WP = Huginn::Core::Wildcard;
-    CHECK(out.wildcard.topWeight == doctest::Approx(WP::Weight(WP::Relevance(2.45, 2.5), 1.0)));
+    CHECK(out.wildcard.topWeight == doctest::Approx(WP::Weight(WP::Relevance(2.95 + std::log(0.5), 2.5), 1.0)));
     // Off: the page by rank (frost 1, frost 2, fire 3) and the draw on raw
     // scores; fire 4 at 2.6 over a cut of 2.9.
     in.settings.effectRepeat = false;
@@ -598,6 +734,34 @@ TEST_CASE("effect repeat wildcard: a twin kept off the page is drawn at its disc
     // 2 would lead at rel logistic(0.45) = 0.61, above any row tied with the cut.
     CHECK(WP::Relevance(2.95, 2.5) > 0.6);
     CHECK(WP::Relevance(2.95 + std::log(0.5), 2.5) < 0.5);
+}
+
+TEST_CASE("effect repeat wildcard: the seat's row moves over the weakest row as the page weighs it (review 2, finding 4)")
+{
+    // Four keys, the last the seat, showing S (4.8). F1 (5.0) and F2 (frost,
+    // 4.6: second, 3.91 after its term) and Y (shock 4.0) on the others; Z
+    // (fire 3.0) off the page. A roll moves S to the weakest key: by raw
+    // score that was Y's (4.0), leaving two frost spells and dropping the
+    // unique effect; weighed as the page weighs them it is F2's (3.91), and
+    // the cut is 3.91 too.
+    auto in = Page(4, { Cand(1, 5.0, kFrost), Cand(7, 4.8, kShock + 1), Cand(2, 4.6, kFrost), Cand(4, 4.0, kShock),
+        Cand(3, 3.0, kFire) });
+    for (auto& s : in.slots) s.wildcardsEnabled = true;
+    for (auto& c : in.candidates) c.sd = 1.0;
+    Seat(in, { 1, 2, 4, 7 });
+    auto out = Allocate(in);
+    REQUIRE(Shown(in, out) == std::vector<std::uint32_t>{ 1, 2, 4, 7 });
+    in.memory = out.memory;
+    in.wildcard.roll = true;
+    in.wildcard.uRoll = 0.0;
+    in.wildcard.uDraw = 0.0;
+    out = Allocate(in);
+    REQUIRE(out.wildcard.rolled);
+    CHECK(out.wildcard.movedTo == 1u);   // F2's key
+    CHECK(out.wildcard.left == 2u);      // F2 (row 2)
+    namespace WP = Huginn::Core::Wildcard;
+    CHECK(out.wildcard.topWeight == doctest::Approx(WP::Weight(WP::Relevance(3.0, 4.6 + std::log(0.5)), 1.0)));
+    CHECK(Shown(in, out) == std::vector<std::uint32_t>{ 1, 7, 4, 3 });
 }
 
 TEST_CASE("effect repeat hold: a newly freed key takes the best of a new effect")
@@ -634,11 +798,13 @@ TEST_CASE("effect repeat: an override is not discounted and does not count")
     CHECK_FALSE(out.slots[1].byEffect);
 }
 
-TEST_CASE("effect repeat: the wildcard is not discounted and does not count")
+TEST_CASE("effect repeat: the wildcard is not discounted, and leads its cluster by its score")
 {
-    // Three keys, the last the wildcard's seat. The cached wildcard is a frost
-    // spell scoring ABOVE the ranked frost spell: counted, it would push it
-    // to its discounted score (3.0 - 0.69 < 2.9) and off the page.
+    // Three keys, the last the wildcard's seat. The cached wildcard is a
+    // frost spell scoring ABOVE the ranked frost spell: it is a ranked row
+    // like any other, so it leads frost, and the page already shows a frost
+    // spell on the seat: frost 1 is the second (3.0 - 0.69 < 2.9) and the
+    // other keys show shock and fire.
     auto in = Page(3, { Cand(7, 3.5, kFrost), Cand(1, 3.0, kFrost), Cand(4, 2.9, kShock), Cand(3, 2.8, kFire) });
     for (auto& s : in.slots) s.wildcardsEnabled = true;
     in.wildcard.pinned = 0;   // row 0, form 7
@@ -647,8 +813,8 @@ TEST_CASE("effect repeat: the wildcard is not discounted and does not count")
     CHECK(out.wildcard.seat == 2u);
     CHECK(page[2].kind == SA::Kind::Wildcard);
     CHECK(page[2].formID == 7u);
-    CHECK(Shown(in, out) == std::vector<std::uint32_t>{ 1, 4, 7 });
-    CHECK(out.effectSkipped.empty());
+    CHECK(Shown(in, out) == std::vector<std::uint32_t>{ 4, 3, 7 });
+    CHECK(out.effectRank == std::vector<std::uint32_t>{ 0, 1, 0, 0 });
 }
 
 TEST_CASE("effect repeat: the memoryless page (the combat upsert's challengers) applies it too")
@@ -676,9 +842,30 @@ TEST_CASE("effect repeat: the legacy arithmetic has none, and pages without keys
     const auto legacy = Allocate(in, LegacySlotPolicy::From(in.settings));
     CHECK(DiffOutputs(in, legacy, fresh).empty());
     CHECK(Shown(in, fresh) == std::vector<std::uint32_t>{ 1, 2, 3 });
+    CHECK(fresh.memory.effectOrder.empty());
 }
 
-TEST_CASE("effect repeat: a snapshot carries the keys and the settings")
+TEST_CASE("effect repeat: the cluster order starts over with the layout, and is empty when the discount is off")
+{
+    auto in = Page(2, { Cand(1, 3.0, kFrost), Cand(2, 2.9, kFrost), Cand(3, 2.5, kFire) });
+    auto out = Allocate(in);
+    REQUIRE(out.memory.effectOrder.size() == 3u);
+    // A remembered order the layout's generation does not match is not read:
+    // frost 2 listed first, by score it is second.
+    in.memory.effectOrder = { { 2, kFrost, in.nowNs }, { 1, kFrost, in.nowNs } };
+    in.generationMatches = false;
+    out = Allocate(in);
+    CHECK(out.effectRank == std::vector<std::uint32_t>{ 0, 1, 0 });
+    in.generationMatches = true;
+    out = Allocate(in);
+    CHECK(out.effectRank == std::vector<std::uint32_t>{ 1, 0, 0 });
+    in.settings.effectRepeat = false;
+    out = Allocate(in);
+    CHECK(out.memory.effectOrder.empty());
+    CHECK(out.effectRank.empty());
+}
+
+TEST_CASE("effect repeat: a snapshot carries the keys, the settings and the cluster order")
 {
     auto in = Page(3, { Cand(1, 3.0, kFrost), Cand(2, 2.9, kFrost), Cand(3, 2.5, kFire) });
     in.settings.effectDiscount = 0.25f;
@@ -688,6 +875,7 @@ TEST_CASE("effect repeat: a snapshot carries the keys and the settings")
     snap.in = in;
     const std::string text = SA::WriteSnapshot(snap, nullptr);
     CHECK(text.find("EFF 1 0.25 2\n") != std::string::npos);
+    CHECK(text.find("EORD") == std::string::npos);
     std::vector<SA::Snapshot> back;
     std::string err;
     REQUIRE(SA::ReadSnapshots(text, back, &err));
@@ -698,16 +886,16 @@ TEST_CASE("effect repeat: a snapshot carries the keys and the settings")
     CHECK(back[0].in.candidates[2].effectKey == kFire);
     CHECK(SA::WriteSnapshot(back[0], nullptr) == text);
 
-    // The seated order (PageMemory::effectRank) rides on the MEM line.
-    snap.in.memory.effectRank[1] = 1;
-    snap.in.memory.effectRank[2] = 3;
-    const std::string ranked = SA::WriteSnapshot(snap, nullptr);
+    // The cluster order (PageMemory::effectOrder) rides on its own EORD line.
+    snap.in.memory.effectOrder = { { 2, kFrost, 42 }, { 3, kFire, in.nowNs }, { 1, kFrost, -7 } };
+    const std::string ordered = SA::WriteSnapshot(snap, nullptr);
+    CHECK(ordered.find("EORD ") != std::string::npos);
     back.clear();
-    REQUIRE(SA::ReadSnapshots(ranked, back, &err));
+    REQUIRE(SA::ReadSnapshots(ordered, back, &err));
     REQUIRE(back.size() == 1);
-    CHECK(back[0].in.memory.effectRank == snap.in.memory.effectRank);
-    CHECK(SA::WriteSnapshot(back[0], nullptr) == ranked);
-    snap.in.memory.effectRank = {};
+    CHECK(back[0].in.memory.effectOrder == snap.in.memory.effectOrder);
+    CHECK(SA::WriteSnapshot(back[0], nullptr) == ordered);
+    snap.in.memory.effectOrder.clear();
 
     // No keys: no EFF line (the recorded fixtures stay as written).
     for (auto& c : in.candidates) c.effectKey = 0;

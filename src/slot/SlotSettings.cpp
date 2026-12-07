@@ -258,7 +258,7 @@ namespace Huginn::Slot
         m_effectFreeSlots.store(effectFree, std::memory_order_release);
         if (effectOn && effectDiscount < 1.0f) {
             SKSE::log::info("[SlotSettings] Effect repeat discount: on Regular keys, the first {} of each kind and "
-                            "primary effect on the page (incumbents first) at full score, each one past that at "
+                            "primary effect (its leaders, kept from run to run) at full score, each one past that at "
                             "x{:.2f} ({:+.3f} on mu); summons exempt"sv,
                 effectFree, effectDiscount, std::log(static_cast<double>(effectDiscount)));
         } else {

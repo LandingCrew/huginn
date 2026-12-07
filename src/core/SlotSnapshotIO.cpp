@@ -53,7 +53,8 @@ namespace Huginn::Core::SlotAlloc
             return Num(c.score);
         }
 
-        void WriteMemory(std::string& out, const PageMemory& m, std::string_view memTag, std::string_view depTag)
+        void WriteMemory(std::string& out, const PageMemory& m, std::string_view memTag, std::string_view depTag,
+            std::string_view orderTag)
         {
             out += memTag;
             for (const auto k : m.seats) out += std::format(" {:x}", k);
@@ -61,11 +62,6 @@ namespace Huginn::Core::SlotAlloc
             for (const auto k : m.lastPlaced) out += std::format(" {:x}", k);
             out += " |";
             for (const auto k : m.homeClaims) out += std::format(" {:x}", k);
-            // 0.24.61: the effect repeat discount's seated order, when any is set.
-            if (std::any_of(m.effectRank.begin(), m.effectRank.end(), [](std::uint8_t r) { return r != 0; })) {
-                out += " |";
-                for (const auto r : m.effectRank) out += std::format(" {}", r);
-            }
             out += '\n';
             for (std::size_t j = 0; j < kMaxSlots; ++j) {
                 const auto& row = m.departed[j];
@@ -74,6 +70,12 @@ namespace Huginn::Core::SlotAlloc
                 if (!any) continue;
                 out += std::format("{} {}", depTag, j);
                 for (const auto& d : row) out += std::format(" {:x} {}", d.key, d.leftAtNs);
+                out += '\n';
+            }
+            // 0.24.61: the effect repeat discount's cluster order, when it has one.
+            if (!m.effectOrder.empty()) {
+                out += orderTag;
+                for (const auto& e : m.effectOrder) out += std::format(" {:x} {:x} {}", e.cluster, e.key, e.seenNs);
                 out += '\n';
             }
         }
@@ -166,16 +168,20 @@ namespace Huginn::Core::SlotAlloc
             for (auto& k : m.lastPlaced) k = tk.Int<std::uint64_t>(16);
             if (tk.Next() != "|") return false;
             for (auto& k : m.homeClaims) k = tk.Int<std::uint64_t>(16);
-            m.effectRank.fill(0);
-            if (tk.ok && !tk.Done()) {
-                if (tk.Next() != "|") return false;
-                for (auto& r : m.effectRank) {
-                    const auto v = tk.Int<unsigned>();
-                    if (v > 255u) return false;
-                    r = static_cast<std::uint8_t>(v);
-                }
-            }
             return tk.ok && tk.Done();
+        }
+
+        bool ReadOrderLine(Tokens& tk, PageMemory& m)
+        {
+            m.effectOrder.clear();
+            while (tk.ok && !tk.Done()) {
+                EffectPlace e;
+                e.cluster = tk.Int<std::uint32_t>(16);
+                e.key = tk.Int<std::uint64_t>(16);
+                e.seenNs = tk.Int<std::int64_t>();
+                m.effectOrder.push_back(e);
+            }
+            return tk.ok && !m.effectOrder.empty();
         }
 
         bool ReadDepLine(Tokens& tk, PageMemory& m)
@@ -353,14 +359,14 @@ namespace Huginn::Core::SlotAlloc
                 out += std::format("HOLD {} {:x}\n", j, in.holds[j].formID);
             }
         }
-        WriteMemory(out, in.memory, "MEM", "DEP");
+        WriteMemory(out, in.memory, "MEM", "DEP", "EORD");
         if (snap.hasResult) {
             out += std::format("OUT gen={} cleared={}\n", Bit(snap.generationAfter), Bit(snap.clearedAllPages));
             for (const auto& p : snap.page) {
                 out += std::format("A {} {:x} {} {:x} {} {}\n", static_cast<int>(p.kind), p.formID, p.uniqueID, p.key,
                     Bit(p.seatMoved), EscapeName(p.name));
             }
-            WriteMemory(out, snap.memoryAfter, "OMEM", "ODEP");
+            WriteMemory(out, snap.memoryAfter, "OMEM", "ODEP", "OEORD");
             out += "KEPT";
             for (const auto id : snap.keptOff) out += std::format(" {:x}", id);
             out += '\n';
@@ -540,6 +546,8 @@ namespace Huginn::Core::SlotAlloc
                 if (!ReadMemoryLine(tk, in.memory)) return fail("bad MEM");
             } else if (tag == "DEP") {
                 if (!ReadDepLine(tk, in.memory)) return fail("bad DEP");
+            } else if (tag == "EORD") {
+                if (!ReadOrderLine(tk, in.memory)) return fail("bad EORD");
             } else if (tag == "OUT") {
                 cur.hasResult = true;
                 cur.generationAfter = tk.Field<int>("gen") != 0;
@@ -559,6 +567,8 @@ namespace Huginn::Core::SlotAlloc
                 if (!ReadMemoryLine(tk, cur.memoryAfter)) return fail("bad OMEM");
             } else if (tag == "ODEP") {
                 if (!ReadDepLine(tk, cur.memoryAfter)) return fail("bad ODEP");
+            } else if (tag == "OEORD") {
+                if (!ReadOrderLine(tk, cur.memoryAfter)) return fail("bad OEORD");
             } else if (tag == "WHELD") {
                 while (!tk.Done() && tk.ok) in.wildcard.heldForms.push_back(tk.Int<std::uint32_t>(16));
             } else if (tag == "WKEYS") {
