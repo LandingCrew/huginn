@@ -52,6 +52,11 @@ namespace Huginn::Telemetry
                      // shown on the page's Wheeler wheel (a weapon with no
                      // uniqueID, display/WheelUidFilter.h; 0.23.40). Not the
                      // ranking, so no challenger ratio. Last, as above.
+        EffectRepeat,  // 0.24.61: a ranking change (what Expired / Unheld
+                       // would count) that the effect repeat discount
+                       // decided: the item that took the key got it because
+                       // a better one of the old item's kind and effect was
+                       // already shown (core/EffectRepeat.h). Last, as above.
         Count
     };
 
@@ -71,6 +76,7 @@ namespace Huginn::Telemetry
         case SlotChange::Seated:   return "seated";
         case SlotChange::Upsert:   return "upsert";
         case SlotChange::Unshowable: return "unshowable";
+        case SlotChange::EffectRepeat: return "effect";
         default:                  return "?";
         }
     }
@@ -87,10 +93,13 @@ namespace Huginn::Telemetry
     // returns when it leaves scores above it -- counting either as a ranking
     // change would pollute both ends of the ratio); then whatever released
     // the lock. A Remembrance hold at either end ranks with the wildcard, and
-    // ahead of it: the player pressed that key.
+    // ahead of it: the player pressed that key. `byEffect` (0.24.61): the
+    // allocation put the new item there because of the effect repeat
+    // discount; it turns what would read as Expired or Unheld (a ranking
+    // change) into EffectRepeat, and nothing else.
     [[nodiscard]] constexpr SlotChange ClassifySlotChange(bool wasEmpty, bool nowEmpty,
         bool dedupCleared, bool nowOverride, bool wildcardInvolved, SlotChange released,
-        bool remembranceInvolved = false) noexcept
+        bool remembranceInvolved = false, bool byEffect = false) noexcept
     {
         if (released == SlotChange::Page) return SlotChange::Page;
         if (nowEmpty) return dedupCleared ? SlotChange::Dedup : SlotChange::Clear;
@@ -102,15 +111,16 @@ namespace Huginn::Telemetry
         if (released == SlotChange::Unshowable) return SlotChange::Unshowable;
         if (wildcardInvolved) return SlotChange::Wildcard;
         switch (released) {
-        case SlotChange::Expired:
         case SlotChange::Used:
         case SlotChange::Override:
         case SlotChange::Remembrance:
         case SlotChange::Seated:
         case SlotChange::Upsert:
             return released;
+        case SlotChange::Expired:
+            return byEffect ? SlotChange::EffectRepeat : released;
         default:
-            return SlotChange::Unheld;
+            return byEffect ? SlotChange::EffectRepeat : SlotChange::Unheld;
         }
     }
 

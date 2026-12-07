@@ -32,6 +32,7 @@ namespace Huginn::Effect
         Core::Facets::Set facets;
         int unlockReach = -1;   // 0.24.29: CatalogEntry::unlockReach (core/LockReach.h)
         float chargeCost = 0.0f;   // 0.24.45: CatalogEntry::chargeCost (a staff's charge per use)
+        std::uint32_t effectKey = 0;   // 0.24.61: core/EffectRepeat.h KeyOf of the entry's cap and kind
     };
 
     /// The catalog's answer for a form; known = false before the catalog is

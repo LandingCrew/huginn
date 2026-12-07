@@ -541,6 +541,75 @@ column for `tools/replay`.
 - `[SlotClassCap]` (debug) logs, on change, which items the cap kept off a page.
   `fClassRepeatDiscount = 1.0` turns it off.
 
+### The effect repeat discount (Regular keys, 0.24.61)
+
+The class cap's classes are coarse (DamageMagic, HealingAny, ...) and allow
+three free, so a page of three frost spells passes it. On the mage's logs
+(2026-10-31..12-06, 14,427 contexts) the top 8 by ranking held three or more
+items of one kind and effect in 53% of contexts and the shown page in 22%,
+mostly three to five frost or fire spells, while the top of the ranking is
+nearly tied (rank 8 to 9: median 0.065 in mu, sd about 1.6). Near-duplicates
+take share mostly from each other (nested logit), so the user's rule
+(2026-12-06) is **the best of each effect before seconds**: on a Regular key,
+an item with `iEffectFreeSlots` (1) items of its cluster ranked above it on the
+page competes at + ln `fEffectRepeatDiscount` (x0.5 on exp(score)), then
++ 2 ln d, and so on (`core/EffectRepeat.h`, `core/SlotAllocCore.h`).
+`bEffectRepeatDiscount = 0` or `fEffectRepeatDiscount = 1.0` turns it off;
+all three are `[SlotLocker]` keys, read by every allocation (`hg reload`, dMenu).
+
+- **The cluster** (`EffectRepeat::KeyOf`, from cap(i) and the catalog kind):
+  gear by its type (a weapon's first `weapon_type_*`, ammo's `ammo_arrow` /
+  `ammo_bolt`, armour's first `armour_slot_*`: a fire sword and a frost sword
+  are two swords); everything else (a staff too) by its **dominant effect**, the
+  specific-level column with the largest value in cap(i), a tie to the column
+  first in effects.csv, the `self_harm` family skipped (a consumable's cost);
+  with neither, the kind alone (soul gems, torches). The kind is part of the
+  key -- a spell, a scroll, a staff, a potion, a poison and a food are apart --
+  and so is TargetsOthers (Fire Shell on Target is not a repeat of Fire Shell on
+  Self, as the combat upsert's one-answer rule reads it). Computed once per form
+  lookup (`Effect::FacetsOfForm`) and carried on the subject.
+- **Exempt** (cluster 0: never discounted, never counted): summons (the summon
+  family, bound weapons included) -- pinned for later by the user, a TODO in
+  `core/EffectRepeat.h` -- and an item the catalog has no entry for.
+- **Not discounted, not counted:** overrides, Remembrance holds and the
+  wildcard (placed by a rule, not by rank; a wildcard frost spell does not
+  push the best ranked frost spell off). **Not discounted, but counted:** what
+  a key with a job shows.
+- **A rank, not a count.** An item's term reads how many of its cluster on the
+  page rank above it (raw score, ties to list order), not how many were placed
+  first. In the fill that is the same thing; in the hold it makes the line
+  symmetric: a holder and its challenger count the same rows above them, so a
+  swap the challenger rule allows is never answered by a swap back, and a
+  better twin is not discounted for a worse one standing elsewhere.
+- **Through the hold, as the class cap.** Pass 1c weighs each held item at its
+  term (its rank in its cluster among what the page shows now, itself out) and
+  each challenger at its own. **A held second frost spell** holds at its
+  discounted score, mu + ln 0.5; it gives way only to a challenger that clears
+  the challenger rule's line (`fChallengerConfidence`, `fChallengerMinGap`; the
+  fixed margin without beliefs) against that discounted score. With the line
+  at about 0.4-1.7 in mu, a near-tied challenger does not move it: the page
+  changes where a clearly better other effect waits, and on keys freed for any
+  other reason (the fill applies the full discount). Once it has given way it
+  cannot come back by the same rule. If the better frost spell leaves the page,
+  the second one is judged at full score from the next run.
+- **Placement only**, like the class cap: ranking, the learner and the
+  selection log keep every item's true score. The memoryless page the combat
+  upsert reads (`core/SlotAllocStateless.h`) applies it too, so an upsert asks
+  for the de-duplicated page.
+- **Measured** (offline replay of the stateless page: eight Regular keys with
+  the class cap, on the mage's 14,427 contexts and 1,532 key / wheel picks):
+  x0.5 with one free cut pages with 3+ of one kind and effect from 27.3% to
+  1.7% and 2+ from 86% to 45%, and took 54 picked items off the page while
+  putting 23 on (net -2.0 points); menu reach-ins on the page 18 of 175
+  against 19. x0.25 reached 0.1% / 17% at -5.7 points, x0.75 10% / 71% at
+  -1.0. Two free at x0.5: 7.0% / 86% at -0.7 points. Picks lean toward what
+  was shown, so the cost is an upper bound; the live page also moves less than
+  the stateless one (the hold).
+- `[EffectRepeat]` (debug) logs, on change, which items the discount kept off
+  a page (the row the class cap alone would have placed) and their cluster;
+  `[Hold]` lines print the effect terms and whether they decided a give-way;
+  the heartbeat counts the changes it decided as churn cause `effect`.
+
 ---
 
 ## Slot Priority System

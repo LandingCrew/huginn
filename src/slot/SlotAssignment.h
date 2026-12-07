@@ -111,6 +111,12 @@ namespace Huginn::Slot
         // Other seating moves wait out the lock.
         bool seatMoved = false;
 
+        // 0.24.61: the effect repeat discount decided this placement
+        // (Core::SlotAlloc::SlotState::byEffect): the fill or the hold would
+        // have put another item here without it. SlotLocker counts the change
+        // it leads to under the heartbeat's `effect` cause.
+        bool effectRepeat = false;
+
         // =======================================================================
         // FACTORY METHODS
         // =======================================================================

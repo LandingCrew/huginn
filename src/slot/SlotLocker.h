@@ -128,6 +128,12 @@ namespace Huginn::Slot
         // not. Read by tenure and by GetKeyAge.
         std::chrono::steady_clock::time_point shownSince{};
         std::string prevName;
+        // 0.24.61: the item the effect repeat discount put on this key
+        // (SlotAssignment::effectRepeat), kept while the allocation keeps
+        // asking for it behind a lock, so the change that shows it counts as
+        // the heartbeat's `effect`. 0 = none.
+        RE::FormID effectFormID = 0;
+        uint16_t effectUniqueID = 0;
 
         // Why this slot's last lock let go (expiry, OnItemUsed, a page switch,
         // an override break), held until the slot next locks, so the change

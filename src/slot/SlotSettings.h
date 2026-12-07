@@ -1,6 +1,7 @@
 #pragma once
 
 #include "SlotConfig.h"
+#include "core/EffectRepeat.h"
 #include <SimpleIni.h>
 #include <atomic>
 #include <filesystem>
@@ -167,6 +168,26 @@ namespace Huginn::Slot
             return m_classFreeSlots.load(std::memory_order_acquire);
         }
 
+        /// 0.24.61, the effect repeat discount (core/EffectRepeat.h): on a
+        /// Regular key, an item with EffectFreeSlots() items of its kind and
+        /// dominant effect ranked above it on the page competes at
+        /// x EffectRepeatDiscount() per item past that. `[SlotLocker]
+        /// bEffectRepeatDiscount`, `fEffectRepeatDiscount` (1.0 = off too),
+        /// `iEffectFreeSlots`. Read by every allocation: `hg reload` and dMenu
+        /// apply it at once.
+        [[nodiscard]] bool EffectRepeatOn() const noexcept
+        {
+            return m_effectRepeatOn.load(std::memory_order_acquire);
+        }
+        [[nodiscard]] float EffectRepeatDiscount() const noexcept
+        {
+            return m_effectRepeatDiscount.load(std::memory_order_acquire);
+        }
+        [[nodiscard]] uint32_t EffectFreeSlots() const noexcept
+        {
+            return m_effectFreeSlots.load(std::memory_order_acquire);
+        }
+
         /// How long a slot holds what pressing it took off (Remembrance.h), in
         /// ms; 0 = off everywhere. `[SlotLocker] fRemembranceDurationMs`. The
         /// per-slot switch is SlotConfig::remembrance (`bRemembrance`).
@@ -276,6 +297,9 @@ namespace Huginn::Slot
         std::atomic<float> m_homeKeyMemorySec{60.0f};
         std::atomic<float> m_classRepeatDiscount{0.5f};
         std::atomic<uint32_t> m_classFreeSlots{3};
+        std::atomic<bool> m_effectRepeatOn{Core::EffectRepeat::kDefaultOn};             // 0.24.61
+        std::atomic<float> m_effectRepeatDiscount{Core::EffectRepeat::kDefaultDiscount};
+        std::atomic<uint32_t> m_effectFreeSlots{Core::EffectRepeat::kDefaultFree};
         std::atomic<float> m_remembranceDurationMs{15000.0f};
         std::atomic<float> m_remembranceMismatchMs{5000.0f};
         std::atomic<bool> m_fillJobKeysFromRegular{false};

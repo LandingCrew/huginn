@@ -4,6 +4,7 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -14,6 +15,7 @@
 #include <vector>
 
 #include "core/ChallengerRule.h"
+#include "core/EffectRepeat.h"
 #include "core/SlotClassCapMath.h"
 #include "core/SlotScoreMath.h"
 #include "core/WildcardPick.h"
@@ -59,6 +61,10 @@
 //   bool  ExceedsBelief(Score c, Score h, double sigmaDelta);   the Bayesian
 //         challenger rule (core/ChallengerRule.h), used by the hold when the
 //         Input carries the scorer's beliefs for both rows
+//   bool  EffectActive(); Cap EffectCapFor(uint32_t above); Cap Combine(Cap, Cap);
+//         0.24.61, the effect repeat discount (core/EffectRepeat.h): on a
+//         Regular key a row's term for the rows of its cluster ranked above it
+//         on the page, added to its class cap term
 // =============================================================================
 
 namespace Huginn::Core::SlotAlloc
@@ -105,6 +111,11 @@ namespace Huginn::Core::SlotAlloc
         bool playerEquipped = false;      // player->IsItemEquipped(formID)
         std::uint32_t matchMask = 0;      // bit k: SlotClassifier::Matches(c, k), for the layout's classes
         std::uint8_t capClass = 0;        // SlotClassCap::ClassOf(c)
+        /// 0.24.61: the effect repeat discount's cluster (core/EffectRepeat.h
+        /// KeyOf); 0 = exempt (a summon, an item the catalog does not map, a
+        /// test that states none): never discounted, never counted. Not in
+        /// the snapshot's CAND / ITEM lines: its own EKEY line.
+        std::uint32_t effectKey = 0;
         /// R9: this row's index in Input::beliefs (the ranking run's belief
         /// table); kNone = no belief (a remembered-only row, a test that
         /// states utilities). Not in the snapshot format.
@@ -158,6 +169,17 @@ namespace Huginn::Core::SlotAlloc
         /// a line the best one missed, so the hold stops at the best one there
         /// either way. Not in the snapshot format (as the two above).
         bool testAllChallengers = false;
+        /// 0.24.61, the effect repeat discount (core/EffectRepeat.h):
+        /// `[SlotLocker] bEffectRepeatDiscount`, `fEffectRepeatDiscount`,
+        /// `iEffectFreeSlots`. On a Regular key an item with `effectFree` or
+        /// more items of its cluster ranked above it on the page competes at
+        /// + (above - free + 1) ln effectDiscount. Overrides, Remembrance and
+        /// the wildcard are neither discounted nor counted; a key with a job
+        /// is not discounted, but what it shows counts. In the snapshot format
+        /// as its own optional EFF line.
+        bool effectRepeat = EffectRepeat::kDefaultOn;
+        float effectDiscount = EffectRepeat::kDefaultDiscount;
+        std::uint32_t effectFree = EffectRepeat::kDefaultFree;
     };
 
     struct Departure
@@ -232,6 +254,10 @@ namespace Huginn::Core::SlotAlloc
         Kind kind = Kind::Empty;
         std::uint32_t src = kNone;        // candidate index, or override index for Kind::Override
         bool seatMoved = false;
+        /// 0.24.61: the effect repeat discount decided this placement -- the
+        /// fill or the hold would have put another row here without it (the
+        /// [Soak] heartbeat's `effect` cause, SlotLocker).
+        bool byEffect = false;
         friend bool operator==(const SlotState&, const SlotState&) = default;
 
         [[nodiscard]] bool IsEmpty() const noexcept { return kind == Kind::Empty; }
@@ -304,6 +330,11 @@ namespace Huginn::Core::SlotAlloc
         float f = 0.0f;
         double sd = -1.0;                 // HoldGaveWay: sigma_Delta under the challenger rule; < 0 = the fixed margin decided
         bool capped = false;
+        /// HoldGaveWay (0.24.61): the effect repeat terms inside z / w (the
+        /// holder's, the challenger's), and whether the challenger would have
+        /// missed the line without them.
+        double ez = 0.0, ew = 0.0;
+        bool byEffect = false;
         Away why = Away::None;
         std::uint64_t key = 0;
     };
@@ -317,6 +348,9 @@ namespace Huginn::Core::SlotAlloc
         bool seatingRecorded = false;     // RecordSeating ran
         std::array<std::uint64_t, kMaxSlots> seatsBeforeRecord{};   // for the [Seating] change log
         std::vector<std::uint32_t> skipped;   // candidates the class cap passed over (SlotClassCap's notes)
+        /// 0.24.61: candidates the effect repeat discount passed over -- the
+        /// row the class cap alone would have placed (the [EffectRepeat] note).
+        std::vector<std::uint32_t> effectSkipped;
         std::vector<Event> events;
         WildcardOut wildcard;
     };
@@ -334,14 +368,26 @@ namespace Huginn::Core::SlotAlloc
         double logMargin = 0.0;
         double minGap = 0.0;   // R9: ln m of the challenger rule
         double z = 0.0;        // R9: Phi^-1(tau)
+        float effectDiscount = 1.0f;       // 0.24.61: the effect repeat discount (1 = off)
+        std::uint32_t effectFree = 1;
 
         [[nodiscard]] static LogScorePolicy From(const Settings& s) noexcept
         {
             return { ClampClassCapDiscount(s.classDiscount), s.classFree, LogHoldMargin(s.challengerMargin),
                 Challenger::ClampMinGap(static_cast<double>(s.challengerMinGap)),
-                Challenger::ZForConfidence(static_cast<double>(s.challengerConfidence)) };
+                Challenger::ZForConfidence(static_cast<double>(s.challengerConfidence)),
+                EffectRepeat::EffectiveDiscount(s.effectRepeat, s.effectDiscount), s.effectFree };
         }
         [[nodiscard]] bool CapActive() const noexcept { return ClassCapActive(discount); }
+        /// 0.24.61 (optional in a Policy; the legacy arithmetic has none): the
+        /// effect repeat discount, its term for an item with `above` items of
+        /// its cluster ranked above it, and two terms together.
+        [[nodiscard]] bool EffectActive() const noexcept { return ClassCapActive(effectDiscount); }
+        [[nodiscard]] Cap EffectCapFor(std::uint32_t above) const noexcept
+        {
+            return EffectRepeat::Term(effectDiscount, effectFree, above);
+        }
+        [[nodiscard]] static Cap Combine(Cap a, Cap b) noexcept { return a + b; }
         [[nodiscard]] Score Raw(const CandidateRec& c) const noexcept { return c.score; }
         [[nodiscard]] Cap NoCap() const noexcept { return 0.0; }
         [[nodiscard]] Cap CapFor(std::uint32_t shown) const noexcept { return ClassCapTerm(discount, freePerClass, shown); }
@@ -414,9 +460,20 @@ namespace Huginn::Core::SlotAlloc
             using Score = typename Policy::Score;
             using Cap = typename Policy::Cap;
 
+            /// 0.24.61: the policy carries the effect repeat discount
+            /// (LogScorePolicy); the legacy arithmetic of the golden tests does not.
+            static constexpr bool kHasEffect = requires(const Policy& p, Cap c) {
+                { p.EffectActive() } -> std::convertible_to<bool>;
+                { p.EffectCapFor(0u) } -> std::convertible_to<Cap>;
+                { p.Combine(c, c) } -> std::convertible_to<Cap>;
+            };
+
             Engine(const Input& in, const Policy& policy) :
                 m_in(in), m_p(policy), m_cap(policy.CapActive())
             {
+                if constexpr (kHasEffect) {
+                    m_eff.active = policy.EffectActive();
+                }
                 m_out.memory = in.memory;
                 m_out.generationMatches = in.generationMatches;
                 m_state.assign(in.slots.size(), SlotState{});
@@ -463,6 +520,91 @@ namespace Huginn::Core::SlotAlloc
                     if (n > 0) --n;
                 }
             };
+
+            // --- the effect repeat discount's page (0.24.61) -----------------
+            // The ranked rows (Kind::Normal) the page shows that have a
+            // cluster, by candidate index. An item's term is read off its RANK
+            // in its cluster on this page (how many of its cluster rank above
+            // it), not off a count of what was placed first: judged against a
+            // holder, a challenger's term counts the same rows above it that
+            // the holder's counts above the holder, so a swap the challenger
+            // rule allows is never undone by the same rule (the hold's
+            // no-swap-back argument, core/ChallengerRule.h), and a better
+            // twin placed after a worse one is not discounted for it.
+            struct EffectCounter
+            {
+                bool active = false;
+                std::vector<std::uint32_t> rows;
+                std::vector<std::uint32_t> skipped;   // candidate indices (Output::effectSkipped)
+                std::vector<std::uint32_t> skippedIDs;
+            };
+
+            [[nodiscard]] std::uint32_t EffectKeyOf(std::uint32_t i) const noexcept
+            {
+                return i < m_in.candidates.size() ? m_in.candidates[i].effectKey : EffectRepeat::kExempt;
+            }
+            void EffectAdd(std::uint32_t i)
+            {
+                if (!m_eff.active || EffectKeyOf(i) == EffectRepeat::kExempt) return;
+                m_eff.rows.push_back(i);
+            }
+            void EffectRemove(std::uint32_t i)
+            {
+                if (!m_eff.active) return;
+                const auto it = std::find(m_eff.rows.begin(), m_eff.rows.end(), i);
+                if (it != m_eff.rows.end()) m_eff.rows.erase(it);
+            }
+            /// Rows of i's cluster on the page that rank above i: a higher raw
+            /// score, or the same score earlier in the list (the scorer's order).
+            [[nodiscard]] std::uint32_t EffectAbove(std::uint32_t i) const
+            {
+                const std::uint32_t key = EffectKeyOf(i);
+                if (key == EffectRepeat::kExempt) return 0;
+                const auto& cands = m_in.candidates;
+                const Score si = m_p.Raw(cands[i]);
+                std::uint32_t above = 0;
+                for (const std::uint32_t r : m_eff.rows) {
+                    if (r == i || cands[r].effectKey != key) continue;
+                    const Score sr = m_p.Raw(cands[r]);
+                    if (m_p.RawGreater(sr, si) || (!m_p.RawGreater(si, sr) && r < i)) ++above;
+                }
+                return above;
+            }
+            /// The effect repeat term of row i on the page as it stands (no
+            /// term when the discount is off or the policy has none).
+            [[nodiscard]] Cap EffectCapOf(std::uint32_t i) const
+            {
+                if constexpr (kHasEffect) {
+                    if (m_eff.active) return m_p.EffectCapFor(EffectAbove(i));
+                }
+                (void)i;
+                return m_p.NoCap();
+            }
+            /// A class cap term and an effect repeat term, together.
+            [[nodiscard]] Cap WithEffect(Cap classCap, Cap effectCap) const
+            {
+                if constexpr (kHasEffect) {
+                    if (m_eff.active) return m_p.Combine(classCap, effectCap);
+                }
+                (void)effectCap;
+                return classCap;
+            }
+            /// Row i's whole term on a Regular key: its class cap and its
+            /// effect repeat term.
+            [[nodiscard]] Cap FullCapOf(std::uint32_t i) const
+            {
+                return WithEffect(CapOf(m_in.candidates[i].capClass), EffectCapOf(i));
+            }
+            [[nodiscard]] bool AnyCapActive() const noexcept { return m_cap.active || m_eff.active; }
+
+            void NoteEffectSkipped(std::uint32_t i)
+            {
+                const std::uint32_t id = m_in.candidates[i].formID;
+                if (std::find(m_eff.skippedIDs.begin(), m_eff.skippedIDs.end(), id) == m_eff.skippedIDs.end()) {
+                    m_eff.skipped.push_back(i);
+                    m_eff.skippedIDs.push_back(id);
+                }
+            }
 
             [[nodiscard]] ItemView View(const SlotState& s) const
             {
@@ -554,10 +696,21 @@ namespace Huginn::Core::SlotAlloc
 
             void Recount()
             {
-                if (!m_cap.active) return;
-                m_cap.onPage.fill(0);
-                for (const auto& s : m_state) {
-                    if (!s.IsEmpty()) m_cap.Add(View(s).capClass);
+                if (m_cap.active) {
+                    m_cap.onPage.fill(0);
+                    for (const auto& s : m_state) {
+                        if (!s.IsEmpty()) m_cap.Add(View(s).capClass);
+                    }
+                }
+                // The effect repeat discount counts ranked rows only: an
+                // override, a Remembrance hold and the wildcard are placed by
+                // a rule, not by rank, and a ranked row is not discounted for
+                // them (0.24.61).
+                if (m_eff.active) {
+                    m_eff.rows.clear();
+                    for (const auto& s : m_state) {
+                        if (s.kind == Kind::Normal) EffectAdd(s.src);
+                    }
                 }
             }
 
@@ -581,18 +734,25 @@ namespace Huginn::Core::SlotAlloc
             /// (under the hold's own test, TakesKey).
             void DropSkipsSince(std::size_t mark, std::uint32_t holder, Score holderScore)
             {
-                if (mark >= m_cap.skipped.size()) return;
+                DropSkipsSince(m_cap.skipped, m_cap.skippedIDs, mark, holder, holderScore);
+            }
+            /// The same for a list of notes (the class cap's, the effect
+            /// repeat discount's).
+            void DropSkipsSince(std::vector<std::uint32_t>& skipped, std::vector<std::uint32_t>& skippedIDs,
+                std::size_t mark, std::uint32_t holder, Score holderScore)
+            {
+                if (mark >= skipped.size()) return;
                 std::size_t w = mark;
-                for (std::size_t r = mark; r < m_cap.skipped.size(); ++r) {
-                    const std::uint32_t i = m_cap.skipped[r];
+                for (std::size_t r = mark; r < skipped.size(); ++r) {
+                    const std::uint32_t i = skipped[r];
                     if (TakesKey(i, m_p.Raw(m_in.candidates[i]), holder, holderScore, nullptr)) {
-                        m_cap.skipped[w] = m_cap.skipped[r];
-                        m_cap.skippedIDs[w] = m_cap.skippedIDs[r];
+                        skipped[w] = skipped[r];
+                        skippedIDs[w] = skippedIDs[r];
                         ++w;
                     }
                 }
-                m_cap.skipped.resize(w);
-                m_cap.skippedIDs.resize(w);
+                skipped.resize(w);
+                skippedIDs.resize(w);
             }
 
             /// The slot hold's test: does challenger c (at score cs, its cap
@@ -643,14 +803,24 @@ namespace Huginn::Core::SlotAlloc
             ///
             /// `noteSkips` false: a hypothetical search that leaves no class-cap
             /// note (the hold's further challengers under bTestAllChallengers).
+            ///
+            /// 0.24.61: on a Regular key the effect repeat discount's term
+            /// (EffectCapOf) is added to the class cap's. `*byEffect` (when
+            /// given) says whether it changed the answer: the class cap alone
+            /// would have taken another row, which is then noted as passed
+            /// over by the discount (Output::effectSkipped).
             [[nodiscard]] std::optional<std::uint32_t> FindBest(const SlotRec& slot,
                 const std::set<std::uint32_t>& ids, const std::set<std::string_view>& names,
-                bool skipEquipped, bool useCap, bool noteSkips = true)
+                bool skipEquipped, bool useCap, bool noteSkips = true, bool* byEffect = nullptr)
             {
-                const bool capped = useCap && m_cap.active && slot.regular;
+                if (byEffect) *byEffect = false;
+                const bool capped = useCap && AnyCapActive() && slot.regular;
                 std::uint32_t first = kNone;
                 std::uint32_t best = kNone;
                 Score bestScore{};
+                // The class cap's own answer, to tell the effect discount's part.
+                std::uint32_t classBest = kNone;
+                Score classBestScore{};
                 const auto& cands = m_in.candidates;
                 for (std::uint32_t i = 0; i < cands.size(); ++i) {
                     const auto& c = cands[i];
@@ -665,28 +835,44 @@ namespace Huginn::Core::SlotAlloc
                     // Under the class cap: the first match wins outright
                     // unless its class is already full on the page; then
                     // every later match is weighed with its own cap term, to
-                    // the end of the list.
+                    // the end of the list. The same with the effect repeat
+                    // discount: the first match wins unless a better one of
+                    // its cluster is already on the page.
+                    const Cap classCap = CapOf(c.capClass);
+                    const Cap cap = WithEffect(classCap, EffectCapOf(i));
                     if (best == kNone) {
-                        const Cap cap = CapOf(c.capClass);
                         if (!m_p.IsCapped(cap)) {
                             return i;
                         }
-                        first = best = i;
+                        first = best = classBest = i;
                         bestScore = m_p.Apply(m_p.Raw(c), cap);
+                        if (m_eff.active) classBestScore = m_p.Apply(m_p.Raw(c), classCap);
                         continue;
                     }
-                    const Score effective = m_p.Apply(m_p.Raw(c), CapOf(c.capClass));
+                    const Score effective = m_p.Apply(m_p.Raw(c), cap);
                     if (m_p.Greater(effective, bestScore)) {
                         best = i;
                         bestScore = effective;
+                    }
+                    if (m_eff.active) {
+                        const Score classOnly = m_p.Apply(m_p.Raw(c), classCap);
+                        if (m_p.Greater(classOnly, classBestScore)) {
+                            classBest = i;
+                            classBestScore = classOnly;
+                        }
                     }
                 }
                 if (best == kNone) {
                     return std::nullopt;
                 }
-                if (best != first && noteSkips) {
-                    NoteSkipped(first);
+                if (!m_eff.active) classBest = best;
+                if (noteSkips) {
+                    // The class cap passed over the first match; the effect
+                    // discount passed over what the class cap alone would take.
+                    if (classBest != first) NoteSkipped(first);
+                    if (best != classBest) NoteEffectSkipped(classBest);
                 }
+                if (byEffect) *byEffect = best != classBest;
                 return best;
             }
 
@@ -735,6 +921,7 @@ namespace Huginn::Core::SlotAlloc
             const Input& m_in;
             const Policy& m_p;
             ClassCounter m_cap;
+            EffectCounter m_eff;   // 0.24.61
             Output m_out;
             std::vector<SlotState> m_state;
             std::array<std::size_t, kMaxSlots> m_order{};
@@ -832,6 +1019,7 @@ namespace Huginn::Core::SlotAlloc
 
             m_out.slots = m_state;
             m_out.skipped = m_cap.skipped;
+            m_out.effectSkipped = m_eff.skipped;
             return m_out;
         }
 
@@ -1157,6 +1345,7 @@ namespace Huginn::Core::SlotAlloc
                         holderCap[byScore[i]] = CapOf(cands[item].capClass);
                     }
                     m_cap.Add(cands[item].capClass);
+                    EffectAdd(item);
                 }
             }
 
@@ -1184,11 +1373,20 @@ namespace Huginn::Core::SlotAlloc
                 // score, or a crowd that formed before the cap applied would
                 // be held there for good.
                 m_cap.Remove(it.capClass);
+                EffectRemove(item);
                 const std::size_t skipMark = m_cap.skipped.size();
+                const std::size_t effectSkipMark = m_eff.skipped.size();
                 auto challenger = FindBest(config, excludedIDs, excludedNames, config.skipEquipped,
                     /*useCap=*/true);
                 const bool capped = config.regular;
-                const Cap itemCap = capped ? holderCap[t] : m_p.NoCap();
+                // 0.24.61: the effect repeat term is the holder's rank in its
+                // cluster among what the page shows now (itself out), read
+                // here rather than up front: a holder judged earlier may have
+                // given way to a row of this one's cluster. The challenger's
+                // term counts the same rows, so the line stays symmetric.
+                const Cap itemClassCap = capped ? holderCap[t] : m_p.NoCap();
+                const Cap itemEffectCap = capped ? EffectCapOf(item) : m_p.NoCap();
+                const Cap itemCap = WithEffect(itemClassCap, itemEffectCap);
                 const Score itemScore = m_p.Apply(m_p.Raw(it), itemCap);
 
                 // bTestAllChallengers: the challengers already asked, kept out
@@ -1199,7 +1397,9 @@ namespace Huginn::Core::SlotAlloc
                 bool gaveWay = false;
                 while (challenger) {
                     const auto& ch = cands[*challenger];
-                    const Cap challengerCap = capped ? CapOf(ch.capClass) : m_p.NoCap();
+                    const Cap challengerClassCap = capped ? CapOf(ch.capClass) : m_p.NoCap();
+                    const Cap challengerEffectCap = capped ? EffectCapOf(*challenger) : m_p.NoCap();
+                    const Cap challengerCap = WithEffect(challengerClassCap, challengerEffectCap);
                     const Score challengerScore = m_p.Apply(m_p.Raw(ch), challengerCap);
                     double sd = -1.0;
                     if (!TakesKey(*challenger, challengerScore, item, itemScore, &sd)) {
@@ -1222,6 +1422,7 @@ namespace Huginn::Core::SlotAlloc
                             // holder -- what the holder staying would leave
                             // (below); the further searches note nothing.
                             DropSkipsSince(skipMark, item, itemScore);
+                            DropSkipsSince(m_eff.skipped, m_eff.skippedIDs, effectSkipMark, item, itemScore);
                             askedIDs = excludedIDs;
                             askedNames = excludedNames;
                         }
@@ -1235,6 +1436,7 @@ namespace Huginn::Core::SlotAlloc
                     {
                         gaveWay = true;
                         m_cap.Add(ch.capClass);
+                        EffectAdd(*challenger);
                         Event e{ EventKind::HoldGaveWay, static_cast<std::uint32_t>(j), item, *challenger };
                         e.x = Policy::ToDouble(m_p.Raw(it));
                         e.y = Policy::ToDouble(m_p.Raw(ch));
@@ -1243,9 +1445,23 @@ namespace Huginn::Core::SlotAlloc
                         e.sd = sd;
                         e.capped = m_p.IsCapped(itemCap) || m_p.IsCapped(challengerCap);
                         if (passedOver > 0) e.d = passedOver;   // bTestAllChallengers: higher ones that missed
+                        // 0.24.61: would the challenger have missed the line
+                        // without the effect repeat terms? Then the discount
+                        // decided this give-way (the heartbeat's `effect`).
+                        bool byEffect = false;
+                        if constexpr (kHasEffect) {
+                            if (m_eff.active && capped) {
+                                e.ez = Policy::ToDouble(itemEffectCap);
+                                e.ew = Policy::ToDouble(challengerEffectCap);
+                                byEffect = !TakesKey(*challenger, m_p.Apply(m_p.Raw(ch), challengerClassCap), item,
+                                    m_p.Apply(m_p.Raw(it), itemClassCap), nullptr);
+                            }
+                        }
+                        e.byEffect = byEffect;
                         Note(e);
 
                         Place(j, Kind::Normal, *challenger);
+                        m_state[j].byEffect = byEffect;
                         Assign(ch.formID, ch.name);
                         excludedIDs.insert(ch.formID);
                         excludedNames.insert(ch.name);
@@ -1284,10 +1500,12 @@ namespace Huginn::Core::SlotAlloc
                 }
                 Assign(it.formID, it.name);
                 m_cap.Add(it.capClass);   // back in the count it left to be judged
+                EffectAdd(item);
                 // The search was hypothetical: an item it passed for the cap
                 // was kept off by the cap only if, uncapped, it would have
                 // taken the slot from this holder.
                 DropSkipsSince(skipMark, item, itemScore);
+                DropSkipsSince(m_eff.skipped, m_eff.skippedIDs, effectSkipMark, item, itemScore);
             }
         }
 
@@ -1303,15 +1521,19 @@ namespace Huginn::Core::SlotAlloc
                 // Passes 2b and 4 (refill) note nothing; pass 2 notes a key
                 // nothing fits. R10: no wildcard re-run -- the fill places
                 // ranked rows only (the wildcard has its own passes).
-                const auto best = FindBest(config, m_ids, m_names, config.skipEquipped, /*useCap=*/true);
+                bool byEffect = false;
+                const auto best = FindBest(config, m_ids, m_names, config.skipEquipped, /*useCap=*/true,
+                    /*noteSkips=*/true, &byEffect);
                 if (!best) {
                     if (!refill) Note({ EventKind::NoCandidate, static_cast<std::uint32_t>(idx) });
                     continue;
                 }
                 const auto& c = m_in.candidates[*best];
                 Place(idx, Kind::Normal, *best);
+                m_state[idx].byEffect = byEffect;
                 Assign(c.formID, c.name);
                 m_cap.Add(c.capClass);
+                EffectAdd(*best);
             }
         }
 
@@ -1778,14 +2000,19 @@ namespace Huginn::Core::SlotAlloc
             if (to == npos) return npos;
 
             const auto& dc = cands[d];
-            const auto& wc = cands[m_state[to].src];
+            const std::uint32_t wsrc = m_state[to].src;
+            const auto& wc = cands[wsrc];
             Recount();
             const bool dOnPage = m_state[w.seat].kind == Kind::Normal && m_state[w.seat].src == d;
             m_cap.Remove(wc.capClass);
-            if (dOnPage) m_cap.Remove(dc.capClass);
+            EffectRemove(wsrc);
+            if (dOnPage) {
+                m_cap.Remove(dc.capClass);
+                EffectRemove(d);
+            }
             const bool capped = slots[to].regular;
-            const Cap dCap = capped ? CapOf(dc.capClass) : m_p.NoCap();
-            const Cap wCap = capped ? CapOf(wc.capClass) : m_p.NoCap();
+            const Cap dCap = capped ? FullCapOf(d) : m_p.NoCap();
+            const Cap wCap = capped ? FullCapOf(wsrc) : m_p.NoCap();
             Recount();
             return m_p.Greater(m_p.Apply(m_p.Raw(dc), dCap), m_p.Apply(m_p.Raw(wc), wCap)) ? to : npos;
         }

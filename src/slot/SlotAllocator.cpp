@@ -6,6 +6,7 @@
 #include "telemetry/SoakMetrics.h"
 #include "core/SlotAllocStateless.h"   // 0.24.29: the memoryless page for the combat upsert
 #include "core/StackIdentity.h"
+#include "core/EffectRepeat.h"
 #include "core/EffectColumns.h"
 #include <algorithm>
 #include <format>
@@ -582,6 +583,7 @@ namespace Huginn::Slot
                     break;
                 }
                 dst.back().seatMoved = s.seatMoved;
+                dst.back().effectRepeat = s.byEffect;
             }
         };
         toAssignments(out, nullptr, assignments);
@@ -657,6 +659,39 @@ namespace Huginn::Slot
                         pageIndex, settings.classFree, kept);
                 }
                 m_classCapLog[pageIndex] = std::move(kept);
+            }
+        }
+
+        // 0.24.61: what the effect repeat discount kept off the page, on
+        // change only: the row the class cap alone would have placed, and
+        // its cluster (core/EffectRepeat.h).
+        if (pageIndex < MAX_PAGES &&
+            Core::ClassCapActive(Core::EffectRepeat::EffectiveDiscount(settings.effectRepeat, settings.effectDiscount))) {
+            std::vector<std::string> keptNames;
+            for (const uint32_t i : out.effectSkipped) {
+                const RE::FormID id = in.candidates[i].formID;
+                const bool shown = std::any_of(assignments.begin(), assignments.end(),
+                    [id](const SlotAssignment& a) { return !a.IsEmpty() && a.formID == id; });
+                if (!shown) {
+                    keptNames.push_back(std::format("'{}' ({})", in.candidates[i].name,
+                        Core::EffectRepeat::Describe(in.candidates[i].effectKey)));
+                }
+            }
+            std::sort(keptNames.begin(), keptNames.end());
+            std::string kept;
+            for (const auto& k : keptNames) {
+                if (!kept.empty()) kept += ", ";
+                kept += k;
+            }
+            std::lock_guard<std::mutex> logLock(m_logMutex);
+            if (kept != m_effectRepeatLog[pageIndex]) {
+                if (kept.empty()) {
+                    SKSE::log::debug("[EffectRepeat] Page {}: nothing kept off", pageIndex);
+                } else {
+                    SKSE::log::debug("[EffectRepeat] Page {}: kept off, {} better of its kind and effect already "
+                        "shown: {}", pageIndex, settings.effectFree, kept);
+                }
+                m_effectRepeatLog[pageIndex] = std::move(kept);
             }
         }
 
@@ -796,6 +831,15 @@ namespace Huginn::Slot
                 break;
             }
             case SA::EventKind::HoldGaveWay: {
+                // 0.24.61: z / w are the class cap's and the effect repeat
+                // discount's terms together; the line prints them apart (the
+                // effect part when either side has one, and whether it decided
+                // the give-way).
+                auto EffectPart = [](const SA::Event& ev) -> std::string {
+                    if (ev.ez == 0.0 && ev.ew == 0.0) return {};
+                    return std::format(" (effect repeat {:+.3f} vs {:+.3f}{})", ev.ew, ev.ez,
+                        ev.byEffect ? ", decided it" : "");
+                };
                 // Scores, not utilities: the margin is a difference of scores
                 // (ln m), which a negative score cannot turn upside down.
                 const double holder = e.x + e.z;
@@ -811,10 +855,11 @@ namespace Huginn::Slot
                     const double p = e.sd > 0.0 ? Core::Challenger::NormalCdf((gap - minGap) / e.sd) : 1.0;
                     // bTestAllChallengers (0.24.13): e.d higher-ranked
                     // challengers missed the line before this one cleared it.
-                    SKSE::log::debug("[Hold] Page {} slot {}: '{}' gives way to '{}' (s={:+.3f} vs {:+.3f}{}: "
+                    SKSE::log::debug("[Hold] Page {} slot {}: '{}' gives way to '{}' (s={:+.3f} vs {:+.3f}{}{}: "
                         "{:+.3f} > ln m {:.3f} + z {:.2f} x sd {:.3f}, P {:.2f}{})",
                         pageIndex, e.a, candidates[e.b].GetName(), candidates[e.c].GetName(), e.y, e.x,
-                        e.capped ? std::format("; class cap {:+.3f} vs {:+.3f}", e.w, e.z) : std::string{},
+                        e.capped ? std::format("; class cap {:+.3f} vs {:+.3f}", e.w - e.ew, e.z - e.ez) : std::string{},
+                        EffectPart(e),
                         gap, minGap, z, e.sd, p,
                         e.d != SA::kNone ? std::format("; {} higher challenger(s) missed the line", e.d) : std::string{});
                     break;
@@ -822,9 +867,9 @@ namespace Huginn::Slot
                 const double logMargin = Core::LogHoldMargin(SlotSettings::GetSingleton().ChallengerMargin());
                 if (e.capped) {
                     SKSE::log::debug("[Hold] Page {} slot {}: '{}' gives way to '{}' (s={:+.3f} vs {:+.3f}; "
-                        "class cap {:+.3f} vs {:+.3f}: {:+.3f} > ln m {:.3f})",
+                        "class cap {:+.3f} vs {:+.3f}{}: {:+.3f} > ln m {:.3f})",
                         pageIndex, e.a, candidates[e.b].GetName(), candidates[e.c].GetName(), e.y, e.x,
-                        e.w, e.z, challenger - holder, logMargin);
+                        e.w - e.ew, e.z - e.ez, EffectPart(e), challenger - holder, logMargin);
                 } else {
                     SKSE::log::debug("[Hold] Page {} slot {}: '{}' gives way to '{}' (s={:+.3f} vs {:+.3f}, {:+.3f} > ln m {:.3f})",
                         pageIndex, e.a, candidates[e.b].GetName(), candidates[e.c].GetName(), e.y, e.x,

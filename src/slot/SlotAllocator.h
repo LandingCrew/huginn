@@ -283,6 +283,7 @@ namespace Huginn::Slot
         // What the class cap kept off each page last pass (its [SlotClassCap] line),
         // so [SlotClassCap] logs when that changes, not every pass. m_logMutex.
         mutable std::array<std::string, MAX_PAGES> m_classCapLog{};
+        mutable std::array<std::string, MAX_PAGES> m_effectRepeatLog{};   // 0.24.61, as m_classCapLog
 
         /// Should this placement be logged? Returns why (for the debug line), or
         /// nullptr to stay quiet, and records the placement either way.

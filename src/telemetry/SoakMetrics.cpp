@@ -44,6 +44,17 @@ namespace Huginn::Telemetry
         static_assert(ClassifySlotChange(false, false, false, false, true, Expired, true) == Remembrance);
         static_assert(ClassifySlotChange(false, false, false, true, false, Expired, true) == Override);
         static_assert(ClassifySlotChange(true, false, false, false, false, Unheld, true) == Fill);
+        // 0.24.61: the effect repeat discount names a ranking change only.
+        static_assert(ClassifySlotChange(false, false, false, false, false, Expired, false, true) == EffectRepeat);
+        static_assert(ClassifySlotChange(false, false, false, false, false, Unheld, false, true) == EffectRepeat);
+        static_assert(ClassifySlotChange(false, false, false, false, false, Used, false, true) == Used);
+        static_assert(ClassifySlotChange(false, false, false, false, false, Seated, false, true) == Seated);
+        static_assert(ClassifySlotChange(false, false, false, false, false, Upsert, false, true) == Upsert);
+        static_assert(ClassifySlotChange(true, false, false, false, false, Expired, false, true) == Fill);
+        static_assert(ClassifySlotChange(false, true, false, false, false, Expired, false, true) == Clear);
+        static_assert(ClassifySlotChange(false, false, false, true, false, Expired, false, true) == Override);
+        static_assert(ClassifySlotChange(false, false, false, false, true, Expired, false, true) == Wildcard);
+        static_assert(ClassifySlotChange(false, false, false, false, false, Page, false, true) == Page);
 
         // BucketChallengerRatio works on scores now (std::log is not
         // constexpr); its edges are checked on the host, against the old
@@ -152,7 +163,8 @@ namespace Huginn::Telemetry
                 ++counted;
                 if (change.bounce) {
                     m_bounces.fetch_add(1, std::memory_order_relaxed);
-                    if (change.cause == SlotChange::Expired || change.cause == SlotChange::Unheld) {
+                    if (change.cause == SlotChange::Expired || change.cause == SlotChange::Unheld ||
+                        change.cause == SlotChange::EffectRepeat) {
                         m_bouncesHold.fetch_add(1, std::memory_order_relaxed);
                     }
                 }

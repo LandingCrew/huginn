@@ -657,11 +657,32 @@ namespace Huginn::Slot
             const bool visible = nowEmpty != slot.shownEmpty ||
                 (!nowEmpty && shown.name != slot.shownName);
 
+            // 0.24.61: the item the effect repeat discount asks for on this
+            // key, remembered while the allocation keeps asking for it (the
+            // lock may show the old item for a while), forgotten when it asks
+            // for something else.
+            if (i < newAssignments.size()) {
+                const auto& raw = newAssignments[i];
+                if (!raw.IsEmpty() && raw.effectRepeat) {
+                    slot.effectFormID = raw.formID;
+                    slot.effectUniqueID = raw.uniqueID;
+                } else if (raw.IsEmpty() || raw.formID != slot.effectFormID || raw.uniqueID != slot.effectUniqueID) {
+                    slot.effectFormID = 0;
+                    slot.effectUniqueID = 0;
+                }
+            }
+            const bool byEffect = slot.effectFormID != 0 && !nowEmpty && shown.formID == slot.effectFormID &&
+                                  shown.uniqueID == slot.effectUniqueID;
+
             if (changed && visible && !m_churnBaseline) {
                 const auto cause = Telemetry::ClassifySlotChange(slot.shownEmpty, nowEmpty,
                     filledBeforeDedup[i] && nowEmpty, shown.IsOverride(),
                     shown.IsWildcard() || slot.shownWildcard, slot.releaseCause,
-                    shown.IsRemembered() || slot.shownRemembered);
+                    shown.IsRemembered() || slot.shownRemembered, byEffect);
+                if (byEffect) {
+                    slot.effectFormID = 0;   // counted once
+                    slot.effectUniqueID = 0;
+                }
 
                 // The item that left: no combat-upsert challenger for a while
                 // (core::CombatUpsertMemory). A page switch is not a departure.
@@ -682,7 +703,8 @@ namespace Huginn::Slot
                 std::optional<Core::SlotScore> incumbentScore;
                 std::optional<double> sigmaDelta;
                 if (!scored.empty() &&
-                    (cause == Telemetry::SlotChange::Expired || cause == Telemetry::SlotChange::Unheld)) {
+                    (cause == Telemetry::SlotChange::Expired || cause == Telemetry::SlotChange::Unheld ||
+                     cause == Telemetry::SlotChange::EffectRepeat)) {
                     const Scoring::ScoredCandidate* incumbentRow = nullptr;
                     const Scoring::ScoredCandidate* shownRow = nullptr;
                     for (const auto& sc : scored) {

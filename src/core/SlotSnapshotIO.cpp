@@ -305,6 +305,16 @@ namespace Huginn::Core::SlotAlloc
             for (const auto& c : in.candidates) out += std::format(" {}", Num(c.sd));
             out += '\n';
         }
+        // 0.24.61: the effect repeat discount -- its settings and every row's
+        // cluster key, when any row has one (without one the settings change
+        // nothing, and the recorded fixtures stay as they were written).
+        if (std::any_of(in.candidates.begin(), in.candidates.end(),
+                [](const CandidateRec& c) { return c.effectKey != 0; })) {
+            out += std::format("EFF {} {} {}\n", Bit(s.effectRepeat), Num(s.effectDiscount), s.effectFree);
+            out += "EKEY";
+            for (const auto& c : in.candidates) out += std::format(" {:x}", c.effectKey);
+            out += '\n';
+        }
         // R10: the wildcard key's input, when it asks for anything.
         if (in.wildcard.pinned != kNone || in.wildcard.roll) {
             const auto& w = in.wildcard;
@@ -469,6 +479,13 @@ namespace Huginn::Core::SlotAlloc
                 in.candidates.push_back(std::move(c));
             } else if (tag == "SD") {
                 for (auto& c : in.candidates) c.sd = tk.Real<double>();
+            } else if (tag == "EFF") {
+                auto& s = in.settings;
+                s.effectRepeat = tk.Flag();
+                s.effectDiscount = tk.Real<float>();
+                s.effectFree = tk.Int<std::uint32_t>();
+            } else if (tag == "EKEY") {
+                for (auto& c : in.candidates) c.effectKey = tk.Int<std::uint32_t>(16);
             } else if (tag == "WILD") {
                 auto& w = in.wildcard;
                 const auto pin = tk.Next();

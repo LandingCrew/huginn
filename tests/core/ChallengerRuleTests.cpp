@@ -877,3 +877,60 @@ TEST_CASE("bTestAllChallengers: no swap-back on fixed beliefs, and the pages set
         CHECK(pastHigher > 0);
     }
 }
+
+TEST_CASE("effect repeat discount: no swap-back on fixed beliefs, and the pages settle (property test)")
+{
+    // 0.24.61: R9's worlds with the effect repeat discount on: every row in
+    // one of a few clusters (or exempt), x0.25-0.75, one or two free. An
+    // item's term is its rank in its cluster on the page, the same rows
+    // counted for a holder and for its challenger, so the line stays
+    // symmetric: no reversal, and with nothing moving the page settles --
+    // with the challenger rule and with the fixed margin.
+    for (const bool withBeliefs : { true, false }) {
+        std::mt19937 rng(withBeliefs ? 20261206u : 20261207u);
+        T::SyntheticGenerator gen(withBeliefs ? 81 : 82,
+            T::SyntheticSpec{ .exoticSettings = true, .formPool = 40, .maxCandidates = 30 });
+        int worlds = 0, giveWays = 0, byEffect = 0, swapBacks = 0, unsettled = 0;
+        for (int s = 0; s < 600; ++s) {
+            FixedWorld w = MakeWorld(rng, gen);
+            std::uniform_int_distribution<int> cluster(0, 3);   // 0 = exempt
+            for (auto& c : w.in.candidates) c.effectKey = static_cast<std::uint32_t>(cluster(rng));
+            w.in.settings.effectRepeat = true;
+            const float discounts[] = { 0.25f, 0.5f, 0.75f };
+            w.in.settings.effectDiscount = discounts[s % 3];
+            w.in.settings.effectFree = (s % 2) + 1u;
+            const auto policy = SA::LogScorePolicy::From(w.in.settings);
+            std::set<std::pair<std::uint32_t, std::uint32_t>> beaten;
+            SA::Input in = w.in;
+            in.beliefs = withBeliefs ? &w.table : nullptr;
+            std::uniform_int_distribution<int> dt(0, 30);
+            int late = 0;
+            const int passes = 12;
+            for (int p = 0; p < passes; ++p) {
+                in.nowNs += static_cast<std::int64_t>(dt(rng)) * 100'000'000LL;
+                const auto out = SA::Allocate(in, policy);
+                for (const auto& e : out.events) {
+                    if (e.kind != SA::EventKind::HoldGaveWay) continue;
+                    ++giveWays;
+                    if (e.byEffect) ++byEffect;
+                    if (p >= passes - 3) ++late;
+                    if (beaten.contains({ e.b, e.c })) ++swapBacks;
+                    beaten.insert({ e.c, e.b });
+                }
+                in.memory = out.memory;
+                in.generationMatches = out.generationMatches;
+            }
+            INFO("world " << s << " beliefs " << withBeliefs);
+            CHECK(late == 0);
+            unsettled += late > 0 ? 1 : 0;
+            ++worlds;
+        }
+        MESSAGE("effect repeat on, " << std::string(withBeliefs ? "challenger rule" : "fixed margin") << ": "
+                << giveWays << " give-ways in " << worlds << " worlds (" << byEffect << " decided by the discount), "
+                << swapBacks << " swap-backs, " << unsettled << " unsettled");
+        CHECK(swapBacks == 0);
+        CHECK(unsettled == 0);
+        CHECK(giveWays > 100);
+        CHECK(byEffect > 0);
+    }
+}
