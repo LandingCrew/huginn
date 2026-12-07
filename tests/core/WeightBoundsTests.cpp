@@ -792,14 +792,12 @@ TEST_CASE("weight bounds: FitPrior::kSigmaDense is fitlib.Model's sig_dense")
     // `class Model`'s __init__, as the generator's ast walk does (not the
     // first `sig_dense=` anywhere in the file).
     std::string src = ReadFile("tools/fit/fitlib.py");
-    src.erase(std::remove(src.begin(), src.end(), ''), src.end());
-    const auto cls = src.find("
-class Model:");
+    src.erase(std::remove(src.begin(), src.end(), '\r'), src.end());
+    const auto cls = src.find("\nclass Model:");
     REQUIRE(cls != std::string::npos);
     const auto init = src.find("def __init__(", cls);
     REQUIRE(init != std::string::npos);
-    REQUIRE(src.find("
-class ", cls + 1) > init);   // Model's own __init__
+    REQUIRE(src.find("\nclass ", cls + 1) > init);   // Model's own __init__
     const auto end = src.find("):", init);            // the signature's end
     REQUIRE(end != std::string::npos);
     const std::string sig = src.substr(init, end - init);
