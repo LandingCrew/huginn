@@ -15,6 +15,9 @@ Inputs and outputs (nothing is written into the repository):
             synthetic decisions from real contexts). load() merges it into the
             log's data when the variable is set, and only then; fitlib trains on
             those decisions with their weights and never evaluates them.
+  missed    HUGINN_FIT_MISSED=<weight>: missed-opportunity decisions (missed.py, a prototype)
+            built from the log's own nothing records; merged after synth's when the variable
+            is set to a weight > 0, and only then. Trained on theta only, never evaluated.
 
 v3.pkl is written by v3load.py from the player's own log; it is not
 untrusted input, but do not load a v3.pkl from anywhere else (nor a
@@ -92,6 +95,11 @@ def load():
     if syn:
         import synth             # a sibling script, as the others import common and fitlib
         print(synth.merge_file(D, syn), file=sys.stderr)
+    if os.environ.get('HUGINN_FIT_MISSED'):
+        import missed            # a sibling script (missed.py): off unless the variable is set
+        line = missed.merge_from_env(D)
+        if line:
+            print(line, file=sys.stderr)
     for d in D['decs']:
         c = D['ctxs'].get(d['ctxkey']) if d['ctxkey'] else None
         d['C'] = c
