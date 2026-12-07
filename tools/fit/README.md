@@ -391,6 +391,43 @@ free parameters, lbfgs_box against the exact optimum of box-constrained quadrati
 nothing, the export: a pinned weight's precision the dense prior's, the recent rows fitted) and
 `test_synth.py` (on by default once synthetic decisions are merged).
 
+### missed.py -- missed opportunities (a prototype, 2026-12-07)
+
+The learner trains on picks only; a need episode that ends with nothing used is logged and never
+trained on. `HUGINN_FIT_MISSED=<w>` (any script; `common.load()` merges after synth.py's) turns
+each such episode into one weak "not this" on theta. Unset, empty or 0: nothing is merged, and
+the dataset, the loss, the folds, the online chunks and the fit are bit-identical to the code
+before it (checked on the 2026-12-07 logs: every array of `build()` and a fit's p since 0.24.34;
+tested in `test_missed.py`). The same commit fixes `build()` on logs that straddle a
+`CAP_MEANING_CHANGES` version (0.24.34): the warning's loop reused the name `cols`, so the dataset
+came back with the three restore columns as its column names, `recent_<family>` was read from
+them, and `Model` failed in `scope_reach`; every array but `REC` was right.
+
+- **Which episodes.** One whose every stretch wrote a `nothing` record (its `end` record and,
+  since 0.23.51, a `lap` record for each earlier stretch); answered in any stretch, it is not
+  missed. It is placed at the end record's seq, so the online replay learns it only once the
+  episode is over.
+- **The choice set.** The rows of the episode's onset context (the lap-0 record's: "a need
+  started while the page showed an answer", the game's opportunity) that are on a key (`shown`),
+  not in use (`equipped`), and answer the need: cap(i) > 0 on a positive obvious pair of it. None:
+  no decision.
+- **The situation.** The need alone, at its onset value: the evidence moves theta[need][.] and
+  no other need's row, so an item kept on a key while its own need is off (a heal potion at full
+  health) is not touched. No recent_<family>, no b, no menu cost, no row features.
+- **The outcome.** The outside option at a fixed utility, `HUGINN_FIT_MISSED_U0` (default 0:
+  "nothing" is worth what an item the need does not lift is), never a parameter (`U0M`).
+- **The weight.** `w` per episode (a real pick weighs 1), capped at 1.
+- Like synth.py's decisions they are `SYN` (trained on, never evaluated: the honest gate reads
+  real picks only), `W` and `BOFF`; `MISSED` marks them, so the weight bounds' `auto` still
+  follows synth.py's decisions only. Their rows add no item (b's layout is the one without them).
+  `Model.loss` fits the other decisions with the unchanged code on the dataset without them and
+  the missed ones through a compact path (their few rows), so a fit with 16,000 of them costs
+  about 1.6 times one without. `Model.info` leaves them out. `export.py` with the variable set
+  would export theta fitted with them; the game's online update has no such step yet (a picks
+  bootstrap carries no outside option), so it is a study switch, not a shipping one.
+
+The study that tried it: `analysis/2026-12-07/missed/` (its scripts; the results are in the commit that added them).
+
 ### run_full.sh -- the whole pipeline
 
 `bash tools/fit/run_full.sh <work dir> [--char ID] [--skse DIR] [--spec NAME] [--stop-after N] [--dry-run]`
@@ -459,6 +496,8 @@ export.py). `--write-golden` rewrites
 | `bootstrap.py` | The bootstrap format, version 1: document, deterministic text, validation, item keys. No numpy. |
 | `test_fit.py` | The tests above. |
 | `test_synth.py` | synth.py's tests: the scenario file, `skill_matches_hand`, the budget, determinism, the labels, the merge and fitlib's reading. |
+| `missed.py` | Missed-opportunity decisions from the log's unanswered need episodes; merged by `common.load()` when `HUGINN_FIT_MISSED` is a weight > 0. Theta only, trained on, never evaluated. |
+| `test_missed.py` | missed.py's tests: off changes nothing, the episodes, the need alone, the real arrays and folds unchanged, never evaluated, the bounds' auto, the compact loss against a reference and finite differences. |
 
 ## Reading logs written by 0.23.55 and later
 

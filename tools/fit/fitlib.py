@@ -330,9 +330,19 @@ def bounds_on(S, bounds=None):
     if bounds is not None:
         return tuple(tuple(r) for r in bounds)
     m = bounds_mode()
-    if m == 'off' or (m == 'auto' and 'SYN' not in S):
+    if m == 'off' or (m == 'auto' and not rule_synthetic(S)):
         return None
     return read_bounds()
+
+
+def rule_synthetic(S):
+    """Whether S holds synth.py's rule-labelled decisions (the weight bounds' `auto`): synthetic
+    decisions other than missed.py's missed opportunities (MISSED), which assume no bound."""
+    if 'SYN' not in S:
+        return False
+    if 'MISSED' not in S:
+        return True
+    return bool((np.asarray(S['SYN']) & ~np.asarray(S['MISSED'])).any())
 
 
 def theta_bounds(needs, cols, rules, K=None, J=None):
@@ -463,8 +473,8 @@ def build(D, include_nothing=True, latest_caps=False, v2=None, since=None, until
                 and (lo is None or version(d['build']) >= lo) and (hi is None or version(d['build']) <= hi)]
     if not decs:
         raise ValueError(f'no decisions to fit (builds {since or "any"} .. {until or "any"})')
-    for v, cols in meaning_changes_spanned({d['build'] for d in decs}):
-        warnings.warn(f"the kept logs straddle {v}, where {', '.join(cols)} changed meaning "
+    for v, changed in meaning_changes_spanned({d['build'] for d in decs}):
+        warnings.warn(f"the kept logs straddle {v}, where {', '.join(changed)} changed meaning "
                       f"(CAP_MEANING_CHANGES): fit since='{v}', or until a build before it", stacklevel=2)
     if any(version(v) is None for v in split_at):
         raise ValueError(f'split_at: {list(split_at)} are not all versions (0.23.41)')
@@ -514,7 +524,7 @@ def build(D, include_nothing=True, latest_caps=False, v2=None, since=None, until
                 continue
             seen.add(key)
             rows.append((r, is_ch))
-        if d['out'] != 'nothing':
+        if d['out'] != 'nothing' and ch is not None:      # a missed opportunity (missed.py) chose no row
             taken[d['ctxkey']].add((ch[FORM], ch[UID]))
         recs.append((d, rows))
     R = max(len(rows) for d, rows in recs)
@@ -527,6 +537,12 @@ def build(D, include_nothing=True, latest_caps=False, v2=None, since=None, until
         W = np.ones(Dn)                       # each decision's weight in the likelihood
         SYN = np.zeros(Dn, dtype=bool)        # trained on, never evaluated
         BOFF = np.zeros((Dn, R), dtype=bool)  # rows that read no b: every row of a synthetic decision
+    # Missed opportunities (missed.py, HUGINN_FIT_MISSED): synthetic decisions whose outcome is the
+    # outside option at a fixed utility; U0M and MISSED exist only when there are some.
+    has_missed = any(d.get('missed') for d, _ in recs)
+    if has_missed:
+        U0M = np.full(Dn, -np.inf)             # the fixed outside utility of a missed opportunity
+        MISSED = np.zeros(Dn, dtype=bool)
     CAPID = np.full((Dn, R), ncap, dtype=np.int32)
     XA = np.zeros((Dn, R, len(xcol)), dtype=np.float64)
     COV = np.zeros((Dn, R), dtype=np.float64)          # covered(i), 0 before 0.23.46
@@ -561,6 +577,9 @@ def build(D, include_nothing=True, latest_caps=False, v2=None, since=None, until
         if syn:
             W[di] = float(d.get('w', 1.0))
             SYN[di] = True
+        if has_missed and d.get('missed'):
+            U0M[di] = float(d.get('u0', 0.0))
+            MISSED[di] = True
         cands = join_v2(v2, d) if (v2 is not None and d['out'] != 'nothing' and not syn) else None
         v2ok[di] = cands is not None
         for ri, (r, is_ch) in enumerate(rows):
@@ -582,7 +601,9 @@ def build(D, include_nothing=True, latest_caps=False, v2=None, since=None, until
             INHA[di, ri] = 0.0 if (on_page or syn) else 1.0
             if syn:
                 BOFF[di, ri] = True
-            ITEM[di, ri] = items.setdefault(r[FORM], len(items))
+            # a missed opportunity (missed.py) reads no b: its rows add no item, so b's layout is the
+            # one without them
+            ITEM[di, ri] = items.get(r[FORM], 0) if (has_missed and d.get('missed')) else items.setdefault(r[FORM], len(items))
             if r[FLAGS] & F['shown'] and r[SLOT] >= 0:
                 SLOTA[di, ri] = min(r[SLOT], 7)
             if r[UTIL] is not None:
@@ -619,6 +640,8 @@ def build(D, include_nothing=True, latest_caps=False, v2=None, since=None, until
                segments=segment_names(list(split_at)), recency_names=rec_names)
     if has_syn:
         out.update(W=W, SYN=SYN, BOFF=BOFF)
+    if has_missed:
+        out.update(U0M=U0M, MISSED=MISSED)
     return out
 
 
@@ -667,6 +690,8 @@ def recent_families(D, decs, cols, caps, taus):
     times = {k: [t for t, _ in v] for k, v in timeline.items()}
     M = np.zeros((len(decs), len(famj) * len(taus)))
     for i, d in enumerate(decs):
+        if d.get('missed'):                         # a missed opportunity reads its need only (missed.py)
+            continue
         key = (d['launch'], d.get('gen', 1))
         lst = timeline.get(key)
         if not lst:
@@ -694,7 +719,7 @@ def recent_families(D, decs, cols, caps, taus):
 def subset(S, idx):
     out = dict(S)
     for k in ('CAPID', 'X', 'COV', 'MASK', 'INHA', 'ITEM', 'SLOT', 'UTIL', 'V2', 'LRN', 'LMUM', 'ELIG', 'CLS', 'Y', 'N',
-              'IN', 'OUT', 'LA', 'SEG', 'REC', 'v2ok', 'W', 'SYN', 'BOFF'):
+              'IN', 'OUT', 'LA', 'SEG', 'REC', 'v2ok', 'W', 'SYN', 'BOFF', 'U0M', 'MISSED'):
         if k in S:                  # a hand-made dataset (the tests) may lack the v2-derived arrays
             out[k] = S[k][idx]
     out['meta'] = [S['meta'][i] for i in idx]
@@ -1345,9 +1370,13 @@ class Model:
                 u0 = np.where(S['SYN'], -np.inf, u0)
         else:
             u0 = np.full(Dn, -np.inf)
+        if 'U0M' in S:            # a missed opportunity (missed.py): the outside option at its fixed utility
+            u0 = np.where(S['MISSED'], S['U0M'], u0)
         return s, logit, u0
 
     def loss(self, S, p, Fm=None, prior=True):
+        if 'MISSED' in S and S['MISSED'].any():
+            return self._loss_with_missed(S, p, Fm, prior)
         q = self.unpack(p)
         s, logit, u0 = self.scores(S, p, Fm)
         Dn, R = logit.shape
@@ -1364,6 +1393,8 @@ class Model:
         if Wd is not None:
             G *= Wd[:, None]
         Gr = G[:, :R]; Go = G[:, R]
+        if 'U0M' in S:                                      # a missed opportunity's u0 is fixed: no gradient
+            Go = np.where(S['MISSED'], 0.0, Go)
         grad = np.zeros(self.P)
         N = self.Nmat(S)
         if self.theta:
@@ -1408,8 +1439,74 @@ class Model:
                 a, b = self.off['w']; f += 0.5 * (p[a:b] ** 2).sum() / self.sig_w ** 2; grad[a:b] += p[a:b] / self.sig_w ** 2
         return f, grad, logp, P
 
+    # -- missed opportunities (missed.py) --------------------------------------------------------
+    # A missed opportunity reads theta only: its rows' scores are the need term n^T Theta a_i (no b,
+    # no menu cost, no row features), against the outside option at its fixed utility U0M. The
+    # other decisions are fitted by the code above on S without them (subset), so their part of
+    # the loss is computed exactly as in a fit without missed opportunities; the missed ones go
+    # through a compact path (their few rows, not the dataset's R columns and every cap).
+    def _missed_split(self, S):
+        c = getattr(self, '_missed_cache', None)
+        if c is not None and c[0] is S:
+            return c[1]
+        miss = np.asarray(S['MISSED'])
+        ridx = np.where(~miss)[0]
+        midx = np.where(miss)[0]
+        Sreal = subset(S, ridx)
+        mask = S['MASK'][midx]
+        dec, row = np.nonzero(mask)                         # row-major: each decision's rows contiguous
+        A = S['CapMat'][S['CAPID'][midx][dec, row]].copy()  # rows x J: cap(i)
+        Xr = S['X'][midx][dec, row]                         # rows x cross
+        for x, j in enumerate(S['xcol']):
+            A[:, j] += Xr[:, x]                             # the cross-features scale their columns
+        Nm = S['N'][midx]
+        if self.bias_need:
+            Nm = np.hstack([Nm, np.zeros((len(midx), 1))])  # no bias: the need alone
+        starts = np.searchsorted(dec, np.arange(len(midx)))
+        if len(midx) and (np.diff(np.append(starts, len(dec))) <= 0).any():
+            raise ValueError('a missed opportunity without a row')
+        data = {'ridx': ridx, 'midx': midx, 'S': Sreal, 'A': A, 'dec': dec, 'starts': starts, 'N': Nm,
+                'W': S['W'][midx] if 'W' in S else np.ones(len(midx)), 'U0': S['U0M'][midx]}
+        self._missed_cache = (S, data)
+        return data
+
+    def _missed_part(self, c, p):
+        """(f, d f / d theta (K x J), logp per missed decision) of the missed opportunities."""
+        th = self.theta_read(self.unpack(p)['theta'])
+        NT = c['N'] @ th                                    # Dm x J
+        dec, st = c['dec'], c['starts']
+        s = np.einsum('rj,rj->r', NT[dec], c['A'])
+        m = np.maximum(np.maximum.reduceat(s, st), c['U0'])
+        e = np.exp(s - m[dec])
+        Z = np.add.reduceat(e, st) + np.exp(c['U0'] - m)
+        logp = c['U0'] - m - np.log(Z)
+        f = -(c['W'] * logp).sum()
+        G = (c['W'] / Z)[dec] * e                           # d f / d s_row (the outcome is the outside option)
+        E = np.add.reduceat(G[:, None] * c['A'], st, axis=0)
+        return f, c['N'].T @ E, logp
+
+    def _loss_with_missed(self, S, p, Fm=None, prior=True):
+        c = self._missed_split(S)
+        Fr = Fm[c['ridx']] if Fm is not None else None
+        f, grad, logp_r, P_r = self.loss(c['S'], p, Fr, prior)
+        Dn = len(S['Y'])
+        logp = np.zeros(Dn); logp[c['ridx']] = logp_r
+        P = np.zeros((Dn, P_r.shape[1])); P[c['ridx']] = P_r
+        if self.theta:
+            fm, gT, logp_m = self._missed_part(c, p)
+            if self.fixed is not None:
+                gT = np.where(self.fixed, 0.0, gT)
+            a, b = self.off['theta']
+            f += fm; grad[a:b] += gT.ravel()
+            logp[c['midx']] = logp_m
+        return f, grad, logp, P
+
     def info(self, S, p, Fm=None):
-        """P4: per-weight information sum_d Var_p(x_kj) over the choice set and the outside option."""
+        """P4: per-weight information sum_d Var_p(x_kj) over the choice set and the outside option.
+        Missed opportunities (missed.py) are left out."""
+        if 'MISSED' in S and S['MISSED'].any():
+            keep = np.where(~S['MISSED'])[0]
+            return self.info(subset(S, keep), p, Fm[keep] if Fm is not None else None)
         _, _, _, P = self.loss(S, p, Fm, prior=False)
         Dn, R1 = P.shape; R = R1 - 1
         ncap = S['CapMat'].shape[0]
