@@ -37,7 +37,7 @@
 //   WHNAME =<name>                             (0.24.6: one per name a slot lock holds, kept out of the draw)
 //   OVR  <formID> <uniqueID> <key> <condition> <category> <pinned> <equipped> <playerEquipped> <matchMask> <capClass> =<name>
 //   HOLD <slot> <formID>                       (active Remembrance holds)
-//   MEM <seats x10> | <lastPlaced x10> | <claims x10>
+//   MEM <seats x10> | <lastPlaced x10> | <claims x10> [| <effectRank x10>]   (0.24.61: the last part when any rank is set)
 //   DEP <slot> <key> <leftAtNs> <key> <leftAtNs> <key> <leftAtNs>   (non-empty rows)
 //   OUT gen=<0|1> cleared=<0|1>                (the recorded result, optional)
 //   A <kind> <formID> <uniqueID> <key> <seatMoved> =<name>          (one per slot)

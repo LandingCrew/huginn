@@ -61,6 +61,11 @@ namespace Huginn::Core::SlotAlloc
             for (const auto k : m.lastPlaced) out += std::format(" {:x}", k);
             out += " |";
             for (const auto k : m.homeClaims) out += std::format(" {:x}", k);
+            // 0.24.61: the effect repeat discount's seated order, when any is set.
+            if (std::any_of(m.effectRank.begin(), m.effectRank.end(), [](std::uint8_t r) { return r != 0; })) {
+                out += " |";
+                for (const auto r : m.effectRank) out += std::format(" {}", r);
+            }
             out += '\n';
             for (std::size_t j = 0; j < kMaxSlots; ++j) {
                 const auto& row = m.departed[j];
@@ -161,6 +166,15 @@ namespace Huginn::Core::SlotAlloc
             for (auto& k : m.lastPlaced) k = tk.Int<std::uint64_t>(16);
             if (tk.Next() != "|") return false;
             for (auto& k : m.homeClaims) k = tk.Int<std::uint64_t>(16);
+            m.effectRank.fill(0);
+            if (tk.ok && !tk.Done()) {
+                if (tk.Next() != "|") return false;
+                for (auto& r : m.effectRank) {
+                    const auto v = tk.Int<unsigned>();
+                    if (v > 255u) return false;
+                    r = static_cast<std::uint8_t>(v);
+                }
+            }
             return tk.ok && tk.Done();
         }
 

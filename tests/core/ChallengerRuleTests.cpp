@@ -882,9 +882,9 @@ TEST_CASE("effect repeat discount: no swap-back on fixed beliefs, and the pages 
 {
     // 0.24.61: R9's worlds with the effect repeat discount on: every row in
     // one of a few clusters (or exempt), x0.25-0.75, one or two free. An
-    // item's term is its rank in its cluster on the page, the same rows
-    // counted for a holder and for its challenger, so the line stays
-    // symmetric: no reversal, and with nothing moving the page settles --
+    // item's term counts the rows of its cluster standing ahead of it, a
+    // challenger every one on the page, a holder those ahead of where it
+    // stands, so no swap is answered by a swap back, and with nothing moving the page settles --
     // with the challenger rule and with the fixed margin.
     for (const bool withBeliefs : { true, false }) {
         std::mt19937 rng(withBeliefs ? 20261206u : 20261207u);
@@ -906,6 +906,7 @@ TEST_CASE("effect repeat discount: no swap-back on fixed beliefs, and the pages 
             std::uniform_int_distribution<int> dt(0, 30);
             int late = 0;
             const int passes = 12;
+            std::vector<std::vector<SA::PageSlot>> pages;
             for (int p = 0; p < passes; ++p) {
                 in.nowNs += static_cast<std::int64_t>(dt(rng)) * 100'000'000LL;
                 const auto out = SA::Allocate(in, policy);
@@ -917,12 +918,20 @@ TEST_CASE("effect repeat discount: no swap-back on fixed beliefs, and the pages 
                     if (beaten.contains({ e.b, e.c })) ++swapBacks;
                     beaten.insert({ e.c, e.b });
                 }
+                pages.push_back(SA::PageOf(in, out));
                 in.memory = out.memory;
                 in.generationMatches = out.generationMatches;
             }
             INFO("world " << s << " beliefs " << withBeliefs);
             CHECK(late == 0);
-            unsettled += late > 0 ? 1 : 0;
+            // The page itself settles, not only the hold: the last four
+            // passes show the same items on the same keys (a page cycling
+            // through the fill, the seating or a rehome with no give-way
+            // would pass the event count).
+            const bool still = pages[passes - 1] == pages[passes - 4] && pages[passes - 2] == pages[passes - 4] &&
+                               pages[passes - 3] == pages[passes - 4];
+            CHECK(still);
+            unsettled += (late > 0 || !still) ? 1 : 0;
             ++worlds;
         }
         MESSAGE("effect repeat on, " << std::string(withBeliefs ? "challenger rule" : "fixed margin") << ": "
@@ -932,5 +941,120 @@ TEST_CASE("effect repeat discount: no swap-back on fixed beliefs, and the pages 
         CHECK(unsettled == 0);
         CHECK(giveWays > 100);
         CHECK(byEffect > 0);
+    }
+}
+
+TEST_CASE("effect repeat discount: under moving scores, no swap-back is cheaper than the plain hold's (property test)")
+{
+    // 0.24.61, the adversarial review's case 2: scores move every pass (a
+    // random walk), the effect repeat discount on, the class cap off. Under
+    // the plain hold a key that goes A -> B -> A needs the raw gap a - b to
+    // move by more than the two lines, L1 + L2: B had to clear L1 over A,
+    // then A clear L2 over B. With the discount read off a rank that
+    // follows the scores, a twin order flip re-rated a holder by ln d, and
+    // the key went A -> B -> A on a move as small as L1 + L2 - ln d. With
+    // the full score sticky to the incumbent, every swap-back whose
+    // clusters kept the same other rows on the page between the two
+    // give-ways still needs L1 + L2: the discount makes no swap-back
+    // cheaper than the hold already allows. Within 8 passes; the challenger
+    // rule and the fixed margin (with small margins, where ln d dwarfs them).
+    for (const bool withBeliefs : { true, false }) {
+        std::mt19937 rng(withBeliefs ? 20261208u : 20261209u);
+        T::SyntheticGenerator gen(withBeliefs ? 83 : 84,
+            T::SyntheticSpec{ .exoticSettings = true, .formPool = 40, .maxCandidates = 30 });
+        std::uniform_real_distribution<double> u(0.0, 1.0);
+        int worlds = 0, giveWays = 0, byEffect = 0, swapBacks = 0, checked = 0, violations = 0;
+        for (int s = 0; s < 300; ++s) {
+            FixedWorld w = MakeWorld(rng, gen);
+            std::uniform_int_distribution<int> cluster(0, 3);   // 0 = exempt
+            for (auto& c : w.in.candidates) c.effectKey = static_cast<std::uint32_t>(cluster(rng));
+            auto& set = w.in.settings;
+            set.effectRepeat = true;
+            const float discounts[] = { 0.25f, 0.5f, 0.75f };
+            set.effectDiscount = discounts[s % 3];
+            set.effectFree = (s % 2) + 1u;
+            set.classDiscount = 1.0f;                                    // the class cap off: one term to reason about
+            set.challengerMargin = static_cast<float>(0.25 * u(rng));    // L = ln(1 + m) <= 0.22
+            const auto policy = SA::LogScorePolicy::From(set);
+            SA::Input in = w.in;
+            in.beliefs = withBeliefs ? &w.table : nullptr;
+
+            std::map<std::uint32_t, std::uint32_t> keyOf;   // formID -> cluster
+            for (const auto& c : in.candidates) keyOf[c.formID] = c.effectKey;
+
+            struct Give
+            {
+                int pass;
+                std::uint32_t holder, challenger;   // formIDs
+                double x, y, line;                  // raw scores, the line cleared
+                std::vector<std::uint32_t> members; // the two clusters' other rows on the page as it was judged
+            };
+            std::vector<Give> gives;
+            std::set<std::uint32_t> shownBefore;   // the page the last pass left
+            std::set<std::uint32_t> shownNow;      // ...less the holders given way this pass, plus their challengers
+            auto membersOf = [&](std::uint32_t a, std::uint32_t b) {
+                std::vector<std::uint32_t> m;
+                const std::uint32_t ka = keyOf[a], kb = keyOf[b];
+                for (const auto f : shownNow) {
+                    if (f == a || f == b) continue;
+                    const std::uint32_t k = keyOf[f];
+                    if (k != 0 && (k == ka || k == kb)) m.push_back(f);
+                }
+                return m;
+            };
+
+            std::normal_distribution<double> step(0.0, 0.12);
+            const int passes = 40;
+            for (int p = 0; p < passes; ++p) {
+                in.nowNs += 300'000'000LL;
+                for (auto& c : in.candidates) c.score += step(rng);
+                std::stable_sort(in.candidates.begin(), in.candidates.end(),
+                    [](const SA::CandidateRec& a, const SA::CandidateRec& b) { return a.score > b.score; });
+                const auto out = SA::Allocate(in, policy);
+                shownNow = shownBefore;
+                for (const auto& e : out.events) {
+                    if (e.kind != SA::EventKind::HoldGaveWay) continue;
+                    ++giveWays;
+                    if (e.byEffect) ++byEffect;
+                    Give g{ p, in.candidates[e.b].formID, in.candidates[e.c].formID, e.x, e.y,
+                        e.sd >= 0.0 ? Threshold(e.sd, policy.minGap, policy.z) : policy.logMargin, {} };
+                    g.members = membersOf(g.holder, g.challenger);
+                    for (const auto& f : gives) {
+                        if (p - f.pass > 8 || f.holder != g.challenger || f.challenger != g.holder) continue;
+                        ++swapBacks;
+                        if (f.members != g.members) continue;   // a cluster changed between: not this property
+                        ++checked;
+                        // a = f.holder: the raw gap a - b at the first give-way and at the swap back.
+                        const double d1 = f.x - f.y;
+                        const double d2 = g.y - g.x;
+                        const bool ok = d2 - d1 > f.line + g.line - 1e-9;
+                        INFO("world " << s << " beliefs " << withBeliefs << " pass " << f.pass << " -> " << p
+                                      << ": gap moved " << (d2 - d1) << ", lines " << f.line << " + " << g.line);
+                        CHECK(ok);
+                        violations += ok ? 0 : 1;
+                    }
+                    // The holders judged after this one see the page without
+                    // this holder and with its challenger (a cluster can
+                    // lose its incumbent to a give-way earlier in the pass).
+                    shownNow.erase(g.holder);
+                    shownNow.insert(g.challenger);
+                    gives.push_back(std::move(g));
+                }
+                shownBefore.clear();
+                for (const auto& ps : SA::PageOf(in, out)) {
+                    if (ps.formID != 0) shownBefore.insert(ps.formID);
+                }
+                in.memory = out.memory;
+                in.generationMatches = out.generationMatches;
+            }
+            ++worlds;
+        }
+        MESSAGE("effect repeat, moving scores, " << std::string(withBeliefs ? "challenger rule" : "fixed margin") << ": "
+                << giveWays << " give-ways in " << worlds << " worlds (" << byEffect << " decided by the discount), "
+                << swapBacks << " swap-backs within 8 passes, " << checked << " with the clusters unchanged, "
+                << violations << " cheaper than the plain hold's");
+        CHECK(violations == 0);
+        CHECK(byEffect > 20);
+        CHECK(checked > 20);
     }
 }

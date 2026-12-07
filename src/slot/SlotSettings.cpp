@@ -4,7 +4,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <limits>
 #include <numeric>
 #include <set>
 #include "SlotClassifier.h"
@@ -250,7 +249,7 @@ namespace Huginn::Slot
         const bool effectOn = ini.GetBoolValue("SlotLocker", "bEffectRepeatDiscount", Core::EffectRepeat::kDefaultOn);
         const float effectDiscount = std::clamp(static_cast<float>(finiteOr(
             ini.GetDoubleValue("SlotLocker", "fEffectRepeatDiscount", Core::EffectRepeat::kDefaultDiscount),
-            Core::EffectRepeat::kDefaultDiscount)), 0.0f, 1.0f);
+            Core::EffectRepeat::kDefaultDiscount)), Core::EffectRepeat::kMinDiscount, 1.0f);
         const auto effectFree = static_cast<uint32_t>(std::clamp(
             ini.GetLongValue("SlotLocker", "iEffectFreeSlots", static_cast<long>(Core::EffectRepeat::kDefaultFree)),
             1L, static_cast<long>(MAX_SLOTS_PER_PAGE)));
@@ -258,11 +257,10 @@ namespace Huginn::Slot
         m_effectRepeatDiscount.store(effectDiscount, std::memory_order_release);
         m_effectFreeSlots.store(effectFree, std::memory_order_release);
         if (effectOn && effectDiscount < 1.0f) {
-            SKSE::log::info("[SlotSettings] Effect repeat discount: on Regular keys, the best {} of each kind and "
-                            "effect at full score, each one past that at x{:.2f} ({:+.3f} on mu); summons exempt"sv,
-                effectFree, effectDiscount,
-                effectDiscount > 0.0f ? std::log(static_cast<double>(effectDiscount))
-                                      : -std::numeric_limits<double>::infinity());
+            SKSE::log::info("[SlotSettings] Effect repeat discount: on Regular keys, the first {} of each kind and "
+                            "primary effect on the page (incumbents first) at full score, each one past that at "
+                            "x{:.2f} ({:+.3f} on mu); summons exempt"sv,
+                effectFree, effectDiscount, std::log(static_cast<double>(effectDiscount)));
         } else {
             SKSE::log::info("[SlotSettings] Effect repeat discount: off"sv);
         }

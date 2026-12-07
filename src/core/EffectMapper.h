@@ -301,7 +301,19 @@ namespace Huginn::Core::Effect
         // unlock rows open, read from their text; Lock::kUnknownReach when it
         // keeps none or one of them names no level (never dropped for a lock).
         int unlockReach = -1;
+        // 0.24.61 (core/EffectRepeat.h): the column of the item's costliest
+        // kept effect row -- the effect the game calls its primary
+        // (GetCostliestEffectItem: the one that sets a spell's school and
+        // icon) -- or _Count when no kept row has a cost (CostliestColumn).
+        Col costliest = Col::_Count;
     };
+
+    /// The column (EffectClass::col: a specific or a family) of the kept
+    /// direct row of `item` with the largest game cost (EffectRow::cost); a
+    /// tie to the earlier row; the self_harm family skipped (a consumable's
+    /// price, not its purpose). _Count when no kept row has a cost above 0
+    /// (an old dump, a perk-only item). `m` is MapItem's mapping of `item`.
+    [[nodiscard]] Col CostliestColumn(const ItemRecord& item, const ItemMapping& m) noexcept;
 
     /// The class of every effect in the table (index-aligned).
     [[nodiscard]] std::vector<EffectClass> ClassifyAll(const EffectTable& effects, const OverrideTable* overrides);

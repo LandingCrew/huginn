@@ -13,27 +13,46 @@
 // third frost spell is worth little on a page.
 //
 // The user's rule (2026-12-06): "get the highest per effect". On a Regular key
-// the highest-scoring item of each (kind, dominant effect) keeps its full
+// the first item of each (kind, primary effect) on the page keeps its full
 // score; each further item of that kind and effect competes at + ln d, + 2 ln d,
 // ... (`[SlotLocker] fEffectRepeatDiscount` = d on exp(score), the class cap's
-// arithmetic: ClassCapTerm) once `iEffectFreeSlots` of them rank above it on
-// the page. The allocation (core/SlotAllocCore.h) applies it; this file says
-// which items share an effect.
+// arithmetic: ClassCapTerm) once `iEffectFreeSlots` of them stand AHEAD of it
+// on the page. Ahead is sticky: an item that holds a key (its seat) stands
+// ahead of every item that does not, and holders keep the order they were
+// seated in (PageMemory::effectRank); among the rest, a higher score is
+// ahead. So the full score stays with the incumbent of a cluster while it
+// holds, and a twin's score moving past it re-rates nobody (review,
+// 2026-12-06: a twin order flip moved a key F1 -> X -> F1). The allocation
+// (core/SlotAllocCore.h) applies it; this file says which items share an
+// effect.
 //
 // The CLUSTER KEY of an item, from cap(i) (the effect catalog's columns,
-// core/EffectColumns.h) and its catalog kind:
+// core/EffectColumns.h), its catalog kind and its PRIMARY EFFECT:
 //
 //   1. Gear is clustered by what it is, not by its enchantment: a weapon by its
 //      first weapon_type_* column (a fire sword and a frost sword are two
 //      swords), ammo by ammo_arrow / ammo_bolt, armour by its first
 //      armour_slot_* column. A staff has no weapon_type_* column and falls to 2.
-//   2. Everything else (and gear without such a column): its DOMINANT EFFECT,
-//      the specific-level column (effects.csv level "specific") with the
-//      largest value in cap(i); a tie goes to the column first in effects.csv
-//      order. The self_harm family is skipped: it is what a consumable costs
-//      its user (Skooma's damage), not what it is for.
-//   3. An item with neither (a soul gem, a torch, an effect-less item the
-//      catalog knows) is clustered by its kind alone.
+//   2. Everything else (and gear without such a column): its PRIMARY EFFECT,
+//      the column of its costliest kept effect row -- the game's own
+//      per-effect cost (EffectRow::cost), the effect MagicItem::
+//      GetCostliestEffectItem picks and that sets a spell's school and icon
+//      (core/EffectMapper.h CostliestColumn, carried on the catalog entry).
+//      Resolved to a column cap(i) holds: a specific the item has is itself;
+//      a family, or a specific cap(i) moved elsewhere (a heal cast at someone
+//      else is restore_health_other), is the largest specific of that family
+//      in cap(i) (a tie to the column first in effects.csv), else the column
+//      itself. Not cap(i)'s largest value: cap(i) is a percentile within each
+//      column's own population or a presence 1, so a weak rider in a small
+//      population (Eruption's stagger, Frostbite's slow) outranked the
+//      damage, and the 0.24.61 draft clustered fire and shock spells by their
+//      stagger (the adversarial review, 2026-12-06).
+//   3. No kept row with a cost (an old dump; a perk-only item): the
+//      specific-level column with the largest value in cap(i), a tie to the
+//      column first in effects.csv, the self_harm family skipped (what a
+//      consumable costs its user, not what it is for).
+//   4. An item with none of these (a soul gem, a torch, an effect-less item
+//      the catalog knows) is clustered by its kind alone.
 //
 // The key is (kind, that column, cast at someone else): a spell, a scroll, a
 // staff (kind Weapon), a potion, a poison and a food are different kinds, so
@@ -43,7 +62,7 @@
 // Shell on Target is not a repeat of Fire Shell on Self.
 //
 // EXEMPT (key 0: never discounted, never counted):
-//   - summons -- a dominant effect in the summon family (creatures,
+//   - summons -- a cluster column in the summon family (creatures,
 //     reanimation, bound weapons). TODO(effect-repeat): the user pinned
 //     summons for later (2026-12-06); decide whether a page should hold one
 //     summon per creature kind, or treat them as one cluster, then drop this
@@ -60,6 +79,7 @@
 #include "core/EffectRecords.h"
 #include "core/SlotScoreMath.h"
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -96,10 +116,37 @@ namespace Huginn::Core::EffectRepeat
         }
     }
 
-    /// The column an item is clustered on (rules 1 and 2 above), or
-    /// Col::_Count when it has none (rule 3: its kind alone). `cap` is cap(i),
-    /// the nonzero columns (any order).
-    [[nodiscard]] inline Effect::Col ClusterColumn(std::span<const Effect::Value> cap, Effect::Kind kind) noexcept
+    namespace Detail
+    {
+        /// The largest specific column of cap(i) (within `family` when it is
+        /// not _Count), the self_harm family skipped; a tie to the earlier
+        /// column; _Count when there is none.
+        [[nodiscard]] inline Effect::Col LargestSpecific(std::span<const Effect::Value> cap,
+            Effect::Col family = Effect::Col::_Count) noexcept
+        {
+            using Effect::Col;
+            Col best = Col::_Count;
+            float bestValue = 0.0f;
+            for (const auto& v : cap) {
+                if (v.col >= Col::_Count || !(v.v > 0.0f)) continue;
+                if (Effect::LevelOf(v.col) != Effect::Level::Specific) continue;
+                if (Effect::FamilyOf(v.col) == Col::self_harm) continue;
+                if (family != Col::_Count && Effect::FamilyOf(v.col) != family) continue;
+                if (v.v > bestValue || (v.v == bestValue && v.col < best)) {
+                    best = v.col;
+                    bestValue = v.v;
+                }
+            }
+            return best;
+        }
+    }
+
+    /// The column an item is clustered on (rules 1-3 above), or Col::_Count
+    /// when it has none (rule 4: its kind alone). `cap` is cap(i), the nonzero
+    /// columns (any order); `primary` the column of its costliest kept effect
+    /// row (CatalogEntry::costliest), _Count when unknown.
+    [[nodiscard]] inline Effect::Col ClusterColumn(std::span<const Effect::Value> cap, Effect::Kind kind,
+        Effect::Col primary) noexcept
     {
         using Effect::Col;
         // Rule 1: gear by its type -- the first such column in effects.csv order.
@@ -110,26 +157,32 @@ namespace Huginn::Core::EffectRepeat
         }
         if (gear != Col::_Count) return gear;
 
-        // Rule 2: the largest specific effect; a tie to the earlier column.
-        Col best = Col::_Count;
-        float bestValue = 0.0f;
-        for (const auto& v : cap) {
-            if (v.col >= Col::_Count || !(v.v > 0.0f)) continue;
-            if (Effect::LevelOf(v.col) != Effect::Level::Specific) continue;
-            if (Effect::FamilyOf(v.col) == Col::self_harm) continue;
-            if (v.v > bestValue || (v.v == bestValue && v.col < best)) {
-                best = v.col;
-                bestValue = v.v;
+        // Rule 2: the primary effect, resolved to a column cap(i) holds.
+        if (primary < Col::_Count && Effect::IsEffect(primary) && primary != Col::self_harm &&
+            Effect::FamilyOf(primary) != Col::self_harm) {
+            const bool specific = Effect::LevelOf(primary) == Effect::Level::Specific;
+            if (specific) {
+                for (const auto& v : cap) {
+                    if (v.col == primary && v.v > 0.0f) return primary;
+                }
             }
+            const Col family = specific ? Effect::FamilyOf(primary) : primary;
+            if (family != Col::_Count) {
+                const Col inFamily = Detail::LargestSpecific(cap, family);
+                if (inFamily != Col::_Count) return inFamily;
+            }
+            return primary;
         }
-        return best;
+
+        // Rule 3: the largest specific effect; a tie to the earlier column.
+        return Detail::LargestSpecific(cap);
     }
 
     /// Whether a cluster column is exempt (summons; see the header).
     [[nodiscard]] constexpr bool ExemptColumn(Effect::Col c) noexcept
     {
         // TODO(effect-repeat): summons are pinned for later (the user, 2026-12-06).
-        return c < Effect::Col::_Count && Effect::FamilyOf(c) == Effect::Col::summon;
+        return c < Effect::Col::_Count && (c == Effect::Col::summon || Effect::FamilyOf(c) == Effect::Col::summon);
     }
 
     /// The cluster key: kind, column (Col::_Count for "the kind alone") and
@@ -141,14 +194,24 @@ namespace Huginn::Core::EffectRepeat
     }
 
     /// The cluster key of an item: kExempt for a summon (see the header).
-    /// `cap` is cap(i), `kind` the catalog entry's kind. An item the catalog
-    /// has no entry for gets kExempt from its caller (it has no cap to read).
-    [[nodiscard]] inline std::uint32_t KeyOf(std::span<const Effect::Value> cap, Effect::Kind kind) noexcept
+    /// `cap` is cap(i), `kind` the catalog entry's kind, `primary` its
+    /// costliest kept effect's column (CatalogEntry::costliest), `atOthers`
+    /// its TargetsOthers facet (the caller has the facets already). An item
+    /// the catalog has no entry for gets kExempt from its caller (it has no
+    /// cap to read).
+    [[nodiscard]] inline std::uint32_t KeyOf(std::span<const Effect::Value> cap, Effect::Kind kind,
+        Effect::Col primary, bool atOthers) noexcept
     {
-        const Effect::Col col = ClusterColumn(cap, kind);
+        const Effect::Col col = ClusterColumn(cap, kind, primary);
         if (ExemptColumn(col)) return kExempt;
-        const bool atOthers = Facets::FromCap(cap, kind).Has(Facets::F::TargetsOthers);
         return PackKey(kind, col, atOthers);
+    }
+
+    /// The same, reading TargetsOthers off cap(i) (tests, tools).
+    [[nodiscard]] inline std::uint32_t KeyOf(std::span<const Effect::Value> cap, Effect::Kind kind,
+        Effect::Col primary = Effect::Col::_Count) noexcept
+    {
+        return KeyOf(cap, kind, primary, Facets::FromCap(cap, kind).Has(Facets::F::TargetsOthers));
     }
 
     /// "Spell damage_health_frost", "Spell restore_health (at others)",
@@ -167,20 +230,28 @@ namespace Huginn::Core::EffectRepeat
         return out;
     }
 
+    /// The smallest discount the allocation works with: x0.01 (-4.6 on mu),
+    /// in effect "never a second of an effect while anything else is left".
+    /// A floor, not 0: at 0 the term is -inf, and -inf - -inf (a log line's
+    /// class part, a challenger against a holder both at -inf) is NaN.
+    inline constexpr float kMinDiscount = 0.01f;
+
     /// The discount the allocation works with: off (1) when switched off,
-    /// else clamped to [0, 1] (NaN stays NaN and reads as off, as the class
-    /// cap's).
+    /// else clamped to [kMinDiscount, 1]; NaN reads as off.
     [[nodiscard]] inline float EffectiveDiscount(bool on, float discount) noexcept
     {
-        return on ? ClampClassCapDiscount(discount) : 1.0f;
+        if (!on || std::isnan(discount)) return 1.0f;
+        return discount < kMinDiscount ? kMinDiscount : (discount > 1.0f ? 1.0f : discount);
     }
 
     /// The additive term on an item's score when `above` items of its cluster
-    /// rank above it on the page: 0 while above < free, then (above - free + 1)
-    /// ln d; -inf at d = 0; 0 when the discount is off (d >= 1). The class
+    /// stand ahead of it on the page: 0 while above < free (free < 1 reads as
+    /// 1), then (above - free + 1) ln d; 0 when the discount is off (d >= 1). The class
     /// cap's arithmetic (ClassCapTerm), on a rank instead of a count.
     [[nodiscard]] inline SlotScore Term(float discount, std::uint32_t free, std::uint32_t above) noexcept
     {
-        return ClassCapTerm(discount, free, above);
+        // At least one of each effect is always free: 0 (a snapshot's EFF line,
+        // an Input built by hand) would discount the best of each effect too.
+        return ClassCapTerm(discount, free < 1u ? 1u : free, above);
     }
 }

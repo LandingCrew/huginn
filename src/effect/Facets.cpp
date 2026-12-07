@@ -41,7 +41,9 @@ namespace Huginn::Effect
             out.facets = Core::Facets::FromCap(entry->cap, entry->kind);
             out.unlockReach = entry->unlockReach;
             out.chargeCost = entry->chargeCost;   // 0.24.45
-            out.effectKey = Core::EffectRepeat::KeyOf(entry->cap, entry->kind);   // 0.24.61
+            // 0.24.61: the facets above give TargetsOthers (FromCap once per row).
+            out.effectKey = Core::EffectRepeat::KeyOf(entry->cap, entry->kind, entry->costliest,
+                out.facets.Has(Core::Facets::F::TargetsOthers));
         }
         return out;
     }

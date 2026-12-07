@@ -664,8 +664,9 @@ namespace Huginn::Slot
 
         // 0.24.61: what the effect repeat discount kept off the page, on
         // change only: the row the class cap alone would have placed, and
-        // its cluster (core/EffectRepeat.h).
-        if (pageIndex < MAX_PAGES &&
+        // its cluster (core/EffectRepeat.h). Built only when the line can be
+        // written (a debug line; the strings every allocation would cost).
+        if (pageIndex < MAX_PAGES && spdlog::default_logger()->should_log(spdlog::level::debug) &&
             Core::ClassCapActive(Core::EffectRepeat::EffectiveDiscount(settings.effectRepeat, settings.effectDiscount))) {
             std::vector<std::string> keptNames;
             for (const uint32_t i : out.effectSkipped) {
@@ -837,8 +838,18 @@ namespace Huginn::Slot
                 // the give-way).
                 auto EffectPart = [](const SA::Event& ev) -> std::string {
                     if (ev.ez == 0.0 && ev.ew == 0.0) return {};
-                    return std::format(" (effect repeat {:+.3f} vs {:+.3f}{})", ev.ew, ev.ez,
+                    return std::format("; effect repeat {:+.3f} vs {:+.3f}{}", ev.ew, ev.ez,
                         ev.byEffect ? ", decided it" : "");
+                };
+                // The class cap's part: the whole term less the effect part
+                // (both finite or -inf: the effect discount's floor keeps its
+                // part finite, EffectRepeat::kMinDiscount); nothing when the
+                // effect part alone capped.
+                auto ClassPart = [](const SA::Event& ev) -> std::string {
+                    const double cw = ev.ew == 0.0 ? ev.w : ev.w - ev.ew;
+                    const double cz = ev.ez == 0.0 ? ev.z : ev.z - ev.ez;
+                    if (cw == 0.0 && cz == 0.0) return {};
+                    return std::format("; class cap {:+.3f} vs {:+.3f}", cw, cz);
                 };
                 // Scores, not utilities: the margin is a difference of scores
                 // (ln m), which a negative score cannot turn upside down.
@@ -858,18 +869,18 @@ namespace Huginn::Slot
                     SKSE::log::debug("[Hold] Page {} slot {}: '{}' gives way to '{}' (s={:+.3f} vs {:+.3f}{}{}: "
                         "{:+.3f} > ln m {:.3f} + z {:.2f} x sd {:.3f}, P {:.2f}{})",
                         pageIndex, e.a, candidates[e.b].GetName(), candidates[e.c].GetName(), e.y, e.x,
-                        e.capped ? std::format("; class cap {:+.3f} vs {:+.3f}", e.w - e.ew, e.z - e.ez) : std::string{},
-                        EffectPart(e),
+                        e.capped ? ClassPart(e) : std::string{},
+                        e.capped ? EffectPart(e) : std::string{},
                         gap, minGap, z, e.sd, p,
                         e.d != SA::kNone ? std::format("; {} higher challenger(s) missed the line", e.d) : std::string{});
                     break;
                 }
                 const double logMargin = Core::LogHoldMargin(SlotSettings::GetSingleton().ChallengerMargin());
                 if (e.capped) {
-                    SKSE::log::debug("[Hold] Page {} slot {}: '{}' gives way to '{}' (s={:+.3f} vs {:+.3f}; "
-                        "class cap {:+.3f} vs {:+.3f}{}: {:+.3f} > ln m {:.3f})",
+                    SKSE::log::debug("[Hold] Page {} slot {}: '{}' gives way to '{}' (s={:+.3f} vs {:+.3f}{}{}: "
+                        "{:+.3f} > ln m {:.3f})",
                         pageIndex, e.a, candidates[e.b].GetName(), candidates[e.c].GetName(), e.y, e.x,
-                        e.w - e.ew, e.z - e.ez, EffectPart(e), challenger - holder, logMargin);
+                        ClassPart(e), EffectPart(e), challenger - holder, logMargin);
                 } else {
                     SKSE::log::debug("[Hold] Page {} slot {}: '{}' gives way to '{}' (s={:+.3f} vs {:+.3f}, {:+.3f} > ln m {:.3f})",
                         pageIndex, e.a, candidates[e.b].GetName(), candidates[e.c].GetName(), e.y, e.x,

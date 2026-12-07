@@ -170,7 +170,7 @@ namespace Huginn::Slot
 
         /// 0.24.61, the effect repeat discount (core/EffectRepeat.h): on a
         /// Regular key, an item with EffectFreeSlots() items of its kind and
-        /// dominant effect ranked above it on the page competes at
+        /// primary effect standing ahead of it on the page competes at
         /// x EffectRepeatDiscount() per item past that. `[SlotLocker]
         /// bEffectRepeatDiscount`, `fEffectRepeatDiscount` (1.0 = off too),
         /// `iEffectFreeSlots`. Read by every allocation: `hg reload` and dMenu
