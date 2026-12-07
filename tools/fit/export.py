@@ -16,6 +16,9 @@ keyed by plugin + local FormID, and the fitted response curves (--curve). A curv
 need is re-read through it (curve.with_curve) before the fit, so theta matches the curve the
 file ships. --hold-needs keeps the named needs' theta rows at their prior centre (a need the log
 misreads); --provenance writes a JSON object as the file's informational `provenance`.
+The weight bounds (fitlib, bounds.csv; HUGINN_FIT_BOUNDS, on by default with synthetic decisions
+merged) are named in `source.bounds`: a pinned weight (a buff family column) is written 0 with its
+prior's precision (sigma_dense: an ordinary dense zero, as a held one), a bounded one as fitted.
 
 Items. The log names forms by their runtime FormID, which changes with the load order; the
 file keys each item by the plugin that owns its FormID's load-order index and its FormID
@@ -113,7 +116,7 @@ def fit_all(S, obv, spec, maxiter=400, hold=()):
         fixed = np.hstack([fixed] * (Sv['J'] // S['J']))
     M = Model(Sv, obvious=ov, nitems=len(S['items']), theta_fixed=fixed, **model_kw)
     Fm, _ = row_features(Sv, M.feat_spec)
-    p, f, it = lbfgs(lambda q: M.loss(Sv, q, Fm)[:2], M.init(), maxiter=maxiter)
+    p, f, it = lbfgs(lambda q: M.loss(Sv, q, Fm)[:2], M.init(), maxiter=maxiter, bounds=M.box())
     return Sv, M, p, f, it
 
 
@@ -310,6 +313,10 @@ def main(argv=None):
               'builds': builds, 'forms': forms_path.name, 'tool': 'tools/fit/export.py'}
     if a.hold_needs:
         source['held_needs'] = list(a.hold_needs)
+    if M.lo is not None:
+        # the weight bounds (fitlib, bounds.csv): informational, as held_needs; a reader ignores it
+        source['bounds'] = M.bounds_summary(p)
+        print(f'bounds: {source["bounds"]}')
     prov = None
     if a.provenance:
         with open(a.provenance, encoding='utf-8') as fh:

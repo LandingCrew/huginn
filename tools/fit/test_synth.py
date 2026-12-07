@@ -464,6 +464,40 @@ class MergeAndFit(World):
             if s:
                 self.assertNotIn('full_hit8', r)
 
+    def test_bounds_on_by_default_with_synthetic(self):
+        """fitlib's weight bounds (bounds.csv): on by default once synthetic decisions are merged:
+        the fortify_skill family column pinned at 0 for every need, every buff weight >= 0, the
+        fight-timing lift on skill_matches_hand; HUGINN_FIT_BOUNDS=off fits as before."""
+        D, doc, _ = self.merged(max_weight=None)
+        S = fitlib.build(D, include_nothing=False)
+        obv = fitlib.obvious_pairs(S['needs'], S['cols'])
+        old = os.environ.pop('HUGINN_FIT_BOUNDS', None)
+        try:
+            M = fitlib.Model(S, obvious=obv)
+            os.environ['HUGINN_FIT_BOUNDS'] = 'off'
+            Moff = fitlib.Model(S, obvious=obv)
+        finally:
+            os.environ.pop('HUGINN_FIT_BOUNDS', None)
+            if old is not None:
+                os.environ['HUGINN_FIT_BOUNDS'] = old
+        self.assertIsNotNone(M.lo)
+        self.assertIsNone(Moff.lo)
+        p = fitlib.fit(M, S, maxiter=200)
+        th = M.unpack(p)['theta']
+        fam = S['cols'].index('fortify_skill')
+        self.assertTrue((th[:, fam] == 0.0).all())
+        self.assertEqual(M.theta0[S['needs'].index('combat_onset'), fam], 0.0)    # its obvious pair withdrawn
+        bounded = np.isfinite(M.lo) & (M.lo != M.hi)
+        buff = [j for j, c in enumerate(S['cols']) if c.startswith('fortify_skill_') or c == synth.CROSS]
+        self.assertTrue(bounded[:, buff].all())
+        self.assertGreaterEqual(th[bounded].min(), 0.0)
+        self.assertFalse(bounded[:, [S['cols'].index(c) for c in ('restore_health', 'kind_potion')]].any())
+        self.assertGreater(th[S['needs'].index('combat_onset'), S['cols'].index(synth.CROSS)], 0.05)
+        poff = fitlib.fit(Moff, S, maxiter=200)
+        Mfree = fitlib.Model(S, obvious=obv, bounds=False)
+        self.assertTrue(np.array_equal(poff, fitlib.fit(Mfree, S, maxiter=200)))
+        self.assertFalse(np.array_equal(poff, p))
+
 
 class CommonLoad(World):
     def test_env_merges_and_absent_does_not(self):

@@ -14,10 +14,12 @@ otherwise; b_i ~ N(0, sigma_b^2).
 import bisect
 import csv
 import datetime as dt
+import fnmatch
 import functools
 import hashlib
 import json
 import math
+import os
 import sys
 import warnings
 from collections import Counter, defaultdict
@@ -60,6 +62,9 @@ def data_key(S, obv=None):
     if obv is not None:
         h.update(repr(sorted(obv.items())).encode())
     h.update(repr(scoped_needs()).encode())   # 0.24.44: the need scope changes what is fitted
+    rules = bounds_on(S)
+    if rules is not None:                     # the weight bounds (bounds.csv) when a fit of S reads them
+        h.update(repr(('bounds', rules)).encode())
     return h.hexdigest()
 
 
@@ -254,6 +259,97 @@ def scope_reach(needs, cols, K=None, J=None, scoped=None, path=EFFECTS_CSV):
     for k in rows:
         reach[k, :] = [c in reach_cols[base_need[k]] for c in base_col]
     return reach
+
+
+# ---------------------------------------------------------------------------
+# weight bounds (the buff-pairs design, 2026-12-06)
+# ---------------------------------------------------------------------------
+# bounds.csv, beside this file, is the one table: rows of (need pattern, column pattern, lower,
+# upper, why). A pattern is an fnmatch glob (case-sensitive). The need pattern is matched against
+# a theta row's name with any '@...' suffix taken off (a split copy 'need@0.23.51' is its need,
+# a recency row 'recent_kind_potion@5s' reads 'recent_kind_potion'); the bias need's row is
+# '(bias)'. The column pattern is matched against the column with any '~strength' suffix taken
+# off (the presence + strength block is bounded as its presence column). An empty lower or upper
+# is no bound. A weight several rules match takes the tightest bounds (their intersection), so
+# the order of the rows does not matter; contradicting rules are refused.
+#
+# lower == upper pins the weight: its prior centre is the bound, it is held there like a
+# scoped or held weight (Model.fixed: no gradient, no prior term), and an obvious pair it pins is
+# withdrawn (its prior sd becomes sigma_dense: export.py writes it as an ordinary dense 0). A
+# prior centre outside a lower or upper bound is clipped into it. Bounded weights are optimised
+# by lbfgs's projected variant (Model.box).
+#
+# When (HUGINN_FIT_BOUNDS = auto | on | off, default auto): auto fits under the bounds when
+# synthetic decisions are merged (S has 'SYN', HUGINN_FIT_SYNTH) and without them otherwise, so a
+# fit of the log alone is bit-identical to the fit before the bounds (the R6 and R8 numbers, the
+# shipped bootstrap); on and off force it. A Model(bounds=...) argument overrides the variable.
+BOUNDS_CSV = Path(__file__).with_name('bounds.csv')
+BOUNDS_MODES = ('auto', 'on', 'off')
+BIAS_ROW = '(bias)'
+
+
+@functools.lru_cache(maxsize=None)
+def read_bounds(path=BOUNDS_CSV):
+    """The rules of a bounds table: a tuple of (need glob, column glob, lower, upper)."""
+    rules = []
+    with open(path, encoding='utf-8', newline='') as f:
+        for line, r in enumerate(csv.DictReader(f), 2):
+            need = (r.get('need') or '').strip()
+            if not need or need.startswith('#'):
+                continue
+            col = (r.get('column') or '').strip()
+            lo_s, hi_s = (r.get('lower') or '').strip(), (r.get('upper') or '').strip()
+            lo = float(lo_s) if lo_s else -math.inf
+            hi = float(hi_s) if hi_s else math.inf
+            if not col or math.isnan(lo) or math.isnan(hi) or lo > hi or (lo == -math.inf and hi == math.inf):
+                raise ValueError(f'{path}:{line}: a rule needs a column and a lower <= upper, one of them set')
+            rules.append((need, col, lo, hi))
+    return tuple(rules)
+
+
+def bounds_mode():
+    m = (os.environ.get('HUGINN_FIT_BOUNDS') or 'auto').strip().lower()
+    if m not in BOUNDS_MODES:
+        raise ValueError(f'HUGINN_FIT_BOUNDS={m!r}: one of {BOUNDS_MODES}')
+    return m
+
+
+def bounds_on(S, bounds=None):
+    """The bound rules a fit of S reads, or None (no bounds). bounds: None = HUGINN_FIT_BOUNDS
+    (auto: on when S holds synthetic decisions); True / False = bounds.csv / none; a sequence of
+    rules = those."""
+    if bounds is False:
+        return None
+    if bounds is True:
+        return read_bounds()
+    if bounds is not None:
+        return tuple(tuple(r) for r in bounds)
+    m = bounds_mode()
+    if m == 'off' or (m == 'auto' and 'SYN' not in S):
+        return None
+    return read_bounds()
+
+
+def theta_bounds(needs, cols, rules, K=None, J=None):
+    """(lo, hi), K x J: each theta weight's bounds under rules (-inf / inf where none applies).
+    Rows past the names are the bias need ('(bias)')."""
+    K = len(needs) if K is None else K
+    J = len(cols) if J is None else J
+    rown = [n.split('@', 1)[0] for n in needs][:K] + [BIAS_ROW] * max(0, K - len(needs))
+    coln = [c.split('~', 1)[0] for c in cols][:J]
+    lo, hi = np.full((K, J), -np.inf), np.full((K, J), np.inf)
+    for need, col, a, b in rules:
+        rm = np.array([fnmatch.fnmatchcase(n, need) for n in rown], dtype=bool)
+        cm = np.array([fnmatch.fnmatchcase(c, col) for c in coln], dtype=bool)
+        if not rm.any() or not cm.any():
+            continue
+        sel = np.ix_(rm, cm)
+        lo[sel] = np.maximum(lo[sel], a)
+        hi[sel] = np.minimum(hi[sel], b)
+    if (lo > hi).any():
+        k, j = np.argwhere(lo > hi)[0]
+        raise ValueError(f'bound rules contradict on {rown[k]} x {coln[j]}: [{lo[k, j]}, {hi[k, j]}]')
+    return lo, hi
 
 
 # ---------------------------------------------------------------------------
@@ -914,7 +1010,8 @@ def fit_eval(Str, Ste, obv, model_kw, nitems, p0=None, maxiter=300):
     """Fit model_kw on Str (from p0, else the model's init) and evaluate on Ste: (results, p)."""
     M = Model(Str, obvious=obv, nitems=nitems, **model_kw)
     Fm, _ = row_features(Str, M.feat_spec)
-    p, _, _ = lbfgs(lambda q: M.loss(Str, q, Fm)[:2], M.init() if p0 is None else p0, maxiter=maxiter)
+    p, _, _ = lbfgs(lambda q: M.loss(Str, q, Fm)[:2], M.init() if p0 is None else p0, maxiter=maxiter,
+                    bounds=M.box())
     M2 = Model(Ste, obvious=obv, nitems=nitems, **model_kw)
     return evaluate(M2, Ste, p), p
 
@@ -1102,7 +1199,7 @@ def row_features(S, spec):
 class Model:
     def __init__(self, S, theta=True, item=True, kappa=True, outside=True, feat_spec=(), T0=1.0,
                  sig_obv=1.0, sig_dense=0.3, sig_b=0.5, sig_u=1.0, sig_w=10.0, bias_need=False, obvious=None,
-                 nitems=None, theta_fixed=None):
+                 nitems=None, theta_fixed=None, bounds=None):
         """theta_fixed: an optional bool mask (needs x columns, without the bias need) of theta
         weights held at their prior centre theta0: their gradient is zeroed, so a fit started from
         init() (or from a p that holds them at theta0) never moves them (curve.py).
@@ -1110,7 +1207,13 @@ class Model:
         0.24.44, the need scope (scope_reach): a scoped need's weights off its obvious pairs
         are not read by the score (self.reach masks theta in scores, as core/ChoiceScore.h
         skips them) and not learned (they join self.fixed, at theta0 = 0), whatever p holds
-        there, so a p built from a bootstrap that carries them scores as the game does."""
+        there, so a p built from a bootstrap that carries them scores as the game does.
+
+        bounds (2026-12-06): the weight bounds of bounds.csv (bounds_on: None = HUGINN_FIT_BOUNDS,
+        auto = on with synthetic decisions merged). When some rule applies to a weight of S:
+        self.lo / self.hi (K x J), theta0 clipped into them, a pinned weight (lower == upper)
+        joins self.fixed at the bound with an obvious pair's prior withdrawn (sd sigma_dense), and
+        box() gives lbfgs the bounds over p. Else self.lo is None and nothing differs."""
         self.theta, self.item, self.kappa, self.outside = theta, item, kappa, outside
         self.feat_spec = list(feat_spec)
         self.K = S['K'] + (1 if bias_need else 0); self.J = S['J']
@@ -1130,6 +1233,17 @@ class Model:
         if self.reach is not None:
             self.theta0[~self.reach] = 0.0
             self.fixed = ~self.reach if self.fixed is None else (self.fixed | ~self.reach)
+        self.lo = self.hi = None
+        self.bound_rules = bounds_on(S, bounds) if theta and 'needs' in S and 'cols' in S else None
+        if self.bound_rules is not None:
+            # rows: S's needs (recent_<family> and split copies included), then the bias need
+            lo, hi = theta_bounds(list(S['needs'])[:S['K']], S['cols'], self.bound_rules, self.K, self.J)
+            if np.isfinite(lo).any() or np.isfinite(hi).any():
+                pinned = lo == hi
+                self.sig[pinned] = sig_dense             # a pinned obvious pair is withdrawn
+                self.theta0 = np.clip(self.theta0, lo, hi)
+                self.fixed = pinned if self.fixed is None else (self.fixed | pinned)
+                self.lo, self.hi = lo, hi
         F_, self.fnames = row_features(S, self.feat_spec)
         self.nf = len(self.fnames)
         # layout
@@ -1150,6 +1264,42 @@ class Model:
         if self.outside:
             a, b = self.off['uout']; p[b - 1] = 0.0
         return p
+
+    def box(self):
+        """(lb, ub) over p for lbfgs(bounds=...), or None when no bound applies (then lbfgs runs
+        its unbounded code, bit-identical to the fit before the bounds). Every held theta weight
+        (self.fixed: pinned, scoped or held) is boxed at its theta0, so a warm start that holds
+        it elsewhere is put back; the other parameters are free."""
+        if self.lo is None:
+            return None
+        lb, ub = np.full(self.P, -np.inf), np.full(self.P, np.inf)
+        a, b = self.off['theta']
+        lb[a:b] = np.where(self.fixed, self.theta0, self.lo).ravel()
+        ub[a:b] = np.where(self.fixed, self.theta0, self.hi).ravel()
+        return lb, ub
+
+    def free(self):
+        """Bool over p: the parameters a fit moves (all but the held theta weights)."""
+        out = np.ones(self.P, dtype=bool)
+        if self.theta and self.fixed is not None:
+            a, b = self.off['theta']
+            out[a:b] = ~self.fixed.ravel()
+        return out
+
+    def bounds_summary(self, p=None, tol=1e-9):
+        """For the export's source and the reports: the table, the weights it pins and bounds,
+        and (given p) how many bounded weights sit on their lower bound. None without bounds."""
+        if self.lo is None:
+            return None
+        pinned = self.lo == self.hi
+        lower = np.isfinite(self.lo) & ~pinned
+        out = {'table': 'tools/fit/bounds.csv', 'rules': len(self.bound_rules),
+               'pinned': int(pinned.sum()), 'lower_bounded': int(lower.sum())}
+        if p is not None:
+            th = self.unpack(p)['theta']
+            out['at_lower'] = int((lower & (th <= self.lo + tol)).sum())
+            out['min_bounded'] = float(th[lower].min()) if lower.any() else None
+        return out
 
     def unpack(self, p):
         g = lambda n: p[self.off[n][0]:self.off[n][1]]
@@ -1270,7 +1420,12 @@ class Model:
         return I if self.reach is None else np.where(self.reach, I, 0.0)
 
 
-def lbfgs(fun, x0, maxiter=300, m=12, tol=1e-6, verbose=False):
+def lbfgs(fun, x0, maxiter=300, m=12, tol=1e-6, verbose=False, bounds=None):
+    """Minimise fun (x -> (f, grad)) from x0: (x, f, the last iteration). bounds: None, or (lb, ub)
+    arrays over x (Model.box; -inf / inf = none, lb == ub = held) for the projected variant
+    (lbfgs_box). With None this is the optimiser every fit used before the bounds, unchanged."""
+    if bounds is not None:
+        return lbfgs_box(fun, x0, bounds[0], bounds[1], maxiter=maxiter, m=m, tol=tol, verbose=verbose)
     x = x0.copy(); f, g = fun(x)
     S_, Y_ = [], []
     for it in range(maxiter):
@@ -1307,10 +1462,66 @@ def lbfgs(fun, x0, maxiter=300, m=12, tol=1e-6, verbose=False):
     return x, f, it
 
 
+def lbfgs_box(fun, x0, lb, ub, maxiter=300, m=12, tol=1e-6, verbose=False):
+    """lbfgs within lb <= x <= ub: a projected L-BFGS (the active-set heuristic of L-BFGS-B
+    without its Cauchy point). Each iteration: the active set is the coordinates on a bound whose
+    gradient pushes out of the box (and every held one, lb == ub); the two-loop direction is
+    computed on the gradient with them zeroed and keeps them still; the step x + t d is projected
+    on the box, with the Armijo test on the projected step. Stops as lbfgs does (a relative change
+    under 1e-9, or a gradient under tol: here the projected gradient), or when even a steepest
+    descent step finds no decrease (a quasi-Newton step that finds none drops the memory and
+    retries). x0 is projected first."""
+    lb = np.asarray(lb, dtype=float); ub = np.asarray(ub, dtype=float)
+    held = lb == ub
+    x = np.clip(x0, lb, ub); f, g = fun(x)
+    S_, Y_ = [], []
+    it = 0
+    for it in range(maxiter):
+        act = held | ((x <= lb) & (g > 0)) | ((x >= ub) & (g < 0))
+        gf = np.where(act, 0.0, g)
+        q = gf.copy(); al = []
+        for s, y in reversed(list(zip(S_, Y_))):
+            a = s @ q / (y @ s); al.append(a); q -= a * y
+        if S_:
+            q *= (S_[-1] @ Y_[-1]) / (Y_[-1] @ Y_[-1])
+        else:
+            q *= 1.0 / max(1.0, np.linalg.norm(gf))
+        for (s, y), a in zip(zip(S_, Y_), reversed(al)):
+            bb = y @ q / (y @ s); q += s * (a - bb)
+        d = np.where(act, 0.0, -q)
+        if g @ d >= 0:
+            d = -gf; S_, Y_ = [], []
+        t = 1.0
+        while True:
+            xn = np.clip(x + t * d, lb, ub); fn, gn = fun(xn)
+            dec = g @ (xn - x)
+            if fn <= f + 1e-4 * min(dec, 0.0) or t < 1e-10:
+                break
+            t *= 0.5
+        if not fn <= f:                     # no decrease at the smallest step: stay
+            if not S_:
+                break
+            S_, Y_ = [], []
+            continue
+        s = xn - x; y = gn - g
+        if s @ y > 1e-10:
+            S_.append(s); Y_.append(y)
+            if len(S_) > m:
+                S_.pop(0); Y_.pop(0)
+        rel = abs(f - fn) / max(1.0, abs(f))
+        x, f, g = xn, fn, gn
+        if verbose and it % 20 == 0:
+            print(it, f, np.linalg.norm(g))
+        pg = np.clip(x - g, lb, ub) - x       # the projected gradient (0 at a box-constrained optimum)
+        if rel < 1e-9 or np.linalg.norm(pg, np.inf) < tol:
+            break
+    return x, f, it
+
+
 def fit(model, S, maxiter=400, verbose=False):
     Fm, _ = row_features(S, model.feat_spec)
     fun = lambda p: model.loss(S, p, Fm)[:2]
-    p, f, it = lbfgs(fun, model.init(), maxiter=maxiter, verbose=verbose)
+    p, f, it = lbfgs(fun, model.init(), maxiter=maxiter, verbose=verbose, bounds=model.box())
     return p
 
 
