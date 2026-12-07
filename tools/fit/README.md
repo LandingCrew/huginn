@@ -325,11 +325,17 @@ without a clip). `bounds.csv`, beside the scripts, is the one table: `need, colu
 why`, one rule per row.
 
 - **Patterns.** `need` and `column` are fnmatch globs. The need is a θ row's name without its
-  `@...` suffix, so `*` covers every need, its split copies (`need@0.23.51`), the
-  `recent_<family>@<tau>` rows and the bias need (`(bias)`). The column is matched without its
-  `~strength` suffix, so the presence + strength block is bounded as its presence column. An
-  empty `lower` / `upper` is no bound. A weight several rules match takes their intersection
-  (row order does not matter); contradicting rules are refused.
+  `@...` suffix, so `*` covers every need, its split copies (`need@0.23.51`) and the bias need
+  (`(bias)`). The column is matched without its `~strength` suffix, so the presence + strength
+  block is bounded as its presence column. An empty `lower` / `upper` is no bound. A weight
+  several rules match takes their intersection (row order does not matter); contradicting rules
+  are refused. A row whose `need` starts with `#` is a comment.
+- **Never the recent rows** (2026-12-07). A `recent_<family>@<tau>` row is never bounded, whatever
+  the glob (`fitlib.theta_bounds` skips names starting `recent_`; the game's matcher reads its
+  theta rows only; `bounds.csv` says so in its comment row): its weights say what another use of a
+  family just used is worth, and "just drank one, a second is worth less" is a negative weight on
+  a buff column too. Until then `*` matched them, and the game's clamp of the shipped bootstrap
+  moved 2,468 means (theta 1,399, recent 1,069); now 1,399.
 - **Shipped rules.** Pinned at 0 (`lower = upper = 0`) on every row: the family columns
   `fortify_skill`, `fortify_combat`, `fortify_vital` (review 2026-12-06, section 0:
   combat_onset / boss_fight / loadout_staff / magicka_burn x fortify_skill, in_combat x
@@ -347,7 +353,12 @@ why`, one rule per row.
   held like a scoped one (`Model.fixed`: no gradient, no prior term) at 0, and an obvious pair
   it pins is withdrawn: its prior sd becomes `sigma_dense`, so `export.py` writes it as 0 with an
   ordinary dense precision (1 / 0.3^2), and names the bounds in `source.bounds` (the rules, the
-  weights pinned and bounded, how many sit on their bound, the least bounded weight).
+  weights pinned and bounded, how many sit on their bound, the least bounded weight). The game
+  agrees (2026-12-07): on load it sets every pinned weight's variance to the same prior,
+  `core/WeightBounds.h` `kPinnedVar`, from `FitPrior::kSigmaDense`, which
+  `tools/fit/make_weight_bounds.py` generates from `Model`'s `sig_dense` default here; so a
+  bootstrap fitted without the bounds (the shipped one: the seven family weights that carried
+  the lift had variance 0.83 - 0.98) still enters sd with the prior's 0.09 once pinned.
 - **The optimiser.** `fitlib.lbfgs(..., bounds=(lb, ub))` (`Model.box()`) runs `lbfgs_box`, a
   projected L-BFGS: the coordinates on a bound whose gradient points out of the box (and the
   held ones) are kept still, the two-loop direction is computed on the rest, the step is
@@ -361,9 +372,10 @@ why`, one rule per row.
   data gets the shape the rules assume. `on` / `off` force it; `Model(bounds=...)` overrides the
   variable. With the bounds read, `fitlib.data_key` covers the rules, so the honest.py and cv.py
   caches refit.
-- **Not in the game.** The game's online update knows neither bound: a pinned family weight
-  starts at 0 and can learn away from it, a bounded one can go negative. Holding them there
-  needs a game-side mask (as `core/NeedScope.h` does for the scoped needs).
+- **In the game** (0.24.60, `[Learning] bWeightBounds`): the same `bounds.csv`, generated into
+  `src/core/WeightBoundRules.h` by `tools/fit/make_weight_bounds.py` (`--check`); the load clamps
+  the bootstrap and a save's weights once, the online update holds a pinned weight and projects
+  a bounded mean (`core/WeightBounds.h`, `core/ChoiceUpdate.h`).
 
 A smoke fit (2026-12-06, the latest 2 log files, 231 real picks, 2,059 synthetic decisions of
 weight 858; `theta + b + recent_<family>`): free, the synthetic data drive in_combat x
@@ -373,9 +385,10 @@ families read 0 on every row, the least bounded weight is 0, and combat_onset x
 `skill_matches_hand` is +1.65. In-sample hit@8 on the real picks: 0.758 real only, 0.844 with
 synthetic data free, 0.831 bounded.
 
-Tests: `test_fit.py` `Bounds` (the shipped table, the rules, the switch, the prior, a fit that
-holds its bounds where a free one does not, the gradient on the free parameters, lbfgs_box
-against the exact optimum of box-constrained quadratics, off changes nothing, the export) and
+Tests: `test_fit.py` `Bounds` (the shipped table, the rules, the recent rows never bounded, the
+switch, the prior, a fit that holds its bounds where a free one does not, the gradient on the
+free parameters, lbfgs_box against the exact optimum of box-constrained quadratics, off changes
+nothing, the export: a pinned weight's precision the dense prior's, the recent rows fitted) and
 `test_synth.py` (on by default once synthetic decisions are merged).
 
 ### run_full.sh -- the whole pipeline

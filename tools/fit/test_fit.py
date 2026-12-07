@@ -9,6 +9,7 @@ The synthetic logs come from the encoder in tools/replay/test_replay_v3.py
 Run:  python tools/fit/test_fit.py     (exit 0 = pass; needs numpy)
 """
 import contextlib
+import csv
 import importlib.util
 import io
 import json
@@ -2234,6 +2235,9 @@ class Bounds(TempWork):
                 'fortify_skill_archery~strength', 'damage_health_poison']
         lo, hi = fitlib.theta_bounds(needs, cols, rules, K=4)           # + the bias need
         C = {c: j for j, c in enumerate(cols)}
+        th = [0, 1, 3]                                                  # the theta rows; row 2 is a recency row
+        self.assertTrue(np.isneginf(lo[2]).all() and np.isposinf(hi[2]).all())      # never bounded
+        lo, hi = lo[th], hi[th]
         for c in ('fortify_skill', 'fortify_combat', 'fortify_vital', 'fortify_skill~strength'):
             self.assertTrue((lo[:, C[c]] == 0).all() and (hi[:, C[c]] == 0).all(), c)   # pinned, every row
         for c in ('regen', 'fortify_skill_destruction', 'fortify_combat_unarmed', 'fortify_vital_health',
@@ -2241,6 +2245,25 @@ class Bounds(TempWork):
             self.assertTrue((lo[:, C[c]] == 0).all() and np.isposinf(hi[:, C[c]]).all(), c)
         for c in ('weaken_regen_health', 'resist_fire', 'restore_health', 'damage_health_poison'):
             self.assertTrue(np.isneginf(lo[:, C[c]]).all() and np.isposinf(hi[:, C[c]]).all(), c)
+
+    def test_recent_rows_never_bounded(self):
+        """2026-12-07: a recency row is free whatever the glob ('*' or one naming it), its split
+        copies too; the theta rows beside it are bounded."""
+        needs = ['in_combat', 'recent_fortify_skill@5s', 'recent_fortify_skill@30s', 'recent_restore']
+        for rules in (fitlib.read_bounds(), (('recent_*', 'x', 0.0, 0.0), ('*', 'x', -1.0, 1.0))):
+            cols = ['fortify_skill', 'fortify_skill_destruction', 'x']
+            lo, hi = fitlib.theta_bounds(needs, cols, rules, K=5)      # + the bias need
+            self.assertTrue(np.isneginf(lo[1:4]).all() and np.isposinf(hi[1:4]).all())
+            self.assertTrue(np.isfinite(lo[0]).any() and np.isfinite(lo[4]).any())
+        # no need of needs.csv is named like a recency row
+        with open(fitlib.EFFECTS_CSV.with_name('needs.csv'), encoding='utf-8', newline='') as f:
+            ids = [r['id'] for r in csv.DictReader(f)]
+        self.assertTrue(ids)
+        self.assertFalse([n for n in ids if n.startswith(fitlib.RECENT_ROW)])
+        # the shipped table's comment row says so, and reads as no rule
+        with open(fitlib.BOUNDS_CSV, encoding='utf-8', newline='') as f:
+            self.assertTrue(any(r['need'].startswith('#') and 'recent_' in r['need'] for r in csv.DictReader(f)))
+        self.assertFalse([r for r in fitlib.read_bounds() if r[0].startswith('#')])
 
     def test_table_rules(self):
         lo, hi = fitlib.theta_bounds(['a', 'b'], ['x', 'y'], (('*', 'x', 0.0, 5.0), ('a', 'x', -1.0, 2.0)))
@@ -2415,13 +2438,23 @@ class Bounds(TempWork):
         self.assertEqual(bootstrap.validate(d), [])
         th, pr = np.array(d['theta']), np.array(d['theta_precision'])
         self.assertTrue((th[:, 0] == 0).all())
+        # a pinned weight's precision is the dense prior's, 1 / 0.3^2 (the obvious pair in_combat x
+        # the family withdrawn to it too): the variance the game sets on load (kPinnedVar)
         np.testing.assert_allclose(pr[:, 0], 1.0 / M.sig_dense ** 2, rtol=1e-5)   # an ordinary dense 0
+        self.assertEqual(M.sig_dense, 0.3)
+        np.testing.assert_allclose(1.0 / pr[:, 0], 0.09, rtol=1e-5)
+        # the recent rows are fitted, the family column too: free, information past the prior
+        K = len(S['needs'])
+        self.assertFalse(M.fixed[K:len(Sv['needs'])].any())
+        self.assertTrue(np.isneginf(M.lo[K:len(Sv['needs'])]).all())
+        rp = np.array([f['precision'] for f in d['recent']['features']])
+        self.assertTrue((rp[:, 0] > 1.0 / M.sig_dense ** 2 + 1e-6).any())
         self.assertGreaterEqual(th[:, 1].min(), 0.0)
         q = M.unpack(p)['theta']
         np.testing.assert_allclose(th, q[:3], rtol=1e-5, atol=1e-6)
-        for f in d['recent']['features']:                              # the recency rows are rows too
-            self.assertEqual(f['theta'][0], 0.0)
-            self.assertGreaterEqual(f['theta'][1], 0.0)
+        # the recency rows are never bounded (2026-12-07): the family column is fitted off 0
+        rt = np.array([f['theta'] for f in d['recent']['features']])
+        self.assertTrue((rt[:, 0] != 0.0).any())
         text = bootstrap.dumps(dict(d, source=dict(d['source'], bounds=M.bounds_summary(p))))
         self.assertEqual(json.loads(text)['source']['bounds']['pinned'], int((M.lo == M.hi).sum()))
 
