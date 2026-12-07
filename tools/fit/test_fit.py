@@ -2458,6 +2458,26 @@ class Bounds(TempWork):
         text = bootstrap.dumps(dict(d, source=dict(d['source'], bounds=M.bounds_summary(p))))
         self.assertEqual(json.loads(text)['source']['bounds']['pinned'], int((M.lo == M.hi).sum()))
 
+    def test_export_pinned_precision_ignores_the_spec_sig_dense(self):
+        """A spec that sets sig_dense (cv.py SENS: 'theta+b sd=1.0') still writes a pinned weight
+        with the default dense prior's precision, the variance the game resets it to on load
+        (core/WeightBounds.h kPinnedVar, generated from Model's sig_dense default)."""
+        self.assertEqual(export.PINNED_SIG, 0.3)
+        S = with_learner(buff_S(400, rec=True))
+        for sd in (1.0, 0.1):
+            with bounds_env('on'):
+                Sv, M, p, f, it = export.fit_all(S, SYN_OBV, {'outside': False, '_with': ['recent'], 'sig_dense': sd},
+                                                 maxiter=60)
+                d = export.document(S, Sv, M, p, 'spec', 'graded', False, SYN_FORMS, {}, {'char': 'x'},
+                                    log=lambda m: None)
+            self.assertEqual(bootstrap.validate(d), [])
+            self.assertEqual(M.sig_dense, sd)
+            pr = np.array(d['theta_precision'])
+            np.testing.assert_allclose(pr[:, 0], 1.0 / 0.3 ** 2, rtol=1e-5)     # pinned: the default prior
+            # a dense weight the spec's prior shapes: no information past it on an unread pair is
+            # 1 / sd^2, so the spec's sig_dense still reaches the free weights
+            self.assertFalse(np.allclose(pr[:, 2], 1.0 / 0.3 ** 2, rtol=1e-3))
+
 
 def write_golden():
     GOLDEN_DIR.mkdir(parents=True, exist_ok=True)

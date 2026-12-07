@@ -18,9 +18,10 @@ file ships. --hold-needs keeps the named needs' theta rows at their prior centre
 misreads); --provenance writes a JSON object as the file's informational `provenance`.
 The weight bounds (fitlib, bounds.csv; HUGINN_FIT_BOUNDS, on by default with synthetic decisions
 merged) are named in `source.bounds`: a pinned weight (a buff family column) is written 0 with its
-prior's precision (sigma_dense: an ordinary dense zero, as a held one; the game gives a pinned
-weight the same variance on load, core/WeightBounds.h kPinnedVar), a bounded one as fitted; the
-recent_<family> rows are never bounded.
+prior's precision (Model's default sigma_dense, PINNED_SIG, even under a spec that sets another
+sig_dense: the game gives a pinned weight that variance on load, core/WeightBounds.h kPinnedVar,
+generated from the same default), a bounded one as fitted; the recent_<family> rows are never
+bounded.
 
 Items. The log names forms by their runtime FormID, which changes with the load order; the
 file keys each item by the plugin that owns its FormID's load-order index and its FormID
@@ -40,6 +41,7 @@ transfer to a new one); theta is meant to.
 The output goes to the work directory (bootstrap.json by default): never into the repository."""
 import argparse
 import datetime as dt
+import inspect
 import time
 from collections import Counter
 from pathlib import Path
@@ -49,6 +51,12 @@ import numpy as np
 import bootstrap
 import curve
 from fitlib import *
+
+# The dense prior's sd as Model has it by default: the variance (its square) the game gives a
+# pinned weight on load (core/WeightBounds.h kPinnedVar, which tools/fit/make_weight_bounds.py
+# generates from this same default). A pinned weight is written with this prior's precision
+# whatever sig_dense the spec sets (cv.py's SENS specs override it), so file and game agree.
+PINNED_SIG = inspect.signature(Model.__init__).parameters['sig_dense'].default
 
 EXPORTABLE_FEATURES = {'astar', 'pos', 'learn', 'learn_live', 'mults', 'learner'}
 # read the v2 log (fitlib.row_features; learn_live on rows logged before 0.23.56)
@@ -170,6 +178,10 @@ def document(S, Sv, M, p, spec_name, grading, three, forms, curves, source, log=
         # a held weight (--hold-needs, or out of a need's scope) was not learned: it carries
         # its prior's precision only
         prec = np.where(M.fixed, 1.0 / M.sig ** 2, prec)
+    if M.theta and M.lo is not None:
+        # a pinned weight (bounds.csv lower == upper): the default dense prior (PINNED_SIG), the
+        # variance the game resets it to on load, even under a spec with another sig_dense
+        prec = np.where(M.lo == M.hi, 1.0 / PINNED_SIG ** 2, prec)
     strength = grading == 'presence+strength'
     blk = lambda m, rows: (m[rows, :J], m[rows, J:2 * J] if strength else None)
     base = slice(0, K)
