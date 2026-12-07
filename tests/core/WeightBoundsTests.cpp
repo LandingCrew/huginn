@@ -6,10 +6,13 @@
 //   - the globs match as fnmatchcase does, and the table's masks give every
 //     weight the intersection of its rules;
 //   - the load clamp on the shipped bootstrap: the counts, nothing outside
-//     after it, variances untouched, idempotent;
+//     after it, a pinned weight's variance the prior's and every other
+//     variance untouched, the recent rows untouched, idempotent;
 //   - the update never moves a pinned weight (mean or variance) and never
 //     leaves a bounded mean below its bound, over random update sequences
-//     (theta, strength, recent);
+//     (theta, strength), and leaves the recent rows free (2026-12-07);
+//   - the sd of a fortify potion at a fight's start before and after the
+//     pinned variances' reset;
 //   - without a table the update is the code before the bounds: the engine
 //     B pinned rows (tests/core/EngineBPinTests.cpp) update the same with the
 //     bounds on, and the models differ only by the load clamp.
@@ -169,7 +172,6 @@ TEST_CASE("weight bounds: the shipped table (the buff-pairs design, 2026-12-06)"
             CHECK(b.Fixed());
             CHECK(b.lo == 0.0);
         }
-        CHECK(t.Recent(Col(Effect::Col::kind_potion), Col(fam)).Fixed());
         CHECK(t.Bias(Col(fam)).Fixed());
     }
     for (const auto c : { Effect::Col::regen, Effect::Col::fortify_skill_destruction, Effect::Col::fortify_combat_crit,
@@ -178,7 +180,6 @@ TEST_CASE("weight bounds: the shipped table (the buff-pairs design, 2026-12-06)"
         CHECK_FALSE(b.Fixed());
         CHECK(b.lo == 0.0);
         CHECK(b.hi == WB::kNoBound);
-        CHECK(t.Recent(Col(Effect::Col::restore), Col(c)).lo == 0.0);
     }
     for (const auto c : { Effect::Col::restore_health, Effect::Col::resist_fire, Effect::Col::damage,
                           Effect::Col::weaken_regen_health, Effect::Col::kind_potion }) {
@@ -199,12 +200,6 @@ TEST_CASE("weight bounds: the shipped table (the buff-pairs design, 2026-12-06)"
             pinned += a.Fixed() ? 1 : 0;
             lower += !a.Fixed() && a.lo > -WB::kNoBound ? 1 : 0;
         }
-        for (std::size_t f = 0; f < C::J; ++f) {
-            const auto a = t.Recent(f, j);
-            const auto d = Direct(std::string("recent_") + std::string(Effect::kColumns[f].id), col);
-            REQUIRE(a.lo == d.lo);
-            REQUIRE(a.hi == d.hi);
-        }
         const auto a = t.Bias(j);
         const auto d = Direct("(bias)", col);
         REQUIRE(a.lo == d.lo);
@@ -224,21 +219,32 @@ TEST_CASE("weight bounds: the load clamp on the shipped bootstrap")
     const auto before = WB::Count(m, t);
     const auto rep = WB::Clamp(m, t);
     MESSAGE("shipped bootstrap: " << rep.Total() << " means clamped (" << rep.pinned << " pinned, " << rep.lower
-                                  << " raised, " << rep.upper << " lowered; theta " << rep.theta << ", recent "
-                                  << rep.recent << ", bias " << rep.bias << "), largest " << rep.largest);
+                                  << " raised, " << rep.upper << " lowered; theta " << rep.theta << ", bias "
+                                  << rep.bias << "), largest " << rep.largest << "; " << rep.pinnedVar
+                                  << " pinned variances set to " << WB::kPinnedVar << " (largest " << rep.pinnedVarMax
+                                  << ")");
     // The 2026-12-06 bootstrap (cd246919's fit with 0.24.31's re-seed): every
     // family weight it carries is non-zero but 47 of the 282 under the file's
-    // needs, and 1164 theta and 913 recent buff weights are below 0
-    // (tools/fit's own count against the same csv agrees).
+    // needs, and 1164 theta buff weights are below 0 (tools/fit's own count
+    // against the same csv agrees). Its recent rows (156 family weights off
+    // 0, 913 buff weights below it) are no longer bounded (2026-12-07): until
+    // then the clamp moved 2468 means, theta 1399 and recent 1069.
     CHECK(rep.theta == 235 + 1164);
-    CHECK(rep.recent == 156 + 913);
-    CHECK(rep.pinned == 235 + 156);
-    CHECK(rep.lower == 1164 + 913);
+    CHECK(rep.pinned == 235);
+    CHECK(rep.lower == 1164);
+    CHECK(rep.Total() == 1399);
     CHECK(rep.upper == 0);
     CHECK(rep.strength == 0);   // graded: no strength block
     CHECK(rep.bias == 0);       // no theta_bias
     CHECK(rep.largest == doctest::Approx(1.1191).epsilon(1e-3));   // combat_onset x fortify_vital
     CHECK(before.outside == rep.Total());
+    // Every pinned weight under the needs the file has carried the file's
+    // variance (precision 11.1111 rounded at best, 0.83 - 0.98 where the fit
+    // lifted a family): all reset; the needs the file lacks hold the prior's
+    // exactly already.
+    CHECK(rep.pinnedVar == 3 * (C::K - 3));   // BootstrapTests: needsPrior == 3
+    CHECK(rep.pinnedVarMax > 0.85);
+    CHECK(rep.Changed());
 
     const auto after = WB::Count(m, t);
     CHECK(after.outside == 0);
@@ -246,24 +252,54 @@ TEST_CASE("weight bounds: the load clamp on the shipped bootstrap")
     CHECK(after.bounded == before.bounded);
     CHECK(after.atBound >= rep.lower);
 
-    // Only means move, only the bounded ones, only onto their bound.
+    // Only means move, only the bounded ones, only onto their bound; only a
+    // pinned weight's variance changes, to the prior's.
+    std::size_t varChanged = 0;
     for (std::size_t k = 0; k < C::K; ++k) {
         for (std::size_t j = 0; j < C::J; ++j) {
             const auto& a = raw.Th(k, j);
             const auto& b = m.Th(k, j);
-            CHECK(Bits(a.var) == Bits(b.var));
-            if (a.mu == b.mu) continue;
             const auto bd = t.Theta(k, j);
+            if (bd.Fixed()) {
+                CHECK(Bits(b.var) == Bits(WB::kPinnedVar));
+                varChanged += Bits(a.var) != Bits(b.var) ? 1u : 0u;
+            }
+            else {
+                CHECK(Bits(a.var) == Bits(b.var));
+            }
+            if (a.mu == b.mu) continue;
             REQUIRE_FALSE(bd.Free());
             CHECK(b.mu == bd.Project(a.mu));
         }
     }
+    CHECK(varChanged == rep.pinnedVar);
+    // The prior: the dense one Bootstrap gives a weight the file lacks, the
+    // fit's sig_dense squared.
+    CHECK(Bits(WB::kPinnedVar) == Bits(1.0 / Bootstrap::kPrecisionDense));
+    CHECK(WB::kPinnedVar == doctest::Approx(0.09).epsilon(1e-12));
+    // The recent rows: untouched, mean and variance, their negative buff
+    // weights included.
+    REQUIRE(m.recent.size() == raw.recent.size());
+    std::size_t recentNegBuff = 0, recentFamOff = 0;
+    for (std::size_t f = 0; f < m.recent.size(); ++f) {
+        for (std::size_t j = 0; j < m.recent[f].theta.size(); ++j) {
+            CHECK(Bits(m.recent[f].theta[j].mu) == Bits(raw.recent[f].theta[j].mu));
+            CHECK(Bits(m.recent[f].theta[j].var) == Bits(raw.recent[f].theta[j].var));
+            const auto bd = t.Theta(0, j);   // the column's bound under a theta row (the '*' rules)
+            if (bd.Fixed()) recentFamOff += m.recent[f].theta[j].mu != 0.0 ? 1u : 0u;
+            else if (!bd.Free() && m.recent[f].theta[j].mu < 0.0) ++recentNegBuff;
+        }
+    }
+    MESSAGE("recent rows kept as the file has them: " << recentFamOff << " family weights off 0, " << recentNegBuff
+                                                       << " buff weights below 0");
+    CHECK(recentFamOff == 156);
+    CHECK(recentNegBuff == 913);
     CHECK(m.Th(Need(Needs::NeedId::combat_onset), Col(Effect::Col::fortify_vital)).mu == 0.0);
     CHECK(m.Th(Need(Needs::NeedId::in_combat), Col(Effect::Col::fortify_combat)).mu == 0.0);
 
     // Once is enough.
     const C::Model once = m;
-    CHECK(WB::Clamp(m, t).Total() == 0);
+    CHECK_FALSE(WB::Clamp(m, t).Changed());
     SameModel(once, m);
 }
 
@@ -277,14 +313,22 @@ TEST_CASE("weight bounds: a saved weight outside them (a THTA from before the bo
     m.Th(k, Col(Effect::Col::fortify_skill)) = C::Weight{ -0.53, 0.05 };
     m.Th(k, Col(Effect::Col::fortify_combat_attack_damage)) = C::Weight{ -0.64, 0.04 };
     m.Th(k, Col(Effect::Col::resist_fire)) = C::Weight{ -0.7, 0.04 };   // free
-    if (!m.recent.empty()) m.recent[0].theta[Col(Effect::Col::regen)] = C::Weight{ -0.2, 0.06 };
+    REQUIRE_FALSE(m.recent.empty());
+    m.recent[0].theta[Col(Effect::Col::regen)] = C::Weight{ -0.2, 0.06 };   // a recent row: free
+    m.recent[0].theta[Col(Effect::Col::fortify_skill)] = C::Weight{ 0.4, 0.07 };
     const auto rep = WB::Clamp(m, t);
     CHECK(rep.pinned == 1);
-    CHECK(rep.lower == (m.recent.empty() ? 1u : 2u));
+    CHECK(rep.lower == 1);
+    CHECK(rep.pinnedVar == 1);   // the saved pinned weight; the rest kept the prior's from the first clamp
+    CHECK(rep.pinnedVarMax == 0.05);
     CHECK(m.Th(k, Col(Effect::Col::fortify_skill)).mu == 0.0);
-    CHECK(m.Th(k, Col(Effect::Col::fortify_skill)).var == 0.05);   // the variance as saved
+    CHECK(m.Th(k, Col(Effect::Col::fortify_skill)).var == WB::kPinnedVar);   // the prior's, not the saved one
     CHECK(m.Th(k, Col(Effect::Col::fortify_combat_attack_damage)).mu == 0.0);
+    CHECK(m.Th(k, Col(Effect::Col::fortify_combat_attack_damage)).var == 0.04);   // bounded, not pinned: as saved
     CHECK(m.Th(k, Col(Effect::Col::resist_fire)).mu == -0.7);
+    CHECK(m.recent[0].theta[Col(Effect::Col::regen)].mu == -0.2);
+    CHECK(m.recent[0].theta[Col(Effect::Col::fortify_skill)].mu == 0.4);
+    CHECK(m.recent[0].theta[Col(Effect::Col::fortify_skill)].var == 0.07);
 }
 
 namespace
@@ -316,7 +360,7 @@ namespace
 
     struct Sweep
     {
-        std::size_t updates = 0, moved = 0, atLower = 0;
+        std::size_t updates = 0, moved = 0, atLower = 0, recentMoved = 0, recentBelow = 0;
     };
 
     /// n_updates random updates under the bounds; after each, every pinned
@@ -369,28 +413,30 @@ namespace
                                [&](const WB::Bound& b, double v) { bad += b.Within(v) ? 0 : 1; });
             REQUIRE(bad == 0);
         }
-        // pinned: never moved, mean or variance
-        std::size_t pinnedMoved = 0;
+        // pinned: never moved, mean or variance (the prior's, from the load)
+        std::size_t pinnedMoved = 0, notPrior = 0;
         for (std::size_t k = 0; k < C::K; ++k) {
             for (std::size_t j = 0; j < C::J; ++j) {
                 if (!t.Theta(k, j).Fixed()) continue;
                 pinnedMoved += Bits(m.Th(k, j).mu) != Bits(start.Th(k, j).mu) || Bits(m.Th(k, j).var) != Bits(start.Th(k, j).var);
+                notPrior += Bits(m.Th(k, j).var) != Bits(WB::kPinnedVar) ? 1u : 0u;
                 if (m.HasStrength()) {
                     const auto& a = m.strength[k * C::J + j];
                     const auto& b = start.strength[k * C::J + j];
                     pinnedMoved += Bits(a.mu) != Bits(b.mu) || Bits(a.var) != Bits(b.var);
+                    notPrior += Bits(a.var) != Bits(WB::kPinnedVar) ? 1u : 0u;
                 }
             }
         }
+        CHECK(pinnedMoved == 0);
+        CHECK(notPrior == 0);
+        // the recent rows learn free
         for (std::size_t f = 0; f < m.recent.size(); ++f) {
             for (std::size_t j = 0; j < C::J; ++j) {
-                if (!t.Recent(m.recent[f].col, j).Fixed()) continue;
-                const auto& a = m.recent[f].theta[j];
-                const auto& b = start.recent[f].theta[j];
-                pinnedMoved += Bits(a.mu) != Bits(b.mu) || Bits(a.var) != Bits(b.var);
+                sw.recentMoved += Bits(m.recent[f].theta[j].mu) != Bits(start.recent[f].theta[j].mu) ? 1u : 0u;
+                sw.recentBelow += m.recent[f].theta[j].mu < 0.0 && !t.Theta(0, j).Free() ? 1u : 0u;
             }
         }
-        CHECK(pinnedMoved == 0);
         sw.atLower = WB::Count(m, t).atBound;
         return sw;
     }
@@ -433,6 +479,10 @@ TEST_CASE("weight bounds: the update never moves a pinned weight nor leaves a bo
     MESSAGE("against the buffs: " << c.atLower << " (graded) and " << d.atLower << " (strength) bounded means on their bound");
     CHECK(c.atLower > 0);
     CHECK(d.atLower > 0);
+    // the recent rows are not bounded: they learn, below 0 on a buff column too
+    CHECK(c.recentMoved > 0);
+    CHECK(d.recentMoved > 0);
+    CHECK(d.recentBelow > 0);
 
     // ... and the same sequence without the bounds does sink them (the
     // property is the bounds', not the data's).
@@ -613,4 +663,134 @@ TEST_CASE("weight bounds: the play impact of the clamp on the shipped bootstrap 
     MESSAGE("fight start: Fortify Destruction " << dRaw << " -> " << dOn << ", Fortify Health " << hRaw << " -> " << hOn);
     CHECK(dRaw - dOn > 0.8);
     CHECK(hRaw - hOn > 0.9);
+}
+
+TEST_CASE("weight bounds: a recent row learns below 0 on a buff column with the bounds on (a second one is worth less)")
+{
+    C::Model m = StrengthModel();
+    WB::Clamp(m, WB::Shipped());
+    REQUIRE(m.recent.size() == 3);
+    const std::size_t famRow = 2;   // recent_fortify_skill
+    REQUIRE(m.recent[famRow].col == Col(Effect::Col::fortify_skill));
+    const std::size_t j = Col(Effect::Col::fortify_skill_destruction);
+    const std::size_t fam = Col(Effect::Col::fortify_skill);
+    m.recent[famRow].theta[j] = C::Weight{ 0.0, 0.09 };
+    m.recent[famRow].theta[fam] = C::Weight{ 0.0, 0.09 };
+    std::array<double, C::K> n{};
+    n[Need(Needs::NeedId::in_combat)] = 1.0;
+    std::vector<double> r(m.recent.size(), 0.0);
+    r[famRow] = 1.0;   // just drank a Fortify Destruction potion
+    C::Member again, other;
+    const std::vector<C::SparseCol> capAgain{ { static_cast<std::uint16_t>(fam), 0.8 }, { static_cast<std::uint16_t>(j), 0.8 } };
+    const std::vector<C::SparseCol> capOther{ { static_cast<std::uint16_t>(Col(Effect::Col::restore_health)), 0.8 } };
+    again.attr = C::MakeAttr(m.grading, capAgain, {});
+    other.attr = C::MakeAttr(m.grading, capOther, {});
+    again.form = 1;
+    other.form = 2;
+    const std::vector<C::Member> set{ again, other };
+    for (int i = 0; i < 20; ++i) (void)C::Update(m, C::MakeTick(m, n, r), set, 1, &WB::Shipped());
+    CHECK(m.recent[famRow].theta[j].mu < -0.1);     // the specific column: below 0
+    CHECK(m.recent[famRow].theta[fam].mu < -0.1);   // the family column: not pinned on a recent row
+    CHECK(m.Th(Need(Needs::NeedId::in_combat), j).mu >= 0.0);     // the theta row: never below its bound
+    CHECK(m.Th(Need(Needs::NeedId::in_combat), fam).mu == 0.0);   // pinned
+    CHECK(Bits(m.Th(Need(Needs::NeedId::in_combat), fam).var) == Bits(WB::kPinnedVar));
+}
+
+TEST_CASE("weight bounds: a pinned weight's variance is the prior's from the load; a fortify potion's sd at a fight's start")
+{
+    // The shipped bootstrap's pinned family weights that carried the lift had
+    // variance 0.87 - 0.98: in the sd (the challenger hold, the wildcard
+    // draw) of every potion of the family. Reset to the prior's 0.09 on load.
+    const C::Model raw = ShippedRaw();
+    C::Model meansOnly = raw;   // the 0.24.60 clamp before 2026-12-07: means only
+    {
+        const auto& t = WB::Shipped();
+        WB::ForEachBounded(meansOnly, t, [](WB::Block, const WB::Bound& b, C::Weight& w) { w.mu = b.Project(w.mu); },
+                           [](const WB::Bound& b, double& v) { v = b.Project(v); });
+    }
+    C::Model on = raw;
+    WB::Clamp(on, WB::Shipped());
+    for (const auto [k, fam] : { std::pair{ Needs::NeedId::loadout_staff, Effect::Col::fortify_skill },
+                                 std::pair{ Needs::NeedId::combat_onset, Effect::Col::fortify_skill },
+                                 std::pair{ Needs::NeedId::boss_fight, Effect::Col::fortify_skill },
+                                 std::pair{ Needs::NeedId::magicka_burn, Effect::Col::fortify_skill },
+                                 std::pair{ Needs::NeedId::in_combat, Effect::Col::fortify_combat },
+                                 std::pair{ Needs::NeedId::combat_onset, Effect::Col::fortify_vital },
+                                 std::pair{ Needs::NeedId::boss_fight, Effect::Col::fortify_vital } }) {
+        INFO(Needs::kNeeds[Need(k)].id << " x " << Effect::kColumns[Col(fam)].id);
+        MESSAGE("file variance " << raw.Th(Need(k), Col(fam)).var);
+        CHECK(raw.Th(Need(k), Col(fam)).var > 0.8);
+        CHECK(meansOnly.Th(Need(k), Col(fam)).var == raw.Th(Need(k), Col(fam)).var);
+        CHECK(Bits(on.Th(Need(k), Col(fam)).var) == Bits(WB::kPinnedVar));
+    }
+
+    // A Fortify Destruction potion (cap 1 in the family and its column, a
+    // potion) at a fight's start: in_combat and combat_onset, with a staff or
+    // with Destruction in hand (skill_matches_hand 1 then). b: the prior's.
+    auto sd = [](const C::Model& m, Needs::NeedId hand, bool match) {
+        std::array<double, C::K> n{};
+        n[Need(Needs::NeedId::in_combat)] = 1.0;
+        n[Need(Needs::NeedId::combat_onset)] = 1.0;
+        n[Need(hand)] = 1.0;
+        const auto t = C::MakeTick(m, n, {});
+        const std::vector<C::SparseCol> cap{ { static_cast<std::uint16_t>(Effect::Col::fortify_skill), 1.0 },
+                                             { static_cast<std::uint16_t>(Effect::Col::fortify_skill_destruction), 1.0 },
+                                             { static_cast<std::uint16_t>(Effect::Col::kind_potion), 1.0 } };
+        std::vector<C::SparseCol> cross;
+        if (match) cross.emplace_back(static_cast<std::uint16_t>(Effect::Col::skill_matches_hand), 1.0);
+        C::RowExtra x;
+        x.bVar = Bootstrap::kVarB;
+        const auto attr = C::MakeAttr(m.grading, cap, cross);
+        return std::pair{ std::sqrt(C::NeedTerms(t, attr).var), C::Score(m, t, attr, x, false).Sd() };
+    };
+    const auto staffRaw = sd(raw, Needs::NeedId::loadout_staff, false);
+    const auto staffMeans = sd(meansOnly, Needs::NeedId::loadout_staff, false);
+    const auto staffOn = sd(on, Needs::NeedId::loadout_staff, false);
+    const auto destRaw = sd(raw, Needs::NeedId::loadout_destruction, true);
+    const auto destMeans = sd(meansOnly, Needs::NeedId::loadout_destruction, true);
+    const auto destOn = sd(on, Needs::NeedId::loadout_destruction, true);
+    MESSAGE("Fortify Destruction potion at a fight's start, sd (need part / with b): staff "
+            << staffMeans.first << " / " << staffMeans.second << " -> " << staffOn.first << " / " << staffOn.second
+            << "; Destruction in hand " << destMeans.first << " / " << destMeans.second << " -> " << destOn.first
+            << " / " << destOn.second);
+    // the means-only clamp leaves sd as the file has it
+    CHECK(staffMeans.second == staffRaw.second);
+    CHECK(destMeans.second == destRaw.second);
+    // the reset narrows it: three pinned family weights (staff: loadout_staff,
+    // combat_onset; in_combat x fortify_skill was not lifted) lose ~0.9 each
+    CHECK(staffOn.second < staffMeans.second);
+    CHECK(destOn.second < destMeans.second);
+    CHECK(staffMeans.first * staffMeans.first - staffOn.first * staffOn.first > 1.0);
+    CHECK(destMeans.first * destMeans.first - destOn.first * destOn.first > 0.5);
+    // ... and the update never changes a pinned variance (the property test
+    // above; one more pick here on the family)
+    C::Model live = on;
+    std::array<double, C::K> n{};
+    n[Need(Needs::NeedId::combat_onset)] = 1.0;
+    C::Member pot, plain;
+    const std::vector<C::SparseCol> capPot{ { static_cast<std::uint16_t>(Effect::Col::fortify_skill), 1.0 },
+                                            { static_cast<std::uint16_t>(Effect::Col::fortify_skill_destruction), 1.0 } };
+    const std::vector<C::SparseCol> capPlain{ { static_cast<std::uint16_t>(Effect::Col::restore_health), 1.0 } };
+    pot.attr = C::MakeAttr(live.grading, capPot, {});
+    plain.attr = C::MakeAttr(live.grading, capPlain, {});
+    pot.form = 1;
+    plain.form = 2;
+    const std::vector<C::Member> set{ pot, plain };
+    for (int i = 0; i < 10; ++i) {
+        (void)C::Update(live, C::MakeTick(live, n, {}), set, 0, &WB::Shipped());
+        C::GrowNeed(live, Need(Needs::NeedId::combat_onset), 0.01, &WB::Shipped());
+    }
+    CHECK(Bits(live.Th(Need(Needs::NeedId::combat_onset), Col(Effect::Col::fortify_skill)).var) == Bits(WB::kPinnedVar));
+    CHECK(live.Th(Need(Needs::NeedId::combat_onset), Col(Effect::Col::fortify_skill)).mu == 0.0);
+}
+
+TEST_CASE("weight bounds: FitPrior::kSigmaDense is fitlib.Model's sig_dense")
+{
+    // make_weight_bounds.py --check catches a stale header; this reads the
+    // fit's source on every build too.
+    const std::string src = ReadFile("tools/fit/fitlib.py");
+    const auto at = src.find("sig_dense=");
+    REQUIRE(at != std::string::npos);
+    CHECK(std::stod(src.substr(at + std::strlen("sig_dense="))) == FitPrior::kSigmaDense);
+    CHECK(Bootstrap::kPrecisionDense == 1.0 / (FitPrior::kSigmaDense * FitPrior::kSigmaDense));
 }

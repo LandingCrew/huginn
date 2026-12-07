@@ -1,4 +1,5 @@
 need,column,lower,upper,why
+"# A rule's need glob matches a theta row only: a need's id (its split copies need@<segment> in the fit), and (bias) for the bias need; the strength block is bounded as its presence column. A recent_<family> row is never bounded, whatever the glob (2026-12-07): its weights say what another use of a family just used is worth, and just drank one, a second is worth less is a negative weight on a buff column too.",,,,
 *,fortify_skill,0,0,"Family column, pinned at 0 (the buff-pairs design, 2026-12-06): every skill potion carries it at its specific grade, so a family weight lifts each one alike whatever is in hand (review section 0: combat_onset / boss_fight / loadout_staff / magicka_burn x fortify_skill). The specific columns and skill_matches_hand carry the signal."
 *,fortify_combat,0,0,"Family column, pinned at 0: in_combat x fortify_combat lifted every combat potion alike (review section 0). The specific columns carry the signal."
 *,fortify_vital,0,0,"Family column, pinned at 0: combat_onset / boss_fight x fortify_vital lifted Fortify Health, Magicka and Stamina alike (review section 0). The specific columns carry the signal."

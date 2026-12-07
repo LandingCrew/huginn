@@ -268,12 +268,13 @@ namespace Huginn::Learning
             Core::Bootstrap::BiasModeName(settings.biasMode), d.sourceChar.empty() ? "several" : d.sourceChar,
             retired.empty() ? "" : std::format("; the old engine's {} read as 0 (retired in 0.24.57)", retired));
         logger::info("[Choice] Weight bounds (tools/fit/bounds.csv, {} rules; [Learning] bWeightBounds = {}): {} "
-                     "pinned, {} bounded; {} of the bootstrap's means outside them ({} pinned off their bound, {} below "
-                     "a lower bound, {} above an upper; theta {}, strength {}, recent {}, bias {}; largest move {:.3f}){}"sv,
+                     "pinned, {} bounded (the recent rows never); {} of the bootstrap's means outside them ({} pinned off "
+                     "their bound, {} below a lower bound, {} above an upper; theta {}, strength {}, bias {}; largest "
+                     "move {:.3f}); {} pinned variance(s) not the prior's {:.4g} (largest {:.3f}){}"sv,
             Core::WeightBounds::Shipped().RuleCount(), boundsOn, held.pinned, held.bounded, clamped.Total(),
-            clamped.pinned, clamped.lower, clamped.upper, clamped.theta, clamped.strength, clamped.recent,
-            clamped.bias, clamped.largest,
-            boundsOn ? ": clamped" : ": read as the file has them, and the update keeps no bounds");
+            clamped.pinned, clamped.lower, clamped.upper, clamped.theta, clamped.strength, clamped.bias,
+            clamped.largest, clamped.pinnedVar, Core::WeightBounds::kPinnedVar, clamped.pinnedVarMax,
+            boundsOn ? ": clamped, and set to it" : ": read as the file has them, and the update keeps no bounds");
         if (C::WeighsSlots(m_bootModel)) {
             // core/ChoiceLive.h: a position is the allocation's output, so the
             // ranking cannot read it; only the logged mu and logit do.
@@ -299,7 +300,7 @@ namespace Huginn::Learning
                 RebuildBootLocked();
                 if (s.weightBounds) {
                     clampedLive = Core::WeightBounds::Clamp(m_model, Core::WeightBounds::Shipped());
-                    if (clampedLive->Total()) Moved();
+                    if (clampedLive->Changed()) Moved();
                 }
             }
             Touch();
@@ -308,9 +309,10 @@ namespace Huginn::Learning
         if (boundsChanged && Ready()) {
             if (clampedLive) {
                 logger::info("[Choice] [Learning] bWeightBounds turned on: {} live mean(s) clamped into the bounds "
-                             "({} pinned, {} raised to a lower bound, {} lowered; largest move {:.3f})"sv,
+                             "({} pinned, {} raised to a lower bound, {} lowered; largest move {:.3f}); {} pinned "
+                             "variance(s) set to the prior's"sv,
                     clampedLive->Total(), clampedLive->pinned, clampedLive->lower, clampedLive->upper,
-                    clampedLive->largest);
+                    clampedLive->largest, clampedLive->pinnedVar);
             }
             else {
                 logger::info("[Choice] [Learning] bWeightBounds turned off: the live weights stay where they are and "
@@ -947,16 +949,19 @@ namespace Huginn::Learning
             }
         }
         // The weight bounds: a saved mean outside them (learned before the
-        // bounds, or with them off) is clamped once, here.
+        // bounds, or with them off) is clamped once, here, and a pinned
+        // weight's saved variance is set back to the prior's.
         Core::WeightBounds::ClampReport clamped;
         if (const auto* bounds = BoundsLocked()) clamped = Core::WeightBounds::Clamp(m_model, *bounds);
         Moved();
         Note(ClockEvent::LoadImport);
         lock.unlock();
-        if (clamped.Total()) {
+        if (clamped.Changed()) {
             logger::info("[Choice] THTA: {} saved mean(s) outside the weight bounds clamped ({} pinned, {} raised to a "
-                         "lower bound, {} lowered; largest move {:.3f}; [Learning] bWeightBounds)"sv,
-                clamped.Total(), clamped.pinned, clamped.lower, clamped.upper, clamped.largest);
+                         "lower bound, {} lowered; largest move {:.3f}); {} pinned variance(s) set to the prior's "
+                         "(largest {:.3f}); [Learning] bWeightBounds"sv,
+                clamped.Total(), clamped.pinned, clamped.lower, clamped.upper, clamped.largest, clamped.pinnedVar,
+                clamped.pinnedVarMax);
         }
         return applied;
     }

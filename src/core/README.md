@@ -220,8 +220,10 @@ The new model (R8.2, 0.23.56, in shadow then; it ranks since R8.3, 0.24.0):
   GENERATED into `WeightBoundRules.h` by `tools/fit/make_weight_bounds.py`;
   `WeightBoundsTests` reads the csv): the family columns `fortify_skill`,
   `fortify_combat`, `fortify_vital` pinned at 0, every buff column never below
-  0. The update holds a pinned weight (no step, no process noise) and
-  projects a bounded mean; the load clamps once (`Clamp`); `[Learning]
+  0, on the theta rows only (never a `recent_<family>` row). The update holds
+  a pinned weight (no step, no process noise) and projects a bounded mean; the
+  load clamps once (`Clamp`: the means, and a pinned weight's variance to the
+  fit's dense prior, `FitPrior::kSigmaDense` generated from fitlib); `[Learning]
   bWeightBounds = false` is the update before the bounds, bit for bit.
 - `ChoiceScore.h`: the score -- v = theta^T n once per tick, mu_i over a(i)
   (graded, presence, presence+strength), b, the features, theta_covered,

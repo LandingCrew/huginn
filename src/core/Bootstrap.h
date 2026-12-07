@@ -35,6 +35,7 @@
 
 #include "core/ChoiceScore.h"
 #include "core/MiniJson.h"
+#include "core/WeightBoundRules.h"
 
 #include <array>
 #include <cmath>
@@ -52,8 +53,10 @@ namespace Huginn::Core::Bootstrap
     inline constexpr std::string_view kFormat = "huginn.bootstrap";
     inline constexpr int kVersion = 1;
     /// The fit's priors (fitlib.Model): sigma_obv = 1, sigma_dense = 0.3, sigma_b = 0.5.
+    /// sigma_dense is generated from fitlib.py (core/WeightBoundRules.h,
+    /// FitPrior; a pinned weight's variance on load is its square too).
     inline constexpr double kPrecisionObvious = 1.0;
-    inline constexpr double kPrecisionDense = 1.0 / (0.3 * 0.3);
+    inline constexpr double kPrecisionDense = FitPrior::kPrecisionDense;
     inline constexpr double kVarB = 0.5 * 0.5;
 
     struct Item

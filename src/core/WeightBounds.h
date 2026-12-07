@@ -17,20 +17,28 @@
 // Matching, as fitlib.theta_bounds: a rule's need glob against the row's name,
 // its column glob against the column id (fnmatchcase, * and ? only: the
 // generator refuses [ ]). Row names: a need's id (theta and the strength
-// block, which is bounded as its presence column), "recent_" + the family
-// column for a recent_<family> row (at every tau), "(bias)" for theta_bias. A
+// block, which is bounded as its presence column), "(bias)" for theta_bias. A
 // weight several rules match takes their intersection; lower == upper pins it.
+// The recent_<family> rows are never bounded, whatever a glob would match
+// (2026-12-07, bounds.csv's first row): their weights say what another use of
+// a family just used is worth, and "just drank one, a second is worth less"
+// is a negative weight on a buff column too. Until then `*` matched them.
 //
 // What the learner does with them (core/ChoiceUpdate.h, ChoiceLearner):
-//   - a pinned weight is never stepped and never grows (GrowNeed): mean and
-//     variance stay as loaded, like a scoped need's unread weights
-//     (core/NeedScope.h), except that a pinned weight is still read by the
-//     score (at its bound, 0: no term; its variance still enters sd as the
-//     file gives it);
+//   - a pinned weight is never stepped and never grows (GrowNeed): its mean
+//     and variance stay as the load left them, like a scoped need's unread
+//     weights (core/NeedScope.h), except that a pinned weight is still read
+//     by the score (at its bound, 0: no term; its variance enters sd: the
+//     challenger hold, the wildcard draw);
 //   - a bounded weight steps as before, then its mean is projected into
 //     [lower, upper]; the variance update is kept as is (see Project);
-//   - on load (the bootstrap, a cosave's THTA) every mean outside its bounds
-//     is clamped once (Clamp), and counted for the log.
+//   - on load (the bootstrap, a cosave's THTA, the switch turned on) every
+//     mean outside its bounds is clamped once (Clamp), and every pinned
+//     weight's variance is set to the prior's, kPinnedVar (2026-12-07: what
+//     the fit gives a pinned weight, export.py writing 1 / sig_dense^2; the
+//     shipped bootstrap's pinned family weights carried 0.83 - 0.98 from the
+//     fit that lifted them, which widened every fortify potion's sd in a
+//     fight); counted for the log.
 // [Learning] bWeightBounds = false turns all of it off: Update and GrowNeed
 // given no table are the code before the bounds, bit for bit.
 //
@@ -56,7 +64,12 @@
 namespace Huginn::Core::WeightBounds
 {
     inline constexpr std::string_view kBiasRow = "(bias)";
-    inline constexpr std::string_view kRecentPrefix = "recent_";
+
+    /// The variance a pinned weight carries: the fit's dense prior
+    /// (fitlib.Model sig_dense, generated into core/WeightBoundRules.h; the
+    /// precision export.py writes for a pinned weight, and the variance
+    /// core/Bootstrap.h gives a dense weight the file lacks).
+    inline constexpr double kPinnedVar = 1.0 / FitPrior::kPrecisionDense;
 
     /// One weight's bounds; both infinite: free.
     struct Bound
@@ -101,9 +114,9 @@ namespace Huginn::Core::WeightBounds
         return p == pat.size();
     }
 
-    /// The rules matched against the build's rows and columns once: a bit per
-    /// rule for each row and each column; a weight's rules are the bits both
-    /// carry.
+    /// The rules matched against the build's theta rows (and the bias row) and
+    /// columns once: a bit per rule for each row and each column; a weight's
+    /// rules are the bits both carry. No recent_<family> row is matched.
     class Table
     {
     public:
@@ -122,11 +135,7 @@ namespace Huginn::Core::WeightBounds
                 return m;
             };
             for (std::size_t k = 0; k < Choice::K; ++k) need_[k] = rowMask(Needs::kNeeds[k].id);
-            std::string name;
             for (std::size_t j = 0; j < Choice::J; ++j) {
-                name.assign(kRecentPrefix);
-                name.append(Effect::kColumns[j].id);
-                recent_[j] = rowMask(name);
                 Mask c = 0;
                 for (std::size_t r = 0; r < rules_.size(); ++r) {
                     if (GlobMatch(rules_[r].column, Effect::kColumns[j].id)) c |= Mask{ 1 } << r;
@@ -140,11 +149,6 @@ namespace Huginn::Core::WeightBounds
         [[nodiscard]] Bound Theta(std::size_t k, std::size_t j) const noexcept
         {
             return k < Choice::K && j < Choice::J ? Of(need_[k], j) : Bound{};
-        }
-        /// The recent_<family> row of family column `familyCol` (any tau), column j.
-        [[nodiscard]] Bound Recent(std::size_t familyCol, std::size_t j) const noexcept
-        {
-            return familyCol < Choice::J && j < Choice::J ? Of(recent_[familyCol], j) : Bound{};
         }
         /// theta_bias[j].
         [[nodiscard]] Bound Bias(std::size_t j) const noexcept { return j < Choice::J ? Of(bias_, j) : Bound{}; }
@@ -168,7 +172,6 @@ namespace Huginn::Core::WeightBounds
 
         std::vector<Rule> rules_;
         std::array<Mask, Choice::K> need_{};
-        std::array<Mask, Choice::J> recent_{};
         std::array<Mask, Choice::J> col_{};
         Mask bias_ = 0;
     };
@@ -185,11 +188,11 @@ namespace Huginn::Core::WeightBounds
     // -------------------------------------------------------------------------
     // Visiting every bounded weight of a model
     // -------------------------------------------------------------------------
-    enum class Block : std::uint8_t { Theta, Strength, Recent, RecentStrength, Bias };
+    enum class Block : std::uint8_t { Theta, Strength, Bias };
 
     /// f(block, bound, weight) for every bounded weight with a belief
-    /// (theta, strength, the recent rows; a Weight&, const for a const
-    /// model); g(bound, value) for theta_bias.
+    /// (theta, strength; a Weight&, const for a const model); g(bound, value)
+    /// for theta_bias. The recent rows are never bounded.
     template <class M, class F, class G>
     void ForEachBounded(M& m, const Table& t, F&& f, G&& g)
     {
@@ -206,15 +209,6 @@ namespace Huginn::Core::WeightBounds
                 if (st) f(Block::Strength, b, m.strength[k * J + j]);
             }
         }
-        for (auto& rr : m.recent) {
-            for (std::size_t j = 0; j < J; ++j) {
-                if (!t.Column(j)) continue;
-                const Bound b = t.Recent(rr.col, j);
-                if (b.Free()) continue;
-                if (j < rr.theta.size()) f(Block::Recent, b, rr.theta[j]);
-                if (st && j < rr.strength.size()) f(Block::RecentStrength, b, rr.strength[j]);
-            }
-        }
         if (m.bias.size() == J) {
             for (std::size_t j = 0; j < J; ++j) {
                 if (!t.Column(j)) continue;
@@ -224,19 +218,26 @@ namespace Huginn::Core::WeightBounds
         }
     }
 
-    /// What a load's clamp moved: means outside their bounds, by block.
+    /// What a load's clamp moved: means outside their bounds, by block; and
+    /// the pinned weights whose variance was not the prior's.
     struct ClampReport
     {
         std::size_t pinned = 0;     // a pinned weight's mean set to its bound
         std::size_t lower = 0;      // a mean below its lower bound raised to it
         std::size_t upper = 0;      // a mean above its upper bound lowered to it
-        std::size_t theta = 0, strength = 0, recent = 0, bias = 0;   // the same, by block
+        std::size_t theta = 0, strength = 0, bias = 0;   // the same, by block
         double largest = 0.0;       // the largest |move|
+        std::size_t pinnedVar = 0;  // a pinned weight's variance set to kPinnedVar
+        double pinnedVarMax = 0.0;  // the largest variance so replaced
+        /// Means moved (the variance resets are counted apart).
         [[nodiscard]] std::size_t Total() const noexcept { return pinned + lower + upper; }
+        /// Anything changed, a mean or a pinned weight's variance.
+        [[nodiscard]] bool Changed() const noexcept { return Total() + pinnedVar > 0; }
     };
 
-    /// Every mean into its bounds (the variances are left as they are);
-    /// returns what moved.
+    /// Every mean into its bounds, and every pinned weight's variance to the
+    /// prior's (kPinnedVar; the other variances are left as they are);
+    /// returns what changed.
     inline ClampReport Clamp(Choice::Model& m, const Table& t)
     {
         ClampReport rep;
@@ -252,13 +253,21 @@ namespace Huginn::Core::WeightBounds
             switch (blk) {
             case Block::Theta: ++rep.theta; break;
             case Block::Strength: ++rep.strength; break;
-            case Block::Recent:
-            case Block::RecentStrength: ++rep.recent; break;
             case Block::Bias: ++rep.bias; break;
             }
             mu = to;
         };
-        ForEachBounded(m, t, [&](Block blk, const Bound& b, Choice::Weight& w) { one(blk, b, w.mu); },
+        ForEachBounded(m, t,
+                       [&](Block blk, const Bound& b, Choice::Weight& w) {
+                           one(blk, b, w.mu);
+                           // a pinned weight never learns: it carries the prior's
+                           // variance, as the fit gives it (a NaN is reset too)
+                           if (b.Fixed() && !(w.var == kPinnedVar)) {
+                               if (std::isfinite(w.var)) rep.pinnedVarMax = std::max(rep.pinnedVarMax, w.var);
+                               ++rep.pinnedVar;
+                               w.var = kPinnedVar;
+                           }
+                       },
                        [&](const Bound& b, double& v) { one(Block::Bias, b, v); });
         return rep;
     }

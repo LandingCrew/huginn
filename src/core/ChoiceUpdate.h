@@ -52,12 +52,14 @@
 //
 // Weight bounds (core/WeightBounds.h, tools/fit/bounds.csv; [Learning]
 // bWeightBounds): given a table, a pinned weight (lower == upper: the family
-// columns fortify_skill / fortify_combat / fortify_vital, at 0) is skipped
-// like a scoped need's unread weight -- no step, no precision, not counted in
-// weightsMoved, and GrowNeed leaves its variance -- and every other bounded
-// weight (theta, strength, recent) steps as above and then has its mean
-// projected into its bounds (a buff weight never below 0). The variance step
-// is kept (WeightBounds::Bound::Project says why). Without a table (the
+// columns fortify_skill / fortify_combat / fortify_vital, at 0, with the
+// prior's variance from the load) is skipped like a scoped need's unread
+// weight -- no step, no precision, not counted in weightsMoved, and GrowNeed
+// leaves its variance -- and every other bounded weight (theta, strength)
+// steps as above and then has its mean projected into its bounds (a buff
+// weight never below 0). The variance step is kept
+// (WeightBounds::Bound::Project says why). The recent_<family> rows are never
+// bounded (2026-12-07): they step as without a table. Without a table (the
 // switch off) the update is the code before the bounds, bit for bit.
 //
 // The choice set (ChoiceSet) is fitlib.build's, row for row: the context's
@@ -385,23 +387,7 @@ namespace Huginn::Core::Choice
             const double c = t.r[f];
             if (c == 0.0) continue;
             auto& rr = m.recent[f];
-            if (bounds) {
-                for (const std::uint16_t j : cols) {
-                    const WeightBounds::Bound b = bounds->Recent(rr.col, j);
-                    if (b.Fixed()) continue;
-                    Detail::Step(rr.theta[j], c, Vr[j], Gr[j], b);
-                    ++res.weightsMoved;
-                }
-                if (st && rr.strength.size() == J) {
-                    for (const std::uint16_t j : colsS) {
-                        const WeightBounds::Bound b = bounds->Recent(rr.col, j);
-                        if (b.Fixed()) continue;
-                        Detail::Step(rr.strength[j], c, Vsr[j], Gsr[j], b);
-                        ++res.weightsMoved;
-                    }
-                }
-                continue;
-            }
+            // the recent rows are never bounded (core/WeightBounds.h)
             for (const std::uint16_t j : cols) Detail::Step(rr.theta[j], c, Vr[j], Gr[j]);
             res.weightsMoved += cols.size();
             if (st && rr.strength.size() == J) {

@@ -35,8 +35,9 @@
 //   bWeightBounds, default on): the bootstrap is read as the file has it
 //   (m_bootRaw) and, with the bounds on, clamped once into them (m_bootModel,
 //   what the learner starts and resets from, and what "moved" compares
-//   against); a save's THTA is clamped once after it is applied; the update
-//   holds the pinned weights and projects the rest. Turning the switch on in
+//   against), a pinned weight's variance set to the prior's; a save's THTA is
+//   clamped the same way once after it is applied; the update holds the
+//   pinned weights and projects the rest (never the recent rows). Turning the switch on in
 //   play clamps the live model once; turning it off leaves the live weights
 //   where they are (the start goes back to the file's values).
 //   The discovery boost (0.24.14, core/DiscoveryBoost.h): the forms this
