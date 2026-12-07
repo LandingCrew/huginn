@@ -1,0 +1,245 @@
+column,sign,need,role,theta_now,precision_now,agrees_now,note
+fortify_skill_destruction,+,loadout_destruction,main,+0.839,1,yes,the skill in hand
+fortify_skill_destruction,+,boss_fight,edge,-0.001,11,NO,a long fight while slinging (only with the school in hand: rides on the main pair)
+fortify_skill_destruction,-,loadout_one_handed,anti,-0.008,11,weak,a different hand
+fortify_skill_destruction,-,loadout_two_handed,anti,+0.000,11,NO,a different hand
+fortify_skill_destruction,-,loadout_archery,anti,+0.000,11,NO,a different hand
+fortify_skill_destruction,-,loadout_conjuration,anti,-0.004,11,weak,a different hand
+fortify_skill_destruction,-,loadout_restoration,anti,-0.007,11,weak,a different hand
+fortify_skill_destruction,-,loadout_alteration,anti,-0.011,11,weak,a different hand
+fortify_skill_destruction,-,loadout_illusion,anti,-0.001,11,weak,a different hand
+fortify_skill_conjuration,+,loadout_conjuration,main,+0.795,1,yes,the skill in hand
+fortify_skill_conjuration,+,combat_onset,edge,-0.007,11,NO,summon before the fight (with conjuration in hand)
+fortify_skill_conjuration,-,loadout_one_handed,anti,-0.002,11,weak,a different hand
+fortify_skill_conjuration,-,loadout_two_handed,anti,+0.000,11,NO,a different hand
+fortify_skill_conjuration,-,loadout_archery,anti,+0.000,11,NO,a different hand
+fortify_skill_conjuration,-,loadout_destruction,anti,+0.060,11,NO,a different hand
+fortify_skill_conjuration,-,loadout_restoration,anti,-0.018,11,weak,a different hand
+fortify_skill_conjuration,-,loadout_alteration,anti,+0.002,12,NO,a different hand
+fortify_skill_conjuration,-,loadout_illusion,anti,-0.005,11,weak,a different hand
+fortify_skill_restoration,+,loadout_restoration,main,+0.988,1,yes,the skill in hand
+fortify_skill_restoration,+,ally_injured,edge,+0.001,11,weak,stronger heal-other with a restoration spell in hand
+fortify_skill_restoration,-,loadout_one_handed,anti,-0.001,11,weak,a different hand
+fortify_skill_restoration,-,loadout_two_handed,anti,+0.000,11,NO,a different hand
+fortify_skill_restoration,-,loadout_archery,anti,+0.000,11,NO,a different hand
+fortify_skill_restoration,-,loadout_destruction,anti,-0.004,11,weak,a different hand
+fortify_skill_restoration,-,loadout_conjuration,anti,-0.001,11,weak,a different hand
+fortify_skill_restoration,-,loadout_alteration,anti,-0.001,11,weak,a different hand
+fortify_skill_restoration,-,loadout_illusion,anti,-0.000,11,weak,a different hand
+fortify_skill_alteration,+,loadout_alteration,main,+0.933,1,yes,the skill in hand
+fortify_skill_alteration,-,loadout_one_handed,anti,-0.003,11,weak,a different hand
+fortify_skill_alteration,-,loadout_two_handed,anti,+0.000,11,NO,a different hand
+fortify_skill_alteration,-,loadout_archery,anti,+0.000,11,NO,a different hand
+fortify_skill_alteration,-,loadout_destruction,anti,-0.006,11,weak,a different hand
+fortify_skill_alteration,-,loadout_conjuration,anti,-0.002,11,weak,a different hand
+fortify_skill_alteration,-,loadout_restoration,anti,-0.003,11,weak,a different hand
+fortify_skill_alteration,-,loadout_illusion,anti,-0.000,11,weak,a different hand
+fortify_skill_illusion,+,loadout_illusion,main,+0.962,1,yes,the skill in hand
+fortify_skill_illusion,+,sneak_detected,edge,+0.000,11,NO,invisibility / muffle are illusion
+fortify_skill_illusion,+,enemy_count,edge,+0.022,11,weak,mass calm / fear
+fortify_skill_illusion,-,loadout_one_handed,anti,-0.001,11,weak,a different hand
+fortify_skill_illusion,-,loadout_two_handed,anti,+0.000,11,NO,a different hand
+fortify_skill_illusion,-,loadout_archery,anti,+0.000,11,NO,a different hand
+fortify_skill_illusion,-,loadout_destruction,anti,-0.014,11,weak,a different hand
+fortify_skill_illusion,-,loadout_conjuration,anti,-0.003,11,weak,a different hand
+fortify_skill_illusion,-,loadout_restoration,anti,-0.006,11,weak,a different hand
+fortify_skill_illusion,-,loadout_alteration,anti,+0.015,11,NO,a different hand
+fortify_skill_archery,+,loadout_archery,main,+1.000,1,yes,the skill in hand
+fortify_skill_archery,+,mounted,edge,+1.000,1,yes,bow on horseback
+fortify_skill_archery,+,enemy_far,edge,+0.984,1,yes,ranged fight (rides on the bow)
+fortify_skill_archery,-,loadout_destruction,anti,-0.002,11,weak,a different hand
+fortify_skill_archery,-,loadout_conjuration,anti,-0.001,11,weak,a different hand
+fortify_skill_archery,-,loadout_restoration,anti,-0.003,11,weak,a different hand
+fortify_skill_archery,-,loadout_alteration,anti,-0.002,11,weak,a different hand
+fortify_skill_archery,-,loadout_illusion,anti,-0.000,11,weak,a different hand
+fortify_skill_archery,-,loadout_one_handed,anti,-0.001,11,weak,a different hand
+fortify_skill_archery,-,loadout_two_handed,anti,+0.000,11,NO,a different hand
+fortify_skill_archery,-,enemy_close,anti,-0.001,11,weak,a different hand
+fortify_skill_one_handed,+,loadout_one_handed,main,+0.998,1,yes,the skill in hand
+fortify_skill_one_handed,+,sneaking,edge,-0.000,11,NO,dagger sneak attack
+fortify_skill_one_handed,-,loadout_destruction,anti,-0.001,11,weak,a different hand
+fortify_skill_one_handed,-,loadout_conjuration,anti,-0.000,11,weak,a different hand
+fortify_skill_one_handed,-,loadout_restoration,anti,-0.001,11,weak,a different hand
+fortify_skill_one_handed,-,loadout_alteration,anti,-0.000,11,weak,a different hand
+fortify_skill_one_handed,-,loadout_illusion,anti,-0.000,11,weak,a different hand
+fortify_skill_one_handed,-,loadout_archery,anti,+0.000,11,NO,a different hand
+fortify_skill_one_handed,-,loadout_two_handed,anti,+0.000,11,NO,a different hand
+fortify_skill_two_handed,+,loadout_two_handed,main,+1.000,1,yes,the skill in hand
+fortify_skill_two_handed,+,loadout_quarterstaff,edge,,,,"QUESTION: does a quarterstaff train Two-Handed on LoreRim?; need ""loadout_quarterstaff"" not in the bootstrap"
+fortify_skill_two_handed,-,loadout_destruction,anti,-0.001,11,weak,a different hand
+fortify_skill_two_handed,-,loadout_conjuration,anti,-0.000,11,weak,a different hand
+fortify_skill_two_handed,-,loadout_restoration,anti,-0.001,11,weak,a different hand
+fortify_skill_two_handed,-,loadout_alteration,anti,-0.001,11,weak,a different hand
+fortify_skill_two_handed,-,loadout_illusion,anti,-0.000,11,weak,a different hand
+fortify_skill_two_handed,-,loadout_archery,anti,+0.000,11,NO,a different hand
+fortify_skill_two_handed,-,loadout_one_handed,anti,-0.000,11,weak,a different hand
+fortify_skill_block,+,loadout_shield,main,+1.000,1,yes,the skill in hand
+fortify_skill_block,+,target_archer,edge,+0.999,1,yes,block arrows
+fortify_skill_block,+,physical_damage_rate,edge,+1.000,1,yes,taking hits with a shield up
+fortify_skill_block,-,loadout_archery,anti,+0.000,11,NO,no shield to block with
+fortify_skill_block,-,loadout_two_handed,anti,+0.000,11,NO,no shield to block with
+fortify_skill_block,-,loadout_destruction,anti,-0.000,11,weak,no shield to block with
+fortify_skill_block,-,loadout_conjuration,anti,-0.000,11,weak,no shield to block with
+fortify_skill_block,-,loadout_restoration,anti,-0.000,11,weak,no shield to block with
+fortify_skill_block,-,loadout_alteration,anti,-0.000,11,weak,no shield to block with
+fortify_skill_block,-,loadout_illusion,anti,-0.000,11,weak,no shield to block with
+fortify_skill_heavy_armor,+,physical_damage_rate,main,+0.000,11,NO,"GAP: no need for ""wearing heavy armor""; this fires for either armour"
+fortify_skill_heavy_armor,+,boss_fight,edge,+0.000,11,NO,long fight
+fortify_skill_light_armor,+,physical_damage_rate,main,+0.000,11,NO,"GAP: no need for ""wearing light armor""; this fires for either armour"
+fortify_skill_light_armor,+,boss_fight,edge,+0.000,11,NO,long fight
+fortify_skill_sneak,+,sneaking,main,+1.505,1,yes,crouched
+fortify_skill_sneak,+,sneak_detected,edge,+1.000,1,yes,the eye is opening
+fortify_skill_sneak,-,in_combat,anti,-0.001,11,weak,already found
+fortify_skill_lockpicking,+,lock_in_crosshair,main,+0.999,1,yes,scoped need since 0.24.43 (already one-to-one)
+fortify_skill_lockpicking,-,in_combat,anti,-0.002,11,weak,no time to pick
+fortify_skill_pickpocket,+,sneaking,main,+0.000,11,NO,"GAP: no ""NPC in crosshair while sneaking"" need; sneaking is the nearest"
+fortify_skill_pickpocket,-,in_combat,anti,+0.000,11,NO,
+fortify_skill_speech,+,merchant_in_crosshair,main,+1.096,1,yes,Fortify Barter / Speech before trading
+fortify_skill_speech,-,in_combat,anti,-0.011,11,weak,
+fortify_skill_smithing,+,workstation_smithing,main,+1.000,1,yes,at the matching bench
+fortify_skill_smithing,-,workstation_enchanting,anti,+0.000,11,NO,the wrong bench
+fortify_skill_smithing,-,workstation_alchemy,anti,+0.000,11,NO,the wrong bench
+fortify_skill_smithing,-,in_combat,anti,+0.000,11,NO,
+fortify_skill_enchanting,+,workstation_enchanting,main,+1.000,1,yes,at the matching bench
+fortify_skill_enchanting,-,workstation_smithing,anti,+0.000,11,NO,the wrong bench
+fortify_skill_enchanting,-,workstation_alchemy,anti,+0.000,11,NO,the wrong bench
+fortify_skill_enchanting,-,in_combat,anti,+0.000,11,NO,
+fortify_skill_alchemy,+,workstation_alchemy,main,+1.000,1,yes,at the matching bench
+fortify_skill_alchemy,-,workstation_smithing,anti,+0.000,11,NO,the wrong bench
+fortify_skill_alchemy,-,workstation_enchanting,anti,+0.000,11,NO,the wrong bench
+fortify_skill_alchemy,-,in_combat,anti,+0.000,11,NO,
+fortify_combat_attack_damage,+,loadout_one_handed,main,+0.000,11,NO,the hand that uses it
+fortify_combat_attack_damage,+,loadout_two_handed,main,+0.000,11,NO,the hand that uses it
+fortify_combat_attack_damage,+,boss_fight,edge,+0.000,11,NO,long fight
+fortify_combat_attack_damage,-,loadout_destruction,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_attack_damage,-,loadout_conjuration,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_attack_damage,-,loadout_restoration,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_attack_damage,-,loadout_alteration,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_attack_damage,-,loadout_illusion,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_weapon_speed,+,loadout_one_handed,main,+0.000,11,NO,the hand that uses it
+fortify_combat_weapon_speed,+,loadout_two_handed,main,+0.000,11,NO,the hand that uses it
+fortify_combat_weapon_speed,-,loadout_destruction,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_weapon_speed,-,loadout_conjuration,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_weapon_speed,-,loadout_restoration,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_weapon_speed,-,loadout_alteration,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_weapon_speed,-,loadout_illusion,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_weapon_speed,-,loadout_archery,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_power_attack,+,loadout_two_handed,main,+0.000,11,NO,the hand that uses it
+fortify_combat_power_attack,+,target_stamina_low,edge,+0.000,11,NO,stagger a tired target
+fortify_combat_power_attack,-,loadout_destruction,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_power_attack,-,loadout_conjuration,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_power_attack,-,loadout_restoration,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_power_attack,-,loadout_alteration,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_power_attack,-,loadout_illusion,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_power_attack,-,loadout_archery,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_armor_penetration,+,loadout_one_handed,main,+0.000,11,NO,the hand that uses it
+fortify_combat_armor_penetration,+,loadout_two_handed,main,+0.000,11,NO,the hand that uses it
+fortify_combat_armor_penetration,+,boss_fight,edge,+0.000,11,NO,armoured boss
+fortify_combat_armor_penetration,-,loadout_destruction,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_armor_penetration,-,loadout_conjuration,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_armor_penetration,-,loadout_restoration,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_armor_penetration,-,loadout_alteration,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_armor_penetration,-,loadout_illusion,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_crit,+,loadout_one_handed,main,+0.000,11,NO,the hand that uses it
+fortify_combat_crit,+,loadout_two_handed,main,+0.000,11,NO,the hand that uses it
+fortify_combat_crit,+,loadout_archery,main,+0.000,11,NO,the hand that uses it
+fortify_combat_crit,-,loadout_destruction,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_crit,-,loadout_conjuration,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_crit,-,loadout_restoration,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_crit,-,loadout_alteration,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_crit,-,loadout_illusion,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_bash,+,loadout_shield,main,+0.000,11,NO,the hand that uses it
+fortify_combat_bash,+,enemy_close,edge,+0.000,11,NO,in bash reach
+fortify_combat_bash,-,loadout_destruction,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_bash,-,loadout_conjuration,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_bash,-,loadout_restoration,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_bash,-,loadout_alteration,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_bash,-,loadout_illusion,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_bash,-,loadout_archery,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_unarmed,+,hands_empty,main,-0.001,11,NO,the hand that uses it
+fortify_combat_unarmed,-,loadout_destruction,anti,-0.004,11,weak,a hand that cannot use it
+fortify_combat_unarmed,-,loadout_conjuration,anti,-0.001,11,weak,a hand that cannot use it
+fortify_combat_unarmed,-,loadout_restoration,anti,-0.003,11,weak,a hand that cannot use it
+fortify_combat_unarmed,-,loadout_alteration,anti,-0.002,11,weak,a hand that cannot use it
+fortify_combat_unarmed,-,loadout_illusion,anti,-0.000,11,weak,a hand that cannot use it
+fortify_combat_unarmed,-,loadout_one_handed,anti,-0.001,11,weak,a hand that cannot use it
+fortify_combat_unarmed,-,loadout_two_handed,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_unarmed,-,loadout_archery,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_unarmed,-,loadout_shield,anti,+0.000,11,NO,a hand that cannot use it
+fortify_combat_unarmed,-,loadout_staff,anti,-0.000,11,weak,a hand that cannot use it
+fortify_combat_sneak_attack,+,sneaking,main,+1.000,1,yes,the hand that uses it
+fortify_combat_sneak_attack,-,in_combat,anti,+0.000,11,NO,a hand that cannot use it
+fortify_vital_health,+,boss_fight,main,+0.014,11,weak,a long fight: a bigger pool
+fortify_vital_health,+,enemy_count,edge,-0.022,12,NO,a big fight
+fortify_vital_health,-,downtime,anti,+0.106,18,NO,nothing to spend it on
+fortify_vital_magicka,+,magicka_burn,main,+0.937,1,yes,spending faster than it comes back: a bigger pool
+fortify_vital_magicka,+,loadout_destruction,edge,+0.051,11,weak,the hand that spends magicka
+fortify_vital_magicka,+,loadout_conjuration,edge,-0.029,11,NO,the hand that spends magicka
+fortify_vital_magicka,+,loadout_restoration,edge,-0.003,11,NO,the hand that spends magicka
+fortify_vital_magicka,+,loadout_alteration,edge,+0.030,12,weak,the hand that spends magicka
+fortify_vital_magicka,+,loadout_illusion,edge,-0.008,11,NO,the hand that spends magicka
+fortify_vital_magicka,+,boss_fight,edge,+0.001,11,weak,long fight
+fortify_vital_magicka,+,enemy_count,edge,+0.013,11,weak,a big fight
+fortify_vital_magicka,-,loadout_one_handed,anti,-0.010,11,weak,this hand does not spend magicka
+fortify_vital_magicka,-,loadout_two_handed,anti,+0.000,11,NO,this hand does not spend magicka
+fortify_vital_magicka,-,loadout_archery,anti,+0.000,11,NO,this hand does not spend magicka
+fortify_vital_magicka,-,downtime,anti,+0.138,13,NO,nothing to spend it on
+fortify_vital_stamina,+,stamina_burn,main,+1.099,1,yes,spending faster than it comes back: a bigger pool
+fortify_vital_stamina,+,loadout_one_handed,edge,+0.025,11,weak,the hand that spends stamina
+fortify_vital_stamina,+,loadout_two_handed,edge,+1.000,1,yes,the hand that spends stamina
+fortify_vital_stamina,+,loadout_shield,edge,+0.000,11,NO,the hand that spends stamina
+fortify_vital_stamina,+,boss_fight,edge,+0.007,11,weak,long fight
+fortify_vital_stamina,+,enemy_count,edge,-0.020,11,NO,a big fight
+fortify_vital_stamina,-,loadout_destruction,anti,-0.001,11,weak,this hand does not spend stamina
+fortify_vital_stamina,-,loadout_conjuration,anti,-0.004,11,weak,this hand does not spend stamina
+fortify_vital_stamina,-,loadout_restoration,anti,+0.018,11,NO,this hand does not spend stamina
+fortify_vital_stamina,-,loadout_alteration,anti,+0.013,11,NO,this hand does not spend stamina
+fortify_vital_stamina,-,loadout_illusion,anti,-0.004,11,weak,this hand does not spend stamina
+fortify_vital_stamina,-,downtime,anti,-0.001,12,weak,nothing to spend it on
+regen_health,+,health_deficit,main,+1.144,2,yes,"missing some, no hurry"
+regen_health,+,combat_ended_recent,edge,+0.008,11,weak,top off after the fight
+regen_health,+,regen_suppressed,edge,-0.040,15,NO,natural regen is off
+regen_health,-,restore_pending_health,anti,+1.174,1,NO,already being refilled
+regen_health,-,health_falling,anti,+0.016,11,NO,too slow: dying now wants Restore Health
+regen_magicka,+,magicka_deficit,main,+0.929,1,yes,"missing some, no hurry"
+regen_magicka,+,magicka_burn,edge,+1.005,1,yes,a long fight that keeps draining
+regen_magicka,+,loadout_destruction,edge,+0.986,1,yes,the hand that spends magicka
+regen_magicka,+,loadout_conjuration,edge,+1.003,1,yes,the hand that spends magicka
+regen_magicka,+,loadout_restoration,edge,+0.768,1,yes,the hand that spends magicka
+regen_magicka,+,loadout_alteration,edge,+0.887,1,yes,the hand that spends magicka
+regen_magicka,+,loadout_illusion,edge,+0.976,1,yes,the hand that spends magicka
+regen_magicka,+,combat_ended_recent,edge,-0.012,11,NO,top off after the fight
+regen_magicka,+,regen_suppressed,edge,-0.025,11,NO,natural regen is off
+regen_magicka,-,restore_pending_magicka,anti,+0.992,1,NO,already being refilled
+regen_magicka,-,loadout_one_handed,anti,-0.017,11,weak,this hand does not spend magicka
+regen_magicka,-,loadout_two_handed,anti,+0.000,11,NO,this hand does not spend magicka
+regen_magicka,-,loadout_archery,anti,+0.000,11,NO,this hand does not spend magicka
+regen_stamina,+,stamina_deficit,main,+0.981,1,yes,"missing some, no hurry"
+regen_stamina,+,stamina_burn,edge,+0.998,1,yes,a long fight that keeps draining
+regen_stamina,+,loadout_one_handed,edge,-0.001,11,NO,the hand that spends stamina
+regen_stamina,+,loadout_two_handed,edge,+0.000,11,NO,the hand that spends stamina
+regen_stamina,+,combat_ended_recent,edge,-0.001,11,NO,top off after the fight
+regen_stamina,+,regen_suppressed,edge,-0.002,11,NO,natural regen is off
+regen_stamina,-,restore_pending_stamina,anti,+0.985,1,NO,already being refilled
+regen_stamina,-,loadout_destruction,anti,-0.002,11,weak,this hand does not spend stamina
+regen_stamina,-,loadout_conjuration,anti,-0.001,11,weak,this hand does not spend stamina
+regen_stamina,-,loadout_restoration,anti,-0.002,11,weak,this hand does not spend stamina
+regen_stamina,-,loadout_alteration,anti,-0.001,11,weak,this hand does not spend stamina
+regen_stamina,-,loadout_illusion,anti,-0.000,11,weak,this hand does not spend stamina
+movement_speed,+,encumbrance,main,+0.193,13,weak,"GAP: no ""travelling"" need; heavy load is the nearest"
+movement_speed,-,sneaking,anti,-0.041,12,weak,
+movement_jump_fall,+,drop_ahead,main,+3.436,1,yes,slow fall; GAP: Fortify Jump has no need (climbing)
+movement_jump_fall,+,falling,edge,+0.993,1,yes,
+movement_water_walking,+,deep_water_ahead,main,+0.000,11,NO,
+movement_water_walking,-,underwater,anti,+0.000,11,NO,too late
+utility_water_breathing,+,underwater,main,+1.000,1,yes,
+utility_water_breathing,+,deep_water_ahead,edge,+1.969,1,yes,before the dive
+utility_carry_weight,+,encumbrance,main,+1.004,1,yes,
+utility_carry_weight,-,in_combat,anti,+0.013,11,NO,
+stealth_invisibility,+,sneak_detected,main,+1.000,1,yes,
+stealth_invisibility,+,sneaking,edge,+0.968,1,yes,
+stealth_muffle,+,sneaking,main,+2.637,3,yes,
+stealth_muffle,-,in_combat,anti,-0.021,11,weak,
+vision_night_eye,+,darkness,main,+1.000,1,yes,
+vision_night_eye,-,in_combat,anti,+0.000,11,NO,QUESTION: keep? a dark fight may want it
+vision_detect_life,+,sneaking,main,+0.000,11,NO,

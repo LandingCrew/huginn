@@ -2031,6 +2031,147 @@ class CurveMain(TempWork):
             self.quiet(curve.main, ['--need', 'no_such_need', '--rounds', '1'])
 
 
+# ---------------------------------------------------------------------------
+# synthetic decisions (synth.py; tools/fit/test_synth.py tests the generator)
+# ---------------------------------------------------------------------------
+def with_synthetic(S, syn, w=None, boff=None):
+    """S with the arrays build() adds when synthetic decisions are merged: W (w, default 1), SYN
+    (the bool mask syn) and BOFF (default: no row)."""
+    out = dict(S)
+    out['SYN'] = np.asarray(syn, dtype=bool)
+    out['W'] = np.ones(len(S['Y'])) if w is None else np.asarray(w, dtype=float)
+    out['BOFF'] = np.zeros(S['CAPID'].shape, dtype=bool) if boff is None else boff
+    return out
+
+
+def without(S, keep):
+    """The real-only dataset build() would give: the decisions of keep, the launches renumbered
+    over the ones left, no synthetic arrays."""
+    out = fitlib.subset(S, np.where(keep)[0])
+    for k in ('W', 'SYN', 'BOFF'):
+        out.pop(k, None)
+    ls = np.unique(out['LA'])
+    out['launches'] = [S['launches'][l] for l in ls]
+    out['LA'] = np.searchsorted(ls, out['LA']).astype(np.int32)
+    return out
+
+
+class SyntheticDecisions(TempWork):
+    """fitlib with synthetic decisions merged (synth.py): unchanged without them; with them, each
+    decision's log-likelihood times its weight, no outside option and no b gradient for them, b
+    read as 0 on the inserted rows, and never evaluated (folds, online chunks, A*'s temperature,
+    the metrics)."""
+
+    def real_log(self):
+        text = ''.join(session(f'2026101{i}-100000', CHAR_A, '0.23.50 (abc)', minute=i) for i in range(1, 6))
+        self.quiet(v3load.main, [str(self.write('v3.jsonl', text))])
+        os.environ.pop('HUGINN_FIT_SYNTH', None)
+        return common.load()
+
+    def test_without_synthetic_nothing_changes(self):
+        """No synthetic input: build() adds no key (so the data key is the same), and the weighted
+        code path with unit weights and nothing synthetic gives bit-identical numbers."""
+        D = self.real_log()
+        for three in (False, True):
+            S = fitlib.build(D, include_nothing=three)
+            for k in ('W', 'SYN', 'BOFF'):
+                self.assertNotIn(k, S)
+            self.assertNotIn('synthetic', S['meta'][0])
+            S1 = with_synthetic(S, np.zeros(len(S['Y']), dtype=bool))
+            obv = fitlib.obvious_pairs(S['needs'], S['cols'])
+            M = fitlib.Model(S, obvious=obv, feat_spec=('learn_live',))
+            Fm, _ = fitlib.row_features(S, M.feat_spec)
+            p = M.init() + np.random.default_rng(5).normal(0, 0.1, M.P)
+            f0, g0, l0, P0 = M.loss(S, p, Fm)
+            f1, g1, l1, P1 = M.loss(S1, p, Fm)
+            self.assertEqual(f0, f1)
+            self.assertTrue(np.array_equal(g0, g1) and np.array_equal(l0, l1) and np.array_equal(P0, P1))
+            self.assertTrue(np.array_equal(M.info(S, p, Fm), M.info(S1, p, Fm)))
+            self.assertTrue(np.array_equal(fitlib.launch_folds(S, 2, 1), fitlib.launch_folds(S1, 2, 1)))
+            self.assertEqual([(a.tolist(), b.tolist()) for a, b in fitlib.online_chunks(S, 2, 1)],
+                             [(a.tolist(), b.tolist()) for a, b in fitlib.online_chunks(S1, 2, 1)])
+            self.assertEqual(fitlib.evaluate(M, S, p), fitlib.evaluate(M, S1, p))
+            z = fitlib.astar_scores(S)[1]
+            idx = np.arange(len(S['Y']))
+            self.assertEqual(fitlib.page_temperature(S, z, idx), fitlib.page_temperature(S1, z, idx))
+
+    def test_weighted_likelihood_and_gradient(self):
+        S = synth_S(240, per_launch=30, nothing=0.2, seed=4)
+        rng = np.random.default_rng(1)
+        syn = rng.random(240) < 0.3
+        syn &= S['Y'] >= 0                         # a synthetic decision is a pick
+        w = np.where(syn, rng.uniform(0.1, 2.0, 240), 1.0)
+        boff = np.repeat(syn[:, None], S['CAPID'].shape[1], axis=1)    # as build(): every row of a synthetic decision
+        Sw = with_synthetic(S, syn, w, boff)
+        M = fitlib.Model(S, obvious=SYN_OBV)
+        p = M.init() + rng.normal(0, 0.2, M.P)
+        f, g, logp, P = M.loss(Sw, p, None, prior=False)
+        # the likelihood: w times each decision's log-probability, synthetic ones without u0
+        s, logit, u0 = M.scores(Sw, p)
+        self.assertTrue(np.isneginf(u0[syn]).all() and np.isfinite(u0[~syn]).all())
+        ref = 0.0
+        for d in range(240):
+            full = np.append(logit[d], u0[d])
+            y = S['Y'][d] if S['Y'][d] >= 0 else len(logit[d])
+            m = full[np.isfinite(full)].max()
+            ref += w[d] * (full[y] - m - np.log(np.exp(full - m).sum()))
+        self.assertAlmostEqual(f, -ref, places=8)
+        # a synthetic decision reads no b
+        q = M.unpack(p)
+        b_read = s - fitlib.Model(S, obvious=SYN_OBV, item=False).scores(Sw, np.delete(p, range(*M.off['b'])))[0]
+        self.assertTrue(np.allclose(b_read[boff], 0.0))
+        self.assertTrue(np.allclose(b_read[~boff], q['b'][S['ITEM'][~boff]]))
+        # b moves only on real decisions
+        a, b = M.off['b']
+        gb_all = M.loss(Sw, p, None, prior=False)[1][a:b]
+        gb_real = M.loss(fitlib.subset(Sw, np.where(~syn)[0]), p, None, prior=False)[1][a:b]
+        self.assertTrue(np.allclose(gb_all, gb_real))
+        # the analytic gradient against finite differences, prior on
+        fun = lambda x: M.loss(Sw, x, None)[0]
+        _, gp, _, _ = M.loss(Sw, p, None)
+        for i in range(M.P):
+            e = np.zeros(M.P); e[i] = 1e-6
+            self.assertAlmostEqual((fun(p + e) - fun(p - e)) / 2e-6, gp[i], delta=1e-4 * max(1.0, abs(gp[i])))
+
+    def test_trained_on_never_evaluated(self):
+        S = synth_S(300, per_launch=30, nothing=0.2, seed=6)
+        rng = np.random.default_rng(2)
+        syn = (rng.random(300) < 0.25) & (S['Y'] >= 0)
+        syn[S['LA'] == 4] = True                   # a launch of synthetic decisions only (another character)
+        Sw = with_synthetic(S, syn, np.where(syn, 0.5, 1.0))
+        Sr = without(S, ~syn)
+        # folds: the real data's, the synthetic-only launch in every training set (-1)
+        fw, fr = fitlib.launch_folds(Sw, 3, 1), fitlib.launch_folds(Sr, 3, 1)
+        self.assertEqual(fw[4], -1)
+        self.assertEqual(np.delete(fw, 4).tolist(), fr.tolist())
+        # online chunks: the real data's test chunks; synthetic decisions only ever trained on
+        real_ix = np.where(~syn)[0]
+        cw = list(fitlib.online_chunks(Sw, every=4, min_train=20))
+        cr = list(fitlib.online_chunks(Sr, every=4, min_train=20))
+        self.assertEqual([real_ix[te].tolist() for _, te in cr], [te.tolist() for _, te in cw])
+        for tr, te in cw:
+            self.assertFalse(syn[te].any())
+            self.assertTrue((tr < te[0]).all())
+        self.assertTrue(syn[np.concatenate([tr for tr, _ in cw])].any())
+        # CV: synthetic decisions get stubs, real ones results; the synthetic-only launch trains every fold
+        FOLD = fw[Sw['LA']]
+        res = fitlib.cv_results(Sw, SYN_OBV, {'outside': False}, FOLD, maxiter=20)
+        for i, r in enumerate(res):
+            if syn[i]:
+                self.assertIsNone(r['logp'])
+                self.assertNotIn('full_hit8', r)
+            elif S['Y'][i] >= 0:
+                self.assertIn('full_hit8', r)
+        # A*: the temperature of the real decisions, no metric for the synthetic ones
+        z = fitlib.astar_scores(Sw)[1]
+        self.assertEqual(fitlib.page_temperature(Sw, z, np.arange(300)),
+                         fitlib.page_temperature(Sr, fitlib.astar_scores(Sr)[1], np.arange(len(Sr['Y']))))
+        ast, betas = fitlib.astar_results(Sw, FOLD)
+        self.assertNotIn(-1, betas)
+        self.assertTrue(all(r.get('synthetic') for r, s in zip(ast, syn) if s))
+        self.assertEqual(fitlib.level(ast, 'all picks hit@8')[3], int(((S['Y'] >= 0) & ~syn).sum()))
+
+
 def write_golden():
     GOLDEN_DIR.mkdir(parents=True, exist_ok=True)
     for name, doc in golden_documents().items():

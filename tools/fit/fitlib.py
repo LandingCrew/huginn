@@ -418,6 +418,14 @@ def build(D, include_nothing=True, latest_caps=False, v2=None, since=None, until
         recs.append((d, rows))
     R = max(len(rows) for d, rows in recs)
     Dn = len(recs)
+    # Synthetic decisions (synth.py, merged by common.load when HUGINN_FIT_SYNTH names a
+    # synth.pkl): W, SYN and BOFF exist only when there are some, so a dataset without them has
+    # exactly the keys and arrays it always had (and the same data_key).
+    has_syn = any(d.get('synthetic') for d, _ in recs)
+    if has_syn:
+        W = np.ones(Dn)                       # each decision's weight in the likelihood
+        SYN = np.zeros(Dn, dtype=bool)        # trained on, never evaluated
+        BOFF = np.zeros((Dn, R), dtype=bool)  # rows that read no b: every row of a synthetic decision
     CAPID = np.full((Dn, R), ncap, dtype=np.int32)
     XA = np.zeros((Dn, R, len(xcol)), dtype=np.float64)
     COV = np.zeros((Dn, R), dtype=np.float64)          # covered(i), 0 before 0.23.46
@@ -448,7 +456,11 @@ def build(D, include_nothing=True, latest_caps=False, v2=None, since=None, until
                 IN[di, k] = v
         OUT[di] = d['out']; LA[di] = LI[d['launch']]
         SEG[di] = bisect.bisect_right(cuts, version(d['build']) or (0,))
-        cands = join_v2(v2, d) if (v2 is not None and d['out'] != 'nothing') else None
+        syn = bool(d.get('synthetic'))
+        if syn:
+            W[di] = float(d.get('w', 1.0))
+            SYN[di] = True
+        cands = join_v2(v2, d) if (v2 is not None and d['out'] != 'nothing' and not syn) else None
         v2ok[di] = cands is not None
         for ri, (r, is_ch) in enumerate(rows):
             cid = r[CAP]
@@ -462,7 +474,13 @@ def build(D, include_nothing=True, latest_caps=False, v2=None, since=None, until
                     COV[di, ri] = v
             MASK[di, ri] = True
             on_page = bool(r[FLAGS] & F['shown']) or (is_ch and d['out'] in ('key', 'wheel'))
-            INHA[di, ri] = 0.0 if on_page else 1.0
+            # a synthetic decision is a ranking statement over the whole set on theta: no page, no
+            # menu cost (kappa gets no gradient from it), no b (b is the character's own, learned
+            # from real decisions only; reading it here without its gradient would not be the
+            # gradient of the objective). The rows synth.py inserted carry SYN_ROW.
+            INHA[di, ri] = 0.0 if (on_page or syn) else 1.0
+            if syn:
+                BOFF[di, ri] = True
             ITEM[di, ri] = items.setdefault(r[FORM], len(items))
             if r[FLAGS] & F['shown'] and r[SLOT] >= 0:
                 SLOTA[di, ri] = min(r[SLOT], 7)
@@ -482,7 +500,7 @@ def build(D, include_nothing=True, latest_caps=False, v2=None, since=None, until
             # L1: the learner's own state, from this pick's record or the latest earlier one
             cf = c if c is not None else (
                 learner_before(v2, r[FORM], T(d['utc']), d['launch'], d.get('gen', 1), d.get('char'))
-                if (v2 is not None and d['out'] != 'nothing') else None)
+                if (v2 is not None and d['out'] != 'nothing' and not syn) else None)
             if cf is not None:
                 rc = c[V2I['rec']] if c is not None else 0.0      # recency: only this pick's own
                 LRN[di, ri, 1] = math.log(max(1.0 + cf[V2I['lambda']] * (cf[V2I['alpha']] * cf[V2I['est']] + rc), 1e-6))
@@ -491,11 +509,16 @@ def build(D, include_nothing=True, latest_caps=False, v2=None, since=None, until
         meta.append({'launch': d['launch'], 'out': d['out'], 'name': d['name'], 'kind': d['kind'],
                      'ctxkey': d['ctxkey'], 'build': d['build'], 'case': d['case'], 'need_ep': d['ep']['gi'] if d['ep'] else None,
                      'ep_why': ep_why(d)})
+        if has_syn:
+            meta[-1]['synthetic'] = d.get('synthetic') or None
     REC, rec_names = recent_families(D, [d for d, _ in recs], cols, caps, recency)
-    return dict(CapMat=CapMat, xcol=xcol, CAPID=CAPID, X=XA, COV=COV, MASK=MASK, INHA=INHA, ITEM=ITEM, SLOT=SLOTA, UTIL=UTILA,
-                V2=V2, LRN=LRN, LMUM=LMUM, ELIG=ELIG, CLS=CLS, Y=Y, N=N, IN=IN, OUT=OUT, LA=LA, SEG=SEG, REC=REC, v2ok=v2ok, launches=launches, items=items,
-                classes=classes, meta=meta, K=K, J=J, needs=needs, cols=cols, R=R,
-                segments=segment_names(list(split_at)), recency_names=rec_names)
+    out = dict(CapMat=CapMat, xcol=xcol, CAPID=CAPID, X=XA, COV=COV, MASK=MASK, INHA=INHA, ITEM=ITEM, SLOT=SLOTA, UTIL=UTILA,
+               V2=V2, LRN=LRN, LMUM=LMUM, ELIG=ELIG, CLS=CLS, Y=Y, N=N, IN=IN, OUT=OUT, LA=LA, SEG=SEG, REC=REC, v2ok=v2ok, launches=launches, items=items,
+               classes=classes, meta=meta, K=K, J=J, needs=needs, cols=cols, R=R,
+               segments=segment_names(list(split_at)), recency_names=rec_names)
+    if has_syn:
+        out.update(W=W, SYN=SYN, BOFF=BOFF)
+    return out
 
 
 def ep_why(d):
@@ -536,7 +559,7 @@ def recent_families(D, decs, cols, caps, taus):
     timeline = defaultdict(list)                    # (launch, gen) -> [(t, dec)] in time order
     for d in D['decs']:
         if (d['out'] != 'nothing' and d['list'] != SIMONRIM and d['C'] is not None and d['name'] not in TRANSIENT
-                and d['chosen'] is not None):
+                and d['chosen'] is not None and not d.get('synthetic')):     # a synthetic pick was never made
             timeline[(d['launch'], d.get('gen', 1))].append((pick_time(d), d))
     for v in timeline.values():
         v.sort(key=lambda x: x[0])
@@ -570,7 +593,7 @@ def recent_families(D, decs, cols, caps, taus):
 def subset(S, idx):
     out = dict(S)
     for k in ('CAPID', 'X', 'COV', 'MASK', 'INHA', 'ITEM', 'SLOT', 'UTIL', 'V2', 'LRN', 'LMUM', 'ELIG', 'CLS', 'Y', 'N',
-              'IN', 'OUT', 'LA', 'SEG', 'REC', 'v2ok'):
+              'IN', 'OUT', 'LA', 'SEG', 'REC', 'v2ok', 'W', 'SYN', 'BOFF'):
         if k in S:                  # a hand-made dataset (the tests) may lack the v2-derived arrays
             out[k] = S[k][idx]
     out['meta'] = [S['meta'][i] for i in idx]
@@ -684,7 +707,21 @@ def launch_folds(S, k=10, seed=1):
     key/wheel picks, then picks, then decisions (descending; a stable sort, so ties keep the
     shuffled order), and each goes to the fold with the fewest key/wheel picks, then picks,
     then decisions, then the lowest index. k is capped at the launch count (k = launches is
-    leave-one-launch-out); every fold gets at least one launch."""
+    leave-one-launch-out); every fold gets at least one launch.
+
+    Synthetic decisions (S['SYN'], synth.py) do not count: the folds are dealt over the launches
+    with a real decision, from their real decisions only, so they are the folds the real data
+    alone gets; a launch with only synthetic decisions (another character's contexts) gets
+    fold -1, which every fold trains on and none tests."""
+    if 'SYN' in S:
+        real = ~S['SYN']
+        LAr = S['LA'][real]
+        ls = np.unique(LAr)
+        R_ = {'launches': [S['launches'][l] for l in ls], 'LA': np.searchsorted(ls, LAr).astype(np.int32),
+              'OUT': S['OUT'][real], 'Y': S['Y'][real]}
+        fold = np.full(len(S['launches']), -1, dtype=np.int32)
+        fold[ls] = launch_folds(R_, k, seed)
+        return fold
     L = len(S['launches'])
     k = max(1, min(int(k), L))
     kw = np.bincount(S['LA'][np.isin(S['OUT'], KW)], minlength=L)
@@ -725,7 +762,9 @@ def page_temperature(S, z, idx, iters=50):
     """beta maximising the within-page log-likelihood of softmax(beta * z) over the key/wheel
     picks among idx whose chosen row is on the page (concave in beta; Newton). Floored at
     1e-3, so the ranking within the page stays z's."""
-    rows = np.array([d for d in idx if S['OUT'][d] in KW and S['Y'][d] >= 0 and S['INHA'][d, S['Y'][d]] == 0], dtype=int)
+    syn = S.get('SYN')
+    rows = np.array([d for d in idx if S['OUT'][d] in KW and S['Y'][d] >= 0 and S['INHA'][d, S['Y'][d]] == 0
+                     and (syn is None or not syn[d])], dtype=int)
     if not len(rows):
         return 1.0
     on = S['MASK'][rows] & (S['INHA'][rows] == 0)
@@ -757,6 +796,8 @@ def astar_results(S, fold_of_dec):
     sp = np.zeros_like(z)
     betas = {}
     for f in np.unique(fold_of_dec):
+        if f < 0:                 # synthetic-only launches (launch_folds): never evaluated
+            continue
         te = fold_of_dec == f
         b = page_temperature(S, z, np.where(~te)[0] if (~te).any() else np.where(te)[0])
         sp[te] = b * z[te]
@@ -891,8 +932,13 @@ def cv_results(S, obv, spec, FOLD, split_names=None, maxiter=300):
     with no picks held out is not fitted and its decisions carry stubs (no metrics)."""
     model_kw, which, _ = split_spec(spec)
     res = [None] * len(S['Y'])
+    syn = S.get('SYN')
     for f in np.unique(FOLD):
+        if f < 0:                 # synthetic-only launches (launch_folds): trained on by every fold
+            continue
         te = np.where(FOLD == f)[0]
+        if syn is not None:       # synthetic decisions are trained on, never held out
+            te = te[~syn[te]]
         tr = np.where(FOLD != f)[0]
         if not (S['Y'][te] >= 0).any() or not len(tr):
             continue
@@ -913,11 +959,19 @@ def online_chunks(S, every=5, min_train=150):
     least min_train picks (and at least one); within it the decisions are cut into consecutive chunks of `every`
     picks (a chunk ends at its every-th pick; the last may be shorter), each tested by a fit on
     every earlier launch plus the decisions of this launch before the chunk. Decisions of a
-    launch below min_train are never tested but enter the later training sets."""
+    launch below min_train are never tested but enter the later training sets.
+
+    Synthetic decisions (S['SYN'], synth.py) enter the training sets like the others of their
+    launch but are never tested and never count as picks (min_train, the chunks' `every`): the
+    test chunks are the ones the real decisions alone give, and a chunk is yielded only when it
+    holds a real decision."""
     LA = np.asarray(S['LA'])
     if len(LA) and (np.diff(LA) < 0).any():
         raise ValueError('online_chunks: decisions are not in launch order (build() sorts them)')
     pick = np.asarray(S['Y']) >= 0
+    syn = S.get('SYN')
+    if syn is not None:
+        pick = pick & ~syn
     every = max(1, int(every))
     for L in range(len(S['launches'])):
         idxL = np.where(LA == L)[0]
@@ -932,7 +986,13 @@ def online_chunks(S, every=5, min_train=150):
             while end < len(idxL) and n < every:
                 n += int(pick[idxL[end]])
                 end += 1
-            yield np.concatenate([past, idxL[:start]]), idxL[start:end]
+            te = idxL[start:end]
+            if syn is not None:
+                te = te[~syn[te]]
+                if not len(te):
+                    start = end
+                    continue
+            yield np.concatenate([past, idxL[:start]]), te
             start = end
 
 
@@ -1116,13 +1176,18 @@ class Model:
             s += np.take_along_axis(Wcap, S['CAPID'], axis=1)
             s += np.einsum('drx,dx->dr', S['X'], NT[:, S['xcol']])
         if self.item:
-            s += q['b'][np.minimum(S['ITEM'], self.nitems - 1)] * (S['ITEM'] < self.nitems)
+            if 'BOFF' in S:       # a row of a synthetic decision (synth.py) reads no b
+                s += np.where(S['BOFF'], 0.0, q['b'][np.minimum(S['ITEM'], self.nitems - 1)] * (S['ITEM'] < self.nitems))
+            else:
+                s += q['b'][np.minimum(S['ITEM'], self.nitems - 1)] * (S['ITEM'] < self.nitems)
         if self.nf:
             s += Fm @ q['w']
         logit = s - q['kappa'] * S['INHA']
         logit = np.where(S['MASK'], logit, -np.inf)
         if self.outside:
             u0 = N @ q['uout'][:-1] + q['uout'][-1]
+            if 'SYN' in S:        # a synthetic decision is a pick by construction: no outside option
+                u0 = np.where(S['SYN'], -np.inf, u0)
         else:
             u0 = np.full(Dn, -np.inf)
         return s, logit, u0
@@ -1138,8 +1203,11 @@ class Model:
         P = e / Z
         y = np.where(S['Y'] >= 0, S['Y'], R)
         logp = (full[np.arange(Dn), y] - m[:, 0] - np.log(Z[:, 0]))
-        f = -logp.sum()
+        Wd = S.get('W')                                     # per-decision weights (synth.py); absent = 1
+        f = -logp.sum() if Wd is None else -(Wd * logp).sum()
         G = P.copy(); G[np.arange(Dn), y] -= 1.0            # dF/dlogit
+        if Wd is not None:
+            G *= Wd[:, None]
         Gr = G[:, :R]; Go = G[:, R]
         grad = np.zeros(self.P)
         N = self.Nmat(S)
@@ -1155,7 +1223,9 @@ class Model:
             a, b = self.off['theta']; grad[a:b] = gT.ravel()
         if self.item:
             a, b = self.off['b']
-            grad[a:b] = np.bincount(S['ITEM'].ravel(), weights=Gr.ravel(), minlength=self.nitems)[:self.nitems]
+            # b learns from real decisions only: a synthetic one (synth.py) reads no b (BOFF)
+            Gb = Gr if 'BOFF' not in S else np.where(S['BOFF'], 0.0, Gr)
+            grad[a:b] = np.bincount(S['ITEM'].ravel(), weights=Gb.ravel(), minlength=self.nitems)[:self.nitems]
         if self.kappa:
             grad[self.off['kappa'][0]] = -(Gr * S['INHA']).sum()
         if self.outside:
@@ -1195,7 +1265,7 @@ class Model:
         Ec[:, S['xcol']] += Ex; Ec2[:, S['xcol']] += Ex2
         V = np.maximum(Ec2 - Ec ** 2, 0)
         N = self.Nmat(S)
-        I = (N ** 2).T @ V
+        I = (N ** 2).T @ V if 'W' not in S else ((N ** 2) * S['W'][:, None]).T @ V
         # 0.24.44: a weight the score does not read carries no information
         return I if self.reach is None else np.where(self.reach, I, 0.0)
 
@@ -1268,9 +1338,14 @@ def metrics_from_scores(S, s_page, s_rank, logp=None, tiebreak=None):
     res = []
     Dn, R = S['CAPID'].shape
     rng = np.random.default_rng(0)
+    syn = S.get('SYN')
     for d in range(Dn):
         y = S['Y'][d]
         rec = {'launch': S['LA'][d], 'out': S['OUT'][d], 'logp': None if logp is None else float(logp[d])}
+        if syn is not None and syn[d]:
+            # a synthetic decision (synth.py) is trained on, never evaluated: no metric at all
+            res.append({'launch': S['LA'][d], 'out': S['OUT'][d], 'logp': None, 'synthetic': True})
+            continue
         if y >= 0:
             mask = S['MASK'][d]
             onA = mask & (S['INHA'][d] == 0)

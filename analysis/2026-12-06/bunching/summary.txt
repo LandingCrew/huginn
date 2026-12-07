@@ -1,0 +1,165 @@
+
+================ ALL engine-B (0.24.17+): contexts 14427, picks 1707, launches 109, 2026-10-31 .. 2026-12-06
+eligible rows/context [137, 152, 164, 177, 196]
+-- M1 boundary
+sd of rank 8 [0.946, 1.194, 1.594, 2.018, 2.436] median sd top16 [0.944, 1.197, 1.571, 1.972, 2.271]
+mu1-mu8 [0.845, 1.151, 1.58, 2.209, 3.211] mu8-mu16 [0.273, 0.384, 0.559, 0.798, 1.084]
+median consecutive gap top16 [0.038, 0.052, 0.074, 0.104, 0.139]
+ rank 9: gap mu8-mu [0.008, 0.025, 0.065, 0.141, 0.249] | z_marg [0.006, 0.016, 0.042, 0.092, 0.163] | z_joint [0.004, 0.012, 0.029, 0.064, 0.112] | z_delta [0.005, 0.015, 0.038, 0.084, 0.156] | sd_delta [0.866, 1.204, 1.747, 2.372, 2.922] sd_delta_theta [0.591, 1.024, 1.629, 2.286, 2.853]
+ rank 10: gap mu8-mu [0.042, 0.082, 0.155, 0.268, 0.419] | z_marg [0.027, 0.052, 0.101, 0.175, 0.269] | z_joint [0.019, 0.037, 0.071, 0.121, 0.186] | z_delta [0.024, 0.046, 0.089, 0.161, 0.26] | sd_delta [0.9, 1.248, 1.784, 2.388, 2.908] sd_delta_theta [0.641, 1.076, 1.668, 2.303, 2.839]
+ rank 12: gap mu8-mu [0.124, 0.195, 0.31, 0.473, 0.682] | z_marg [0.079, 0.128, 0.201, 0.308, 0.438] | z_joint [0.056, 0.09, 0.141, 0.212, 0.304] | z_delta [0.068, 0.108, 0.175, 0.281, 0.426] | sd_delta [0.951, 1.292, 1.808, 2.398, 2.936] sd_delta_theta [0.711, 1.127, 1.694, 2.313, 2.867]
+ rank 16: gap mu8-mu [0.273, 0.384, 0.559, 0.797, 1.084] | z_marg [0.175, 0.254, 0.368, 0.523, 0.698] | z_joint [0.123, 0.178, 0.257, 0.361, 0.478] | z_delta [0.144, 0.208, 0.31, 0.459, 0.651] | sd_delta [1.039, 1.365, 1.846, 2.409, 2.94] sd_delta_theta [0.825, 1.209, 1.735, 2.324, 2.872]
+ ranks 9-16 within 1 own sd of 8th: 114556/115414 = 99.3%
+ ranks 9-16 within joint sd: 115358/115414 = 100.0%
+ ranks 9-16 under challenger line (gap <= z sd_delta): 113479/115414 = 98.3%
+ ranks 9-16 same dom as 8th: 11738/115414 = 10.2%
+n eligible within sd8 of 8th (either side) [19, 27, 40, 64, 91] mean 48.9
+n below within sd8 [14, 21, 34, 58, 85]
+n of ranks 9-24 tied with 8th by challenger test [13, 15, 16, 16, 16]
+-- M2 clusters
+shown eligible rows/page [6, 8, 8, 8, 8]
+pages with 3+ shown of one dom: 4290/14427 = 29.7%  2+: 12087/14427 = 83.8%
+pages with 3+ shown of one kind+dom: 3132/14427 = 21.7%  2+: 11198/14427 = 77.6%
+stateless top8 3+ one dom: 8563/14427 = 59.4%  kind+dom 3+: 7683/14427 = 53.3%  2+: 13522/14427 = 93.7%
+shown doms repeated (dom, n): pages [(('damage_health_fire', 2), 3473), (('damage_health_frost', 2), 2852), (('damage_health_frost', 3), 1365), (('movement_speed', 2), 1072), (('restore_magicka', 2), 1018), (('restore_health', 2), 897), (('damage_health_fire', 3), 743), (('restore_health', 3), 535), (('resist_fire', 2), 481), (('fortify_vital_health', 2), 425), (('restore_stamina', 2), 399), (('summon_creature', 2), 377)]
+top8 doms 3+: [(('damage_health_frost', 3), 2238), (('damage_health_fire', 3), 1385), (('damage_health_frost', 4), 1082), (('restore_magicka', 3), 547), (('restore_health', 3), 406), (('fortify_vital_health', 3), 341), (('restore_health', 4), 340), (('damage_health_fire', 4), 323)]
+clusters per ctx [71, 78, 84, 88, 99] multi-member clusters [30, 35, 39, 43, 47] rows in multi [0.691, 0.713, 0.732, 0.751, 0.767]
+within-cluster sd of mu [0.332, 0.416, 0.502, 0.603, 0.712] between-cluster sd [0.805, 0.991, 1.207, 1.449, 1.668] within range median [0.227, 0.294, 0.409, 0.547, 0.703]
+twin pairs (kind+dom) in top24 per ctx [7, 10, 14, 22, 30] total 238818
+ |gap|  [0.042, 0.14, 0.391, 0.856, 1.391]  sd_delta [0.641, 0.693, 0.826, 1.06, 1.378]  theta part [0.106, 0.283, 0.531, 0.851, 1.224]  joint marg sd [1.389, 1.75, 2.26, 2.746, 3.162]  cos [0.598, 0.882, 0.959, 0.99, 0.998]
+ twin |gap| <= z sd_delta: 174128/238818 = 72.9%  <= joint marg: 230908/238818 = 96.7%
+ twin pairs straddling rank 8: 86950 per ctx 6.03 tied by challenger test 43276/86950 = 49.8%
+ twin pairs both in top 8: 53965 per ctx 3.74
+-- M3 picks
+outs Counter({'key': 1293, 'wheel': 239, 'menu': 175}) vias of menu Counter({'inventory menu': 85, 'menu (just closed)': 47, 'magic menu': 43})
+reach-ins 175 rank bins Counter({'>32': 70, 'not eligible': 60, '1-8': 22, '17-32': 14, '9-16': 9})
+ chosen was shown (on page, not pressed): 9/175 = 5.1%
+ eligible reach-ins 115
+  a same-dom item shown: 27/115 = 23.5%
+  a same kind+dom item shown: 18/115 = 15.7%
+  near-twin shown (kind+dom, |dmu|<=joint sd): 14/115 = 12.2%
+  near-twin shown (|dmu|<= chosen sd): 12/115 = 10.4%
+  shown twin scored above the pick: 14/115 = 12.2%
+  gap mu8 - mu(chosen) in chosen sd: [-0.104, 0.184, 0.976, 1.692, 2.193]
+  reach-in doms: [(('Spell', 'restore_health'), 10), (('Weapon', 'weapon_type_bow'), 9), (('Spell', 'summon_creature'), 8), (('Weapon', 'utility_unlock'), 8), (('Spell', 'damage_health_fire'), 7), ((None, 'none:None'), 7), (('Food', 'fortify_vital_health'), 7), (('Potion', 'regen_magicka'), 6), (('Weapon', 'weapon_type_warhammer'), 4), (('Potion', 'fortify_skill_destruction'), 4), (('Spell', 'movement_speed'), 4), (('Spell', 'vision_light'), 4), (('Armor', 'fortify_vital_magicka'), 4), (('Armor', 'none:Armor'), 4), (('Potion', 'resist_fire'), 4)]
+  reach-in names: [('Arcane Anchor', 7), ('Staff of Open Novice Lock', 7), ('Firebolt', 5), ('Roasted Horker Steak', 5), ('Staff of Wandering Stars', 4), ('College of Winterhold Hood', 4), ('Potion of Resist Fire', 4), ('Waterskin (Full)', 4), ('Potion of Fortify Destruction (Diluted)', 3), ('Necklace of Poison Immunity', 3), ('Healing Hands', 3), ('Goldbrand', 3), ('Candlelight', 3), ('Saarthal Amulet', 3), ('College of Winterhold Gloves', 3)]
+key/wheel picks 1532
+ with an eligible twin (kind+dom) in context: 1187/1532 = 77.5%  with a near twin: 1072/1532 = 70.0%
+ of those with a near twin: a near twin picked on ANOTHER day: 961/1072 = 89.6%  ever picked: 1006/1072 = 93.8%
+ clusters picked: 111; with 2+ forms picked: 61, holding 1589/1707 picks
+   ('Spell', 'damage_health_frost'): 218 picks, 6 forms, top share 0.44: Ice Shiv 96, Ice Spike 70, Icy Spear 37, Fracture 12
+   ('Spell', 'damage_health_fire'): 196 picks, 6 forms, top share 0.59: Fireball 116, Firebolt 62, Fire Blast 12, Flaming Skull 4
+   ('Spell', 'restore_health'): 125 picks, 7 forms, top share 0.41: Healing 51, Fast Healing 31, Healing Aura on Self 24, Healing Aura on Target 8
+   ('Spell', 'movement_speed'): 109 picks, 3 forms, top share 0.80: Accelerate on Self 87, Transmutate Stride 16, Accelerate on Target 6
+   ('Food', 'survival_thirst'): 96 picks, 4 forms, top share 0.52: Waterskin (Full) 50, Waterskin (Full) 28, Waterskin (Full) 17, Jug of Milk 1
+   ('Potion', 'restore_health'): 75 picks, 7 forms, top share 0.56: Potion of Restore Health (Fair) 42, Potion of Restore Health (Remarkable) 19, Potion of Restore Health (Good) 6, Potion of Restore Health (Surpassing) 3
+   ('Spell', 'utility_unlock'): 71 picks, 3 forms, top share 0.51: Open Apprentice Lock 36, Open Expert Lock 23, Open Novice Lock 12
+   ('Food', 'fortify_vital_health'): 64 picks, 11 forms, top share 0.23: Roasted Horker Steak 15, Boiled Mudcrab Legs 13, Roasted Slaughterfish Fillet 9, Roasted Rabbit Haunch 8
+   ('Potion', 'restore_magicka'): 48 picks, 9 forms, top share 0.27: Potion of Restore Magicka (Fair) 13, Potion of Restore Magicka (Faint) 12, Potion of Restore Magicka (Remarkable) 8, Potion of Restore Magicka 8
+   ('Spell', 'summon_creature'): 47 picks, 8 forms, top share 0.72: Conjure Skeletal Hero 34, Conjure Skeleton Minion 4, Conjure Flame Atronach 3, Conjure Spirit Wolf 2
+   ('Food', 'restore_stamina'): 45 picks, 9 forms, top share 0.36: Green Apple 16, Leek 7, Bread, Half 7, Red Apple 5
+   ('Spell', 'movement_jump_fall'): 43 picks, 2 forms, top share 0.77: Featherfall 33, Drop Zone 10
+
+================ RECENT (2026-11-29 on): contexts 4781, picks 558, launches 41, 2026-11-29 .. 2026-12-06
+eligible rows/context [152, 168, 182, 198, 210]
+-- M1 boundary
+sd of rank 8 [1.071, 1.319, 1.68, 2.087, 2.511] median sd top16 [1.086, 1.331, 1.683, 2.067, 2.394]
+mu1-mu8 [0.924, 1.267, 1.853, 2.799, 4.027] mu8-mu16 [0.292, 0.413, 0.592, 0.822, 1.076]
+median consecutive gap top16 [0.041, 0.057, 0.081, 0.111, 0.146]
+ rank 9: gap mu8-mu [0.008, 0.025, 0.065, 0.14, 0.242] | z_marg [0.005, 0.016, 0.039, 0.084, 0.145] | z_joint [0.004, 0.011, 0.027, 0.058, 0.099] | z_delta [0.005, 0.014, 0.037, 0.081, 0.146] | sd_delta [0.899, 1.223, 1.854, 2.499, 3.028] sd_delta_theta [0.639, 1.046, 1.743, 2.418, 2.961]
+ rank 10: gap mu8-mu [0.045, 0.086, 0.159, 0.269, 0.401] | z_marg [0.027, 0.051, 0.096, 0.16, 0.242] | z_joint [0.019, 0.036, 0.067, 0.112, 0.164] | z_delta [0.024, 0.046, 0.085, 0.158, 0.253] | sd_delta [0.905, 1.255, 1.871, 2.501, 3.026] sd_delta_theta [0.647, 1.085, 1.761, 2.42, 2.959]
+ rank 12: gap mu8-mu [0.137, 0.204, 0.326, 0.479, 0.655] | z_marg [0.083, 0.129, 0.196, 0.287, 0.394] | z_joint [0.059, 0.09, 0.136, 0.198, 0.274] | z_delta [0.069, 0.108, 0.175, 0.281, 0.433] | sd_delta [0.949, 1.3, 1.866, 2.499, 3.048] sd_delta_theta [0.707, 1.135, 1.756, 2.418, 2.982]
+ rank 16: gap mu8-mu [0.292, 0.413, 0.592, 0.822, 1.076] | z_marg [0.183, 0.256, 0.361, 0.491, 0.629] | z_joint [0.128, 0.179, 0.253, 0.337, 0.435] | z_delta [0.146, 0.214, 0.317, 0.466, 0.656] | sd_delta [1.043, 1.389, 1.91, 2.51, 3.059] sd_delta_theta [0.829, 1.236, 1.802, 2.429, 2.992]
+ ranks 9-16 within 1 own sd of 8th: 38148/38246 = 99.7%
+ ranks 9-16 within joint sd: 38246/38246 = 100.0%
+ ranks 9-16 under challenger line (gap <= z sd_delta): 37704/38246 = 98.6%
+ ranks 9-16 same dom as 8th: 3885/38246 = 10.2%
+n eligible within sd8 of 8th (either side) [22, 29, 42, 66, 97] mean 51.5
+n below within sd8 [16, 23, 35, 59, 91]
+n of ranks 9-24 tied with 8th by challenger test [13, 15, 16, 16, 16]
+-- M2 clusters
+shown eligible rows/page [5, 7, 8, 8, 8]
+pages with 3+ shown of one dom: 1365/4781 = 28.6%  2+: 3747/4781 = 78.4%
+pages with 3+ shown of one kind+dom: 1171/4781 = 24.5%  2+: 3532/4781 = 73.9%
+stateless top8 3+ one dom: 3081/4781 = 64.4%  kind+dom 3+: 2864/4781 = 59.9%  2+: 4469/4781 = 93.5%
+shown doms repeated (dom, n): pages [(('damage_health_frost', 2), 998), (('damage_health_fire', 2), 935), (('damage_health_frost', 3), 669), (('restore_magicka', 2), 338), (('movement_speed', 2), 276), (('fortify_vital_health', 2), 267), (('damage_health_fire', 3), 232), (('utility_unlock', 2), 228), (('restore_health', 2), 193), (('damage_health_frost', 4), 166), (('restore_health_other', 2), 116), (('damage_health_shock', 2), 113)]
+top8 doms 3+: [(('damage_health_frost', 3), 796), (('damage_health_frost', 4), 653), (('damage_health_fire', 3), 420), (('utility_unlock', 3), 254), (('damage_health_frost', 5), 207), (('fortify_vital_health', 3), 193), (('restore_magicka', 3), 179), (('restore_health', 3), 123)]
+clusters per ctx [81, 86, 92, 99, 103] multi-member clusters [36, 39, 43, 47, 51] rows in multi [0.694, 0.719, 0.735, 0.753, 0.77]
+within-cluster sd of mu [0.296, 0.369, 0.491, 0.627, 0.777] between-cluster sd [0.888, 1.061, 1.289, 1.524, 1.747] within range median [0.244, 0.314, 0.418, 0.549, 0.699]
+twin pairs (kind+dom) in top24 per ctx [8, 11, 16, 23, 31] total 84569
+ |gap|  [0.057, 0.182, 0.46, 0.877, 1.383]  sd_delta [0.667, 0.741, 0.884, 1.098, 1.39]  theta part [0.212, 0.387, 0.618, 0.897, 1.238]  joint marg sd [1.485, 1.799, 2.231, 2.7, 3.152]  cos [0.654, 0.845, 0.94, 0.978, 0.994]
+ twin |gap| <= z sd_delta: 60005/84569 = 71.0%  <= joint marg: 83048/84569 = 98.2%
+ twin pairs straddling rank 8: 32689 per ctx 6.84 tied by challenger test 16149/32689 = 49.4%
+ twin pairs both in top 8: 18970 per ctx 3.97
+-- M3 picks
+outs Counter({'key': 422, 'wheel': 83, 'menu': 53}) vias of menu Counter({'inventory menu': 31, 'magic menu': 12, 'menu (just closed)': 10})
+reach-ins 53 rank bins Counter({'>32': 19, '1-8': 11, 'not eligible': 11, '9-16': 6, '17-32': 6})
+ chosen was shown (on page, not pressed): 7/53 = 13.2%
+ eligible reach-ins 42
+  a same-dom item shown: 10/42 = 23.8%
+  a same kind+dom item shown: 9/42 = 21.4%
+  near-twin shown (kind+dom, |dmu|<=joint sd): 8/42 = 19.0%
+  near-twin shown (|dmu|<= chosen sd): 7/42 = 16.7%
+  shown twin scored above the pick: 8/42 = 19.0%
+  gap mu8 - mu(chosen) in chosen sd: [-0.299, 0.0, 0.691, 1.272, 2.104]
+  reach-in doms: [(('Weapon', 'utility_unlock'), 8), (('Potion', 'regen_magicka'), 6), (('Food', 'fortify_vital_health'), 6), (('Spell', 'damage_health_fire'), 4), (('Weapon', 'weapon_type_bow'), 3), (('Food', 'survival_thirst'), 3), (('Spell', 'movement_speed'), 3), (('Spell', 'summon_creature'), 3), (('Weapon', 'summon_creature'), 2), (('Potion', 'fortify_vital_magicka'), 2), ((None, 'none:None'), 2), (('Weapon', 'damage_health_magic'), 2), (('Spell', 'utility_carry_weight'), 1), (('Food', 'utility_carry_weight'), 1), (('Potion', 'movement_speed'), 1)]
+  reach-in names: [('Staff of Open Novice Lock', 7), ('Roasted Horker Steak', 5), ('Potion of Fortify Magicka Regeneration (Diluted)', 3), ('Falmer Heavy Bow', 3), ('Waterskin (Full)', 3), ('Staff of the Flame Atronach', 2), ('Potion of Fortify Magicka Regeneration', 2), ('Accelerate on Self', 2), ('Firebolt', 2), ('Arcane Anchor', 2), ('Ghostblade', 2), ('Staff of Open Apprentice Lock', 1), ('Potion of Fortify Magicka (Good)', 1), ('Potion of Fortify Magicka (Remarkable)', 1), ('Transmutate Stride', 1)]
+key/wheel picks 505
+ with an eligible twin (kind+dom) in context: 352/505 = 69.7%  with a near twin: 340/505 = 67.3%
+ of those with a near twin: a near twin picked on ANOTHER day: 309/340 = 90.9%  ever picked: 321/340 = 94.4%
+ clusters picked: 61; with 2+ forms picked: 23, holding 467/558 picks
+   ('Spell', 'damage_health_frost'): 76 picks, 5 forms, top share 0.43: Icy Spear 33, Ice Spike 27, Ice Shiv 14, Icy Touch 1
+   ('Spell', 'damage_health_fire'): 73 picks, 6 forms, top share 0.52: Fireball 38, Firebolt 19, Fire Blast 12, Flaming Skull 2
+   ('Spell', 'utility_unlock'): 46 picks, 3 forms, top share 0.50: Open Expert Lock 23, Open Apprentice Lock 14, Open Novice Lock 9
+   ('Food', 'fortify_vital_health'): 37 picks, 8 forms, top share 0.41: Roasted Horker Steak 15, Salted Silverside Perch 5, Roasted Salmon Fillet 5, Boiled Mudcrab Legs 4
+   ('Spell', 'restore_health'): 32 picks, 3 forms, top share 0.41: Healing Aura on Self 13, Fast Healing 11, Healing 8
+   ('Spell', 'movement_speed'): 31 picks, 2 forms, top share 0.87: Accelerate on Self 27, Transmutate Stride 4
+   ('Food', 'survival_thirst'): 30 picks, 2 forms, top share 0.93: Waterskin (Full) 28, Waterskin (Full) 2
+   ('Potion', 'restore_magicka'): 27 picks, 8 forms, top share 0.37: Potion of Restore Magicka (Faint) 10, Potion of Restore Magicka 6, Potion of Restore Magicka (Fair) 4, Potion of Restore Magicka (Good) 2
+   ('Weapon', 'utility_unlock'): 23 picks, 3 forms, top share 0.57: Staff of Open Apprentice Lock 13, Staff of Open Novice Lock 9, Staff of Open Adept Lock 1
+   ('Spell', 'restore_health_other'): 16 picks, 3 forms, top share 0.62: Healing Hands 10, Healing Aura on Target 3, Healing Touch 3
+   ('Spell', 'movement_jump_fall'): 16 picks, 2 forms, top share 0.94: Featherfall 15, Drop Zone 1
+   ('Spell', 'damage_health_sun'): 10 picks, 2 forms, top share 0.70: Sun Fire 7, Holy Spirit 3
+
+================ M4 b separation
+exact-twin observations 106640 distinct pairs 180
+ |dmu| = |db| quantiles [0.0, 0.0, 0.006, 0.226, 1.321]  frac > 0.1: 37369/106640 = 35.0%  > 0.3: 19429/106640 = 18.2%
+ |sd1^2 - sd2^2| = |var b1 - var b2| [0.0, 0.0, 0.0, 0.069, 0.112]
+ top exact pairs (n obs, A, B, kind, dom, dmu first, dmu last, first day, last day, picks A, picks B, max|dmu|):
+   (11640, '000640B6', '87270454', 'Spell', 'summon_creature', -0.149, 0.0, '2026-10-31', '2026-12-06', 2, 0, 0.418)
+   (10984, '870461F0', 'FE037868', 'Spell', 'summon_creature', -0.037, -0.009, '2026-10-31', '2026-12-06', 1, 0, 0.136)
+   (10682, '870461F0', '87270455', 'Spell', 'summon_creature', -1.241, -0.64, '2026-10-31', '2026-12-06', 1, 34, 1.405)
+   (10679, '87270455', 'FE037868', 'Spell', 'summon_creature', 1.204, 0.631, '2026-10-31', '2026-12-06', 34, 0, 1.449)
+   (7160, '0002E4FF', '0002E504', 'SoulGem', 'none:SoulGem', -0.007, 0.005, '2026-11-01', '2026-12-06', 4, 3, 0.263)
+   (5863, '87028524', '87028525', 'Spell', 'restore_health', 0.0, 0.053, '2026-10-31', '2026-11-19', 25, 13, 0.554)
+   (5222, '000211EE', '000211EF', 'Spell', 'vision_detect_life', 0.119, 0.0, '2026-11-15', '2026-12-06', 0, 1, 0.12)
+   (4803, '000211EB', '51353A8C', 'Spell', 'summon_bound_weapon', 0.0, 0.0, '2026-11-15', '2026-12-06', 0, 0, 0.013)
+   (4795, '51353A8C', '8D005E58', 'Spell', 'summon_bound_weapon', 0.113, 0.004, '2026-11-15', '2026-12-06', 0, 0, 0.113)
+   (4787, '000211EB', '8D005E58', 'Spell', 'summon_bound_weapon', 0.113, 0.004, '2026-11-15', '2026-12-06', 0, 0, 0.113)
+   (4244, '66017A8E', 'FE037868', 'Spell', 'summon_creature', -0.382, 0.0, '2026-10-31', '2026-12-06', 0, 0, 0.382)
+   (4230, '66017A8E', '870461F0', 'Spell', 'summon_creature', -0.345, 0.0, '2026-10-31', '2026-12-06', 0, 1, 0.399)
+   (4072, '66017A8E', '87270455', 'Spell', 'summon_creature', -1.586, 0.0, '2026-10-31', '2026-12-06', 0, 34, 1.669)
+   (3995, '03003540', '06000EFE', 'Food', 'self_harm_stamina', -0.357, -0.364, '2026-10-31', '2026-11-06', 0, 13, 0.365)
+   (3883, '00065C9F', '06000EFE', 'Food', 'self_harm_stamina', -0.099, -0.006, '2026-10-31', '2026-11-15', 2, 13, 0.262)
+ pairs where either was picked: 150  their max|db|  [0.245, 0.455, 1.043, 2.135, 3.166]
+ pairs never picked: 30  max|db|  [0.113, 0.354, 0.793, 1.631, 2.096]
+
+Theta.csv (2026-11-09) b rows mapped to clusters: 367
+ clusters with 3+ b entries: 41
+  ('Food', 'survival_hunger'): 17 items (15 picked), b spread sd 0.262, mean post sd 0.377, ratio 0.69, range -0.47..0.47
+  ('Food', 'self_harm_stamina'): 14 items (6 picked), b spread sd 0.310, mean post sd 0.425, ratio 0.73, range -0.58..0.51
+  ('Food', 'restore_stamina'): 12 items (9 picked), b spread sd 0.364, mean post sd 0.385, ratio 0.95, range -0.58..0.65
+  ('Spell', 'summon_creature'): 11 items (7 picked), b spread sd 0.425, mean post sd 0.340, ratio 1.25, range -0.43..1.22
+  ('Potion', 'resist_fire'): 10 items (2 picked), b spread sd 0.103, mean post sd 0.478, ratio 0.22, range -0.16..0.24
+  ('Potion', 'restore_stamina'): 9 items (4 picked), b spread sd 0.204, mean post sd 0.432, ratio 0.47, range -0.38..0.33
+  ('Potion', 'restore_health'): 8 items (6 picked), b spread sd 0.414, mean post sd 0.338, ratio 1.22, range -0.64..0.49
+  ('Poison', 'damage_health_poison'): 8 items (0 picked), b spread sd 0.022, mean post sd 0.489, ratio 0.05, range -0.09..-0.01
+  ('Food', 'survival_thirst'): 7 items (3 picked), b spread sd 0.295, mean post sd 0.417, ratio 0.71, range -0.35..0.67
+  ('Potion', 'restore_magicka'): 7 items (6 picked), b spread sd 0.112, mean post sd 0.375, ratio 0.30, range -0.19..0.19
+  ('Spell', 'defense_armor'): 6 items (4 picked), b spread sd 0.369, mean post sd 0.338, ratio 1.09, range -0.97..0.02
+  ('Scroll', 'summon_creature'): 6 items (0 picked), b spread sd 0.060, mean post sd 0.483, ratio 0.12, range -0.18..-0.00
+  ('Spell', 'restore_health'): 6 items (5 picked), b spread sd 0.674, mean post sd 0.321, ratio 2.10, range -0.27..1.56
+  ('Ammo', 'ammo'): 6 items (0 picked), b spread sd 0.034, mean post sd 0.492, ratio 0.07, range -0.10..-0.00
+  ('Weapon', 'damage_health_frost'): 6 items (2 picked), b spread sd 0.092, mean post sd 0.474, ratio 0.19, range -0.11..0.17
+ all 3+ clusters: b spread / posterior sd [0.046, 0.074, 0.281, 0.707, 1.252]
+ all b: |b| quantiles [0.011, 0.041, 0.11, 0.264, 0.474]  sd(b) (posterior) quantiles [0.296, 0.404, 0.464, 0.487, 0.497]  picked items: 178
