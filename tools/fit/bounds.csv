@@ -1,0 +1,10 @@
+need,column,lower,upper,why
+*,fortify_skill,0,0,"Family column, pinned at 0 (the buff-pairs design, 2026-12-06): every skill potion carries it at its specific grade, so a family weight lifts each one alike whatever is in hand (review section 0: combat_onset / boss_fight / loadout_staff / magicka_burn x fortify_skill). The specific columns and skill_matches_hand carry the signal."
+*,fortify_combat,0,0,"Family column, pinned at 0: in_combat x fortify_combat lifted every combat potion alike (review section 0). The specific columns carry the signal."
+*,fortify_vital,0,0,"Family column, pinned at 0: combat_onset / boss_fight x fortify_vital lifted Fortify Health, Magicka and Stamina alike (review section 0). The specific columns carry the signal."
+*,regen,0,,"Family column, NOT pinned: regen_suppressed (a Damage Health, Magicka or Stamina Regen debuff, whichever) pairs only the family, and no cross-feature replaces it; the review does not flag it. A buff all the same: never below 0."
+*,fortify_skill_*,0,,"A buff is worth something or nothing, never minus (the ReLU effect without a clip)."
+*,fortify_combat_*,0,,"A buff is worth something or nothing, never minus."
+*,fortify_vital_*,0,,"A buff is worth something or nothing, never minus."
+*,regen_*,0,,"A buff is worth something or nothing, never minus."
+*,skill_matches_hand,0,,"The fight-timing lift for skill and combat buffs (synth.py, the game side to come): never minus."

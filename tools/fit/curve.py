@@ -126,7 +126,7 @@ class CurveFit:
         """(p, the model's posterior, the data NLL, Sv, M) at curve (c, s), from p0 if given."""
         Sv, M, Fm = self.model(c, s)
         p0 = M.init() if p0 is None else self.hold(M, p0)
-        p, f, _ = lbfgs(lambda q: M.loss(Sv, q, Fm)[:2], p0, maxiter=self.maxiter)
+        p, f, _ = lbfgs(lambda q: M.loss(Sv, q, Fm)[:2], p0, maxiter=self.maxiter, bounds=M.box())
         return p, f, M.loss(Sv, p, Fm, prior=False)[0], Sv, M
 
     def nll(self, p, c, ls):

@@ -47,6 +47,9 @@ python <repo>/tools/fit/curve.py        # -> curve_encumbrance.txt/.json: the en
 python <repo>/tools/fit/export.py --curve curve_encumbrance.json --forms <SKSE>/Huginn_All.csv   # -> bootstrap.json (R8)
 ```
 
+`tools/fit/run_full.sh <work dir> [--char ID]` runs all of it on every log with the synthetic
+decisions and the weight bounds, at Idle priority (below, [run_full.sh](#run_fullsh----the-whole-pipeline)).
+
 `<SKSE>` is `<Documents>/My Games/Skyrim.INI/SKSE`. `v3load.py` first; `pairs.py`
 after `cv.py picks`; `export.py --curve` after `curve.py`. The rest only need
 `v3.pkl` (`honest.py` reuses `cv_picks.pkl` when it was written for the same
@@ -308,10 +311,88 @@ evaluated. `cv_results` returns a stub for them, `online_chunks` never tests the
 every training set), A\*'s temperature ignores them, and the metrics skip them. A gate
 number with synthetic data merged is still a number on real picks only.
 
-Still open: the fit has no bounds, so the rules' "buff weights >= 0" and "family x
-situation weights 0" are not enforced. `export.py` with synthetic data merged would write a
-`skill_matches_hand` column the game does not read, and its item precision would count the
-inserted rows. Tests: `python tools/fit/test_synth.py`.
+With synthetic data merged the fit reads the weight bounds by default (next section): the
+rules' "family x situation weights 0" and "buff weights >= 0" are enforced there, not in the
+data. `export.py` with synthetic data merged writes a `skill_matches_hand` column the game does
+not read until `core/CrossFeatures.h` has it. Tests: `python tools/fit/test_synth.py`.
+
+### bounds.csv -- weight bounds (2026-12-06)
+
+The buff-pairs design: `skill_matches_hand` carries the fight-timing lift for skill and combat
+buffs, the family columns that lift every potion of a family alike are held at 0, and a buff
+weight is never negative ("a buff is worth something or nothing, never minus": the ReLU effect
+without a clip). `bounds.csv`, beside the scripts, is the one table: `need, column, lower, upper,
+why`, one rule per row.
+
+- **Patterns.** `need` and `column` are fnmatch globs. The need is a θ row's name without its
+  `@...` suffix, so `*` covers every need, its split copies (`need@0.23.51`), the
+  `recent_<family>@<tau>` rows and the bias need (`(bias)`). The column is matched without its
+  `~strength` suffix, so the presence + strength block is bounded as its presence column. An
+  empty `lower` / `upper` is no bound. A weight several rules match takes their intersection
+  (row order does not matter); contradicting rules are refused.
+- **Shipped rules.** Pinned at 0 (`lower = upper = 0`) on every row: the family columns
+  `fortify_skill`, `fortify_combat`, `fortify_vital` (review 2026-12-06, section 0:
+  combat_onset / boss_fight / loadout_staff / magicka_burn x fortify_skill, in_combat x
+  fortify_combat, combat_onset / boss_fight x fortify_vital). Lower bound 0: every
+  `fortify_skill_*`, `fortify_combat_*`, `fortify_vital_*`, `regen_*` column, `skill_matches_hand`,
+  and the `regen` family. `regen` is bounded, not pinned: `regen_suppressed` (any Damage Health,
+  Magicka or Stamina Regen debuff) pairs only the family, no cross-feature replaces it, and the
+  review does not flag it. Nothing else is bounded (resists, cures, restores, poisons, the
+  `weaken_regen_*` harms are free).
+- **No pair in `buff-scenarios.csv` is meant negative.** Its `real` scenarios (MM_marksman_far,
+  MM_block_noshield, MM_unarmed_quarterstaff, CA_staff, CA_town_buffs, MF_*) push an inserted
+  buff below the real pick, which a free fit does with a negative weight and the bounded fit
+  with 0. The resist, cure and poison scenarios label columns that are not bounded.
+- **The prior.** A prior centre outside its bounds is clipped into them. A pinned weight is
+  held like a scoped one (`Model.fixed`: no gradient, no prior term) at 0, and an obvious pair
+  it pins is withdrawn: its prior sd becomes `sigma_dense`, so `export.py` writes it as 0 with an
+  ordinary dense precision (1 / 0.3^2), and names the bounds in `source.bounds` (the rules, the
+  weights pinned and bounded, how many sit on their bound, the least bounded weight).
+- **The optimiser.** `fitlib.lbfgs(..., bounds=(lb, ub))` (`Model.box()`) runs `lbfgs_box`, a
+  projected L-BFGS: the coordinates on a bound whose gradient points out of the box (and the
+  held ones) are kept still, the two-loop direction is computed on the rest, the step is
+  projected on the box with Armijo on the projected step, and the stop is lbfgs's with the
+  projected gradient. `bounds=None` is the unchanged unbounded loop.
+- **The switch.** `HUGINN_FIT_BOUNDS = auto | on | off` (any script; default `auto`). `auto` reads
+  the bounds when synthetic decisions are merged (`HUGINN_FIT_SYNTH`) and not otherwise: a fit
+  of the log alone stays bit-identical to the fit before the bounds (the R6 numbers, the shipped
+  bootstrap; checked against the committed fitlib on the 2026-12-06 logs: the same p and the
+  same CV results, with and without synthetic data and `off`), while a fit with the rule-labelled
+  data gets the shape the rules assume. `on` / `off` force it; `Model(bounds=...)` overrides the
+  variable. With the bounds read, `fitlib.data_key` covers the rules, so the honest.py and cv.py
+  caches refit.
+- **Not in the game.** The game's online update knows neither bound: a pinned family weight
+  starts at 0 and can learn away from it, a bounded one can go negative. Holding them there
+  needs a game-side mask (as `core/NeedScope.h` does for the scoped needs).
+
+A smoke fit (2026-12-06, the latest 2 log files, 231 real picks, 2,059 synthetic decisions of
+weight 858; `theta + b + recent_<family>`): free, the synthetic data drive in_combat x
+fortify_skill to -0.53, in_combat x fortify_combat to -0.64 and loadout_destruction x
+fortify_skill_destruction to -1.31 (2,016 of 4,590 bounded weights below 0); bounded, the three
+families read 0 on every row, the least bounded weight is 0, and combat_onset x
+`skill_matches_hand` is +1.65. In-sample hit@8 on the real picks: 0.758 real only, 0.844 with
+synthetic data free, 0.831 bounded.
+
+Tests: `test_fit.py` `Bounds` (the shipped table, the rules, the switch, the prior, a fit that
+holds its bounds where a free one does not, the gradient on the free parameters, lbfgs_box
+against the exact optimum of box-constrained quadratics, off changes nothing, the export) and
+`test_synth.py` (on by default once synthetic decisions are merged).
+
+### run_full.sh -- the whole pipeline
+
+`bash tools/fit/run_full.sh <work dir> [--char ID] [--skse DIR] [--spec NAME] [--stop-after N] [--dry-run]`
+
+Every selection log in `<SKSE>` (the rotated parts oldest first, then the current file), at
+Idle priority (the shell sets its own priority class; the processes it starts inherit it):
+v3load `--list`, v3load, synth.py (from every log: all characters' moments), the audits on the
+log alone, then with `HUGINN_FIT_SYNTH=synth.pkl` and `HUGINN_FIT_BOUNDS=on`: cv.py picks,
+pairs, drift, gradcheck, curve, honest.py (the four default specs in parallel, then one run
+combining their caches) and export.py, which writes `<work dir>/bootstrap.json`: a scratch file,
+never `configs/`. Each step logs to `run_full_<NN>_<name>.log` with its time. A work directory
+inside the repository is refused. `--dry-run` prints the commands; `--stop-after 1` runs the
+listing only (196 s on the 2026-12-06 logs: 35,037 decisions, the mage's 3,620 picks). The
+whole run is not measured: inferred several hours (cv picks one to three, honest two to five).
+The R6 fit is one character's: `--char FEFD1B039AC78799`.
 
 ### Tests
 
@@ -346,7 +427,7 @@ export.py). `--write-golden` rewrites
 |---|---|
 | `v3load.py` | Reads the v3 file(s) into a compact pickle (several files in order, one character with `--char`, a listing with `--list`): columns, needs and cross-features mapped by name across heads (the 0.23.16, 0.23.19, 0.23.30 and 0.23.46 schema additions), the row columns past the tenth by the head's names (`fb`, `cr`; None on older rows), caps de-duplicated by content, contexts and decisions joined. Records the source path (for the v2 log). |
 | `common.py` | Shared: the work directory, `load()` (v3.pkl with each decision's rows and chosen row), the row and flag constants, `v2_path()`. |
-| `fitlib.py` | The dataset builder (with build segmentation, `recent_<family>` and the logged curve inputs `IN`), doc 9's conditional logit (θ need × effect, per-item b, menu cost κ, optional outside option u0, optional held θ weights), the baselines and variants, an L-BFGS optimiser, the folds by launch and the online schedule, A\* and the yardstick, R6's gate. |
+| `fitlib.py` | The dataset builder (with build segmentation, `recent_<family>` and the logged curve inputs `IN`), doc 9's conditional logit (θ need × effect, per-item b, menu cost κ, optional outside option u0, optional held θ weights, the weight bounds of `bounds.csv`), the baselines and variants, an L-BFGS optimiser and its projected variant for the bounds, the folds by launch and the online schedule, A\* and the yardstick, R6's gate. |
 | `inspect_heads.py` | Every head of the file and what changed between consecutive ones. |
 | `audit.py` | Counts per launch and build, context joins, duplicates, every need's range and firing rate, curve inputs (present, sentinel), effect columns ever used. |
 | `sensors.py` | Sensor sanity: curve output against input, target family against race, flicker, darkness, step needs that stay on, items missing from the catalog. |
@@ -355,11 +436,13 @@ export.py). `--write-golden` rewrites
 | `cv.py` | Cross-validation by launch (grouped 10-fold; leave-one-out with `--loo`) of the model and its baselines (`picks`, `three` outcomes, `sens`itivity), and the yardstick against A\*. |
 | `pairs.py` | Paired differences (model − baseline) with launch-bootstrap intervals, from `cv_picks.pkl`. |
 | `drift.py` | Fit on every launch: θ's drift from θ0 with its information, the u0 need weights, evidence per obvious pair. |
-| `gradcheck.py` | fitlib's analytic gradient against finite differences, and one full loss evaluation's time. |
+| `gradcheck.py` | fitlib's analytic gradient against finite differences on the free parameters (a bounded spec too), and one full loss evaluation's time. |
 | `honest.py` | The honest yardstick: the online (train-on-past) replay beside grouped CV on the same decisions, the yardstick for each, R6's gate. |
 | `curve.py` | The encumbrance curve fit from the carry-weight picks, from the documented prior; writes the `[Needs]` line and `curve_<need>.json`. |
 | `export.py` | Fits a spec on every decision and writes the R8 bootstrap file (θ, u0, κ, recent, features, b by plugin + local FormID, curves). |
 | `synth.py` | Rule-labelled synthetic decisions from `buff-scenarios.csv`, the log and the dump (`synth.pkl`); merged by `common.load()` when `HUGINN_FIT_SYNTH` names it. Trained on, never evaluated. |
+| `bounds.csv` | The weight bounds: buff family columns pinned at 0, buff weights >= 0 (read with synthetic data merged, or `HUGINN_FIT_BOUNDS=on`). |
+| `run_full.sh` | The whole pipeline on every log, with synthetic data and the bounds, at Idle priority, to a scratch `bootstrap.json`. |
 | `bootstrap.py` | The bootstrap format, version 1: document, deterministic text, validation, item keys. No numpy. |
 | `test_fit.py` | The tests above. |
 | `test_synth.py` | synth.py's tests: the scenario file, `skill_matches_hand`, the budget, determinism, the labels, the merge and fitlib's reading. |
