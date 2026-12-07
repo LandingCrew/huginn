@@ -12,6 +12,7 @@ namespace Huginn::Core::DecisionLog
         constexpr std::array<std::string_view, kCrossCount> kCrossNames{
             "overshoot_health", "overshoot_magicka", "overshoot_stamina", "weapon_charge",
             "stack_count",      "ammo_matches_launcher", "school_fortified", "covered",
+            "skill_matches_hand",
         };
 
         std::string_view SummonKindName(Coverage::CommandedActor::Kind k) noexcept

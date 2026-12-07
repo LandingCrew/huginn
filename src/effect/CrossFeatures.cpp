@@ -5,7 +5,7 @@
 namespace Huginn::Effect
 {
     RuntimeFeatures ComputeRuntimeFeatures(const CatalogEntry& item, const State::PlayerActorState& player,
-                                           const StackInfo& stack)
+                                           const StackInfo& stack, const Core::Needs::NeedArray& needs)
     {
         using namespace Core::Effect;
         RuntimeFeatures f;
@@ -45,6 +45,10 @@ namespace Huginn::Effect
             if (b.hasFortifyRestoration) mask |= SchoolBit(static_cast<std::uint8_t>(School::Restoration));
             f.schoolFortified = SchoolFortified(static_cast<std::uint8_t>(item.school), mask);
         }
+
+        // 0.24.60: the need vector's hands, not the player snapshot's, so the
+        // value is the one the offline fit computes from the logged needs.
+        f.skillMatchesHand = SkillMatchesHand(item.kind, item.cap, needs);
         return f;
     }
 

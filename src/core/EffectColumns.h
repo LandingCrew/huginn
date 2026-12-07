@@ -1,7 +1,7 @@
 #pragma once
 
 // =============================================================================
-// EFFECT COLUMNS -- the 250 columns of cap(i), in the order of effects.csv
+// EFFECT COLUMNS -- the 251 columns of cap(i), in the order of effects.csv
 // =============================================================================
 // GENERATED from docs/architecture/9-data/effects.csv (id, level, family);
 // tests/core/EffectColumnsTests.cpp fails if the two drift apart. Each enum
@@ -233,6 +233,7 @@ namespace Huginn::Core::Effect
         overshoot_stamina,
         school_fortified,
         ammo_matches_launcher,
+        skill_matches_hand,
         soulgem_charge,
         soulgem_capacity,
         light_radius,
@@ -278,7 +279,7 @@ namespace Huginn::Core::Effect
     };
 
     inline constexpr std::size_t kColumnCount = static_cast<std::size_t>(Col::_Count);
-    static_assert(kColumnCount == 250, "effects.csv has 250 columns");
+    static_assert(kColumnCount == 251, "effects.csv has 251 columns");
 
     enum class Level : std::uint8_t { Family, Specific, Modifier, ItemFeature, WeaponStat, ArmourStat };
 
@@ -499,6 +500,7 @@ namespace Huginn::Core::Effect
         { "overshoot_stamina", Level::ItemFeature, Col::_Count },
         { "school_fortified", Level::ItemFeature, Col::_Count },
         { "ammo_matches_launcher", Level::ItemFeature, Col::_Count },
+        { "skill_matches_hand", Level::ItemFeature, Col::_Count },
         { "soulgem_charge", Level::ItemFeature, Col::_Count },
         { "soulgem_capacity", Level::ItemFeature, Col::_Count },
         { "light_radius", Level::ItemFeature, Col::_Count },

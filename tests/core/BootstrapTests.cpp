@@ -171,7 +171,10 @@ TEST_CASE("bootstrap: the shipped file reads and maps by name")
                            "total_restore_health_other", "rate_per_magicka" }) {
         CHECK(std::find(d.cols.begin(), d.cols.end(), c) == d.cols.end());
     }
-    CHECK(m.report.colsPrior == 7);
+    // 0.24.60's skill_matches_hand (a runtime cross-feature, no obvious pair):
+    // at the prior, 0 (tests/core/SkillMatchesHandTests.cpp).
+    CHECK(std::find(d.cols.begin(), d.cols.end(), "skill_matches_hand") == d.cols.end());
+    CHECK(m.report.colsPrior == 8);
     CHECK(m.model.Th(static_cast<std::size_t>(Needs::NeedId::downtime), Col(Effect::Col::total_restore_health_other)).mu ==
           doctest::Approx(1.0));
     // rate_per_magicka has no obvious pair (dropped in 0.24.34): it starts at 0

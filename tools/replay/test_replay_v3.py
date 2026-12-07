@@ -61,6 +61,10 @@ GOLDEN_0_24_56 = REPO / "tests" / "core" / "fixtures" / "decisions" / "synthetic
 # The golden file as 0.24.57-0.24.63 wrote it: 23 filters, before 0.24.64
 # appended skill_not_in_hand.
 GOLDEN_0_24_63 = REPO / "tests" / "core" / "fixtures" / "decisions" / "synthetic_v3_0.24.63.jsonl"
+# The golden file as 0.24.64 wrote it: 250 columns and 8 cross-features,
+# before 0.24.65 added skill_matches_hand (a column after ammo_matches_launcher:
+# every later column's index moved by one; a cross-feature appended after covered).
+GOLDEN_0_24_64 = REPO / "tests" / "core" / "fixtures" / "decisions" / "synthetic_v3_0.24.64.jsonl"
 OLD_KEYS = ("est", "a", "n", "ucb", "rec", "prior", "cw", "fl", "wu", "hk")
 SHADOW_KEYS = ("mu", "sd", "lm", "um", "ex")
 SHADOW_A_KEYS = ("amu", "ar", "br", "ak", "bk")   # 0.24.17
@@ -479,6 +483,30 @@ class GoldenFile0_24_8(unittest.TestCase):
         self.assertEqual([d["out"] for d in old], [d["out"] for d in new])
 
 
+class GoldenFile0_24_64(unittest.TestCase):
+    """The same session as 0.24.64 wrote it (250 columns, 8 cross-features, no
+    skill_matches_hand): caps and cross-features decode by the head's own names
+    to the same session as this build's file."""
+
+    def test_same_session_by_name(self):
+        old = replay.load_v3([GOLDEN_0_24_64])
+        new = replay.load_v3([GOLDEN])
+        ho, hn = old[0]["head"], new[0]["head"]
+        self.assertEqual(len(ho["cols"]), 250)
+        self.assertEqual(len(hn["cols"]), 251)
+        self.assertNotIn("skill_matches_hand", ho["cols"])
+        self.assertEqual(hn["cols"][hn["cols"].index("ammo_matches_launcher") + 1], "skill_matches_hand")
+        self.assertEqual(ho["cross"], hn["cross"][:8])
+        self.assertEqual(hn["cross"][8:], ["skill_matches_hand"])
+        caps = lambda decs: [r["cap"] for d in decs for r in d["rows"] + [d["chosen"] or {}] if "cap" in r]
+        self.assertEqual(caps(old), caps(new))
+        moved = {k for c in caps(new) if c for k in c} & set(hn["cols"][hn["cols"].index("skill_matches_hand") + 1:])
+        self.assertTrue(moved)   # the session's caps reach past the inserted column
+        xs = lambda decs: [r["x"] for d in decs for r in d["rows"]]
+        self.assertEqual(xs(old), xs(new))
+        self.assertEqual([d["out"] for d in old], [d["out"] for d in new])
+
+
 class GoldenFile0_24_9(unittest.TestCase):
     """The same session as 0.24.9 wrote it: the column after kind_light named
     alcohol. The reader keys by name with no alias, so the head differs in that
@@ -488,7 +516,7 @@ class GoldenFile0_24_9(unittest.TestCase):
         old = replay.load_v3([GOLDEN_0_24_9])
         new = replay.load_v3([GOLDEN])
         oc, nc = old[0]["head"]["cols"], new[0]["head"]["cols"]
-        nc = [c for c in nc if c not in ('heal_slow', 'total_restore_health', 'total_restore_magicka', 'total_restore_stamina', 'total_restore_health_other', 'rate_per_magicka')]   # 0.24.33-0.24.34's columns, before alcohol's place
+        nc = [c for c in nc if c not in ('heal_slow', 'total_restore_health', 'total_restore_magicka', 'total_restore_stamina', 'total_restore_health_other', 'rate_per_magicka', 'skill_matches_hand')]   # 0.24.33-0.24.34's columns, before alcohol's place; 0.24.65's, after it
         at = oc.index("alcohol")
         self.assertEqual(nc.index("narcotic"), at)
         self.assertEqual(oc[:at] + oc[at + 1:], nc[:at] + nc[at + 1:])

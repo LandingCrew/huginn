@@ -18,9 +18,9 @@
 // Static vs runtime (implementation map, Phase 1): the catalog holds what is
 // fixed per base form. A tempered or player-enchanted weapon (or a
 // player-enchanted armour piece) gets a per-instance cap from InstanceEntry,
-// graded against the same populations. The five runtime columns (overshoot_*,
-// weapon_charge, stack_count, ammo_matches_launcher, school_fortified) are
-// computed from the live state (effect/CrossFeatures.h).
+// graded against the same populations. The runtime columns (overshoot_*,
+// weapon_charge, stack_count, ammo_matches_launcher, school_fortified,
+// skill_matches_hand) are computed from the live state (effect/CrossFeatures.h).
 //
 // Overrides (doc 9's layer 2; a directory since R11, core/OverrideFiles.h):
 // every Data/SKSE/Plugins/Huginn/EffectOverrides/*.ini, alphabetically, then

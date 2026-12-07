@@ -1,12 +1,13 @@
 #pragma once
 
 // =============================================================================
-// RUNTIME CROSS-FEATURES -- the five cap(i) columns that need the live state
+// RUNTIME CROSS-FEATURES -- the cap(i) columns that need the live state
 // =============================================================================
 // overshoot_health/_magicka/_stamina, weapon_charge, stack_count,
-// ammo_matches_launcher, school_fortified (effects.csv). The math is in
-// core/CrossFeatures.h (host-tested); this file only gathers its inputs from
-// the StateManager's player snapshot and the inventory stack.
+// ammo_matches_launcher, school_fortified, skill_matches_hand (0.24.60)
+// (effects.csv). The math is in core/CrossFeatures.h (host-tested); this file
+// only gathers its inputs from the StateManager's player snapshot, the
+// inventory stack and (skill_matches_hand) the need vector's loadout needs.
 //
 // Since R8.3 (0.24.0) they are attributes of the choice score: the pipeline
 // (PipelineCoordinator::AttrOf -> Core::Choice::MakeAttr) and the selection
@@ -14,6 +15,7 @@
 // and `hg theta <FormID>` show them.
 // =============================================================================
 
+#include "core/NeedEvaluator.h"
 #include "effect/EffectCatalog.h"
 #include "state/PlayerActorState.h"
 
@@ -28,6 +30,7 @@ namespace Huginn::Effect
         float stackCount = 0.0f;
         float ammoMatchesLauncher = 0.0f;
         float schoolFortified = 0.0f;
+        float skillMatchesHand = 0.0f;   // 0.24.60
     };
 
     struct StackInfo
@@ -38,8 +41,11 @@ namespace Huginn::Effect
     };
 
     /// The runtime columns of one item for the player's state right now.
+    /// `needs`: the need vector's values (NeedMonitor) the row is scored or
+    /// logged with; skill_matches_hand reads its loadout needs, as the offline
+    /// fit reads the logged ones (core/CrossFeatures.h SkillMatchesHand).
     [[nodiscard]] RuntimeFeatures ComputeRuntimeFeatures(const CatalogEntry& item, const State::PlayerActorState& player,
-                                                         const StackInfo& stack);
+                                                         const StackInfo& stack, const Core::Needs::NeedArray& needs);
 
     /// Does `actor` have the perk with this FormID? (A read of its perk list;
     /// false for a FormID that is not a perk.)
