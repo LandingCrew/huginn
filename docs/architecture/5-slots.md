@@ -592,10 +592,19 @@ all three are `[SlotLocker]` keys, read by every allocation (`hg reload`, dMenu)
   scores alone: `PageMemory::effectOrder` (the snapshot's EORD line) keeps
   the order each cluster's rows stand in, from run to run, whether a row is on
   the page or not. Each run, before anything is placed, per cluster: the rows
-  it remembers keep their order; rows new to it join at the back, best first;
-  then each row, front to back, moves ahead of the row before it while its raw
-  score beats that row's by the slot hold's fixed margin, ln(1 +
-  `fChallengerMargin`) (0.405 at the default). Not the challenger rule's
+  it remembers keep their order; rows new to it join at the back -- first the
+  ones a key of the page holds as its seat (key priority order), then the
+  rest best first; then the tiers, top down, each against the best row below
+  it, never a neighbour. The leaders (the first `iEffectFreeSlots`) keep the
+  lead while no row below beats the weakest of them by the lead's margin,
+  ln(1 + `fChallengerMargin`) with the margin clamped to [0.25, 1] (0.405 at
+  the default; `EffectRepeat::LeadMargin`); the best row below that does takes
+  its place and the weakest steps down to the head of the rest, and again;
+  then each place below, one row a tier, the same way. So the leader trails
+  the cluster's best by at most the margin however many twins stand near it
+  (the third review: frost A 3.00, B 3.35, C 3.70 learned in that order kept
+  C, the best, last and most discounted when a row could pass only its
+  neighbour; now C, A, B). Not the challenger rule's
   per-pair line: two twins share most of their features, so their
   sigma_Delta is small and the rule's line between them sits near
   `fChallengerMinGap` (0 by default), and a lead that changes hands re-rates
@@ -604,8 +613,9 @@ all three are `[SlotLocker]` keys, read by every allocation (`hg reload`, dMenu)
   one per dedup key): on the page or not, equipped or not (the frost spell in
   the hand is the frost spell the player has), shown by an override or as the
   wildcard or not. One that is not a ranked row for a while (used up,
-  filtered) keeps its place, uncounted, for `fHomeKeyMemorySec`, then drops
-  out and comes back new. The leader -- the first `iEffectFreeSlots` -- is at
+  filtered) keeps its place, uncounted, for `fHomeKeyMemorySec` (at least
+  10 s, `EffectRepeat::kMinAbsenceSec`: at 0 a brief filter would hand the
+  lead to the twin for good), then drops out and comes back new. The leader -- the first `iEffectFreeSlots` -- is at
   full score, each one behind at its place's term. So the leader keeps its
   full score through an override pinned on its key (`bPin*ToSlot`), a cast
   that equips it, the wildcard's seat: read off the page, an HP override on
@@ -617,7 +627,10 @@ all three are `[SlotLocker]` keys, read by every allocation (`hg reload`, dMenu)
   The map starts over on a game load (`SlotAllocator::Reset`), a page switch
   (`SetCurrentPage`, every page's) and a settings reload (the layout
   generation every `LoadFromIni` bumps: the memory is not read), and is empty
-  with the discount off.
+  with the discount off. After a page switch the seats remain, and the rows
+  they hold join first, so a leader within the margin of its twin keeps the
+  lead and its key (rebuilt by score, D 5.0 lost its key to twin F2 5.3 on
+  the way back).
 - **Decided once per run.** Every row's term is fixed before the overrides,
   the hold, the fill, the seating, the rehome and the draw run, and nothing
   placed or given way during the run re-rates another row: read off the
@@ -628,7 +641,9 @@ all three are `[SlotLocker]` keys, read by every allocation (`hg reload`, dMenu)
   raw + term, and the property test in `ChallengerRuleTests.cpp` checks exactly
   that, page for page and seat for seat, on 24,000 passes with scores moving
   and items leaving and coming back, equipped, shown by pinned overrides and
-  as the cached wildcard; and that a lead changes hands only past the margin.
+  as the cached wildcard; and that every row's place is the one a plain
+  reference of the rule gives it from the raw scores and its own history
+  (window, seats, tiers), every pass, nothing skipped.
   Between runs a term moves only when its cluster's ranked rows change or a
   lead changes hands. (The class cap still counts its holders up front in the
   hold, `holderCap`, and so still counts a holder that gives way later in the
@@ -654,8 +669,11 @@ all three are `[SlotLocker]` keys, read by every allocation (`hg reload`, dMenu)
   still drawn.
 - **Placement only**, like the class cap: ranking, the learner and the
   selection log keep every item's true score. The memoryless page the combat
-  upsert reads (`core/SlotAllocStateless.h`) applies it too, so an upsert asks
-  for the de-duplicated page.
+  upsert reads (`core/SlotAllocStateless.h`) applies it too, on the live run's
+  cluster order (`MakeStateless` keeps `effectOrder`, the caller sets it), so
+  an upsert asks for the page the live run de-duplicates: gear has no
+  one-answer rule, and ranked by score alone it asked for a second sword the
+  live page kept behind its leader.
 - **Measured** (offline replay of the stateless page: eight Regular keys with
   the class cap, on the mage's 14,427 contexts and 1,532 key / wheel picks;
   the cluster by the primary effect, from the 2026-12-06 dump, for 76% of the

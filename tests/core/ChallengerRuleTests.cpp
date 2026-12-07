@@ -555,6 +555,122 @@ namespace
         return r;
     }
 
+    /// The effect repeat discount's cluster order, written out plainly from
+    /// its rule (0.24.61; core/SlotAllocCore.h DecideEffectTerms), for the
+    /// property test to check the engine against: the history it keeps
+    /// (`ref`), the absence window, the page's seats for rows new to it, the
+    /// tiers against the best row below. Returns each candidate's expected
+    /// place in its cluster (kNone for a row with none). Unique dedup keys,
+    /// finite scores (the property test's worlds).
+    struct RefPlace
+    {
+        std::uint64_t key = 0;
+        std::uint32_t cluster = 0;
+        std::int64_t seen = 0;
+    };
+    std::vector<std::uint32_t> ReferenceRanks(const SA::Input& in, const SA::LogScorePolicy& policy,
+        std::vector<RefPlace>& ref)
+    {
+        const auto& c = in.candidates;
+        const std::int64_t window =
+            static_cast<std::int64_t>(std::max(10.0, static_cast<double>(in.settings.homeKeyMemorySec)) * 1.0e9);
+        auto rankedRow = [&](std::uint64_t key) -> int {
+            for (std::size_t i = 0; i < c.size(); ++i) {
+                if (!c[i].isRememberedOnly && c[i].effectKey != 0 && c[i].dedupKey == key) return static_cast<int>(i);
+            }
+            return -1;
+        };
+        std::vector<RefPlace> list;
+        std::vector<int> rowAt;
+        std::set<std::uint64_t> taken;   // keys of the list's ranked rows
+        std::set<std::uint64_t> seen;
+        if (in.generationMatches) {
+            for (const auto& e : ref) {
+                if (!seen.insert(e.key).second) continue;
+                const int r = rankedRow(e.key);
+                if (r < 0) {
+                    if (in.nowNs - e.seen <= window) {
+                        list.push_back(e);
+                        rowAt.push_back(-1);
+                    }
+                } else if (c[static_cast<std::size_t>(r)].effectKey == e.cluster && !taken.contains(e.key)) {
+                    list.push_back({ e.key, e.cluster, in.nowNs });
+                    rowAt.push_back(r);
+                    taken.insert(e.key);
+                }
+            }
+            std::array<std::size_t, SA::kMaxSlots> order{};
+            const std::size_t n = SA::PriorityOrder(in.slots, order);
+            for (std::size_t k = 0; k < n; ++k) {
+                const std::uint64_t key = in.memory.seats[order[k]];
+                const int r = key == 0 ? -1 : rankedRow(key);
+                if (r < 0 || taken.contains(key)) continue;
+                list.push_back({ key, c[static_cast<std::size_t>(r)].effectKey, in.nowNs });
+                rowAt.push_back(r);
+                taken.insert(key);
+            }
+        }
+        std::vector<int> fresh;
+        for (std::size_t i = 0; i < c.size(); ++i) {
+            if (c[i].isRememberedOnly || c[i].effectKey == 0 || taken.contains(c[i].dedupKey)) continue;
+            fresh.push_back(static_cast<int>(i));
+        }
+        std::stable_sort(fresh.begin(), fresh.end(), [&](int a, int b) {
+            return c[static_cast<std::size_t>(a)].score > c[static_cast<std::size_t>(b)].score;
+        });
+        for (const int r : fresh) {
+            list.push_back({ c[static_cast<std::size_t>(r)].dedupKey, c[static_cast<std::size_t>(r)].effectKey, in.nowNs });
+            rowAt.push_back(r);
+        }
+
+        std::vector<std::uint32_t> rank(c.size(), SA::kNone);
+        std::set<std::uint32_t> clusters;
+        for (const auto& e : list) clusters.insert(e.cluster);
+        const std::size_t free = std::max<std::uint32_t>(in.settings.effectFree, 1u);
+        for (const std::uint32_t k : clusters) {
+            std::vector<std::size_t> pos;
+            std::vector<int> rows;
+            for (std::size_t q = 0; q < list.size(); ++q) {
+                if (list[q].cluster == k && rowAt[q] >= 0) {
+                    pos.push_back(q);
+                    rows.push_back(rowAt[q]);
+                }
+            }
+            auto score = [&](int r) { return c[static_cast<std::size_t>(r)].score; };
+            std::size_t top = 0;
+            std::size_t size = std::min(free, rows.size());
+            while (top < rows.size()) {
+                const std::size_t end = top + size;
+                while (true) {
+                    // The best below the tier (the first of the highest), the
+                    // weakest in it (the last of the lowest).
+                    int best = -1;
+                    for (std::size_t b = end; b < rows.size(); ++b) {
+                        if (best < 0 || score(rows[b]) > score(rows[static_cast<std::size_t>(best)])) best = static_cast<int>(b);
+                    }
+                    std::size_t weakest = top;
+                    for (std::size_t w = top; w < end; ++w) {
+                        if (score(rows[w]) <= score(rows[weakest])) weakest = w;
+                    }
+                    if (best < 0 || !policy.LeadExceeds(score(rows[static_cast<std::size_t>(best)]), score(rows[weakest]))) break;
+                    const int up = rows[static_cast<std::size_t>(best)];
+                    const int down = rows[weakest];
+                    rows.erase(rows.begin() + best);
+                    rows[weakest] = up;
+                    rows.insert(rows.begin() + static_cast<std::ptrdiff_t>(end), down);
+                }
+                top = end;
+                size = 1;
+            }
+            for (std::size_t q = 0; q < rows.size(); ++q) {
+                rank[static_cast<std::size_t>(rows[q])] = static_cast<std::uint32_t>(q);
+                list[pos[q]] = { c[static_cast<std::size_t>(rows[q])].dedupKey, k, in.nowNs };
+            }
+        }
+        ref = std::move(list);
+        return rank;
+    }
+
     /// Thompson-style sampling, the rule doc 9 rules out for flicker: each
     /// comparison draws the gap from its posterior, so the same beliefs can
     /// answer yes, then no. The contrast that shows the property test can see
@@ -964,11 +1080,13 @@ TEST_CASE("effect repeat discount: under moving scores and items coming and goin
     //      it weighs: no change inside a run comes from the discount (the
     //      review's cascade, a holder discounted for a twin that gave way
     //      later), only the scores it hands the hold.
-    //   2. Those scores move only by the raw walk, a cluster's ranked rows
-    //      changing, and a lead changing hands: between two passes over the
-    //      same ranked rows of a cluster, two rows swap places only when the
-    //      one coming ahead beats the other's raw score by the hold's fixed
-    //      margin ln(1 + fChallengerMargin).
+    //   2. Those terms are the rule's: every row's place in its cluster
+    //      equals the place a plain reference (ReferenceRanks above) gives it
+    //      from the raw scores and its own history -- the absence window,
+    //      rows leaving and coming back, the seats an emptied order starts
+    //      from, the tiers against the best row below -- every pass, every
+    //      cluster, nothing skipped; and the leaders trail no row of their
+    //      cluster by more than the lead's margin.
     for (const bool withBeliefs : { true, false }) {
         std::mt19937 rng(withBeliefs ? 20261210u : 20261211u);
         T::SyntheticGenerator gen(withBeliefs ? 85 : 86,
@@ -976,6 +1094,7 @@ TEST_CASE("effect repeat discount: under moving scores and items coming and goin
         std::uniform_real_distribution<double> u(0.0, 1.0);
         int worlds = 0, passesRun = 0, giveWays = 0, byEffect = 0, pageMismatches = 0, seatMismatches = 0;
         int leadChecks = 0, leadSwaps = 0, leadViolations = 0, comings = 0, overrideRuns = 0, wildcardRuns = 0;
+        int rankMismatches = 0;
         for (int s = 0; s < 300; ++s) {
             FixedWorld w = MakeWorld(rng, gen);
             auto& set = w.in.settings;
@@ -983,6 +1102,8 @@ TEST_CASE("effect repeat discount: under moving scores and items coming and goin
             const float discounts[] = { 0.25f, 0.5f, 0.75f };
             set.effectDiscount = discounts[s % 3];
             set.effectFree = (s % 2) + 1u;
+            const float homes[] = { 0.0f, 5.0f, 20.0f, 60.0f };   // the absence window: 10 s (the floor), 20 s, 60 s
+            set.homeKeyMemorySec = homes[(s / 2) % 4];
             set.classDiscount = 1.0f;   // the class cap off: one term to reason about
             set.challengerMargin = static_cast<float>(0.5 * u(rng));
             set.fillJobKeysFromRegular = false;
@@ -1009,7 +1130,6 @@ TEST_CASE("effect repeat discount: under moving scores and items coming and goin
             auto plainSet = set;
             plainSet.effectRepeat = false;
             const auto plainPolicy = SA::LogScorePolicy::From(plainSet);
-            const double margin = policy.logMargin;
 
             std::vector<SA::CandidateRec> all = w.in.candidates;   // every row the world has, present or not
             std::vector<bool> present(all.size(), true);
@@ -1020,13 +1140,13 @@ TEST_CASE("effect repeat discount: under moving scores and items coming and goin
             SA::PageMemory mem2 = w.in.memory;
             bool gen1 = true, gen2 = true;
             std::int64_t now = w.in.nowNs;
-            // The last pass's ranked order per cluster (dedup keys, first first).
-            std::map<std::uint32_t, std::vector<std::uint64_t>> lastOrder;
+            std::vector<RefPlace> refOrder;   // the reference's own history
+            std::map<std::uint64_t, std::uint32_t> prevRank;
 
             std::normal_distribution<double> step(0.0, 0.12);
             const int passes = 40;
             for (int p = 0; p < passes; ++p) {
-                now += 300'000'000LL;
+                now += u(rng) < 0.05 ? 12'000'000'000LL : 300'000'000LL;   // now and then past the absence window
                 for (auto& c : all) c.score += step(rng);
                 // Items coming and going.
                 if (u(rng) < 0.15) {
@@ -1132,46 +1252,42 @@ TEST_CASE("effect repeat discount: under moving scores and items coming and goin
                     byEffect += e.byEffect ? 1 : 0;
                 }
 
-                // The lead: per cluster, the ranked rows in order, by dedup
-                // key (two stacks of one form are two rows).
-                std::map<std::uint32_t, std::vector<std::pair<std::uint32_t, std::uint64_t>>> byRank;   // cluster -> (rank, key)
-                std::map<std::uint64_t, double> rawOf;
+                // The terms are the rule's: the reference, from the raw
+                // scores and its own history.
+                const auto expected = ReferenceRanks(in1, policy, refOrder);
+                const bool sameRanks = expected == out1.effectRank;
+                CHECK(sameRanks);
+                rankMismatches += sameRanks ? 0 : 1;
+                // ...and the leaders trail no row of their cluster by more
+                // than the lead's margin.
+                std::map<std::uint32_t, double> weakestLeader, bestOther;
                 for (std::size_t i = 0; i < in1.candidates.size(); ++i) {
-                    rawOf[in1.candidates[i].dedupKey] = in1.candidates[i].score;
-                    if (out1.effectRank[i] == SA::kNone) continue;
-                    byRank[in1.candidates[i].effectKey].emplace_back(out1.effectRank[i], in1.candidates[i].dedupKey);
-                }
-                std::map<std::uint32_t, std::vector<std::uint64_t>> order;
-                for (auto& [k, v] : byRank) {
-                    std::sort(v.begin(), v.end());
-                    for (const auto& [r, f] : v) order[k].push_back(f);
-                }
-                for (const auto& [k, now1] : order) {
-                    const auto it = lastOrder.find(k);
-                    if (it == lastOrder.end()) continue;
-                    const auto& before = it->second;
-                    auto sortedNow = now1, sortedBefore = before;
-                    std::sort(sortedNow.begin(), sortedNow.end());
-                    std::sort(sortedBefore.begin(), sortedBefore.end());
-                    if (sortedNow != sortedBefore) continue;   // the cluster's ranked rows changed
-                    for (std::size_t a = 0; a < before.size(); ++a) {
-                        for (std::size_t b = a + 1; b < before.size(); ++b) {
-                            // before: before[a] ahead of before[b]; now?
-                            const auto pa = std::find(now1.begin(), now1.end(), before[a]) - now1.begin();
-                            const auto pb = std::find(now1.begin(), now1.end(), before[b]) - now1.begin();
-                            ++leadChecks;
-                            if (pb > pa) continue;
-                            ++leadSwaps;
-                            const double lead = rawOf[before[b]] - rawOf[before[a]];
-                            const bool ok = lead > margin;
-                            INFO("cluster " << k << ": " << before[b] << " passed " << before[a] << " by " << lead
-                                            << ", margin " << margin);
-                            CHECK(ok);
-                            leadViolations += ok ? 0 : 1;
-                        }
+                    const std::uint32_t r = out1.effectRank[i];
+                    if (r == SA::kNone) continue;
+                    const std::uint32_t k = in1.candidates[i].effectKey;
+                    const double sc = in1.candidates[i].score;
+                    if (r < set.effectFree) {
+                        weakestLeader[k] = weakestLeader.contains(k) ? std::min(weakestLeader[k], sc) : sc;
+                    } else {
+                        bestOther[k] = bestOther.contains(k) ? std::max(bestOther[k], sc) : sc;
                     }
                 }
-                lastOrder = std::move(order);
+                for (const auto& [k, b] : bestOther) {
+                    ++leadChecks;
+                    const bool ok = !policy.LeadExceeds(b, weakestLeader[k]);
+                    CHECK(ok);
+                    leadViolations += ok ? 0 : 1;
+                }
+                for (std::size_t i = 0; i < in1.candidates.size(); ++i) {
+                    if (out1.effectRank[i] == 0 && prevRank.contains(in1.candidates[i].dedupKey) &&
+                        prevRank[in1.candidates[i].dedupKey] != 0) {
+                        ++leadSwaps;
+                    }
+                }
+                prevRank.clear();
+                for (std::size_t i = 0; i < in1.candidates.size(); ++i) {
+                    if (out1.effectRank[i] != SA::kNone) prevRank[in1.candidates[i].dedupKey] = out1.effectRank[i];
+                }
 
                 mem1 = out1.memory;
                 gen1 = out1.generationMatches;
@@ -1186,11 +1302,13 @@ TEST_CASE("effect repeat discount: under moving scores and items coming and goin
                 << passesRun << " passes, " << giveWays << " give-ways (" << byEffect << " decided by the discount), "
                 << comings << " items leaving or coming back, " << overrideRuns << " runs under a pinned override, "
                 << wildcardRuns << " with a wildcard on its seat; " << pageMismatches << " pages and " << seatMismatches
-                << " seatings unlike the plain hold's; " << leadSwaps << " lead changes in " << leadChecks
-                << " pairs over unchanged clusters, " << leadViolations << " under the margin");
+                << " seatings unlike the plain hold's; " << rankMismatches << " passes with a term unlike the "
+                << "reference's; " << leadSwaps << " new leaders; " << leadViolations << " of " << leadChecks
+                << " clusters with a row past its leader by more than the margin");
         CHECK(pageMismatches == 0);
         CHECK(seatMismatches == 0);
         CHECK(leadViolations == 0);
+        CHECK(rankMismatches == 0);
         CHECK(byEffect > 20);
         CHECK(leadSwaps > 20);
         CHECK(overrideRuns > 100);

@@ -725,6 +725,9 @@ namespace Huginn::Slot
                 liveScores[k] = c.isRememberedOnly ? Core::kUnrankedScore : c.score;
             }
             std::vector<uint32_t> order;
+            // 0.24.61: the live run's effect repeat order, so both pages
+            // discount the same twins (core/SlotAllocStateless.h).
+            bare.memory.effectOrder = out.memory.effectOrder;
             SA::MakeStateless(bare, liveScores, order);
             const SA::Output bareOut = SA::Allocate(bare);
             toAssignments(bareOut, &order, memorylessOut->page);

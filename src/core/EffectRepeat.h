@@ -19,11 +19,14 @@
 // fEffectRepeatDiscount` = d on exp(score), the class cap's arithmetic:
 // ClassCapTerm), by its place in that order. The order is the page's memory
 // (PageMemory::effectOrder, the leader map), not what the page shows and not
-// the scores alone: an item moves ahead of the one before it only when its
-// raw score beats that one's by the slot hold's fixed margin, ln(1 +
-// fChallengerMargin) (0.405 at the default), and an item that is
-// not a ranked row for a while (used up, filtered) keeps its place, uncounted,
-// for fHomeKeyMemorySec. Every term is decided once per run, before the
+// the scores alone: the leaders keep the lead while no item below beats the
+// weakest of them by the lead's margin, ln(1 + fChallengerMargin) with the
+// margin in [0.25, 1] (0.405 at the default; LeadMargin), and each place below
+// the same way against the best item under it -- so the leader trails the
+// cluster's best by at most that margin. An item that is not a ranked row for
+// a while (used up, filtered) keeps its place, uncounted, for
+// fHomeKeyMemorySec (at least kMinAbsenceSec); an emptied order (a page
+// switch) starts from the items the page's keys hold. Every term is decided once per run, before the
 // allocation places anything. So the leader keeps its full score through an
 // override on its key, the wildcard's seat or a cast that equips it; a twin's
 // score wobbling past it re-rates nobody (review, 2026-12-06: a twin order
@@ -250,6 +253,27 @@ namespace Huginn::Core::EffectRepeat
         if (!on || std::isnan(discount)) return 1.0f;
         return discount < kMinDiscount ? kMinDiscount : (discount > 1.0f ? 1.0f : discount);
     }
+
+    /// The lead's margin (core/SlotAllocCore.h DecideEffectTerms): a row takes
+    /// a tier of its cluster's order when its raw score beats the weakest row
+    /// in it by ln(1 + m), m = [SlotLocker] fChallengerMargin clamped to
+    /// [kLeadMarginMin, kLeadMarginMax] (0.22-0.69 on mu; 0.405 at the default
+    /// 0.5). Below the range near-tied twins (median gap 0.065) trade the lead
+    /// on every wobble, and each trade re-rates two rows by ln d; above it a
+    /// twin twice as likely to be picked stays behind. NaN reads as 0.5.
+    inline constexpr float kLeadMarginMin = 0.25f;
+    inline constexpr float kLeadMarginMax = 1.0f;
+    [[nodiscard]] inline double LeadMargin(float challengerMargin) noexcept
+    {
+        float m = std::isnan(challengerMargin) ? 0.5f : challengerMargin;
+        m = m < kLeadMarginMin ? kLeadMarginMin : (m > kLeadMarginMax ? kLeadMarginMax : m);
+        return LogHoldMargin(m);
+    }
+
+    /// A row of the order that is not a ranked row keeps its place for
+    /// [SlotLocker] fHomeKeyMemorySec, and never less than this: at 0 a cast
+    /// that briefly filters the leader would hand the lead to its twin for good.
+    inline constexpr double kMinAbsenceSec = 10.0;
 
     /// The additive term on an item's score when `above` items of its cluster
     /// stand ahead of it in the cluster order: 0 while above < free (free < 1 reads as

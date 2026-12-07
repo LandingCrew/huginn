@@ -602,6 +602,180 @@ TEST_CASE("effect repeat order: a holder is not discounted for a twin that gives
     CHECK(Shown(in, Allocate(in)) == std::vector<std::uint32_t>{ 4, 2 });
 }
 
+TEST_CASE("effect repeat order: the lead goes to a twin that beats the leader by the margin, past near-tied rows (review 3)")
+{
+    // The third review's case: frost A 3.00, B 3.35, C 3.70, remembered in
+    // that order (learned one by one, each within the margin of the one
+    // before). A row that could pass only its neighbour stayed there: C, the
+    // best, the most discounted (2.31), and A shown at full score. A tier is
+    // won against its WEAKEST row by the best row below: C beats A by 0.70,
+    // takes the lead and A's key; A steps down to second, B (0.35 over A,
+    // within the margin) stays third.
+    const std::uint32_t kA = 1, kB = 2, kC = 3;
+    auto in = Page(3, { Cand(kC, 3.70, kFrost), Cand(kB, 3.35, kFrost), Cand(kA, 3.00, kFrost), Cand(4, 2.6, kFire),
+        Cand(5, 2.5, kShock) });
+    Seat(in, { kA, 4, 5 });
+    in.memory.effectOrder = { { kA, kFrost, in.nowNs }, { kB, kFrost, in.nowNs }, { kC, kFrost, in.nowNs } };
+    auto out = Allocate(in);
+    CHECK(out.effectRank == std::vector<std::uint32_t>{ 0, 2, 1, 0, 0 });
+    CHECK(Shown(in, out) == std::vector<std::uint32_t>{ kC, 4, 5 });
+    for (int run = 0; run < 3; ++run) {
+        in.memory = out.memory;
+        out = Allocate(in);
+        CHECK(Shown(in, out) == std::vector<std::uint32_t>{ kC, 4, 5 });
+        CHECK(out.effectRank == std::vector<std::uint32_t>{ 0, 2, 1, 0, 0 });
+    }
+}
+
+TEST_CASE("effect repeat order: twins learned one by one -- the leader trails the best by at most the margin")
+{
+    // A mage's progression: frost spells learned one at a time, each 0.3
+    // over the last (within the margin of it). Every run the leader is at
+    // most 0.405 under the cluster's best; a late joiner well over the
+    // leader takes the lead at once, whatever stands between.
+    auto in = Page(3, { Cand(1, 3.0, kFrost), Cand(8, 2.0, kFire), Cand(9, 1.9, kShock) });
+    auto out = Allocate(in);
+    const auto learn = [&in](std::uint32_t id, double sc) {
+        in.candidates.push_back(Cand(id, sc, kFrost));
+        std::stable_sort(in.candidates.begin(), in.candidates.end(),
+            [](const SA::CandidateRec& a, const SA::CandidateRec& b) { return a.score > b.score; });
+    };
+    const auto rankOf = [&in](const SA::Output& o, std::uint32_t id) {
+        for (std::size_t i = 0; i < in.candidates.size(); ++i) {
+            if (in.candidates[i].formID == id) return o.effectRank[i];
+        }
+        return SA::kNone;
+    };
+    const double scores[] = { 3.3, 3.6, 3.9, 4.2 };
+    std::uint32_t id = 2;
+    for (const double sc : scores) {
+        in.memory = out.memory;
+        in.nowNs += 1'000'000'000LL;
+        learn(id++, sc);
+        out = Allocate(in);
+        double leader = 0.0, best = 0.0;
+        for (std::size_t i = 0; i < in.candidates.size(); ++i) {
+            if (in.candidates[i].effectKey != kFrost) continue;
+            best = std::max(best, in.candidates[i].score);
+            if (out.effectRank[i] == 0) leader = in.candidates[i].score;
+        }
+        CHECK(best - leader <= std::log(1.5) + 1e-9);
+    }
+    // 3.0, 3.3, 3.6 (beats 3.0 by 0.6: leads), 3.9 (0.3 over it: behind),
+    // 4.2 (0.6 over 3.6: leads).
+    CHECK(rankOf(out, 5) == 0u);
+    CHECK(rankOf(out, 3) == 1u);
+    // A spell learned late, 1.0 over the leader: leads on its first run.
+    in.memory = out.memory;
+    learn(20, 5.2);
+    out = Allocate(in);
+    CHECK(rankOf(out, 20) == 0u);
+    const auto page = Shown(in, out);
+    CHECK(std::find(page.begin(), page.end(), 20u) != page.end());
+}
+
+TEST_CASE("effect repeat order: an emptied order starts from the page's seats (a page switch round trip)")
+{
+    // D (frost 5.0) leads on key 0; X (fire 4.8) and Y (shock 4.6) on the
+    // others; twin F2 rises to 5.3, within the margin of D: D keeps the
+    // lead and F2 waits at 4.61. A page switch empties the order (every
+    // page's) and keeps the seats: rebuilt by score F2 led, D dropped to
+    // 4.31 and gave its key to F2 (0.99 over it) where the plain hold moves
+    // nothing. Rows new to the order that a key holds as its seat come
+    // first: D leads again and nothing moves.
+    auto in = Page(3, { Cand(1, 5.0, kFrost), Cand(3, 4.8, kFire), Cand(4, 4.6, kShock), Cand(2, 4.5, kFrost) });
+    auto out = Allocate(in);
+    REQUIRE(Shown(in, out) == std::vector<std::uint32_t>{ 1, 3, 4 });
+    in.memory = out.memory;
+    in.candidates[3].score = 5.3;
+    std::stable_sort(in.candidates.begin(), in.candidates.end(),
+        [](const SA::CandidateRec& a, const SA::CandidateRec& b) { return a.score > b.score; });
+    REQUIRE(in.candidates[0].formID == 2u);   // F2 first, then D
+    out = Allocate(in);
+    REQUIRE(Shown(in, out) == std::vector<std::uint32_t>{ 1, 3, 4 });
+    REQUIRE(out.effectRank[1] == 0u);
+    // The switch away and back.
+    in.memory = out.memory;
+    in.memory.effectOrder.clear();
+    out = Allocate(in);
+    CHECK(out.effectRank[1] == 0u);   // D
+    CHECK(out.effectRank[0] == 1u);   // F2
+    CHECK(Shown(in, out) == std::vector<std::uint32_t>{ 1, 3, 4 });
+    CHECK(GaveWay(out) == nullptr);
+    // No seats either (a game load): by score, F2 leads.
+    in.memory = SA::PageMemory{};
+    out = Allocate(in);
+    CHECK(out.effectRank[0] == 0u);
+}
+
+TEST_CASE("effect repeat: the memoryless page (the combat upsert's) keeps the live page's leader -- two swords")
+{
+    // Gear has no one-answer rule in the combat upsert: a sword the
+    // memoryless page wants and no key shows is a challenger for a frozen
+    // key. Sword D (5.0) leads on the live page; sword F2 (5.3, within the
+    // margin) waits discounted. Ranked by score alone, the memoryless page
+    // made F2 the leader and asked for it -- a second sword. Handed the live
+    // run's order, it shows D and discounts F2, as the live page does.
+    const std::uint32_t kSword = ER::PackKey(Kind::Weapon, Col::weapon_type_sword, false);
+    auto in = Page(3, { Cand(1, 5.0, kSword), Cand(3, 4.8, kFire), Cand(4, 4.7, kShock), Cand(2, 4.5, kSword) });
+    auto out = Allocate(in);
+    in.memory = out.memory;
+    in.candidates[3].score = 5.3;
+    std::stable_sort(in.candidates.begin(), in.candidates.end(),
+        [](const SA::CandidateRec& a, const SA::CandidateRec& b) { return a.score > b.score; });
+    out = Allocate(in);
+    REQUIRE(Shown(in, out) == std::vector<std::uint32_t>{ 1, 3, 4 });
+
+    auto stateless = [&](bool withOrder) {
+        SA::Input bare = in;
+        if (withOrder) bare.memory.effectOrder = out.memory.effectOrder;
+        std::vector<double> scores;
+        for (const auto& c : bare.candidates) scores.push_back(c.score);
+        std::vector<std::uint32_t> order;
+        SA::MakeStateless(bare, scores, order);
+        if (!withOrder) bare.memory.effectOrder.clear();
+        return Shown(bare, Allocate(bare));
+    };
+    const auto withOrder = stateless(true);
+    CHECK(std::find(withOrder.begin(), withOrder.end(), 1u) != withOrder.end());
+    CHECK(std::find(withOrder.begin(), withOrder.end(), 2u) == withOrder.end());
+    const auto byScore = stateless(false);
+    CHECK(std::find(byScore.begin(), byScore.end(), 2u) != byScore.end());
+    CHECK(std::find(byScore.begin(), byScore.end(), 1u) == byScore.end());
+}
+
+TEST_CASE("effect repeat order: the absence window has a floor, and the lead's margin a range")
+{
+    // fHomeKeyMemorySec = 0 (home keys off): the order still keeps a gone
+    // leader for 10 s (EffectRepeat::kMinAbsenceSec). D leaves for 5 s and
+    // leads again; gone 15 s it comes back new, behind F2 (0.3 under the
+    // margin).
+    auto in = Page(2, { Cand(1, 5.0, kFrost), Cand(2, 4.7, kFrost), Cand(3, 4.0, kFire) });
+    in.settings.homeKeyMemorySec = 0.0f;
+    for (const std::int64_t awaySec : { 5LL, 15LL }) {
+        in.memory = SA::PageMemory{};
+        auto out = Allocate(in);
+        REQUIRE(out.effectRank == std::vector<std::uint32_t>{ 0, 1, 0 });
+        auto away = in;
+        away.candidates.erase(away.candidates.begin());
+        away.memory = out.memory;
+        away.nowNs += awaySec * 1'000'000'000LL;
+        out = Allocate(away);
+        auto back = in;
+        back.memory = out.memory;
+        back.nowNs = away.nowNs + 1'000'000'000LL;
+        // ...measured from when D was last a ranked row: 6 s, then 16 s.
+        out = Allocate(back);
+        CHECK(out.effectRank[0] == (awaySec == 5 ? 0u : 1u));
+    }
+    // The lead's margin: ln(1 + fChallengerMargin), the margin clamped to
+    // [0.25, 1].
+    CHECK(ER::LeadMargin(0.5f) == doctest::Approx(std::log(1.5)));
+    CHECK(ER::LeadMargin(0.0f) == doctest::Approx(std::log(1.25)));
+    CHECK(ER::LeadMargin(10.0f) == doctest::Approx(std::log(2.0)));
+    CHECK(ER::LeadMargin(std::numeric_limits<float>::quiet_NaN()) == doctest::Approx(std::log(1.5)));
+}
+
 TEST_CASE("effect repeat order: a leader that is not a candidate keeps its place for the home-key window")
 {
     // D leads frost; it is used up (not a candidate) for 30 s: F2 is the only
