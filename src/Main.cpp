@@ -357,10 +357,11 @@ static void InitializeGameSystems(bool isNewGame, bool loadSucceeded = true)
             s_choiceSub.emplace(*g_choiceLearner);
             Learning::EquipEventBus::GetSingleton().Subscribe(&*s_choiceSub);
             logger::info("[Choice] fCoveredPrior = {:.3g}, fThetaProcessNoise = {:.3g}, fFavoriteLifeMult = {:.3g}, sBootstrapBias = {}, "
-                         "bDiscoveryBoost = {} (x{:.3g}, half-life {:.0f} s)"sv,
+                         "bDiscoveryBoost = {} (x{:.3g}, half-life {:.0f} s), bWeightBounds = {}"sv,
                 choiceSettings.coveredPrior, choiceSettings.thetaProcessNoise,
                 choiceSettings.favoriteLifeMult, Core::Bootstrap::BiasModeName(choiceSettings.biasMode),
-                choiceSettings.discovery.enabled, choiceSettings.discovery.varMult, choiceSettings.discovery.halfLifeSec);
+                choiceSettings.discovery.enabled, choiceSettings.discovery.varMult, choiceSettings.discovery.halfLifeSec,
+                choiceSettings.weightBounds);
             // R8.3: the bootstrap's curves replace the [Needs] lines of the
             // needs they name (theta was fitted with them).
             Needs::NeedSettings::GetSingleton().SetBootstrapCurves(g_choiceLearner->Curves());

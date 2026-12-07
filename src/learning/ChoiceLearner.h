@@ -31,6 +31,14 @@
 //   seeded from the file's items under [Learning] sBootstrapBias.
 //   kappa and the feature weights: the file's, fixed (format v1 gives them no
 //   precision, so there is no belief to update).
+//   The weight bounds (core/WeightBounds.h, tools/fit/bounds.csv; [Learning]
+//   bWeightBounds, default on): the bootstrap is read as the file has it
+//   (m_bootRaw) and, with the bounds on, clamped once into them (m_bootModel,
+//   what the learner starts and resets from, and what "moved" compares
+//   against); a save's THTA is clamped once after it is applied; the update
+//   holds the pinned weights and projects the rest. Turning the switch on in
+//   play clamps the live model once; turning it off leaves the live weights
+//   where they are (the start goes back to the file's values).
 //   The discovery boost (0.24.14, core/DiscoveryBoost.h): the forms this
 //   character has held or known, and the newly gained ones with the play
 //   second they came; the snapshot hands the boosts to the wildcard draw
@@ -50,6 +58,7 @@
 #include "core/LearningClock.h"
 #include "core/NeedEvaluator.h"
 #include "core/ThetaDrift.h"
+#include "core/WeightBounds.h"
 
 #include <SimpleIni.h>
 
@@ -77,6 +86,7 @@ namespace Huginn::Learning
         double favoriteLifeMult = 2.0;       // [Favorites] fFavoriteLifeMult (Boost mode)
         Core::Discovery::Params discovery;   // [Learning] bDiscoveryBoost, fDiscoveryBoostVarMult,
                                              // fDiscoveryBoostHalfLifeSec (0.24.14, hot-reloaded)
+        bool weightBounds = true;            // [Learning] bWeightBounds (core/WeightBounds.h; hot-reloaded)
 
         static ChoiceSettings FromIni(const CSimpleIniA& ini);
     };
@@ -253,6 +263,15 @@ namespace Huginn::Learning
 
         [[nodiscard]] Stats GetStats() const;
 
+        /// `hg theta`: the weight bounds and where the live weights sit.
+        struct BoundsReport
+        {
+            bool on = false;
+            std::size_t rules = 0;
+            Core::WeightBounds::Census live;
+        };
+        [[nodiscard]] BoundsReport GetBounds() const;
+
         /// R11: how far the live weights moved from the bootstrap
         /// (core/ThetaDrift.h): the theta block (need x column), the strength
         /// block when the file has one, b's spread, and theta_covered. For the
@@ -295,6 +314,16 @@ namespace Huginn::Learning
         /// their own). Under m_mutex, after the change, so a save that
         /// exported the change reads the clock past it.
         void Note(Core::LearningClock::Event e) noexcept { Core::LearningClock::Note(m_learningClock, e); }
+        /// The weight bounds the update keeps, or none (bWeightBounds off).
+        [[nodiscard]] const Core::WeightBounds::Table* BoundsLocked() const noexcept
+        {
+            return m_settings.weightBounds ? &Core::WeightBounds::Shipped() : nullptr;
+        }
+        /// m_bootModel from m_bootRaw under the switch, keeping the boot
+        /// model's covered (the start MovedLocked compares against); what the
+        /// clamp moved (lock held).
+        Core::WeightBounds::ClampReport RebuildBootLocked();
+
         /// A change to mu (theta or b): Touch and raise the latch.
         void Moved() noexcept
         {
@@ -311,7 +340,8 @@ namespace Huginn::Learning
 
         // the file, mapped once
         std::optional<Core::Bootstrap::Document> m_doc;
-        Core::Choice::Model m_bootModel;
+        Core::Choice::Model m_bootRaw;     // the file's model as mapped (no bounds applied)
+        Core::Choice::Model m_bootModel;   // the start: m_bootRaw, clamped into the bounds when they are on
         std::vector<Core::Bootstrap::BuildCurve> m_curves;
         std::vector<Core::Bootstrap::ResolvedItem> m_bootItems;
         std::string m_createdUtc, m_sha256;

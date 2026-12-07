@@ -50,6 +50,16 @@
 // kappa and the feature weights do not move (format v1 gives them no
 // precision).
 //
+// Weight bounds (core/WeightBounds.h, tools/fit/bounds.csv; [Learning]
+// bWeightBounds): given a table, a pinned weight (lower == upper: the family
+// columns fortify_skill / fortify_combat / fortify_vital, at 0) is skipped
+// like a scoped need's unread weight -- no step, no precision, not counted in
+// weightsMoved, and GrowNeed leaves its variance -- and every other bounded
+// weight (theta, strength, recent) steps as above and then has its mean
+// projected into its bounds (a buff weight never below 0). The variance step
+// is kept (WeightBounds::Bound::Project says why). Without a table (the
+// switch off) the update is the code before the bounds, bit for bit.
+//
 // The choice set (ChoiceSet) is fitlib.build's, row for row: the context's
 // rows then the decision's added rows; every row but the chosen one is
 // skipped when its item was already taken from this context by an earlier
@@ -91,6 +101,7 @@
 #include "core/Battery.h"
 #include "core/ChoiceScore.h"
 #include "core/DecisionLog.h"
+#include "core/WeightBounds.h"
 
 #include <algorithm>
 #include <array>
@@ -251,9 +262,20 @@ namespace Huginn::Core::Choice
             w.var = 1.0 / prec;
             w.mu += w.var * c * g;
         }
+
+        /// The step, then the mean projected into its bounds (the variance as
+        /// the step left it: WeightBounds::Bound::Project).
+        inline void Step(Weight& w, double c, double V, double g, const WeightBounds::Bound& b) noexcept
+        {
+            Step(w, c, V, g);
+            w.mu = b.Project(w.mu);
+        }
     }
 
-    [[nodiscard]] inline UpdateResult Update(Model& m, const Tick& t, std::span<const Member> set, std::size_t chosen)
+    /// bounds: the weight bounds to keep (core/WeightBounds.h), or none (the
+    /// switch off: the update before the bounds, bit for bit).
+    [[nodiscard]] inline UpdateResult Update(Model& m, const Tick& t, std::span<const Member> set, std::size_t chosen,
+                                             const WeightBounds::Table* bounds = nullptr)
     {
         UpdateResult res;
         if (set.empty() || chosen >= set.size()) return res;
@@ -332,13 +354,29 @@ namespace Huginn::Core::Choice
             const bool scoped = NeedScope::Scoped(k);
             for (const std::uint16_t j : cols) {
                 if (scoped && !NeedScope::Reaches(k, j)) continue;
-                Detail::Step(m.Th(k, j), c, v[j], g[j]);
+                if (bounds) {
+                    // the weight bounds: a pinned weight is held, the rest projected
+                    const WeightBounds::Bound b = bounds->Theta(k, j);
+                    if (b.Fixed()) continue;
+                    Detail::Step(m.Th(k, j), c, v[j], g[j], b);
+                }
+                else {
+                    Detail::Step(m.Th(k, j), c, v[j], g[j]);
+                }
                 ++res.weightsMoved;
             }
             if (st) {
                 for (const std::uint16_t j : colsS) {
                     if (scoped && !NeedScope::Reaches(k, j)) continue;
-                    Detail::Step(m.strength[static_cast<std::size_t>(k) * J + j], c, vs[j], gs[j]);
+                    auto& w = m.strength[static_cast<std::size_t>(k) * J + j];
+                    if (bounds) {
+                        const WeightBounds::Bound b = bounds->Theta(k, j);   // bounded as its presence column
+                        if (b.Fixed()) continue;
+                        Detail::Step(w, c, vs[j], gs[j], b);
+                    }
+                    else {
+                        Detail::Step(w, c, vs[j], gs[j]);
+                    }
                     ++res.weightsMoved;
                 }
             }
@@ -347,6 +385,23 @@ namespace Huginn::Core::Choice
             const double c = t.r[f];
             if (c == 0.0) continue;
             auto& rr = m.recent[f];
+            if (bounds) {
+                for (const std::uint16_t j : cols) {
+                    const WeightBounds::Bound b = bounds->Recent(rr.col, j);
+                    if (b.Fixed()) continue;
+                    Detail::Step(rr.theta[j], c, Vr[j], Gr[j], b);
+                    ++res.weightsMoved;
+                }
+                if (st && rr.strength.size() == J) {
+                    for (const std::uint16_t j : colsS) {
+                        const WeightBounds::Bound b = bounds->Recent(rr.col, j);
+                        if (b.Fixed()) continue;
+                        Detail::Step(rr.strength[j], c, Vsr[j], Gsr[j], b);
+                        ++res.weightsMoved;
+                    }
+                }
+                continue;
+            }
             for (const std::uint16_t j : cols) Detail::Step(rr.theta[j], c, Vr[j], Gr[j]);
             res.weightsMoved += cols.size();
             if (st && rr.strength.size() == J) {
@@ -481,12 +536,22 @@ namespace Huginn::Core::Choice
     }
 
     /// Process noise on need k's theta row (and its strength row): every
-    /// variance grows by q.
-    inline void GrowNeed(Model& m, std::size_t k, double q) noexcept
+    /// variance grows by q. With weight bounds, a pinned weight's does not
+    /// (it never learns, so there is nothing for the noise to keep open).
+    inline void GrowNeed(Model& m, std::size_t k, double q, const WeightBounds::Table* bounds = nullptr) noexcept
     {
         if (!(q > 0.0) || k >= K || m.theta.size() != K * J) return;
+        const bool st = m.HasStrength() && m.strength.size() == K * J;
+        if (bounds) {
+            for (std::size_t j = 0; j < J; ++j) {
+                if (bounds->Theta(k, j).Fixed()) continue;
+                m.Th(k, j).var += q;
+                if (st) m.strength[k * J + j].var += q;
+            }
+            return;
+        }
         for (std::size_t j = 0; j < J; ++j) m.Th(k, j).var += q;
-        if (m.HasStrength() && m.strength.size() == K * J) {
+        if (st) {
             for (std::size_t j = 0; j < J; ++j) m.strength[k * J + j].var += q;
         }
     }

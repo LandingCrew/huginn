@@ -446,6 +446,14 @@ namespace Huginn::Console
          PrintAndLog(std::format("  strength: {} means moved, mean |d| {:.4f}, largest {:+.4f}",
             d.strength.meanMoved, d.strength.meanAbsDelta, d.strength.maxDelta));
       }
+      // The weight bounds (core/WeightBounds.h, tools/fit/bounds.csv).
+      {
+         const auto bd = g_choiceLearner->GetBounds();
+         PrintAndLog(std::format("  bounds ({} rules, [Learning] bWeightBounds {}): {} weights pinned, {} bounded "
+                                 "({} at a bound now){}",
+            bd.rules, bd.on ? "on" : "off", bd.live.pinned, bd.live.bounded, bd.live.atBound,
+            bd.live.outside ? std::format(", {} outside their bounds", bd.live.outside) : std::string{}));
+      }
       PrintAndLog(std::format("  b: {} items, mean |mu| {:.3f}, largest {:.3f} ({:08X}); covered {:+.3f} (prior {:+.3f})",
          d.b.entries, d.b.meanAbsMu, d.b.maxAbsMu, d.b.maxForm, d.covered.mu, d.coveredBoot.mu));
       // The outside option at the live need vector (outcomes "three").

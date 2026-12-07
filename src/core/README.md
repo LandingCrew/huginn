@@ -216,6 +216,13 @@ The new model (R8.2, 0.23.56, in shadow then; it ranks since R8.3, 0.24.0):
   rest of the row (`lock_in_crosshair`: `utility_unlock` and
   `fortify_skill_lockpicking`; 0.24.46 `weapon_charge_deficit`:
   `soulgem_charge`).
+- `WeightBounds.h` (0.24.60): the fit's weight bounds (`tools/fit/bounds.csv`,
+  GENERATED into `WeightBoundRules.h` by `tools/fit/make_weight_bounds.py`;
+  `WeightBoundsTests` reads the csv): the family columns `fortify_skill`,
+  `fortify_combat`, `fortify_vital` pinned at 0, every buff column never below
+  0. The update holds a pinned weight (no step, no process noise) and
+  projects a bounded mean; the load clamps once (`Clamp`); `[Learning]
+  bWeightBounds = false` is the update before the bounds, bit for bit.
 - `ChoiceScore.h`: the score -- v = theta^T n once per tick, mu_i over a(i)
   (graded, presence, presence+strength), b, the features, theta_covered,
   kappa off the page, the row constant (0.24.57), sigma_i^2 under the diagonal approximation, the
