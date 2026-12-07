@@ -18,7 +18,9 @@ file ships. --hold-needs keeps the named needs' theta rows at their prior centre
 misreads); --provenance writes a JSON object as the file's informational `provenance`.
 The weight bounds (fitlib, bounds.csv; HUGINN_FIT_BOUNDS, on by default with synthetic decisions
 merged) are named in `source.bounds`: a pinned weight (a buff family column) is written 0 with its
-prior's precision (sigma_dense: an ordinary dense zero, as a held one), a bounded one as fitted.
+prior's precision (sigma_dense: an ordinary dense zero, as a held one; the game gives a pinned
+weight the same variance on load, core/WeightBounds.h kPinnedVar), a bounded one as fitted; the
+recent_<family> rows are never bounded.
 
 Items. The log names forms by their runtime FormID, which changes with the load order; the
 file keys each item by the plugin that owns its FormID's load-order index and its FormID

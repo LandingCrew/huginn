@@ -266,18 +266,22 @@ def scope_reach(needs, cols, K=None, J=None, scoped=None, path=EFFECTS_CSV):
 # ---------------------------------------------------------------------------
 # bounds.csv, beside this file, is the one table: rows of (need pattern, column pattern, lower,
 # upper, why). A pattern is an fnmatch glob (case-sensitive). The need pattern is matched against
-# a theta row's name with any '@...' suffix taken off (a split copy 'need@0.23.51' is its need,
-# a recency row 'recent_kind_potion@5s' reads 'recent_kind_potion'); the bias need's row is
-# '(bias)'. The column pattern is matched against the column with any '~strength' suffix taken
-# off (the presence + strength block is bounded as its presence column). An empty lower or upper
-# is no bound. A weight several rules match takes the tightest bounds (their intersection), so
-# the order of the rows does not matter; contradicting rules are refused.
+# a theta row's name with any '@...' suffix taken off (a split copy 'need@0.23.51' is its need);
+# the bias need's row is '(bias)'. A recency row ('recent_kind_potion@5s', any name starting
+# 'recent_') is never bounded, whatever the glob (2026-12-07): its weights say what another use
+# of a family just used is worth, and "just drank one, a second is worth less" is a negative
+# weight on a buff column too. The column pattern is matched against the column with any
+# '~strength' suffix taken off (the presence + strength block is bounded as its presence column).
+# An empty lower or upper is no bound. A weight several rules match takes the tightest bounds
+# (their intersection), so the order of the rows does not matter; contradicting rules are refused.
 #
 # lower == upper pins the weight: its prior centre is the bound, it is held there like a
 # scoped or held weight (Model.fixed: no gradient, no prior term), and an obvious pair it pins is
-# withdrawn (its prior sd becomes sigma_dense: export.py writes it as an ordinary dense 0). A
-# prior centre outside a lower or upper bound is clipped into it. Bounded weights are optimised
-# by lbfgs's projected variant (Model.box).
+# withdrawn (its prior sd becomes sigma_dense: export.py writes it as an ordinary dense 0, with
+# the dense prior's precision 1 / sigma_dense^2, the variance the game gives a pinned weight on
+# load: core/WeightBounds.h kPinnedVar, generated from this file's sig_dense). A prior centre
+# outside a lower or upper bound is clipped into it. Bounded weights are optimised by lbfgs's
+# projected variant (Model.box).
 #
 # When (HUGINN_FIT_BOUNDS = auto | on | off, default auto): auto fits under the bounds when
 # synthetic decisions are merged (S has 'SYN', HUGINN_FIT_SYNTH) and without them otherwise, so a
@@ -286,6 +290,7 @@ def scope_reach(needs, cols, K=None, J=None, scoped=None, path=EFFECTS_CSV):
 BOUNDS_CSV = Path(__file__).with_name('bounds.csv')
 BOUNDS_MODES = ('auto', 'on', 'off')
 BIAS_ROW = '(bias)'
+RECENT_ROW = 'recent_'        # a recency row's prefix: never bounded
 
 
 @functools.lru_cache(maxsize=None)
@@ -332,14 +337,14 @@ def bounds_on(S, bounds=None):
 
 def theta_bounds(needs, cols, rules, K=None, J=None):
     """(lo, hi), K x J: each theta weight's bounds under rules (-inf / inf where none applies).
-    Rows past the names are the bias need ('(bias)')."""
+    Rows past the names are the bias need ('(bias)'). A recent_<family> row is never bounded."""
     K = len(needs) if K is None else K
     J = len(cols) if J is None else J
     rown = [n.split('@', 1)[0] for n in needs][:K] + [BIAS_ROW] * max(0, K - len(needs))
     coln = [c.split('~', 1)[0] for c in cols][:J]
     lo, hi = np.full((K, J), -np.inf), np.full((K, J), np.inf)
     for need, col, a, b in rules:
-        rm = np.array([fnmatch.fnmatchcase(n, need) for n in rown], dtype=bool)
+        rm = np.array([fnmatch.fnmatchcase(n, need) and not n.startswith(RECENT_ROW) for n in rown], dtype=bool)
         cm = np.array([fnmatch.fnmatchcase(c, col) for c in coln], dtype=bool)
         if not rm.any() or not cm.any():
             continue
@@ -1236,7 +1241,7 @@ class Model:
         self.lo = self.hi = None
         self.bound_rules = bounds_on(S, bounds) if theta and 'needs' in S and 'cols' in S else None
         if self.bound_rules is not None:
-            # rows: S's needs (recent_<family> and split copies included), then the bias need
+            # rows: S's needs (split copies; the recent_<family> rows are never bounded), then the bias need
             lo, hi = theta_bounds(list(S['needs'])[:S['K']], S['cols'], self.bound_rules, self.K, self.J)
             if np.isfinite(lo).any() or np.isfinite(hi).any():
                 pinned = lo == hi
