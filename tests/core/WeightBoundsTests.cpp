@@ -26,6 +26,7 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -787,10 +788,29 @@ TEST_CASE("weight bounds: a pinned weight's variance is the prior's from the loa
 TEST_CASE("weight bounds: FitPrior::kSigmaDense is fitlib.Model's sig_dense")
 {
     // make_weight_bounds.py --check catches a stale header; this reads the
-    // fit's source on every build too.
-    const std::string src = ReadFile("tools/fit/fitlib.py");
-    const auto at = src.find("sig_dense=");
-    REQUIRE(at != std::string::npos);
-    CHECK(std::stod(src.substr(at + std::strlen("sig_dense="))) == FitPrior::kSigmaDense);
+    // fit's source on every build too: the default in the signature of
+    // `class Model`'s __init__, as the generator's ast walk does (not the
+    // first `sig_dense=` anywhere in the file).
+    std::string src = ReadFile("tools/fit/fitlib.py");
+    src.erase(std::remove(src.begin(), src.end(), ''), src.end());
+    const auto cls = src.find("
+class Model:");
+    REQUIRE(cls != std::string::npos);
+    const auto init = src.find("def __init__(", cls);
+    REQUIRE(init != std::string::npos);
+    REQUIRE(src.find("
+class ", cls + 1) > init);   // Model's own __init__
+    const auto end = src.find("):", init);            // the signature's end
+    REQUIRE(end != std::string::npos);
+    const std::string sig = src.substr(init, end - init);
+    std::size_t at = std::string::npos, found = 0;
+    for (std::size_t pos = sig.find("sig_dense="); pos != std::string::npos; pos = sig.find("sig_dense=", pos + 1)) {
+        const char before = sig[pos - 1];
+        if (before != ' ' && before != ',' && before != '(') continue;   // not some_sig_dense=
+        at = pos;
+        ++found;
+    }
+    REQUIRE(found == 1);
+    CHECK(std::stod(sig.substr(at + std::strlen("sig_dense="))) == FitPrior::kSigmaDense);
     CHECK(Bootstrap::kPrecisionDense == 1.0 / (FitPrior::kSigmaDense * FitPrior::kSigmaDense));
 }
