@@ -70,6 +70,18 @@ namespace Huginn::Learning::MenuPoisonTracker
             return h;
         }
 
+        bool ItemMenuOpen()
+        {
+            auto* ui = RE::UI::GetSingleton();
+            return ui && (ui->IsMenuOpen(RE::InventoryMenu::MENU_NAME) || ui->IsMenuOpen(RE::FavoritesMenu::MENU_NAME));
+        }
+
+        bool IsPoison(RE::FormID formID)
+        {
+            const auto* alch = RE::TESForm::LookupByID<RE::AlchemyItem>(formID);
+            return alch && alch->IsPoison();
+        }
+
         bool TransferMenuOpen()
         {
             auto* ui = RE::UI::GetSingleton();
@@ -87,21 +99,25 @@ namespace Huginn::Learning::MenuPoisonTracker
             right = ReadHand(player, false);
             left = ReadHand(player, true);
         }
+        const bool menuOpen = ItemMenuOpen();
+        const auto now = NowMs();
         std::lock_guard lock(g_mutex);
+        // An absorb (Dual Wield Poisoning's second dose) lasts the visit.
+        if (menuOpen) g_matcher.NoteMenuOpen(now);
         if (!readable) {
             g_matcher.Unreadable();
             return;
         }
-        g_matcher.Observe(NowMs(), right, left);
+        g_matcher.Observe(now, right, left);
     }
 
-    bool OnUnclaimedDrop(RE::FormID formID, std::string_view name)
+    bool OnUnclaimedDrop(RE::FormID formID, std::string_view name, int32_t removed)
     {
-        const auto* alch = RE::TESForm::LookupByID<RE::AlchemyItem>(formID);
-        if (!alch || !alch->IsPoison()) return false;
+        if (!IsPoison(formID)) return false;
 
-        std::string via = PlayerInputGate::GetSingleton().Explain(formID);
-        const auto verdict = MP::JudgeDrop(via, TransferMenuOpen());
+        auto& gate = PlayerInputGate::GetSingleton();
+        std::string via = gate.Explain(formID);
+        const auto verdict = MP::JudgeDrop(via, TransferMenuOpen(), gate.ItemMenuJustClosed());
         if (verdict != MP::DropVerdict::Candidate) {
             logger::debug("[PoisonPick] {} ({:08X}) left the inventory, not a menu pick: {}"sv,
                 name, formID, MP::ToString(verdict));
@@ -110,18 +126,27 @@ namespace Huginn::Learning::MenuPoisonTracker
         logger::debug("[PoisonPick] {} ({:08X}) left the inventory via {}: waiting for a weapon to take it"sv,
             name, formID, via);
         std::lock_guard lock(g_mutex);
-        g_matcher.OnDrop(NowMs(), formID, std::move(via));
+        g_matcher.OnDrop(NowMs(), formID, std::move(via), removed);
         return true;
+    }
+
+    void OnConfirmedDrop(RE::FormID formID, int32_t removed)
+    {
+        if (!IsPoison(formID)) return;
+        std::lock_guard lock(g_mutex);
+        g_matcher.NoteOtherPick(NowMs(), formID, removed);
     }
 
     void Resolve()
     {
         std::vector<MP::Matcher::Pick> picks;
         std::vector<std::uint32_t> unmatched;
+        std::vector<MP::Matcher::Note> notes;
         {
             std::lock_guard lock(g_mutex);
             if (g_matcher.Idle()) return;
             picks = g_matcher.Take(NowMs(), &unmatched);
+            notes = g_matcher.TakeNotes();
         }
         for (const auto formID : unmatched) {
             // A transition the player (or a mod) caused, and rare: info.
@@ -132,6 +157,13 @@ namespace Huginn::Learning::MenuPoisonTracker
             logger::info("[PoisonPick] {:08X} '{}' applied to {:08X} '{}' ({} hand) via {}: an outside pick"sv,
                 p.poison, FormName(p.poison), p.weapon, FormName(p.weapon), p.left ? "left"sv : "right"sv, p.via);
             ExternalEquipLearner::GetSingleton().OnMenuPoison(p.poison, std::move(p.via));
+        }
+        for (const auto& n : notes) {
+            // Dual Wield Poisoning's second dose: part of the pick before it.
+            logger::info("[PoisonPick] {:08X} '{}': {} folded into the pick just made (one application)"sv,
+                n.poison, FormName(n.poison),
+                n.drop ? "a second dose left the inventory"sv
+                       : (n.left ? "the left weapon took it too"sv : "the right weapon took it too"sv));
         }
     }
 

@@ -609,7 +609,8 @@ is pending when the count drops. Now `MenuPoisonTracker` (`core/MenuPoisonPick.h
 pairs two facts read on the item delta scans: the poison's count dropped for
 real with nothing pending for it (no transfer claimed it: not sold, dropped,
 stored or given), while the inventory or favourites menu was open or had just
-closed and no barter, container or gift menu was; and that poison newly appeared
+closed (`menu (just closed)` counts only for those two, not the magic menu) and
+no barter, container or gift menu was; and that poison newly appeared
 on the weapon in either hand (the bow is a right-hand weapon; the hand's
 `ExtraPoison`, which the player sees in the inventory) within 2 s. The pair is a
 pick with `src: External`, `via` the menu at the drop, `how: consumed`, the
@@ -618,6 +619,23 @@ update, as an outside potion drink. A drop no weapon took (a script, a mod's own
 use) and a weapon taking a poison without a menu drop (an auto-poison mod) are
 not picks. Re-applying the same poison over a coat with as many charges is not
 seen (a missed pick, never a false one).
+
+One application is one pick. LoreRim's Dual Wield Poisoning (`DWP_Script`)
+coats a bare left weapon with the poison just put on the right one and removes
+one more, on the same delta scan or the next. After a pick of a poison -- a
+menu's, or a Huginn key's whose drop confirmed its own selection -- the same
+poison arriving on the other hand, and then one more drop of it, are folded into
+that pick (an `[PoisonPick] ... folded into the pick just made` line), for
+2 s after the pick and for as long as the inventory or favourites menu stays
+open. A coat on the picked hand itself (another weapon swapped in and poisoned)
+is a new pick.
+
+Known gaps: a poison applied from a vanilla favourites hotkey or from one of the
+player's own Wheeler wheels is not recorded (both apply poisons, but with no
+menu behind the drop they look like a script); and a poison gained in the last
+30 s has no drop to see, because the item registry adds new forms only at its
+30 s reconcile (the weapon-arrival branch adds them on the delta scan; this
+depends on it).
 
 **Why menu picks join the menu-open context.** Reaching into the menu is the
 decision the outcome records (doc 9: a pick from H \ A at cost κ instead of a

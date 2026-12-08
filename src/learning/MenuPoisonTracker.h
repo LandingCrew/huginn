@@ -26,9 +26,15 @@ namespace Huginn::Learning::MenuPoisonTracker
     //     OnMenuPoison (src External, via the menu at the drop): the same
     //     context, case, [Reach] line and learning as an outside potion drink.
     //     A drop no weapon took within 2 s is not a pick (logged).
+    //     "menu (just closed)" counts only when the inventory or favourites
+    //     menu closed (PlayerInputGate::ItemMenuJustClosed), not the magic
+    //     menu.
     //
-    // A Huginn key's poison is never counted twice: its pending selection
-    // takes the count drop first, so OnUnclaimedDrop never sees it.
+    // One application, one pick (core/MenuPoisonPick.h): LoreRim's Dual Wield
+    // Poisoning coats the bare left weapon with the same poison and removes
+    // one more; that coat and drop are folded into the pick before them, a
+    // menu's or a Huginn key's (OnConfirmedDrop: the key's pending selection
+    // takes its own count drop first, so OnUnclaimedDrop never sees it).
     //
     // Thread: the update loop (one tick at a time: UpdateLoop.cpp, THREADS
     // above OnUpdate) and Reset (a load, `hg reset all`); a mutex guards the
@@ -38,9 +44,15 @@ namespace Huginn::Learning::MenuPoisonTracker
     /// The delta scan, before its drops: the hands' poisons now.
     void ObserveHands(RE::PlayerCharacter* player);
 
-    /// A real count drop of `formID` that confirmed nothing. True when it was
-    /// held as a possible poison application.
-    bool OnUnclaimedDrop(RE::FormID formID, std::string_view name);
+    /// A real count drop of `formID` (by `removed`) that confirmed nothing.
+    /// True when it was held as a possible poison application (or folded into
+    /// an earlier pick of it: Dual Wield Poisoning's second dose).
+    bool OnUnclaimedDrop(RE::FormID formID, std::string_view name, int32_t removed);
+
+    /// A real count drop of `formID` (by `removed`) that confirmed a pending
+    /// selection (a Huginn key's poison): Dual Wield Poisoning's second dose
+    /// that follows it is that pick, not a menu pick.
+    void OnConfirmedDrop(RE::FormID formID, int32_t removed);
 
     /// After the delta scan's drops: record the picks, forget what expired.
     void Resolve();

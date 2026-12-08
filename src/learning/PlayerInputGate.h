@@ -53,9 +53,23 @@ namespace Huginn::Learning
 
         /// An Inventory, Favorites or Magic menu just closed (HudVisibilityManager's
         /// menu sink -- it fires while the update loop is paused).
-        void NoteMenuClosed()
+        void NoteMenuClosed(const RE::BSFixedString& menuName)
         {
-            m_lastMenuClose.store(Now(), std::memory_order_release);
+            const int64_t now = Now();
+            m_lastMenuClose.store(now, std::memory_order_release);
+            if (menuName != RE::MagicMenu::MENU_NAME) {
+                m_lastItemMenuClose.store(now, std::memory_order_release);
+            }
+        }
+
+        /// Did the Inventory or Favorites menu (the menus a poison can be
+        /// applied from; not the Magic menu) close inside the just-closed
+        /// window? The via "menu (just closed)" does not say which one did
+        /// (0.24.63, MenuPoisonTracker).
+        [[nodiscard]] bool ItemMenuJustClosed() const
+        {
+            return Recent(m_lastItemMenuClose.load(std::memory_order_acquire), Now(),
+                          Config::MENU_CLOSE_INPUT_WINDOW_MS);
         }
 
         [[nodiscard]] static bool IsSelectionMenu(const RE::BSFixedString& menuName)
@@ -135,6 +149,7 @@ namespace Huginn::Learning
 
         std::atomic<int64_t> m_lastHotkey{ 0 };
         std::atomic<int64_t> m_lastMenuClose{ 0 };
+        std::atomic<int64_t> m_lastItemMenuClose{ 0 };   // Inventory or Favorites only
         mutable std::mutex m_mutex;
         std::array<WheelPick, 4> m_wheelPicks{};
         std::function<bool()> m_isWheelOpen;
