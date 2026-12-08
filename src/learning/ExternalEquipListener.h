@@ -22,6 +22,10 @@ namespace Huginn::Learning
     //
     // Each outside equip goes to ExternalEquipLearner, which gates it (player
     // input, a fresh pipeline cache) and hands it to SelectionTracker.
+    //
+    // Not heard here: a poison applied to a weapon fires no TESEquipEvent.
+    // MenuPoisonTracker (0.24.63) hears one applied from a menu, from its
+    // count drop and the weapon's new ExtraPoison.
     // =========================================================================
 
     class ExternalEquipListener : public RE::BSTEventSink<RE::TESEquipEvent>

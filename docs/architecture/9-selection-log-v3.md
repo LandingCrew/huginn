@@ -590,7 +590,7 @@ refractory period, and no combat). Only rows shown as wildcards carry it.
 |---|---|---|
 | `key` | a Huginn key's selection confirms (`SelectionTracker`) | the context taken at the press |
 | `wheel` | a pick on Huginn's own Wheeler wheel confirms | the context taken at the press |
-| `menu` | any other selection the player made confirms: the inventory, magic or favourites menu, a vanilla favourites hotkey, one of the player's own Wheeler wheels. Includes the picks the frozen learner drops (`learned: 0`): a stale cache, the learning toggle off, armour | for a pick from the inventory or magic menu (open, or closed within 2 s): the context taken **when the menu opened**; otherwise (the favourites menu included) the context taken at the press |
+| `menu` | any other selection the player made confirms: the inventory, magic or favourites menu, a vanilla favourites hotkey, one of the player's own Wheeler wheels; since 0.24.63 a poison applied from the inventory or favourites menu (below). Includes the picks the frozen learner drops (`learned: 0`): a stale cache, the learning toggle off, armour | for a pick from the inventory or magic menu (open, or closed within 2 s): the context taken **when the menu opened**; otherwise (the favourites menu included) the context taken at the press |
 | `nothing` | a need episode ends unanswered, or (0.23.51) a lapped stretch of a still-open one passes unanswered (below) | the context taken at the stretch's start: the episode's onset, or the lap that began the stretch |
 
 A selection confirms as before (`SelectionTracker`): a consumable when its count
@@ -599,6 +599,25 @@ misclick swapped away) writes nothing. Picks the learner drops are confirmed the
 same way by the v3 log itself. Picks made by scripts or the engine (no player
 input: an auto-quaff, the quiver refilling, an outfit at load) are not choices
 and are not logged.
+
+**Poisons applied from a menu (0.24.63).** Outside picks are heard through
+`TESEquipEvent`, and applying a poison fires none, so until 0.24.63 a poison put
+on a weapon from the inventory or favourites menu was never recorded (its count
+drop confirmed nothing; the ranger, 2026-12-07: three poisons in three
+inventory visits, no record). A Huginn key's poison was always heard: its press
+is pending when the count drops. Now `MenuPoisonTracker` (`core/MenuPoisonPick.h`)
+pairs two facts read on the item delta scans: the poison's count dropped for
+real with nothing pending for it (no transfer claimed it: not sold, dropped,
+stored or given), while the inventory or favourites menu was open or had just
+closed and no barter, container or gift menu was; and that poison newly appeared
+on the weapon in either hand (the bow is a right-hand weapon; the hand's
+`ExtraPoison`, which the player sees in the inventory) within 2 s. The pair is a
+pick with `src: External`, `via` the menu at the drop, `how: consumed`, the
+menu-open context, a case label, a `[Reach] kind=poison` line and the learner's
+update, as an outside potion drink. A drop no weapon took (a script, a mod's own
+use) and a weapon taking a poison without a menu drop (an auto-poison mod) are
+not picks. Re-applying the same poison over a coat with as many charges is not
+seen (a missed pick, never a false one).
 
 **Why menu picks join the menu-open context.** Reaching into the menu is the
 decision the outcome records (doc 9: a pick from H \ A at cost κ instead of a

@@ -60,6 +60,13 @@ namespace Huginn::Learning
         /// never see it. See ExternalEquipListener.
         void OnArmourEquip(RE::FormID formID);
 
+        /// 0.24.63: a poison applied from a menu (MenuPoisonTracker: its count
+        /// dropped with a menu open and a weapon in hand took it). No equip
+        /// event exists for it, so `via` is the one read at the drop. Selected
+        /// and confirmed at once, as an outside potion drink would be: the
+        /// same context (the menu-open one), case, [Reach] line and learning.
+        void OnMenuPoison(RE::FormID formID, std::string via);
+
         /// Replace the stored config snapshot (e.g., after INI hot-reload).
         void SetConfig(const LearningConfig& config) { m_config = config; }
 
