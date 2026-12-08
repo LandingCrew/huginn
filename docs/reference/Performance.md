@@ -157,7 +157,7 @@ All compile-time `constexpr`. There is no adaptive or combat-scaled timing — s
 | `ITEM_COUNT_REFRESH_INTERVAL_MS` | 500 ms | `Inventory::DeltaScan` (the consumption detector) |
 | `ITEM_RECONCILE_INTERVAL_MS` | 30,000 ms | Full item add/remove reconcile |
 | `WEAPON_REFRESH_INTERVAL_MS` | 500 ms | Weapon charge delta scan |
-| `WEAPON_RECONCILE_INTERVAL_MS` | 30,000 ms | Weapon favorites reconcile |
+| `WEAPON_RECONCILE_INTERVAL_MS` | 30,000 ms | Weapon reconcile (adds, removes, favorites). A weapon leaving the player reconciles on the next tick, one reaching it (picked up, looted, bought, taken, crafted; 0.24.62) on the next tick at most once per `core::WeaponArrival::kArrivalSpacingMs` (500 ms); both from `WeaponDepartureListener` |
 | `WEAPON_RECONCILE_RETRY_MS` | 1,000 ms | Retry for a load-time reconcile that could not read extraLists |
 | `SPELL_RECONCILE_INTERVAL_MS` | 5,000 ms | Newly learned spells |
 | `SPELL_FAVORITES_REFRESH_INTERVAL_MS` | 500 ms | Spell favorites delta |

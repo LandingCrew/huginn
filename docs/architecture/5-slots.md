@@ -1169,6 +1169,19 @@ uniqueID) requests a reconcile on the next tick (`WeaponDepartureListener`,
 event without a uniqueID at most once per form per 2 s), and the item is
 eligible from that pass. Without Wheeler no request is made.
 
+**A weapon reaching the player reconciles at once** (0.24.62, with or without
+Wheeler). The registry read the inventory only on its 30 s reconcile, so a
+weapon picked up, looted, bought, taken from a container or crafted could not
+be recommended for up to 30 s, and its first pick from the inventory menu was
+logged as a reach-in (`case=A filtered_by=not-gathered`) for something Huginn
+could not have known. `WeaponDepartureListener` now asks for the reconcile on
+an arrival as it does on a departure (`Core::WeaponArrival`: weapons only, not
+ammo; only while `SelectionLogV3::IsInventoryExtraReadable()`), and the update
+loop runs it on the next tick unless a weapon reconcile ran less than 500 ms
+ago. One flag: a Take All is one reconcile. The reconcile marks the page dirty
+when it adds the weapon and the same tick's pipeline gathers it; both run in a
+pausing menu, so the inventory menu sees it a tick after it arrives.
+
 **A plain stack gaining its uniqueID is not a departure** (0.23.40,
 `Core::ClassifyRemovedStacks`, with or without Wheeler). A reconcile that
 removes (form, 0) used to report it to `OnItemUsed`, whose uid 0 means every

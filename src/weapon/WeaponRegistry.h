@@ -121,6 +121,21 @@ namespace Huginn::Weapon
       return m_reconcileRequested.exchange(false, std::memory_order_relaxed);
       }
 
+      /// 0.24.62: a weapon ARRIVED in the player's inventory (picked up,
+      /// looted, bought, taken, crafted; WeaponDepartureListener). The update
+      /// loop reconciles on its next tick unless a weapon reconcile ran less
+      /// than core::WeaponArrival::kArrivalSpacingMs ago, so the new weapon is
+      /// a candidate within about half a second instead of up to 30 s later.
+      /// One flag: a burst of arrivals before the tick is one reconcile.
+      /// Taken (TakeArrivalRequest) by ANY weapon reconcile, before its scan,
+      /// so an arrival after the scan began raises it again.
+      void RequestArrivalReconcile() noexcept { m_arrivalRequested.store(true, std::memory_order_relaxed); }
+      [[nodiscard]] bool ArrivalRequested() const noexcept { return m_arrivalRequested.load(std::memory_order_relaxed); }
+      [[nodiscard]] bool TakeArrivalRequest() noexcept
+      {
+      return m_arrivalRequested.exchange(false, std::memory_order_relaxed);
+      }
+
       /// True once a scan that read the inventory's extra data has run since
       /// the last game load (g_loadGeneration). Until then -- about a second
       /// after every load, until the primed reconcile -- every weapon record
@@ -465,6 +480,8 @@ namespace Huginn::Weapon
 
       // Set from the game's event thread (RequestReconcile), taken on the update thread
       std::atomic<bool> m_reconcileRequested{false};
+      // Set from the game's event thread (RequestArrivalReconcile), taken on the update thread
+      std::atomic<bool> m_arrivalRequested{false};
 
       // The load generation of the last scan that read extra data
       // (HasInstanceDetail; core/InstanceDetail.h). kNone = none since

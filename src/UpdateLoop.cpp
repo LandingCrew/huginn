@@ -10,6 +10,7 @@
 #include "slot/SlotAllocator.h"
 #include "slot/SlotLocker.h"
 #include "core/CombatLock.h"
+#include "core/WeaponArrival.h"
 #include "slot/Remembrance.h"
 #include "wheeler/WheelerClient.h"
 #include "learning/PipelineStateCache.h"
@@ -400,8 +401,21 @@ static void MaintainRegistries(RE::PlayerCharacter* player,
             // A weapon that just left the inventory (WeaponDepartureListener)
             // reconciles now, not at the next 30 s tick.
             const bool reconcileRequested = g_weaponRegistry->TakeReconcileRequest();
-            bool needsReconcile = reconcileRequested ||
+            // 0.24.62: one that just ARRIVED reconciles now too, at most once
+            // per kArrivalSpacingMs after the last weapon reconcile
+            // (core/WeaponArrival.h): the reconcile adds it, the page is
+            // marked dirty below, and this tick's pipeline gathers it.
+            const auto msSinceReconcile = std::chrono::duration_cast<std::chrono::milliseconds>(
+                now - g_registryTimers.weaponReconcile.lastRun).count();
+            const bool arrivalDue = Huginn::Core::WeaponArrival::ArrivalReconcileDue(
+                g_weaponRegistry->ArrivalRequested(), static_cast<std::int64_t>(msSinceReconcile));
+            bool needsReconcile = reconcileRequested || arrivalDue ||
                 g_registryTimers.weaponReconcile.IsDue(now, Config::WEAPON_RECONCILE_INTERVAL_MS);
+            if (needsReconcile) {
+                // Any reconcile reads what arrived: take the request BEFORE
+                // the scan, so an arrival during it asks again.
+                (void)g_weaponRegistry->TakeArrivalRequest();
+            }
             if (needsCharge || needsReconcile) {
                 Huginn_ZONE_NAMED("WeaponRegistry::Refresh");
                 auto equipped = [&] {
@@ -426,8 +440,9 @@ static void MaintainRegistries(RE::PlayerCharacter* player,
                     weaponSetChanged |= !departed.empty();
                 }
                 if (needsReconcile) {
-                    // 30 s, or at once on a departure request: the pass that
-                    // actually removes a dropped, sold or stashed weapon. Its
+                    // 30 s, or at once on a departure or arrival request: the
+                    // pass that actually removes a dropped, sold or stashed
+                    // weapon and adds one picked up, bought or taken. Its
                     // return value counts adds, removes and
                     // favorite changes — every one of which changes what belongs
                     // on the widget, and was until now discarded.
