@@ -1181,10 +1181,15 @@ picked up, looted, bought, taken or crafted could not be recommended for up to
 a weapon, or ammo of a type the registry does not track, asks for the weapon
 reconcile, which the update loop runs on the next tick unless a weapon
 reconcile ran less than 500 ms ago (a tracked ammo type asks nothing: one
-reconcile per new type, never one per arrow); an alchemy item, soul gem or
+reconcile per new type, never one per arrow; nor does any type while the
+ammo registry is full); an alchemy item, soul gem or
 scroll makes that registry's next delta scan also register the forms it finds
 untracked (adds only; the scan runs every 500 ms anyway). One flag per
-registry: a Take All is one pass. Every flag is cleared at `kPreLoadGame`. A
+registry: a Take All is one pass. A full item or scroll registry warns once
+per time it fills, not per scan. A weapon departure is gated the same way
+(a load's own passes and the primed reconcile read what left in the
+window), and every flag is cleared at `kPreLoadGame`, so no request runs a
+degraded reconcile in the post-load window and cancels the primed retry. A
 pass that adds a form marks the page dirty and the same tick's pipeline
 gathers it; both run in a pausing menu, so the inventory menu sees a new
 weapon a tick after it arrives, an item within 500 ms.

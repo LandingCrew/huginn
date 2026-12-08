@@ -39,14 +39,19 @@ namespace Huginn::Weapon
     //   - a weapon, or ammo of a type the registry does not track: the weapon
     //     reconcile on the next tick (RequestArrivalReconcile), at most once per
     //     500 ms. A tracked ammo type asks nothing (RefreshCharges follows its
-    //     count at 2 Hz): one reconcile per NEW type, never one per arrow;
+    //     count at 2 Hz): one reconcile per NEW type, never one per arrow; nor
+    //     does any type while the registry is full (MAX_TRACKED_AMMO);
     //   - an alchemy item or soul gem, or a scroll: the next delta scan of that
     //     registry also registers what it finds untracked (RequestArrivalScan);
     //     the scan runs every 500 ms anyway, so this adds no inventory walk.
-    // Only while the inventory's extra data may be read
-    // (SelectionLogV3::IsInventoryExtraReadable): a load rebuilds or
-    // reconciles the item and scroll registries, and its weapon pass and the primed reconcile read the
-    // weapons; every flag is also cleared at kPreLoadGame. One flag per
+    // Arrivals and departures alike only while the inventory's extra data
+    // may be read (SelectionLogV3::IsInventoryExtraReadable): a load rebuilds
+    // or reconciles the item and scroll registries, and its weapon pass and
+    // the primed reconcile read the weapons -- what came or went in the
+    // window included. A weapon request in the window would run a degraded
+    // reconcile whose timer stamp cancels the primed retry (a script
+    // stripping a weapon on load did this before 0.24.62). Every flag is also
+    // cleared at kPreLoadGame. One flag per
     // registry: a Take All or a merchant's basket, whose events fire in one
     // main-thread call, is one pass. The pass marks the page dirty when it adds
     // a form, and the same tick's pipeline gathers it -- ticks and pipeline
@@ -120,17 +125,20 @@ namespace Huginn::Weapon
             if (kind == Kind::Other) {
                 return RE::BSEventNotifyControl::kContinue;
             }
-            // Read only for an arrival: a departure is not gated on it.
-            const bool arriving = toPlayer && !fromPlayer;
-            const bool extraReadable = arriving && Learning::SelectionLogV3::IsInventoryExtraReadable();
+            // Arrivals and departures alike (0.24.62): a load's own passes and
+            // the primed reconcile read what came or went in the window.
+            const bool extraReadable = Learning::SelectionLogV3::IsInventoryExtraReadable();
             // The registry's lock, only for an ammo arrival that may ask.
-            const bool ammoTracked = kind == Kind::Ammo && extraReadable && g_weaponRegistry &&
-                                     g_weaponRegistry->TracksAmmo(event->baseObj);
+            Weapon::WeaponRegistry::AmmoRoom ammo;
+            if (kind == Kind::Ammo && toPlayer && !fromPlayer && extraReadable && g_weaponRegistry) {
+                ammo = g_weaponRegistry->AmmoRoomFor(event->baseObj);
+            }
             // One request per pass however many go or come (a merchant sale,
             // a Take All). The pass decides whether a TRACKED stack left or a
             // new one arrived; a form it already knows costs nothing new.
             switch (Core::InventoryArrival::ClassifyContainerChange(
-                        { kind, event->itemCount, fromPlayer, toPlayer, extraReadable, ammoTracked })) {
+                        { kind, event->itemCount, fromPlayer, toPlayer, extraReadable, ammo.tracked,
+                          ammo.full })) {
             case Ask::WeaponDeparture:
                 if (g_weaponRegistry) g_weaponRegistry->RequestReconcile();
                 break;

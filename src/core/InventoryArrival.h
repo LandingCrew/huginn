@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 // =============================================================================
@@ -18,28 +19,32 @@
 // WeaponDepartureListener sinks TESContainerChangedEvent. What an event asks
 // for (ClassifyContainerChange):
 //   - a weapon leaving the player: the weapon reconcile on the next tick, as
-//     before (ungated: it stops a key offering a weapon that is gone);
+//     before (it stops a key offering a weapon that is gone);
 //   - a weapon reaching the player (picked up, looted, bought, taken,
 //     crafted): the weapon reconcile (PlanWeaponTick);
 //   - ammo of a type the registry does not track reaching the player: the
 //     same weapon reconcile, which is the only pass that adds an ammo type
 //     (its count is base container + delta, read there). A tracked type asks
 //     nothing -- RefreshCharges follows its count at 2 Hz -- so arrows picked
-//     up cost one reconcile per NEW type, never one per arrow; ammo leaving
-//     asks nothing (RefreshCharges reports a type that runs out);
+//     up cost one reconcile per NEW type, never one per arrow; nor does any
+//     type while the registry is full (MAX_TRACKED_AMMO: the reconcile could
+//     not add it); ammo leaving asks nothing (RefreshCharges reports a type
+//     that runs out);
 //   - an alchemy item (potion, poison, food) or soul gem, or a scroll,
 //     reaching the player: the next delta scan of that registry also
-//     registers the forms it finds untracked (PlanDeltaScan; adds only --
-//     removals stay with the 30 s reconcile, which run off its cycle would
-//     swallow a consumption the scan has not reported yet);
-//   - arrivals only while the inventory's extra data may be read
-//     (SelectionLogV3::IsInventoryExtraReadable: no load under way, past the
-//     post-load window); a load rebuilds or reconciles the item and scroll
-//     registries, and its weapon pass and the primed reconcile read the
-//     weapons. Every flag is
-//     also cleared at kPreLoadGame, so one set before a load cannot run a
-//     degraded reconcile inside the post-load window (and its timer stamp
-//     cannot cancel the primed retry).
+//     registers the forms it finds untracked (PlanDeltaScan,
+//     RegisterUntracked; adds only -- removals stay with the 30 s reconcile,
+//     which run off its cycle would swallow a consumption the scan has not
+//     reported yet);
+//   - all of these, departures included (0.24.62), only while the
+//     inventory's extra data may be read (SelectionLogV3::
+//     IsInventoryExtraReadable: no load under way, past the post-load
+//     window). A load rebuilds or reconciles the item and scroll registries,
+//     and its weapon pass and the primed reconcile read the weapons -- what
+//     arrived or left in the window included. A weapon request inside the
+//     window would run a degraded reconcile there whose timer stamp cancels
+//     the primed retry. Every flag is also cleared at kPreLoadGame, so one set
+//     before a load cannot do the same.
 //
 // When: on the first update tick after the request, unless the same pass ran
 // less than kArrivalSpacingMs ago; then on the first tick past that. Each
@@ -83,22 +88,23 @@ namespace Huginn::Core::InventoryArrival
         bool toPlayer = false;        ///< newContainer == the player
         bool extraReadable = false;   ///< SelectionLogV3::IsInventoryExtraReadable()
         bool ammoTracked = false;     ///< Kind::Ammo: the weapon registry holds the type
+        bool ammoFull = false;        ///< Kind::Ammo: the registry holds MAX_TRACKED_AMMO types
     };
 
     [[nodiscard]] constexpr Ask ClassifyContainerChange(const ContainerChangeInput& in) noexcept
     {
-        if (in.kind == Kind::Other || in.itemCount <= 0) {
+        if (in.kind == Kind::Other || in.itemCount <= 0 || !in.extraReadable) {
             return Ask::None;
         }
         if (in.fromPlayer) {
             return in.kind == Kind::Weapon ? Ask::WeaponDeparture : Ask::None;
         }
-        if (!in.toPlayer || !in.extraReadable) {
+        if (!in.toPlayer) {
             return Ask::None;
         }
         switch (in.kind) {
         case Kind::Weapon: return Ask::WeaponArrival;
-        case Kind::Ammo:   return in.ammoTracked ? Ask::None : Ask::WeaponArrival;
+        case Kind::Ammo:   return in.ammoTracked || in.ammoFull ? Ask::None : Ask::WeaponArrival;
         case Kind::Item:   return Ask::ItemArrival;
         case Kind::Scroll: return Ask::ScrollArrival;
         default:           return Ask::None;
@@ -155,4 +161,49 @@ namespace Huginn::Core::InventoryArrival
         const bool scan = intervalDue || ArrivalDue(arrivalPending, msSinceScan);
         return { scan, scan };
     }
+
+    // ---- Registering what a scan found untracked (item / scroll registries) ----
+
+    enum class AddStop : std::uint8_t
+    {
+        Done,   ///< every untracked form was offered to `add`
+        Full,   ///< stopped: the registry holds `cap` entries
+    };
+
+    /// The adds of a registering delta scan (and the item reconcile's): every
+    /// scanned form `skip` does not rule out (null, or already tracked) is
+    /// passed to `add`, in scan order, while the registry has room. `size()`
+    /// is read before each add -- `add` may decline a form (a registry's own
+    /// checks), so the count is the registry's, not a tally here.
+    template <class Range, class Skip, class Size, class Add>
+    constexpr AddStop RegisterUntracked(const Range& scanned, Skip&& skip, Size&& size, std::size_t cap, Add&& add)
+    {
+        for (const auto& s : scanned) {
+            if (skip(s)) continue;
+            if (size() >= cap) return AddStop::Full;
+            add(s);
+        }
+        return AddStop::Done;
+    }
+
+    /// A full registry's warning, once per time it fills: a registering scan
+    /// can run twice a second, and "log transitions, not ticks". Call after
+    /// each pass that adds: `atCapacity` = the registry holds `cap` entries
+    /// now, `blocked` = the pass stopped for it (AddStop::Full). Re-arms once
+    /// the registry has room again (the 30 s reconcile pruned it).
+    struct CapacityLatch
+    {
+        bool warned = false;
+
+        [[nodiscard]] constexpr bool ShouldWarn(bool atCapacity, bool blocked) noexcept
+        {
+            if (!atCapacity) {
+                warned = false;
+                return false;
+            }
+            if (!blocked || warned) return false;
+            warned = true;
+            return true;
+        }
+    };
 }

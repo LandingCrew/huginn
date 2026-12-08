@@ -146,10 +146,16 @@ namespace Huginn::Weapon
       m_arrivalRequested.store(false, std::memory_order_relaxed);
       }
 
-      /// Whether the registry holds this ammo type (any count, 0 included:
-      /// RefreshCharges follows a tracked type's count). Event thread: takes
-      /// the shared lock.
-      [[nodiscard]] bool TracksAmmo(RE::FormID formID) const;
+      /// For an ammo arrival (core::InventoryArrival): whether the registry
+      /// holds this type (any count, 0 included: RefreshCharges follows a
+      /// tracked type's count), and whether it is full (MAX_TRACKED_AMMO: a
+      /// reconcile could not add another). Event thread: one shared lock.
+      struct AmmoRoom
+      {
+      bool tracked = false;
+      bool full = false;
+      };
+      [[nodiscard]] AmmoRoom AmmoRoomFor(RE::FormID formID) const;
 
       /// True once a scan that read the inventory's extra data has run since
       /// the last game load (g_loadGeneration). Until then -- about a second

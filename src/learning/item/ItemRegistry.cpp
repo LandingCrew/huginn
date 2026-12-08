@@ -4,6 +4,7 @@
 #include "util/AtomicGuard.h"
 #include "util/InventoryUtil.h"
 #include "util/ExtraListStability.h"
+#include "core/InventoryArrival.h"
 
 namespace Huginn::Item
 {
@@ -76,13 +77,6 @@ namespace Huginn::Item
 
    // Shared item+scroll inventory pass (UpdateLoop): reuse a pre-scanned inventory
    // map instead of running a second GetInventorySafe traversal.
-   std::vector<ItemChangeEvent> ItemRegistry::RefreshCounts(
-      RE::PlayerCharacter* player, const Util::InventoryItemMap& inventory)
-   {
-      if (!player) return {};
-      return RefreshCountsFromScan(ScanPlayerInventoryAll(inventory));
-   }
-
    std::vector<ItemChangeEvent> ItemRegistry::RefreshCounts(
       RE::PlayerCharacter* player, const Util::InventoryItemMap& inventory, bool registerNew)
    {
@@ -234,11 +228,12 @@ namespace Huginn::Item
    size_t ItemRegistry::AddUntrackedLocked(const InventoryScanResult& scanResult,
                                            std::vector<ItemChangeEvent>* added)
    {
-      size_t itemsAdded = 0;
+      using Core::InventoryArrival::AddStop;
+      const size_t before = m_entries.size();
       const auto report = [&](RE::FormID formID, int32_t count) {
       if (!added) return;
       const auto it = m_formIDIndex.find(formID);
-      if (it == m_formIDIndex.end()) return;
+      if (it == m_formIDIndex.end()) return;   // AddItem declined it
       const auto& entry = m_entries[it->second];
       added->push_back(ItemChangeEvent{
         .formID = formID,
@@ -247,51 +242,39 @@ namespace Huginn::Item
         .delta = count
       });
       };
+      const auto size = [&] { return m_entries.size(); };
 
       // STEP 1A: Add new alchemy items (not in registry but in inventory)
-      // (AddItem assumes lock is held by caller)
-      for (const auto& scanned : scanResult.alchemyItems) {
-      if (!scanned.item) continue;
-
-      // Check if already registered (use cached formID)
-      if (!m_formIDIndex.contains(scanned.formID)) {
-        // Check capacity limit
-        if (m_entries.size() >= Config::MAX_TRACKED_ITEMS) {
-           logger::warn("Item registry at max capacity, cannot add new items"sv);
-           break;
-        }
-
-        // New item found - add it
-        AddItem(scanned.item, scanned.count);
-        itemsAdded++;
-        report(scanned.formID, scanned.count);
-
-        logger::trace("[ItemRegistry] Added new item: {} x{}"sv, scanned.item->GetName(), scanned.count);
-      }
-      }
+      // (AddItem assumes lock is held by caller). core::RegisterUntracked:
+      // skip null and tracked forms, stop at MAX_TRACKED_ITEMS.
+      const AddStop itemStop = Core::InventoryArrival::RegisterUntracked(scanResult.alchemyItems,
+      [&](const ScannedAlchemyItem& s) { return !s.item || m_formIDIndex.contains(s.formID); },
+      size, Config::MAX_TRACKED_ITEMS,
+      [&](const ScannedAlchemyItem& s) {
+        AddItem(s.item, s.count);
+        report(s.formID, s.count);
+        logger::trace("[ItemRegistry] Added new item: {} x{}"sv, s.item->GetName(), s.count);
+      });
 
       // STEP 1B: Add new soul gems (v0.7.8)
-      for (const auto& scanned : scanResult.soulGems) {
-      if (!scanned.soulGem) continue;
-
-      // Check if already registered (use cached formID)
-      if (!m_formIDIndex.contains(scanned.formID)) {
-        // Check capacity limit
-        if (m_entries.size() >= Config::MAX_TRACKED_ITEMS) {
-           logger::warn("Item registry at max capacity, cannot add new soul gems"sv);
-           break;
-        }
-
-        // New soul gem found - add it
-        AddSoulGem(scanned.soulGem, scanned.count, scanned.filledCount, scanned.bestSoulLevel);
-        itemsAdded++;
-        report(scanned.formID, scanned.count);
-
+      const AddStop gemStop = Core::InventoryArrival::RegisterUntracked(scanResult.soulGems,
+      [&](const ScannedSoulGem& s) { return !s.soulGem || m_formIDIndex.contains(s.formID); },
+      size, Config::MAX_TRACKED_ITEMS,
+      [&](const ScannedSoulGem& s) {
+        AddSoulGem(s.soulGem, s.count, s.filledCount, s.bestSoulLevel);
+        report(s.formID, s.count);
         logger::trace("[ItemRegistry] Added new soul gem: {} x{} (filled={})"sv,
-           scanned.soulGem->GetName(), scanned.count, scanned.filledCount);
+           s.soulGem->GetName(), s.count, s.filledCount);
+      });
+
+      // Once per time the registry fills, not per scan (an arrival's scan
+      // can run twice a second).
+      if (m_capacityWarn.ShouldWarn(m_entries.size() >= Config::MAX_TRACKED_ITEMS,
+            itemStop == AddStop::Full || gemStop == AddStop::Full)) {
+      logger::warn("Item registry at max capacity ({}), cannot add new items or soul gems"sv,
+        Config::MAX_TRACKED_ITEMS);
       }
-      }
-      return itemsAdded;
+      return m_entries.size() - before;
    }
 
    size_t ItemRegistry::ReconcileItems()
@@ -352,6 +335,9 @@ namespace Huginn::Item
         itemsRemoved++;
       }
       }
+
+      // The removals may have made room: re-arm the capacity warning.
+      (void)m_capacityWarn.ShouldWarn(m_entries.size() >= Config::MAX_TRACKED_ITEMS, false);
 
       // STEP 3: Update previousCount snapshot for all remaining items
       for (auto& invItem : m_entries) {

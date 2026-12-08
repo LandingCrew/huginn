@@ -2,6 +2,7 @@
 
 #include "ScrollData.h"
 #include "ScrollClassifier.h"
+#include "core/InventoryArrival.h"    // CapacityLatch (0.24.62)
 #include "registry/FormRegistry.h"       // Huginn::Registry::FormRegistry core (finding #8)
 #include "util/InventoryUtil.h"          // Util::InventoryItemMap (shared inventory scan)
 
@@ -81,17 +82,12 @@ namespace Huginn::Scroll
 
       /**
        * @brief Delta scan reusing an already-scanned inventory (v0.18 G optimization)
+       * @param registerNew An arrival is pending (0.24.62,
+       *        core/InventoryArrival.h): the scan also adds the scrolls it
+       *        finds untracked, each reported as an acquisition (delta = its
+       *        count) so the caller marks the page dirty. Adds only: removals
+       *        stay with the 30 s reconcile.
        * @note Lets the update loop run ONE GetInventorySafe pass for items + scrolls
-       */
-      std::vector<ScrollChangeEvent> RefreshCounts(
-         RE::PlayerCharacter* player, const Util::InventoryItemMap& inventory);
-
-      /**
-       * @brief As above; with registerNew, the scan also adds the scrolls it
-       *        finds untracked (0.24.62, core/InventoryArrival.h), each
-       *        reported as an acquisition (delta = its count) so the caller
-       *        marks the page dirty. Adds only: removals stay with the 30 s
-       *        reconcile.
        */
       std::vector<ScrollChangeEvent> RefreshCounts(
          RE::PlayerCharacter* player, const Util::InventoryItemMap& inventory, bool registerNew);
@@ -163,5 +159,7 @@ namespace Huginn::Scroll
 
       // Set from the game's event thread (RequestArrivalScan), taken on the update thread
       std::atomic<bool> m_arrivalRequested{ false };
+      // The capacity warning, once per time the registry fills (under m_mutex)
+      Core::InventoryArrival::CapacityLatch m_capacityWarn;
    };
 }
