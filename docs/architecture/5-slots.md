@@ -1169,18 +1169,25 @@ uniqueID) requests a reconcile on the next tick (`WeaponDepartureListener`,
 event without a uniqueID at most once per form per 2 s), and the item is
 eligible from that pass. Without Wheeler no request is made.
 
-**A weapon reaching the player reconciles at once** (0.24.62, with or without
-Wheeler). The registry read the inventory only on its 30 s reconcile, so a
-weapon picked up, looted, bought, taken from a container or crafted could not
-be recommended for up to 30 s, and its first pick from the inventory menu was
-logged as a reach-in (`case=A filtered_by=not-gathered`) for something Huginn
-could not have known. `WeaponDepartureListener` now asks for the reconcile on
-an arrival as it does on a departure (`Core::WeaponArrival`: weapons only, not
-ammo; only while `SelectionLogV3::IsInventoryExtraReadable()`), and the update
-loop runs it on the next tick unless a weapon reconcile ran less than 500 ms
-ago. One flag: a Take All is one reconcile. The reconcile marks the page dirty
-when it adds the weapon and the same tick's pipeline gathers it; both run in a
-pausing menu, so the inventory menu sees it a tick after it arrives.
+**What reaches the player is registered at once** (0.24.62, with or without
+Wheeler). The registries added a form the player did not carry before only on
+their 30 s reconciles -- the 500 ms delta scans follow tracked forms' counts
+and never add one -- so a weapon, potion, poison, food, soul gem or scroll
+picked up, looted, bought, taken or crafted could not be recommended for up to
+30 s, and its first pick from the inventory menu was logged as a reach-in
+(`case=A filtered_by=not-gathered`) for something Huginn could not have known.
+`WeaponDepartureListener`, the container-change sink, now routes an arrival
+(`Core::InventoryArrival`; only while `SelectionLogV3::IsInventoryExtraReadable()`):
+a weapon, or ammo of a type the registry does not track, asks for the weapon
+reconcile, which the update loop runs on the next tick unless a weapon
+reconcile ran less than 500 ms ago (a tracked ammo type asks nothing: one
+reconcile per new type, never one per arrow); an alchemy item, soul gem or
+scroll makes that registry's next delta scan also register the forms it finds
+untracked (adds only; the scan runs every 500 ms anyway). One flag per
+registry: a Take All is one pass. Every flag is cleared at `kPreLoadGame`. A
+pass that adds a form marks the page dirty and the same tick's pipeline
+gathers it; both run in a pausing menu, so the inventory menu sees a new
+weapon a tick after it arrives, an item within 500 ms.
 
 **A plain stack gaining its uniqueID is not a departure** (0.23.40,
 `Core::ClassifyRemovedStacks`, with or without Wheeler). A reconcile that

@@ -121,20 +121,35 @@ namespace Huginn::Weapon
       return m_reconcileRequested.exchange(false, std::memory_order_relaxed);
       }
 
-      /// 0.24.62: a weapon ARRIVED in the player's inventory (picked up,
-      /// looted, bought, taken, crafted; WeaponDepartureListener). The update
-      /// loop reconciles on its next tick unless a weapon reconcile ran less
-      /// than core::WeaponArrival::kArrivalSpacingMs ago, so the new weapon is
-      /// a candidate within about half a second instead of up to 30 s later.
-      /// One flag: a burst of arrivals before the tick is one reconcile.
-      /// Taken (TakeArrivalRequest) by ANY weapon reconcile, before its scan,
-      /// so an arrival after the scan began raises it again.
+      /// 0.24.62: a weapon, or ammo of a type not tracked, ARRIVED in the
+      /// player's inventory (picked up, looted, bought, taken, crafted;
+      /// WeaponDepartureListener). The update loop reconciles on its next
+      /// tick unless a weapon reconcile ran less than
+      /// core::InventoryArrival::kArrivalSpacingMs ago (PlanWeaponTick), so
+      /// the new weapon is a candidate within about half a second instead of
+      /// up to 30 s later. One flag: a burst of arrivals before the tick is
+      /// one reconcile. Taken (TakeArrivalRequest) by ANY weapon reconcile,
+      /// before its scan, so an arrival after the scan began raises it again.
       void RequestArrivalReconcile() noexcept { m_arrivalRequested.store(true, std::memory_order_relaxed); }
       [[nodiscard]] bool ArrivalRequested() const noexcept { return m_arrivalRequested.load(std::memory_order_relaxed); }
       [[nodiscard]] bool TakeArrivalRequest() noexcept
       {
       return m_arrivalRequested.exchange(false, std::memory_order_relaxed);
       }
+
+      /// kPreLoadGame: drop both requests. One left set through a load would
+      /// run a reconcile inside the post-load window -- degraded (no extra
+      /// data) -- and its timer stamp would cancel Main.cpp's primed retry.
+      void ClearRequests() noexcept
+      {
+      m_reconcileRequested.store(false, std::memory_order_relaxed);
+      m_arrivalRequested.store(false, std::memory_order_relaxed);
+      }
+
+      /// Whether the registry holds this ammo type (any count, 0 included:
+      /// RefreshCharges follows a tracked type's count). Event thread: takes
+      /// the shared lock.
+      [[nodiscard]] bool TracksAmmo(RE::FormID formID) const;
 
       /// True once a scan that read the inventory's extra data has run since
       /// the last game load (g_loadGeneration). Until then -- about a second

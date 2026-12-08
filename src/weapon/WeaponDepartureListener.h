@@ -1,16 +1,18 @@
 #pragma once
 
 #include "Globals.h"
-#include "core/WeaponArrival.h"
+#include "core/InventoryArrival.h"
 #include "display/WheelUidFilter.h"
 #include "learning/SelectionLogV3.h"
+#include "learning/item/ItemRegistry.h"
+#include "scroll/ScrollRegistry.h"
 #include "weapon/WeaponRegistry.h"
 
 namespace Huginn::Weapon
 {
     // =========================================================================
-    // WEAPON DEPARTURE LISTENER - a weapon leaving or reaching the player
-    // reconciles now
+    // WEAPON DEPARTURE LISTENER - a weapon leaving the player reconciles now;
+    // anything a registry tracks reaching the player is registered now
     // =========================================================================
     // The weapon registry removes a weapon that left the inventory only on its
     // 30 s reconcile, so a dropped, disarmed, sold or stored weapon stayed on
@@ -24,31 +26,39 @@ namespace Huginn::Weapon
     // does for armour. TESContainerChangedEvent fires after the removal, so
     // the reconcile on the next tick no longer finds the weapon.
     //
-    // ARRIVALS (0.24.62). A weapon that REACHES the player -- picked up,
-    // looted, bought, taken from a container, crafted at a forge -- was unknown
-    // to the registry until the same 30 s reconcile, so nothing could
-    // recommend it and its first pick from the inventory menu was logged as a
+    // ARRIVALS (0.24.62). Every registry learned about a form the player did
+    // not carry before only on its 30 s reconcile: the 500 ms delta scans
+    // (items, scrolls, RefreshCharges' ammo pass) follow tracked forms' counts
+    // and never add one. So a weapon, potion, poison, food, soul gem or scroll
+    // picked up, looted, bought, taken or crafted could not be recommended for
+    // up to 30 s, and its first pick from the inventory menu was logged as a
     // reach-in for something Huginn could not have known ('Nordic Sword'
     // 0401CDB1, 2026-12-07: equipped 19:49:53 `case=A filtered_by=not-
-    // gathered`, added by the reconcile at 19:50:10). Now it asks too
-    // (RequestArrivalReconcile), only while the inventory's extra data may be
-    // read (SelectionLogV3::IsInventoryExtraReadable; a load's own pass and
-    // the primed reconcile read the inventory anyway), and the update loop
-    // runs it on the next tick, at most once per 500 ms
-    // (core/WeaponArrival.h). One flag: a Take All or a merchant's basket,
-    // whose events fire in one main-thread call, is one reconcile. The
-    // reconcile marks the page dirty when it adds the weapon, and the same
-    // tick's pipeline gathers it -- ticks and pipeline runs go on while a
-    // pausing menu is open, so the inventory menu sees it a tick after it
-    // arrives. Tempering changes a stack's extra data in place and is not
-    // expected to fire this event; the 30 s reconcile still reads it.
+    // gathered`, added by the reconcile at 19:50:10). This sink now routes an
+    // arrival (core/InventoryArrival.h, ClassifyContainerChange):
+    //   - a weapon, or ammo of a type the registry does not track: the weapon
+    //     reconcile on the next tick (RequestArrivalReconcile), at most once per
+    //     500 ms. A tracked ammo type asks nothing (RefreshCharges follows its
+    //     count at 2 Hz): one reconcile per NEW type, never one per arrow;
+    //   - an alchemy item or soul gem, or a scroll: the next delta scan of that
+    //     registry also registers what it finds untracked (RequestArrivalScan);
+    //     the scan runs every 500 ms anyway, so this adds no inventory walk.
+    // Only while the inventory's extra data may be read
+    // (SelectionLogV3::IsInventoryExtraReadable): a load rebuilds or
+    // reconciles the item and scroll registries, and its weapon pass and the primed reconcile read the
+    // weapons; every flag is also cleared at kPreLoadGame. One flag per
+    // registry: a Take All or a merchant's basket, whose events fire in one
+    // main-thread call, is one pass. The pass marks the page dirty when it adds
+    // a form, and the same tick's pipeline gathers it -- ticks and pipeline
+    // runs go on while a pausing menu is open, so the inventory menu sees a new
+    // weapon a tick after it arrives (an item within 500 ms). Tempering changes
+    // a stack's extra data in place and is not expected to fire this event;
+    // the 30 s reconcile still reads it.
     //
-    // Weapons only. Ammo is counted at 2 Hz by RefreshCharges, which already
-    // reports a type that runs out, and firing arrows would otherwise request
-    // a full reconcile per shot; picking arrows up would do the same. A type
-    // the registry tracks shows its new count within 500 ms; a type it does
-    // not (never carried, or removed after running out) still waits for the
-    // 30 s reconcile.
+    // Departures stay weapons only. Ammo leaving is counted at 2 Hz by
+    // RefreshCharges, which already reports a type that runs out (firing
+    // arrows would otherwise request a full reconcile per shot); items and
+    // scrolls see a tracked form leave through their delta scan.
     //
     // The FIRST EQUIP of a plain stack (0.23.40) asks for one too. A weapon
     // that was never equipped, tempered or enchanted has no ExtraUniqueID, so
@@ -80,7 +90,7 @@ namespace Huginn::Weapon
             const RE::TESContainerChangedEvent* event,
             RE::BSTEventSource<RE::TESContainerChangedEvent>*) override
         {
-            if (!event || !g_weaponRegistry || event->baseObj == 0 || event->itemCount <= 0) {
+            if (!event || event->baseObj == 0 || event->itemCount <= 0) {
                 return RE::BSEventNotifyControl::kContinue;
             }
             auto* player = RE::PlayerCharacter::GetSingleton();
@@ -93,28 +103,51 @@ namespace Huginn::Weapon
             if (!fromPlayer && !toPlayer) {
                 return RE::BSEventNotifyControl::kContinue;
             }
+            using Core::InventoryArrival::Kind;
+            using Core::InventoryArrival::Ask;
             auto* form = RE::TESForm::LookupByID(event->baseObj);
-            const bool isWeapon = form && form->GetFormType() == RE::FormType::Weapon;
-            if (!isWeapon) {
-                return RE::BSEventNotifyControl::kContinue;   // ammo included: RefreshCharges' 2 Hz count
+            Kind kind = Kind::Other;
+            if (form) {
+                switch (form->GetFormType()) {
+                case RE::FormType::Weapon:      kind = Kind::Weapon; break;
+                case RE::FormType::Ammo:        kind = Kind::Ammo; break;
+                case RE::FormType::AlchemyItem:
+                case RE::FormType::SoulGem:     kind = Kind::Item; break;
+                case RE::FormType::Scroll:      kind = Kind::Scroll; break;
+                default: break;
+                }
+            }
+            if (kind == Kind::Other) {
+                return RE::BSEventNotifyControl::kContinue;
             }
             // Read only for an arrival: a departure is not gated on it.
-            const bool extraReadable = toPlayer && !fromPlayer && Learning::SelectionLogV3::IsInventoryExtraReadable();
-            // One request per tick however many go or come (a merchant sale,
-            // a Take All). The reconcile decides whether a TRACKED stack left
-            // or a new one arrived; a weapon it already knows costs one
-            // reconcile and changes nothing.
-            switch (Core::WeaponArrival::ClassifyWeaponContainerChange({ isWeapon, event->itemCount, fromPlayer,
-                        toPlayer, extraReadable })) {
-            case Core::WeaponArrival::Ask::Departure:
-                g_weaponRegistry->RequestReconcile();
+            const bool arriving = toPlayer && !fromPlayer;
+            const bool extraReadable = arriving && Learning::SelectionLogV3::IsInventoryExtraReadable();
+            // The registry's lock, only for an ammo arrival that may ask.
+            const bool ammoTracked = kind == Kind::Ammo && extraReadable && g_weaponRegistry &&
+                                     g_weaponRegistry->TracksAmmo(event->baseObj);
+            // One request per pass however many go or come (a merchant sale,
+            // a Take All). The pass decides whether a TRACKED stack left or a
+            // new one arrived; a form it already knows costs nothing new.
+            switch (Core::InventoryArrival::ClassifyContainerChange(
+                        { kind, event->itemCount, fromPlayer, toPlayer, extraReadable, ammoTracked })) {
+            case Ask::WeaponDeparture:
+                if (g_weaponRegistry) g_weaponRegistry->RequestReconcile();
                 break;
-            case Core::WeaponArrival::Ask::Arrival:
-                g_weaponRegistry->RequestArrivalReconcile();
-                logger::debug("[WeaponRegistry] {:08X} x{} arrived (from {:08X}): reconcile requested"sv,
-                    event->baseObj, event->itemCount, event->oldContainer);
+            case Ask::WeaponArrival:
+                if (g_weaponRegistry) {
+                    g_weaponRegistry->RequestArrivalReconcile();
+                    logger::debug("[WeaponRegistry] {:08X} x{} arrived (from {:08X}): reconcile requested"sv,
+                        event->baseObj, event->itemCount, event->oldContainer);
+                }
                 break;
-            case Core::WeaponArrival::Ask::None:
+            case Ask::ItemArrival:
+                if (g_itemRegistry) g_itemRegistry->RequestArrivalScan();
+                break;
+            case Ask::ScrollArrival:
+                if (g_scrollRegistry) g_scrollRegistry->RequestArrivalScan();
+                break;
+            case Ask::None:
                 break;
             }
             return RE::BSEventNotifyControl::kContinue;

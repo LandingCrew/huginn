@@ -10,7 +10,7 @@
 #include "slot/SlotAllocator.h"
 #include "slot/SlotLocker.h"
 #include "core/CombatLock.h"
-#include "core/WeaponArrival.h"
+#include "core/InventoryArrival.h"
 #include "slot/Remembrance.h"
 #include "wheeler/WheelerClient.h"
 #include "learning/PipelineStateCache.h"
@@ -137,9 +137,13 @@ template <typename Registry>
     std::string_view tag,
     RE::PlayerCharacter* player,
     const Util::InventoryItemMap& inventory,
-    size_t liveCount)
+    size_t liveCount,
+    bool registerNew)
 {
-    auto changes = registry.RefreshCounts(player, inventory);
+    // registerNew (0.24.62): an arrival is pending, so the scan also adds the
+    // forms it finds untracked; each comes back as an acquisition (delta > 0),
+    // which the loop below skips and the return value reports.
+    auto changes = registry.RefreshCounts(player, inventory, registerNew);
 
     // Fail here, not somewhere inside the loop body, when a third registry turns
     // up whose change event doesn't carry these three fields.
@@ -316,11 +320,33 @@ static void MaintainRegistries(RE::PlayerCharacter* player,
     // is IsLoading() for some ticks while scroll keeps firing, the two timers can
     // desync and temporarily degrade back to two scans per window until they
     // realign — a transient post-load perf edge case, not a correctness issue.
+    //
+    // 0.24.62: an item or scroll that ARRIVED (the container-change sink,
+    // core/InventoryArrival.h) makes the scan also register the forms it finds
+    // untracked -- the scan only follows known forms' counts -- so a new
+    // potion or scroll is a candidate within 500 ms, not at the 30 s
+    // reconcile. PlanDeltaScan: the scan's own timer, or an arrival past the
+    // spacing (the same 500 ms: no extra walk); any scan takes the flag first.
     {
-        const bool itemDeltaDue = g_itemRegistry && !g_itemRegistry->IsLoading() &&
-            g_registryTimers.itemDelta.IsDue(now, Config::ITEM_COUNT_REFRESH_INTERVAL_MS);
-        const bool scrollDeltaDue = g_scrollRegistry &&
-            g_registryTimers.scrollDelta.IsDue(now, Config::ITEM_COUNT_REFRESH_INTERVAL_MS);
+        const auto msSince = [&](const Huginn::Util::IntervalTimer& t) {
+            return static_cast<std::int64_t>(
+                std::chrono::duration_cast<std::chrono::milliseconds>(now - t.lastRun).count());
+        };
+        const auto itemPlan = g_itemRegistry && !g_itemRegistry->IsLoading()
+            ? Core::InventoryArrival::PlanDeltaScan(
+                  g_registryTimers.itemDelta.IsDue(now, Config::ITEM_COUNT_REFRESH_INTERVAL_MS),
+                  g_itemRegistry->ArrivalRequested(), msSince(g_registryTimers.itemDelta))
+            : Core::InventoryArrival::ScanTickPlan{};
+        const auto scrollPlan = g_scrollRegistry
+            ? Core::InventoryArrival::PlanDeltaScan(
+                  g_registryTimers.scrollDelta.IsDue(now, Config::ITEM_COUNT_REFRESH_INTERVAL_MS),
+                  g_scrollRegistry->ArrivalRequested(), msSince(g_registryTimers.scrollDelta))
+            : Core::InventoryArrival::ScanTickPlan{};
+        const bool itemDeltaDue = itemPlan.scan;
+        const bool scrollDeltaDue = scrollPlan.scan;
+        // Taken BEFORE the walk: an arrival during it asks again.
+        const bool itemRegisterNew = itemPlan.takeArrival && g_itemRegistry->TakeArrivalRequest();
+        const bool scrollRegisterNew = scrollPlan.takeArrival && g_scrollRegistry->TakeArrivalRequest();
 
         if (itemDeltaDue || scrollDeltaDue) {
             Huginn_ZONE_NAMED("Inventory::DeltaScan");
@@ -347,7 +373,7 @@ static void MaintainRegistries(RE::PlayerCharacter* player,
                 g_itemRegistry->ForEachItem(
                     [&](const auto& e) { if (e.count > 0) ++liveItems; });
                 inventoryChanged |= ProcessInventoryChanges(
-                    *g_itemRegistry, "ItemRegistry"sv, player, inventory, liveItems);
+                    *g_itemRegistry, "ItemRegistry"sv, player, inventory, liveItems, itemRegisterNew);
                 g_registryTimers.itemDelta.Reset(now);
             }
             if (scrollDeltaDue) {
@@ -355,7 +381,7 @@ static void MaintainRegistries(RE::PlayerCharacter* player,
                 g_scrollRegistry->ForEachScroll(
                     [&](const auto& e) { if (e.count > 0) ++liveScrolls; });
                 inventoryChanged |= ProcessInventoryChanges(
-                    *g_scrollRegistry, "ScrollRegistry"sv, player, inventory, liveScrolls);
+                    *g_scrollRegistry, "ScrollRegistry"sv, player, inventory, liveScrolls, scrollRegisterNew);
                 g_registryTimers.scrollDelta.Reset(now);
             }
 
@@ -400,22 +426,24 @@ static void MaintainRegistries(RE::PlayerCharacter* player,
             bool needsCharge = g_registryTimers.weaponCharge.IsDue(now, Config::WEAPON_REFRESH_INTERVAL_MS);
             // A weapon that just left the inventory (WeaponDepartureListener)
             // reconciles now, not at the next 30 s tick.
-            const bool reconcileRequested = g_weaponRegistry->TakeReconcileRequest();
-            // 0.24.62: one that just ARRIVED reconciles now too, at most once
-            // per kArrivalSpacingMs after the last weapon reconcile
-            // (core/WeaponArrival.h): the reconcile adds it, the page is
-            // marked dirty below, and this tick's pipeline gathers it.
-            const auto msSinceReconcile = std::chrono::duration_cast<std::chrono::milliseconds>(
-                now - g_registryTimers.weaponReconcile.lastRun).count();
-            const bool arrivalDue = Huginn::Core::WeaponArrival::ArrivalReconcileDue(
-                g_weaponRegistry->ArrivalRequested(), static_cast<std::int64_t>(msSinceReconcile));
-            bool needsReconcile = reconcileRequested || arrivalDue ||
-                g_registryTimers.weaponReconcile.IsDue(now, Config::WEAPON_RECONCILE_INTERVAL_MS);
-            if (needsReconcile) {
-                // Any reconcile reads what arrived: take the request BEFORE
-                // the scan, so an arrival during it asks again.
+            // 0.24.62: one that just ARRIVED (or ammo of a type not tracked)
+            // reconciles now too, unless a weapon reconcile ran less than
+            // kArrivalSpacingMs ago by the timer's stamp (core/
+            // InventoryArrival.h PlanWeaponTick): the reconcile adds it, the
+            // page is marked dirty below, and this tick's pipeline gathers it.
+            // Any reconcile takes the arrival flag, BEFORE the scan, so an
+            // arrival during it asks again.
+            const auto weaponPlan = Core::InventoryArrival::PlanWeaponTick({
+                .departureRequested = g_weaponRegistry->TakeReconcileRequest(),
+                .arrivalPending = g_weaponRegistry->ArrivalRequested(),
+                .msSinceReconcile = static_cast<std::int64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                    now - g_registryTimers.weaponReconcile.lastRun).count()),
+                .intervalDue = g_registryTimers.weaponReconcile.IsDue(now, Config::WEAPON_RECONCILE_INTERVAL_MS),
+            });
+            if (weaponPlan.takeArrival) {
                 (void)g_weaponRegistry->TakeArrivalRequest();
             }
+            bool needsReconcile = weaponPlan.reconcile;
             if (needsCharge || needsReconcile) {
                 Huginn_ZONE_NAMED("WeaponRegistry::Refresh");
                 auto equipped = [&] {

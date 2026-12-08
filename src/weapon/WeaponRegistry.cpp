@@ -1465,6 +1465,12 @@ namespace Huginn::Weapon
       return m_ammo.size();
    }
 
+   bool WeaponRegistry::TracksAmmo(RE::FormID formID) const
+   {
+      std::shared_lock lock(m_mutex);
+      return m_ammoIndex.contains(formID);
+   }
+
    std::vector<InventoryWeapon> WeaponRegistry::GetAllWeapons() const
    {
       std::shared_lock lock(m_mutex);

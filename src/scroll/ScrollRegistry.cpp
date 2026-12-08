@@ -74,8 +74,15 @@ namespace Huginn::Scroll
       return RefreshCountsFromScan(ScanPlayerInventory(inventory));
    }
 
+   std::vector<ScrollChangeEvent> ScrollRegistry::RefreshCounts(
+      RE::PlayerCharacter* player, const Util::InventoryItemMap& inventory, bool registerNew)
+   {
+      if (!player) return {};
+      return RefreshCountsFromScan(ScanPlayerInventory(inventory), registerNew);
+   }
+
    std::vector<ScrollChangeEvent> ScrollRegistry::RefreshCountsFromScan(
-      const std::vector<std::pair<RE::ScrollItem*, int32_t>>& currentInventory)
+      const std::vector<std::pair<RE::ScrollItem*, int32_t>>& currentInventory, bool registerNew)
    {
       SCOPED_TIMER("ScrollRegistry::RefreshCounts");
 
@@ -117,6 +124,38 @@ namespace Huginn::Scroll
            invScroll.data.name,
            delta > 0 ? "+" : "",
            delta);
+      }
+      }
+
+      // 0.24.62: an arrival (core/InventoryArrival.h): register the scrolls
+      // this scan found untracked, as ReconcileScrolls' step 1 does, after the
+      // count pass so a new entry is not also compared. Each is reported as
+      // an acquisition, which the update loop takes as "the page changed".
+      if (registerNew) {
+      size_t added = 0;
+      for (const auto& [scroll, count] : currentInventory) {
+        if (!scroll) continue;
+        const RE::FormID formID = scroll->GetFormID();
+        if (m_formIDIndex.contains(formID)) continue;
+        if (m_entries.size() >= Config::MAX_TRACKED_ITEMS) {
+           logger::warn("Scroll registry at max capacity, cannot add new scrolls"sv);
+           break;
+        }
+        AddScroll(scroll, count);
+        ++added;
+        const auto it = m_formIDIndex.find(formID);
+        if (it != m_formIDIndex.end()) {
+           changes.push_back(ScrollChangeEvent{
+              .formID = formID,
+              .name = m_entries[it->second].data.name,
+              .delta = count
+           });
+        }
+        logger::debug("[ScrollRegistry] Added new scroll: {} x{} (arrival)"sv, scroll->GetName(), count);
+      }
+      if (added > 0) {
+        logger::info("[ScrollRegistry] Arrival: +{} scroll(s) registered by the delta scan, total: {}"sv,
+           added, m_entries.size());
       }
       }
 

@@ -87,6 +87,29 @@ namespace Huginn::Scroll
          RE::PlayerCharacter* player, const Util::InventoryItemMap& inventory);
 
       /**
+       * @brief As above; with registerNew, the scan also adds the scrolls it
+       *        finds untracked (0.24.62, core/InventoryArrival.h), each
+       *        reported as an acquisition (delta = its count) so the caller
+       *        marks the page dirty. Adds only: removals stay with the 30 s
+       *        reconcile.
+       */
+      std::vector<ScrollChangeEvent> RefreshCounts(
+         RE::PlayerCharacter* player, const Util::InventoryItemMap& inventory, bool registerNew);
+
+      /// 0.24.62: a scroll ARRIVED in the player's inventory
+      /// (WeaponDepartureListener, the container-change sink). The next delta
+      /// scan registers what it finds untracked
+      /// (core::InventoryArrival::PlanDeltaScan). One flag; taken by the scan
+      /// before it runs; cleared at kPreLoadGame.
+      void RequestArrivalScan() noexcept { m_arrivalRequested.store(true, std::memory_order_relaxed); }
+      [[nodiscard]] bool ArrivalRequested() const noexcept { return m_arrivalRequested.load(std::memory_order_relaxed); }
+      [[nodiscard]] bool TakeArrivalRequest() noexcept
+      {
+         return m_arrivalRequested.exchange(false, std::memory_order_relaxed);
+      }
+      void ClearArrivalRequest() noexcept { m_arrivalRequested.store(false, std::memory_order_relaxed); }
+
+      /**
        * @brief Full scroll reconciliation (call at 30s intervals)
        * @return Number of scrolls added or removed
        */
@@ -127,7 +150,7 @@ namespace Huginn::Scroll
 
       // Shared delta-diff tail for the RefreshCounts overloads.
       std::vector<ScrollChangeEvent> RefreshCountsFromScan(
-         const std::vector<std::pair<RE::ScrollItem*, int32_t>>& currentInventory);
+         const std::vector<std::pair<RE::ScrollItem*, int32_t>>& currentInventory, bool registerNew = false);
 
       // Add scroll to registry. Assumes m_mutex held by caller.
       void AddScroll(RE::ScrollItem* scroll, int32_t count);
@@ -137,5 +160,8 @@ namespace Huginn::Scroll
 
       // Scroll classifier instance (storage/index/mutex/isLoading live in the base).
       ScrollClassifier m_classifier;
+
+      // Set from the game's event thread (RequestArrivalScan), taken on the update thread
+      std::atomic<bool> m_arrivalRequested{ false };
    };
 }
