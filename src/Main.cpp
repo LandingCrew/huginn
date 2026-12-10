@@ -859,6 +859,13 @@ void MessageHandler(SKSE::MessagingInterface::Message* a_msg)
         Input::HandEquipGate::GetSingleton().Drop("a save is loading", /*force=*/true);  // 0.24.26
         Input::HandEquipGate::GetSingleton().ClearMenus();  // the hook does not run through the load
         Learning::SelectionLogV3::OnLoadStarting();   // R4: no extra-list reads through the load
+        // 0.24.62: no request survives the load (core/InventoryArrival.h). A
+        // weapon request left set would run a degraded reconcile in the
+        // post-load window and its timer stamp would cancel the primed retry;
+        // the load rebuilds or reconciles the item and scroll registries anyway.
+        if (g_weaponRegistry) g_weaponRegistry->ClearRequests();
+        if (g_itemRegistry) g_itemRegistry->ClearArrivalRequest();
+        if (g_scrollRegistry) g_scrollRegistry->ClearArrivalRequest();
         break;
     case SKSE::MessagingInterface::kNewGame:
         logger::info("New game started"sv);

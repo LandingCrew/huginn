@@ -68,14 +68,14 @@ namespace Huginn::Scroll
    // Shared item+scroll inventory pass (UpdateLoop): reuse a pre-scanned inventory
    // map instead of running a second GetInventorySafe traversal.
    std::vector<ScrollChangeEvent> ScrollRegistry::RefreshCounts(
-      RE::PlayerCharacter* player, const Util::InventoryItemMap& inventory)
+      RE::PlayerCharacter* player, const Util::InventoryItemMap& inventory, bool registerNew)
    {
       if (!player) return {};
-      return RefreshCountsFromScan(ScanPlayerInventory(inventory));
+      return RefreshCountsFromScan(ScanPlayerInventory(inventory), registerNew);
    }
 
    std::vector<ScrollChangeEvent> ScrollRegistry::RefreshCountsFromScan(
-      const std::vector<std::pair<RE::ScrollItem*, int32_t>>& currentInventory)
+      const std::vector<std::pair<RE::ScrollItem*, int32_t>>& currentInventory, bool registerNew)
    {
       SCOPED_TIMER("ScrollRegistry::RefreshCounts");
 
@@ -117,6 +117,40 @@ namespace Huginn::Scroll
            invScroll.data.name,
            delta > 0 ? "+" : "",
            delta);
+      }
+      }
+
+      // 0.24.62: an arrival (core/InventoryArrival.h): register the scrolls
+      // this scan found untracked, as ReconcileScrolls' step 1 does, after the
+      // count pass so a new entry is not also compared. Each is reported as
+      // an acquisition, which the update loop takes as "the page changed".
+      if (registerNew) {
+      using Core::InventoryArrival::AddStop;
+      const size_t before = m_entries.size();
+      const AddStop stop = Core::InventoryArrival::RegisterUntracked(currentInventory,
+        [&](const std::pair<RE::ScrollItem*, int32_t>& sc) {
+           return !sc.first || m_formIDIndex.contains(sc.first->GetFormID());
+        },
+        [&] { return m_entries.size(); }, Config::MAX_TRACKED_ITEMS,
+        [&](const std::pair<RE::ScrollItem*, int32_t>& sc) {
+           RE::ScrollItem* scroll = sc.first;
+           const RE::FormID formID = scroll->GetFormID();
+           AddScroll(scroll, sc.second);
+           const auto it = m_formIDIndex.find(formID);
+           if (it == m_formIDIndex.end()) return;   // AddScroll declined it
+           changes.push_back(ScrollChangeEvent{
+              .formID = formID,
+              .name = m_entries[it->second].data.name,
+              .delta = sc.second
+           });
+           logger::debug("[ScrollRegistry] Added new scroll: {} x{} (arrival)"sv, scroll->GetName(), sc.second);
+        });
+      if (m_capacityWarn.ShouldWarn(m_entries.size() >= Config::MAX_TRACKED_ITEMS, stop == AddStop::Full)) {
+        logger::warn("Scroll registry at max capacity ({}), cannot add new scrolls"sv, Config::MAX_TRACKED_ITEMS);
+      }
+      if (const size_t added = m_entries.size() - before; added > 0) {
+        logger::info("[ScrollRegistry] Arrival: +{} scroll(s) registered by the delta scan, total: {}"sv,
+           added, m_entries.size());
       }
       }
 
@@ -172,7 +206,10 @@ namespace Huginn::Scroll
       if (it == m_formIDIndex.end()) {
         // Check capacity limit
         if (m_entries.size() >= Config::MAX_TRACKED_ITEMS) {
-           logger::warn("Scroll registry at max capacity, cannot add new scrolls"sv);
+           if (m_capacityWarn.ShouldWarn(true, true)) {
+              logger::warn("Scroll registry at max capacity ({}), cannot add new scrolls"sv,
+                 Config::MAX_TRACKED_ITEMS);
+           }
            break;
         }
 
@@ -213,6 +250,9 @@ namespace Huginn::Scroll
         scrollsRemoved++;
       }
       }
+
+      // The removals may have made room: re-arm the capacity warning.
+      (void)m_capacityWarn.ShouldWarn(m_entries.size() >= Config::MAX_TRACKED_ITEMS, false);
 
       // STEP 3: Update previousCount snapshot for all remaining scrolls
       for (auto& invScroll : m_entries) {

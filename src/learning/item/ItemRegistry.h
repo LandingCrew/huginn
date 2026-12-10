@@ -2,6 +2,7 @@
 
 #include "ItemData.h"
 #include "ItemClassifier.h"
+#include "core/InventoryArrival.h"    // CapacityLatch (0.24.62)
 #include "registry/FormRegistry.h"       // Huginn::Registry::FormRegistry core (finding #8)
 #include "util/InventoryUtil.h"          // Util::InventoryItemMap (shared inventory scan)
 
@@ -168,10 +169,29 @@ namespace Huginn::Item
        * @param player    Pre-fetched player pointer (null-check only)
        * @param inventory Shared inventory map (may contain non-alchemy/soulgem
        *                  entries, e.g. scrolls — they are ignored by type check)
+       * @param registerNew An arrival is pending (0.24.62,
+       *        core/InventoryArrival.h): the scan also adds the forms it finds
+       *        untracked, each reported as an acquisition (delta = its count)
+       *        so the caller marks the page dirty. Adds only: removals stay
+       *        with the 30 s reconcile.
        * @note Lets the update loop run ONE GetInventorySafe pass for items + scrolls
        */
       std::vector<ItemChangeEvent> RefreshCounts(
-         RE::PlayerCharacter* player, const Util::InventoryItemMap& inventory);
+         RE::PlayerCharacter* player, const Util::InventoryItemMap& inventory, bool registerNew);
+
+      /// 0.24.62: an alchemy item or soul gem ARRIVED in the player's
+      /// inventory (WeaponDepartureListener, the container-change sink). The
+      /// next delta scan registers what it finds untracked
+      /// (core::InventoryArrival::PlanDeltaScan): a new potion is a candidate
+      /// within 500 ms instead of up to 30 s later. One flag; taken by the
+      /// scan before it runs; cleared at kPreLoadGame.
+      void RequestArrivalScan() noexcept { m_arrivalRequested.store(true, std::memory_order_relaxed); }
+      [[nodiscard]] bool ArrivalRequested() const noexcept { return m_arrivalRequested.load(std::memory_order_relaxed); }
+      [[nodiscard]] bool TakeArrivalRequest() noexcept
+      {
+         return m_arrivalRequested.exchange(false, std::memory_order_relaxed);
+      }
+      void ClearArrivalRequest() noexcept { m_arrivalRequested.store(false, std::memory_order_relaxed); }
 
       /**
        * @brief Full item reconciliation (call at 30s intervals)
@@ -271,7 +291,16 @@ namespace Huginn::Item
       /**
        * @brief Shared delta-diff tail for both RefreshCounts overloads.
        */
-      std::vector<ItemChangeEvent> RefreshCountsFromScan(const InventoryScanResult& scanResult);
+      std::vector<ItemChangeEvent> RefreshCountsFromScan(const InventoryScanResult& scanResult,
+                                                         bool registerNew = false);
+
+      /**
+       * @brief Add the scanned forms the registry does not hold (the
+       *        reconcile's adds; the delta scan's on an arrival). Assumes
+       *        m_mutex held. Appends an acquisition event per add if `added`.
+       * @return Number of forms added
+       */
+      size_t AddUntrackedLocked(const InventoryScanResult& scanResult, std::vector<ItemChangeEvent>* added);
 
       /**
        * @brief Add item to registry
@@ -311,6 +340,11 @@ namespace Huginn::Item
       // 500ms, so the soul level behind it has to travel the same path or a gem
       // filled by Soul Trap would rank on a stale value until the 30s reconcile.
       std::unordered_map<RE::FormID, int32_t> m_scanSoulLevels;
+
+      // Set from the game's event thread (RequestArrivalScan), taken on the update thread
+      std::atomic<bool> m_arrivalRequested{ false };
+      // The capacity warning, once per time the registry fills (under m_mutex)
+      Core::InventoryArrival::CapacityLatch m_capacityWarn;
 
       // Torches from the last scan (under m_mutex), and whether that list
       // changed since the update loop last asked (so a torch picked up in a
