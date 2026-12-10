@@ -99,7 +99,8 @@ namespace Huginn::Apparel
             if (form && form->GetFormType() == RE::FormType::Armor) {
                 if (left) {
                     g_apparelRegistry->RequestReconcile();
-                } else {
+                } else if (Learning::SelectionLogV3::IsInventoryExtraReadable()) {
+                    // As WeaponDepartureListener: what a load brings, its own passes read.
                     g_apparelRegistry->RequestArrivalReconcile();
                 }
             }

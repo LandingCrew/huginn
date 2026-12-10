@@ -643,8 +643,8 @@ static void OnDataLoaded()
             Learning::SelectionTracker::GetSingleton().Select(
                 formID, Learning::EquipSource::Wheeler, "Huginn wheel");
         },
-        .withdrawSelection = [](RE::FormID formID) {
-            Learning::SelectionTracker::GetSingleton().Withdraw(formID, "Remembrance swap-back");
+        .withdrawSelection = [](RE::FormID formID, std::string_view why) {
+            Learning::SelectionTracker::GetSingleton().Withdraw(formID, why);
         },
         .noteOwnWheelPick = [](RE::FormID formID) {
             Learning::PlayerInputGate::GetSingleton().NoteOwnWheelPick(formID);
@@ -682,7 +682,7 @@ static void OnDataLoaded()
             Slot::SlotLocker::GetSingleton().RestartLocks();
             Slot::SlotAllocator::GetSingleton().MarkPageDirty();
         },
-        .noteSlotActivated = [](size_t pageIndex, size_t slotIndex, RE::FormID formID) {
+        .noteSlotActivated = [](size_t pageIndex, size_t slotIndex, RE::FormID formID) -> std::string_view {
             // Every Huginn-wheel activation is a slot press, potions included.
             // Key age only for the displayed page: SlotLocker tracks that one.
             auto& allocator = Slot::SlotAllocator::GetSingleton();
@@ -700,7 +700,12 @@ static void OnDataLoaded()
             // Worn things only; a potion or soul gem displaces nothing.
             auto* form = RE::TESForm::LookupByID(formID);
             if (!form) {
-                return false;
+                return {};
+            }
+            // 0.24.64: the armour skill gear took off, put back.
+            if (form->Is(RE::FormType::Armor)) {
+                return g_apparelRegistry && g_apparelRegistry->IsPutBackPress(formID, 0)
+                    ? Apparel::kPutBackUndo : std::string_view{};
             }
             Slot::Remembrance::Kind kind;
             if (form->Is(RE::FormType::Weapon) || form->Is(RE::FormType::Spell) ||
@@ -709,9 +714,10 @@ static void OnDataLoaded()
             } else if (form->Is(RE::FormType::Ammo)) {
                 kind = Slot::Remembrance::Kind::Ammo;
             } else {
-                return false;
+                return {};
             }
-            return Slot::Remembrance::GetSingleton().OnSlotActivated(pageIndex, slotIndex, formID, kind);
+            return Slot::Remembrance::GetSingleton().OnSlotActivated(pageIndex, slotIndex, formID, kind)
+                ? "Remembrance swap-back"sv : std::string_view{};
         },
     });
 
@@ -865,6 +871,7 @@ void MessageHandler(SKSE::MessagingInterface::Message* a_msg)
         if (g_weaponRegistry) g_weaponRegistry->ClearRequests();
         if (g_itemRegistry) g_itemRegistry->ClearArrivalRequest();
         if (g_scrollRegistry) g_scrollRegistry->ClearArrivalRequest();
+        if (g_apparelRegistry) g_apparelRegistry->ClearRequests();
         break;
     case SKSE::MessagingInterface::kNewGame:
         logger::info("New game started"sv);

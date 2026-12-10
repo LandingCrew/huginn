@@ -4,18 +4,20 @@
 // GEAR PUT-BACK (0.24.64) -- the armour that skill gear took off
 // =============================================================================
 // Skill gear (core/SkillGear.h) that goes on takes something off. Once none of
-// its skills has been in hand for kIdleMs, the piece it took off is offered
-// back, until the gear comes off, the piece goes back on, or it leaves the
-// inventory.
+// its skills is held (HeldSkills: for kIdleMs), the piece it took off is
+// offered back, until the gear comes off, the piece goes back on, or it leaves
+// the inventory. When one piece of gear takes off two (a hood and a circlet),
+// the first to go back on takes the gear off, so only that one comes back.
 //
 // The two offers cannot trade places forever: skill gear is offered only with
-// one of its skills in hand, what it took off only with none, and putting that
-// back on remembers nothing (the undo). Tests: tests/core/GearPutBackTests.cpp.
+// one of its skills held, what it took off only with none, and putting that
+// back on remembers nothing (the undo). Tests: tests/core/SkillGearTests.cpp.
 //
 // The engine's unequip and equip events come in either order, so a piece came
 // off "for" another when the two events are within kPairMs and their biped slots
 // overlap. A replaced piece of skill gear hands on what IT took off: the plain
-// armour under both stays the one to go back to.
+// armour under both stays the one to go back to. Skill gear replaced by gear
+// for the same skills is outgrown, and not remembered.
 //
 // Not thread-safe (apparel/ApparelRegistry holds the lock). Times are
 // milliseconds on one steady clock. Pure: standard library only
@@ -33,7 +35,6 @@
 namespace Huginn::Core::SkillGear
 {
     inline constexpr std::int64_t kPairMs = 1500;   // an off and an on this close are one swap
-    inline constexpr std::int64_t kIdleMs = 2000;   // swapping weapons flickers: no skill for this long
 
     struct Piece
     {
@@ -79,33 +80,32 @@ namespace Huginn::Core::SkillGear
                 if (pair.end != End::BackOn && SameStack(pair.off, p)) {
                     pair.end = End::BackOn;
                     pair.endedMs = nowMs;
-                    pair.due = false;
                     notes_.push_back({ What::BackOn, pair.gear, pair.off });
                 }
                 else if (pair.end == End::GearOff && SameStack(pair.gear, p)) {   // off and on again
                     pair.end = End::None;
-                    pair.lastInHandMs = nowMs;
+                    pair.sinceMs = nowMs;
+                    pair.due = false;
                 }
             }
             std::erase_if(offs_, [&](const Event& e) { return SameStack(e.piece, p); });
             const auto displaced = offs_;
             std::erase_if(offs_, [&](const Event& e) { return Conflict(e.piece.slots, p.slots); });
             for (const auto& e : displaced) {
-                if (Conflict(e.piece.slots, p.slots)) Displaced(p, skills, e.piece, nowMs);
+                if (Conflict(e.piece.slots, p.slots)) Displaced({ p, skills }, e, nowMs);
             }
             Push(ons_, { p, skills, nowMs });
         }
 
         /// A piece came off.
-        void OnUnequip(const Piece& p, std::int64_t nowMs)
+        void OnUnequip(const Piece& p, Mask skills, std::int64_t nowMs)
         {
             Prune(nowMs);
             for (auto& pair : pairs_) {
                 if (pair.end == End::None && SameStack(pair.gear, p)) {
                     // Kept for kPairMs: what replaces it may be more skill gear.
                     pair.end = End::GearOff;
-                    pair.endedMs = nowMs;
-                    pair.due = false;
+                    pair.endedMs = nowMs;   // `due` stays, for IsUndo
                 }
             }
             std::erase_if(ons_, [&](const Event& e) { return SameStack(e.piece, p); });
@@ -114,21 +114,23 @@ namespace Huginn::Core::SkillGear
             for (const auto& e : ons) {
                 if (!Conflict(e.piece.slots, p.slots)) continue;
                 explained = true;
-                Displaced(e.piece, e.skills, p, nowMs);
+                Displaced(e, { p, skills }, nowMs);
             }
-            if (!explained) Push(offs_, { p, 0, nowMs });
+            if (!explained) Push(offs_, { p, skills, nowMs });
         }
 
-        /// Every tick: the skills in hand now. True when a piece became due or
-        /// stopped being due (the page changes).
-        bool Tick(Mask inHand, std::int64_t nowMs)
+        /// Every tick: the skills held (HeldSkills). True when a piece became
+        /// due or stopped being due (the page changes).
+        bool Tick(Mask held, std::int64_t nowMs)
         {
             Prune(nowMs);
+            held_ = held;
             bool changed = false;
             for (auto& pair : pairs_) {
                 if (pair.end != End::None) continue;
-                if ((pair.skills & inHand) != 0) pair.lastInHandMs = nowMs;
-                const bool due = nowMs - pair.lastInHandMs >= kIdleMs;
+                // Not within kIdleMs of the swap either: gear put on from a
+                // menu, its weapon still to come.
+                const bool due = (pair.skills & held) == 0 && nowMs - pair.sinceMs >= kIdleMs;
                 changed |= due != pair.due;
                 pair.due = due;
             }
@@ -154,6 +156,17 @@ namespace Huginn::Core::SkillGear
             });
         }
 
+        /// Is a press on this piece putting it back, rather than a pick? Also
+        /// just after it went on: Wheeler equips before it says so. Not while
+        /// it fortifies a skill held: then it is offered in its own right.
+        [[nodiscard]] bool IsUndo(std::uint32_t form, std::uint16_t uid, std::int64_t nowMs) const noexcept
+        {
+            return std::ranges::any_of(pairs_, [&](const Pair& p) {
+                if (!p.due || (p.offSkills & held_) != 0 || !SameStack(p.off.form, p.off.uid, form, uid)) return false;
+                return p.end == End::None || (p.end == End::BackOn && nowMs - p.endedMs <= kPairMs);
+            });
+        }
+
         /// Is this a piece some skill gear took off (due or not)?
         [[nodiscard]] bool Remembers(std::uint32_t form, std::uint16_t uid) const noexcept
         {
@@ -168,6 +181,7 @@ namespace Huginn::Core::SkillGear
             ons_.clear();
             offs_.clear();
             notes_.clear();
+            held_ = 0;
         }
 
         /// What happened since the last call, for the log.
@@ -180,7 +194,8 @@ namespace Huginn::Core::SkillGear
             Piece gear;
             Mask skills = 0;
             Piece off;
-            std::int64_t lastInHandMs = 0;
+            Mask offSkills = 0;
+            std::int64_t sinceMs = 0;   // when the gear went on
             End end = End::None;        // ended pairs stay kPairMs: the swap's other event may be late
             std::int64_t endedMs = 0;
             bool due = false;
@@ -200,9 +215,12 @@ namespace Huginn::Core::SkillGear
             to.push_back(std::move(item));
         }
 
-        /// `off` came off because `gear` went on.
-        void Displaced(const Piece& gear, Mask skills, const Piece& off, std::int64_t nowMs)
+        /// `offEvent`'s piece came off because `gearEvent`'s went on.
+        void Displaced(const Event& gearEvent, const Event& offEvent, std::int64_t nowMs)
         {
+            const Piece& gear = gearEvent.piece;
+            const Piece& off = offEvent.piece;
+            const Mask skills = gearEvent.skills;
             if (skills == 0 || SameStack(gear, off)) return;
             for (const auto& pair : pairs_) {
                 // The put-back itself, or a doubled event: nothing to remember.
@@ -214,14 +232,16 @@ namespace Huginn::Core::SkillGear
                 if (pair.end == End::BackOn || !SameStack(pair.gear, off) || !Conflict(pair.off.slots, gear.slots)) continue;
                 pair.gear = gear;
                 pair.skills = skills;
-                pair.lastInHandMs = nowMs;
+                pair.sinceMs = nowMs;
                 pair.end = End::None;
                 pair.due = false;
                 notes_.push_back({ What::Remembered, gear, pair.off });
                 carried = true;
             }
             if (carried) return;
-            Push(pairs_, Pair{ .gear = gear, .skills = skills, .off = off, .lastInHandMs = nowMs });
+            const Mask offSkills = offEvent.skills;
+            if (offSkills != 0 && (offSkills & ~skills) == 0) return;   // outgrown
+            Push(pairs_, Pair{ .gear = gear, .skills = skills, .off = off, .offSkills = offSkills, .sinceMs = nowMs });
             notes_.push_back({ What::Remembered, gear, off });
         }
 
@@ -240,5 +260,6 @@ namespace Huginn::Core::SkillGear
         std::vector<Pair> pairs_;
         std::vector<Event> ons_, offs_;   // the last kPairMs
         std::vector<Note> notes_;
+        Mask held_ = 0;
     };
 }

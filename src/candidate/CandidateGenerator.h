@@ -279,7 +279,7 @@ namespace Huginn::Candidate
         void GatherApparelCandidates(
             std::vector<CandidateVariant>& out,
             const State::PlayerActorState& player,
-            Core::SkillGear::Mask skillsInHand);
+            const Core::Gate::Inputs& gates);
 
         void GatherTorchCandidates(
             std::vector<CandidateVariant>& out,

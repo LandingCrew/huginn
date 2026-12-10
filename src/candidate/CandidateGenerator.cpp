@@ -154,7 +154,7 @@ namespace Huginn::Candidate
         { Huginn_ZONE_NAMED("Gather::Weapons");   GatherWeaponCandidates(m_gatherBuffer, player); }
         { Huginn_ZONE_NAMED("Gather::Ammo");      GatherAmmoCandidates(m_gatherBuffer, player); }
         { Huginn_ZONE_NAMED("Gather::SoulGems");  GatherSoulGemCandidates(m_gatherBuffer, player); }
-        { Huginn_ZONE_NAMED("Gather::Apparel");   GatherApparelCandidates(m_gatherBuffer, player, gates.skillsInHand); }
+        { Huginn_ZONE_NAMED("Gather::Apparel");   GatherApparelCandidates(m_gatherBuffer, player, gates); }
         { Huginn_ZONE_NAMED("Gather::Torches");   GatherTorchCandidates(m_gatherBuffer, player); }
 
         // Kept whole for FindGathered: the filters below move survivors out of
@@ -469,8 +469,9 @@ namespace Huginn::Candidate
     void CandidateGenerator::GatherApparelCandidates(
         std::vector<CandidateVariant>& out,
         const State::PlayerActorState& player,
-        Core::SkillGear::Mask skillsInHand)
+        const Core::Gate::Inputs& gates)
     {
+        const auto skillsInHand = gates.skillsInHand;
         (void)player;
 
         if (!m_apparelRegistry) {
@@ -507,16 +508,17 @@ namespace Huginn::Candidate
         // Element-wise per craft rather than on the single strongest magnitude:
         // a worn Fortify Smithing ring must not block a Fortify Alchemy one.
         std::array<Apparel::CraftMagnitudes, Apparel::APPAREL_SLOT_COUNT> wornBySlot{};
-        struct WornSkillGear
+        struct WornGear
         {
             uint32_t slots;
             float value;   // over the skills in hand
+            bool station;  // for the craft of the station up
         };
-        std::vector<WornSkillGear> wornSkillGear;
+        std::vector<WornGear> wornGear;
         m_apparelRegistry->ForEachApparel([&](const Apparel::InventoryApparel& apparel) {
-            if (const float value = apparel.data.skills.Over(skillsInHand);
-                value > 0.0f && (apparel.isEquipped || apparel.wornCopy)) {
-                wornSkillGear.push_back({ apparel.data.bipedSlots, value });
+            if (apparel.isEquipped || apparel.wornCopy) {
+                wornGear.push_back({ apparel.data.bipedSlots, apparel.data.skills.Over(skillsInHand),
+                    CraftsOf(apparel.data.magnitudes).Has(gates.station) });
             }
             if (!apparel.isEquipped) return;
             auto& worn = wornBySlot[static_cast<size_t>(apparel.data.slot)];
@@ -537,14 +539,15 @@ namespace Huginn::Candidate
             // this entry's own key counts as one. Not in hand: gathered all the
             // same, so the filter drops it with its reason.
             const auto skills = apparel.data.skills.Skills();
-            bool skillBeats = false;
-            if ((skills & skillsInHand) != 0) {
-                float worn = 0.0f;
-                for (const auto& w : wornSkillGear) {
-                    if (Core::SkillGear::Conflict(w.slots, apparel.data.bipedSlots)) worn += w.value;
-                }
-                skillBeats = Core::SkillGear::BeatsWorn(apparel.data.skills, skillsInHand, worn);
+            float wornValue = 0.0f;
+            bool overStationGear = false;
+            for (const auto& w : wornGear) {
+                if (!Core::SkillGear::Conflict(w.slots, apparel.data.bipedSlots)) continue;
+                wornValue += w.value;
+                overStationGear |= w.station;
             }
+            const bool skillBeats = (skills & skillsInHand) != 0 &&
+                Core::SkillGear::BeatsWorn(apparel.data.skills, skillsInHand, wornValue);
             const bool putBack = m_apparelRegistry->IsPutBackDue(apparel.data.formID, apparel.data.uniqueID);
 
             // Craft gear. Unknown and Other lump unrelated body slots under one value, so a
@@ -578,6 +581,7 @@ namespace Huginn::Candidate
             candidate.craftBeatsWorn = craftBeats;
             candidate.skillBeatsWorn = skillBeats;
             candidate.putBack = putBack;
+            candidate.overStationGear = overStationGear;
             out.push_back(std::move(candidate));
             ++gathered;
         });

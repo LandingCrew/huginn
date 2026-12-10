@@ -15,6 +15,16 @@
 
 namespace Huginn::Candidate
 {
+    /// The crafts a piece fortifies, as Core::Gate reads them.
+    [[nodiscard]] inline Core::Gate::Crafts CraftsOf(const Apparel::CraftMagnitudes& m) noexcept
+    {
+        return Core::Gate::Crafts{
+            .smithing = m.Fortifies(Apparel::CraftSkill::Smithing),
+            .enchanting = m.Fortifies(Apparel::CraftSkill::Enchanting),
+            .alchemy = m.Fortifies(Apparel::CraftSkill::Alchemy),
+        };
+    }
+
     /**
      * @brief Statistics tracking for filter operations.
      *

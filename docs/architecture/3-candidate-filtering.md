@@ -44,13 +44,17 @@ survivors in this order.
   skill gear by biped slots (its magnitudes over the skills in hand, against
   the summed ones of every worn piece it would take off; plain armour counts
   0). Skill gear whose skill is not in hand is gathered for its drop reason.
+  At a station neither skill gear nor a put-back takes off a worn piece for
+  that station's craft.
 - **What skill gear took off is offered back** (0.24.64,
   [`core/GearPutBack.h`](../../src/core/GearPutBack.h)): when skill gear goes
   on, by any route, the armour that came off with it (biped slots overlap,
   within 1.5 s) is remembered, and is a candidate once none of the gear's
   skills has been in hand for 2 s. It ranks on its own μ. It ends when the gear
   comes off, the piece goes back on or leaves the inventory; skill gear
-  replaced by skill gear hands on the plain piece under both. Session only:
+  replaced by skill gear hands on the plain piece under both (and gear for the
+  same skills is not remembered itself). Pressing it is an undo and teaches
+  nothing. Session only:
   forgotten on a load and by `hg reset all`. Log: `[PutBack]`.
 - Torches are a distinct source and variant, with equipped/count checks.
 
@@ -109,7 +113,7 @@ from [`context/ContextFacts.h`](../../src/context/ContextFacts.h).
 | `no_follower` | A spell/scroll targets others, with neither a nearby follower nor an ally in the crosshair |
 | `no_ally_aimed` | A spell/scroll targets others without held ally aim; restore-health spells also pass for `allyDown` (a teammate a heal can work on, within `fCriticalAllyHealthMaxDistance`, down or missing 65%+ of their health; 0.24.56) |
 | `no_workstation` | Craft gear fortifies no craft matching the workstation in the crosshair |
-| `skill_not_in_hand` | Skill gear (0.24.64) with none of the skills it fortifies in hand, by the need vector's loadouts (equipped, not drawn); a piece that is craft gear too passes at its workstation |
+| `skill_not_in_hand` | Skill gear (0.24.64) with none of the skills it fortifies in hand, by the need vector's loadouts (equipped, not drawn; a skill counts for 2 s after it leaves the hands); a piece that is craft gear too passes at its workstation |
 | `not_dark` | A torch is unnecessary under the darkness/light-buff facts |
 | `favorite_suppressed` | A favourite spell or weapon under Suppress mode |
 | `lock_out_of_reach` | An unlock spell/scroll/staff cannot reach the aimed lock's level, or the lock requires a key |

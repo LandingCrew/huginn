@@ -2,6 +2,7 @@
 #include "EquipSettings.h"
 #include "Config.h"
 #include "Globals.h"
+#include "apparel/ApparelRegistry.h"
 #include "core/PressGrace.h"
 #include "learning/EquipSourceTracker.h"
 #include "learning/PipelineStateCache.h"
@@ -1098,6 +1099,11 @@ namespace Huginn::Input
          }
       }
 
+      // The armour skill gear took off, put back (0.24.64): an undo too.
+      // Read before the equip, which ends the offer.
+      const bool pressedPutBack = content.type == UI::SlotContentType::Apparel && g_apparelRegistry &&
+         g_apparelRegistry->IsPutBackPress(content.formID, content.uniqueID);
+
       // A hand equip (0.24.26) goes through the hand equip gate: parked here,
       // equipped on the main thread once the hand(s) are not casting
       // (HandEquipGate.h). "Success" for it below means parked: the press's
@@ -1279,8 +1285,9 @@ namespace Huginn::Input
 
       // A remembered item put back is the player's undo, not a selection --
       // and if its equip event already recorded one, that is withdrawn.
-      if (success && pressedRemembered) {
-         Learning::SelectionTracker::GetSingleton().Withdraw(content.formID, "Remembrance swap-back");
+      if (success && (pressedRemembered || pressedPutBack)) {
+         Learning::SelectionTracker::GetSingleton().Withdraw(content.formID,
+            pressedPutBack ? Apparel::kPutBackUndo : "Remembrance swap-back"sv);
       } else if (success && m_equipCallback) {
          const bool opened = m_equipCallback(content.formID, slotIndex);
          // Only a record this press opened is the gate's to withdraw: a press

@@ -234,6 +234,7 @@ namespace Huginn::Apparel
       ApparelData data;
       bool isEquipped = false;   // Currently worn — filtered out of the candidate pool
       bool wornCopy = false;     // another copy under this key is worn (no uniqueID between them)
+      bool playerEnchanted = false;   // the enchantment is the stack's own, not the base form's
 
       /// 0.24.64: cap(i) of a player-enchanted piece of skill gear, which the
       /// base form's catalog entry knows nothing of. Null otherwise.

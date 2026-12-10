@@ -59,6 +59,36 @@ namespace Huginn::Core::SkillGear
         return m;
     }
 
+    /// The skills in hand, counted for kIdleMs after they leave it: a weapon
+    /// swap passes through empty hands. The one reading both sides use -- the
+    /// gate that offers skill gear and the put-back -- so exactly one holds.
+    inline constexpr std::int64_t kIdleMs = 2000;
+
+    class HeldSkills
+    {
+    public:
+        /// Every tick. @return the skills held.
+        Mask Update(Mask inHand, std::int64_t nowMs) noexcept
+        {
+            for (std::size_t i = 0; i < lastMs_.size(); ++i) {
+                const auto bit = static_cast<Mask>(1u << i);
+                if (inHand & bit) {
+                    lastMs_[i] = nowMs;
+                    held_ |= bit;
+                }
+                else if (nowMs - lastMs_[i] >= kIdleMs) {
+                    held_ &= static_cast<Mask>(~bit);
+                }
+            }
+            return held_;
+        }
+        [[nodiscard]] Mask Held() const noexcept { return held_; }
+
+    private:
+        std::array<std::int64_t, kHandSkills.size()> lastMs_{};
+        Mask held_ = 0;
+    };
+
     /// What a piece adds to each held skill (the enchantment's magnitudes).
     struct Values
     {

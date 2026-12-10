@@ -798,13 +798,12 @@ void OnUpdate(float deltaSeconds)
     // (PipelineCoordinator::GatherState reads NeedMonitor::LatestSignatureHash).
     Needs::NeedMonitor::GetSingleton().Tick(now);
 
-    // 0.24.64: the armour skill gear took off (core/GearPutBack.h). Its 2 s
-    // without the skill is a timer no sensor sees, so it asks for the run; and
-    // for a reconcile, which puts the piece in the registry (next tick).
+    // 0.24.64: the skills held and the armour skill gear took off
+    // (core/SkillGear.h, core/GearPutBack.h). Their 2 s is a timer no sensor
+    // sees, so it asks for the run.
     if (g_apparelRegistry) {
         if (const auto live = Needs::NeedMonitor::GetSingleton().Latest();
-            live && g_apparelRegistry->TickPutBack(Core::SkillGear::InHand(live->vector.value))) {
-            g_apparelRegistry->RequestReconcile();
+            live && g_apparelRegistry->TickSkillGear(Core::SkillGear::InHand(live->vector.value))) {
             Slot::SlotAllocator::GetSingleton().MarkPageDirty();
         }
     }
