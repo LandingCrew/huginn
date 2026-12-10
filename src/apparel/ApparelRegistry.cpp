@@ -306,6 +306,13 @@ namespace Huginn::Apparel
 
    bool ApparelRegistry::IsPutBackPress(RE::FormID formID, uint16_t uniqueID) const
    {
+      {
+         // Craft gear is offered in its own right at its bench: a pick.
+         std::shared_lock lock(m_mutex);
+         for (const auto& a : m_apparel) {
+            if (a.data.formID == formID && a.data.IsCraftRelevant()) return false;
+         }
+      }
       std::lock_guard lock(m_putBackMutex);
       return m_putBack.IsUndo(formID, uniqueID, NowMs());
    }
