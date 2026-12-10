@@ -541,6 +541,157 @@ column for `tools/replay`.
 - `[SlotClassCap]` (debug) logs, on change, which items the cap kept off a page.
   `fClassRepeatDiscount = 1.0` turns it off.
 
+### The effect repeat discount (Regular keys, 0.24.61)
+
+The class cap's classes are coarse (DamageMagic, HealingAny, ...) and allow
+three free, so a page of three frost spells passes it. On the mage's logs
+(2026-10-31..12-06, 14,427 contexts) the top 8 by ranking held three or more
+items of one kind and effect in 53% of contexts and the shown page in 22%,
+mostly three to five frost or fire spells, while the top of the ranking is
+nearly tied (rank 8 to 9: median 0.065 in mu, sd about 1.6). Near-duplicates
+take share mostly from each other (nested logit), so the user's rule
+(2026-12-06) is **the best of each effect before seconds**: on a Regular key,
+an item with `iEffectFreeSlots` (1) items of its cluster standing ahead of it
+in the cluster's order competes at + ln `fEffectRepeatDiscount` (x0.5 on
+exp(score)), then + 2 ln d, and so on (`core/EffectRepeat.h`,
+`core/SlotAllocCore.h` `Engine::DecideEffectTerms`).
+`bEffectRepeatDiscount = 0` or `fEffectRepeatDiscount = 1.0` turns it off
+(0.01 is the least it takes: at 0 the term is -inf, and -inf - -inf is NaN);
+all three are `[SlotLocker]` keys, read by every allocation (`hg reload`, dMenu).
+
+- **The cluster** (`EffectRepeat::KeyOf`, from cap(i), the catalog kind and
+  the primary effect): gear by its type (a weapon's first `weapon_type_*`,
+  ammo's `ammo_arrow` / `ammo_bolt`, armour's first `armour_slot_*`: a fire
+  sword and a frost sword are two swords); everything else (a staff too) by
+  its **primary effect**, the column of its costliest kept effect row -- the
+  game's own per-effect cost, the effect `GetCostliestEffectItem` picks and
+  that sets a spell's school and icon (`Effect::CostliestColumn`, carried on
+  the catalog entry) -- resolved to a column cap(i) holds (a family, or a
+  heal cast at someone else that cap(i) carries as `restore_health_other`, is
+  the largest specific of that family). Not cap(i)'s largest value: cap(i) is
+  a percentile within each column's own population or a presence 1, so a weak
+  rider in a small population outranked the damage (the first draft keyed
+  Eruption by its stagger, with the shock spells; the review, 2026-12-06). An
+  item with no costed row falls back to cap(i)'s largest specific (the
+  `self_harm` family skipped); with no effect, the kind alone (soul gems,
+  torches). The kind is part of the key -- a spell, a scroll, a staff, a
+  potion, a poison and a food are apart -- and so is TargetsOthers (Fire Shell
+  on Target is not a repeat of Fire Shell on Self, as the combat upsert's
+  one-answer rule reads it). Computed once per form lookup
+  (`Effect::FacetsOfForm`, from the facets it already has).
+  On the 2026-12-06 dump, against the draft's key: 71 of 1,066 spells and 34
+  of 315 potions changed cluster; of the 143 spells carrying frost, fire or
+  shock damage, 5 are not keyed by it (the draft: 7) -- the three Encase In
+  Nightmare (soul trap costs more than the shock), Meridia's Light (its light)
+  and Unbounded Freezing (no costed row: the fallback reads its paralysis).
+- **Exempt** (cluster 0: never discounted, never counted): summons (the summon
+  family, bound weapons included) -- pinned for later by the user, a TODO in
+  `core/EffectRepeat.h` -- and an item the catalog has no entry for.
+- **The leader map** (the second review, 2026-12-06). Which item of a
+  cluster is first is the page's memory, not what the page shows and not the
+  scores alone: `PageMemory::effectOrder` (the snapshot's EORD line) keeps
+  the order each cluster's rows stand in, from run to run, whether a row is on
+  the page or not. Each run, before anything is placed, per cluster: the rows
+  it remembers keep their order; rows new to it join at the back -- first the
+  ones a key of the page holds as its seat (key priority order), then the
+  rest best first; then the tiers, top down, each against the best row below
+  it, never a neighbour. The leaders (the first `iEffectFreeSlots`) keep the
+  lead while no row below beats the weakest of them by the lead's margin,
+  ln(1 + `fChallengerMargin`) with the margin clamped to [0.25, 1] (0.405 at
+  the default; `EffectRepeat::LeadMargin`); the best row below that does takes
+  its place and the weakest steps down to the head of the rest, and again;
+  then each place below, one row a tier, the same way. So the leader trails
+  the cluster's best by at most the margin however many twins stand near it
+  (the third review: frost A 3.00, B 3.35, C 3.70 learned in that order kept
+  C, the best, last and most discounted when a row could pass only its
+  neighbour; now C, A, B). Not the challenger rule's
+  per-pair line: two twins share most of their features, so their
+  sigma_Delta is small and the rule's line between them sits near
+  `fChallengerMinGap` (0 by default), and a lead that changes hands re-rates
+  two rows -- up to two keys, where a swap the hold lets through is one. A row
+  is counted when it is a **ranked row** (a candidate, not remembered-only,
+  one per dedup key): on the page or not, equipped or not (the frost spell in
+  the hand is the frost spell the player has), shown by an override or as the
+  wildcard or not. One that is not a ranked row for a while (used up,
+  filtered) keeps its place, uncounted, for `fHomeKeyMemorySec` (at least
+  10 s, `EffectRepeat::kMinAbsenceSec`: at 0 a brief filter would hand the
+  lead to the twin for good), then drops out and comes back new. The leader -- the first `iEffectFreeSlots` -- is at
+  full score, each one behind at its place's term. So the leader keeps its
+  full score through an override pinned on its key (`bPin*ToSlot`), a cast
+  that equips it, the wildcard's seat: read off the page, an HP override on
+  the best frost spell's key made its twin the first of the cluster for good,
+  and the best one came back discounted and lost its key to a fire spell (D
+  5.0, F2 4.7, X 4.38: X, F2, Y; now D, X, Y). A twin whose score wobbles
+  past the leader within the margin re-rates nobody (read off a rank by
+  score, F1 5.00 and F2 4.95 with X 4.25 moved F1's key to X and back).
+  The map starts over on a game load (`SlotAllocator::Reset`), a page switch
+  (`SetCurrentPage`, every page's) and a settings reload (the layout
+  generation every `LoadFromIni` bumps: the memory is not read), and is empty
+  with the discount off. After a page switch the seats remain, and the rows
+  they hold join first, so a leader within the margin of its twin keeps the
+  lead and its key (rebuilt by score, D 5.0 lost its key to twin F2 5.3 on
+  the way back).
+- **Decided once per run.** Every row's term is fixed before the overrides,
+  the hold, the fill, the seating, the rehome and the draw run, and nothing
+  placed or given way during the run re-rates another row: read off the
+  page as the hold went, a holder was weighed as second while its twin still
+  held, gave its key away, and the twin gave way later in the same pass (key A
+  t1 -> X -> Y, key B t2 -> Y -> t2 over two runs, where the plain hold makes
+  one change). So within a run the allocation is the plain one on the scores
+  raw + term, and the property test in `ChallengerRuleTests.cpp` checks exactly
+  that, page for page and seat for seat, on 24,000 passes with scores moving
+  and items leaving and coming back, equipped, shown by pinned overrides and
+  as the cached wildcard; and that every row's place is the one a plain
+  reference of the rule gives it from the raw scores and its own history
+  (window, seats, tiers), every pass, nothing skipped.
+  Between runs a term moves only when its cluster's ranked rows change or a
+  lead changes hands. (The class cap still counts its holders up front in the
+  hold, `holderCap`, and so still counts a holder that gives way later in the
+  same pass; left as it was.)
+- **Through the hold, as the class cap.** **A held second frost spell** holds
+  at its discounted score, mu + ln 0.5; it gives way only to a challenger that
+  clears the challenger rule's line (`fChallengerConfidence`,
+  `fChallengerMinGap`; the fixed margin without beliefs) against that
+  discounted score. With the line at about 0.4-1.7 in mu, a near-tied
+  challenger does not move it: the page changes where a clearly better other
+  effect waits, and on keys freed for any other reason (the fill applies the
+  full discount). A twin arriving within the margin of the leader stands
+  behind it; one clearing it takes the lead.
+- **The wildcard** on its seat and **overrides** are not discounted; **a key
+  with a job** is not either. The seat's displaced row moves over the weakest
+  row **as the page weighs it** (`RehomeFor`: a discounted twin is weaker than
+  a unique effect a little above its raw score), and **the wildcard draw**
+  weighs each row after its term, the cut on the same scale (the leaving row's
+  term, or with the seat empty the lowest ranked row's): the twins the
+  discount just kept off are the best-scored rows not shown, and on raw scores
+  they led the draw and raised the chance of a roll, putting the second frost
+  spell back through the exploration key. A twin well ahead of the cut is
+  still drawn.
+- **Placement only**, like the class cap: ranking, the learner and the
+  selection log keep every item's true score. The memoryless page the combat
+  upsert reads (`core/SlotAllocStateless.h`) applies it too, on the live run's
+  cluster order (`MakeStateless` keeps `effectOrder`, the caller sets it), so
+  an upsert asks for the page the live run de-duplicates: gear has no
+  one-answer rule, and ranked by score alone it asked for a second sword the
+  live page kept behind its leader.
+- **Measured** (offline replay of the stateless page: eight Regular keys with
+  the class cap, on the mage's 14,427 contexts and 1,532 key / wheel picks;
+  the cluster by the primary effect, from the 2026-12-06 dump, for 76% of the
+  rows' forms, cap(i)'s largest specific for the rest; each row's term from
+  its place among the eligible rows of its cluster by score, as a page with
+  no memory decides it): x0.5 with one free cut pages with 3+ of one kind and
+  effect from 29.3% to 2.3% and 2+ from 88% to 47%, and took 57 picked items
+  off the page while putting 25 on (net -2.1 points); menu reach-ins on the
+  page 18 of 175 against 19. x0.25 reached 0.1% / 19% at -5.9 points, x0.75
+  11.2% / 72% at -1.0. Two free at x0.5: 7.8% / 87% at -0.7 points. Picks
+  lean toward what was shown, so the cost is an upper bound; the live page
+  also moves less than the stateless one (the hold, the leader map).
+- `[EffectRepeat]` (debug) logs, on change, which items the discount kept off
+  a page (the row the class cap alone would have placed) and their cluster;
+  `[Hold]` lines print the class cap and effect terms apart and whether the
+  effect decided a give-way; the heartbeat counts the changes it decided as
+  churn cause `effect` (hold churn in `tools/soak/churn_per_press.py`).
+
 ---
 
 ## Slot Priority System

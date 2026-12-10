@@ -217,6 +217,9 @@ namespace Huginn::Core::Facets
         bool melee = false;    // a weapon: a one- or two-handed blade, axe, mace or dagger (the weapon's type)
         bool ranged = false;   // a weapon: bow, crossbow or staff (the weapon's type, a form fact)
         int unlockReach = -1;  // 0.24.29: the catalog's reach for an Unlock item (core/LockReach.h), -1 unknown
+        /// 0.24.61: the effect repeat discount's cluster (core/EffectRepeat.h
+        /// KeyOf); 0 (exempt) without a catalog entry.
+        std::uint32_t effectKey = 0;
     };
 
     /// Narcotic: the `narcotic` column (effects.csv, EffectMapper.h

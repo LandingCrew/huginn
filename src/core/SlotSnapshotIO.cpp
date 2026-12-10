@@ -53,7 +53,8 @@ namespace Huginn::Core::SlotAlloc
             return Num(c.score);
         }
 
-        void WriteMemory(std::string& out, const PageMemory& m, std::string_view memTag, std::string_view depTag)
+        void WriteMemory(std::string& out, const PageMemory& m, std::string_view memTag, std::string_view depTag,
+            std::string_view orderTag)
         {
             out += memTag;
             for (const auto k : m.seats) out += std::format(" {:x}", k);
@@ -69,6 +70,12 @@ namespace Huginn::Core::SlotAlloc
                 if (!any) continue;
                 out += std::format("{} {}", depTag, j);
                 for (const auto& d : row) out += std::format(" {:x} {}", d.key, d.leftAtNs);
+                out += '\n';
+            }
+            // 0.24.61: the effect repeat discount's cluster order, when it has one.
+            if (!m.effectOrder.empty()) {
+                out += orderTag;
+                for (const auto& e : m.effectOrder) out += std::format(" {:x} {:x} {}", e.cluster, e.key, e.seenNs);
                 out += '\n';
             }
         }
@@ -162,6 +169,19 @@ namespace Huginn::Core::SlotAlloc
             if (tk.Next() != "|") return false;
             for (auto& k : m.homeClaims) k = tk.Int<std::uint64_t>(16);
             return tk.ok && tk.Done();
+        }
+
+        bool ReadOrderLine(Tokens& tk, PageMemory& m)
+        {
+            m.effectOrder.clear();
+            while (tk.ok && !tk.Done()) {
+                EffectPlace e;
+                e.cluster = tk.Int<std::uint32_t>(16);
+                e.key = tk.Int<std::uint64_t>(16);
+                e.seenNs = tk.Int<std::int64_t>();
+                m.effectOrder.push_back(e);
+            }
+            return tk.ok && !m.effectOrder.empty();
         }
 
         bool ReadDepLine(Tokens& tk, PageMemory& m)
@@ -305,6 +325,16 @@ namespace Huginn::Core::SlotAlloc
             for (const auto& c : in.candidates) out += std::format(" {}", Num(c.sd));
             out += '\n';
         }
+        // 0.24.61: the effect repeat discount -- its settings and every row's
+        // cluster key, when any row has one (without one the settings change
+        // nothing, and the recorded fixtures stay as they were written).
+        if (std::any_of(in.candidates.begin(), in.candidates.end(),
+                [](const CandidateRec& c) { return c.effectKey != 0; })) {
+            out += std::format("EFF {} {} {}\n", Bit(s.effectRepeat), Num(s.effectDiscount), s.effectFree);
+            out += "EKEY";
+            for (const auto& c : in.candidates) out += std::format(" {:x}", c.effectKey);
+            out += '\n';
+        }
         // R10: the wildcard key's input, when it asks for anything.
         if (in.wildcard.pinned != kNone || in.wildcard.roll) {
             const auto& w = in.wildcard;
@@ -329,14 +359,14 @@ namespace Huginn::Core::SlotAlloc
                 out += std::format("HOLD {} {:x}\n", j, in.holds[j].formID);
             }
         }
-        WriteMemory(out, in.memory, "MEM", "DEP");
+        WriteMemory(out, in.memory, "MEM", "DEP", "EORD");
         if (snap.hasResult) {
             out += std::format("OUT gen={} cleared={}\n", Bit(snap.generationAfter), Bit(snap.clearedAllPages));
             for (const auto& p : snap.page) {
                 out += std::format("A {} {:x} {} {:x} {} {}\n", static_cast<int>(p.kind), p.formID, p.uniqueID, p.key,
                     Bit(p.seatMoved), EscapeName(p.name));
             }
-            WriteMemory(out, snap.memoryAfter, "OMEM", "ODEP");
+            WriteMemory(out, snap.memoryAfter, "OMEM", "ODEP", "OEORD");
             out += "KEPT";
             for (const auto id : snap.keptOff) out += std::format(" {:x}", id);
             out += '\n';
@@ -469,6 +499,13 @@ namespace Huginn::Core::SlotAlloc
                 in.candidates.push_back(std::move(c));
             } else if (tag == "SD") {
                 for (auto& c : in.candidates) c.sd = tk.Real<double>();
+            } else if (tag == "EFF") {
+                auto& s = in.settings;
+                s.effectRepeat = tk.Flag();
+                s.effectDiscount = tk.Real<float>();
+                s.effectFree = tk.Int<std::uint32_t>();
+            } else if (tag == "EKEY") {
+                for (auto& c : in.candidates) c.effectKey = tk.Int<std::uint32_t>(16);
             } else if (tag == "WILD") {
                 auto& w = in.wildcard;
                 const auto pin = tk.Next();
@@ -509,6 +546,8 @@ namespace Huginn::Core::SlotAlloc
                 if (!ReadMemoryLine(tk, in.memory)) return fail("bad MEM");
             } else if (tag == "DEP") {
                 if (!ReadDepLine(tk, in.memory)) return fail("bad DEP");
+            } else if (tag == "EORD") {
+                if (!ReadOrderLine(tk, in.memory)) return fail("bad EORD");
             } else if (tag == "OUT") {
                 cur.hasResult = true;
                 cur.generationAfter = tk.Field<int>("gen") != 0;
@@ -528,6 +567,8 @@ namespace Huginn::Core::SlotAlloc
                 if (!ReadMemoryLine(tk, cur.memoryAfter)) return fail("bad OMEM");
             } else if (tag == "ODEP") {
                 if (!ReadDepLine(tk, cur.memoryAfter)) return fail("bad ODEP");
+            } else if (tag == "OEORD") {
+                if (!ReadOrderLine(tk, cur.memoryAfter)) return fail("bad OEORD");
             } else if (tag == "WHELD") {
                 while (!tk.Done() && tk.ok) in.wildcard.heldForms.push_back(tk.Int<std::uint32_t>(16));
             } else if (tag == "WKEYS") {

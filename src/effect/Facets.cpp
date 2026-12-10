@@ -1,5 +1,6 @@
 #include "effect/Facets.h"
 
+#include "core/EffectRepeat.h"
 #include "effect/EffectCatalog.h"
 
 #include <mutex>
@@ -40,6 +41,9 @@ namespace Huginn::Effect
             out.facets = Core::Facets::FromCap(entry->cap, entry->kind);
             out.unlockReach = entry->unlockReach;
             out.chargeCost = entry->chargeCost;   // 0.24.45
+            // 0.24.61: the facets above give TargetsOthers (FromCap once per row).
+            out.effectKey = Core::EffectRepeat::KeyOf(entry->cap, entry->kind, entry->costliest,
+                out.facets.Has(Core::Facets::F::TargetsOthers));
         }
         return out;
     }
@@ -95,6 +99,7 @@ namespace Huginn::Effect
             s.known = true;
             s.facets = ff.facets;
             s.unlockReach = ff.unlockReach;
+            s.effectKey = ff.effectKey;
             // The catalog's kind for an item (a poison, a food the source type
             // calls a potion); the variant's own source decides the rest.
             if (s.source == Source::Item) s.kind = ff.kind;
@@ -108,6 +113,7 @@ namespace Huginn::Effect
                     s.known = t->known;
                     s.facets = t->facets;
                     s.unlockReach = t->unlockReach;
+                    s.effectKey = t->effectKey;
                     if (s.source == Source::Item) s.kind = t->kind;
                 }
             }

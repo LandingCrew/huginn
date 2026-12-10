@@ -1143,7 +1143,27 @@ namespace Huginn::Core::Effect
             if (e < effects.size()) reach.Add(Lock::RowReach(effects[e].name, effects[e].description));
         }
         m.unlockReach = reach.Value();
+        m.costliest = CostliestColumn(it, m);
         return m;
+    }
+
+    Col CostliestColumn(const ItemRecord& item, const ItemMapping& m) noexcept
+    {
+        // The game's own per-effect cost (EffectRow::cost, the effect item's
+        // cost the engine computed at load), as MagicItem::GetCostliestEffectItem
+        // compares it; a tie to the earlier row, as the game's strict > does.
+        Col best = Col::_Count;
+        float bestCost = 0.0f;
+        for (std::size_t i = 0; i < m.outcomes.size() && i < item.effects.size(); ++i) {
+            const auto& o = m.outcomes[i];
+            if (!o.kept || o.cls.col == Col::_Count) continue;
+            if (o.cls.col == Col::self_harm || FamilyOf(o.cls.col) == Col::self_harm) continue;
+            const float cost = item.effects[i].cost;
+            if (!(cost > bestCost)) continue;
+            best = o.cls.col;
+            bestCost = cost;
+        }
+        return best;
     }
 
     namespace

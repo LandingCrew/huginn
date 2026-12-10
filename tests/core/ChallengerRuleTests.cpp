@@ -13,6 +13,7 @@
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -554,6 +555,122 @@ namespace
         return r;
     }
 
+    /// The effect repeat discount's cluster order, written out plainly from
+    /// its rule (0.24.61; core/SlotAllocCore.h DecideEffectTerms), for the
+    /// property test to check the engine against: the history it keeps
+    /// (`ref`), the absence window, the page's seats for rows new to it, the
+    /// tiers against the best row below. Returns each candidate's expected
+    /// place in its cluster (kNone for a row with none). Unique dedup keys,
+    /// finite scores (the property test's worlds).
+    struct RefPlace
+    {
+        std::uint64_t key = 0;
+        std::uint32_t cluster = 0;
+        std::int64_t seen = 0;
+    };
+    std::vector<std::uint32_t> ReferenceRanks(const SA::Input& in, const SA::LogScorePolicy& policy,
+        std::vector<RefPlace>& ref)
+    {
+        const auto& c = in.candidates;
+        const std::int64_t window =
+            static_cast<std::int64_t>(std::max(10.0, static_cast<double>(in.settings.homeKeyMemorySec)) * 1.0e9);
+        auto rankedRow = [&](std::uint64_t key) -> int {
+            for (std::size_t i = 0; i < c.size(); ++i) {
+                if (!c[i].isRememberedOnly && c[i].effectKey != 0 && c[i].dedupKey == key) return static_cast<int>(i);
+            }
+            return -1;
+        };
+        std::vector<RefPlace> list;
+        std::vector<int> rowAt;
+        std::set<std::uint64_t> taken;   // keys of the list's ranked rows
+        std::set<std::uint64_t> seen;
+        if (in.generationMatches) {
+            for (const auto& e : ref) {
+                if (!seen.insert(e.key).second) continue;
+                const int r = rankedRow(e.key);
+                if (r < 0) {
+                    if (in.nowNs - e.seen <= window) {
+                        list.push_back(e);
+                        rowAt.push_back(-1);
+                    }
+                } else if (c[static_cast<std::size_t>(r)].effectKey == e.cluster && !taken.contains(e.key)) {
+                    list.push_back({ e.key, e.cluster, in.nowNs });
+                    rowAt.push_back(r);
+                    taken.insert(e.key);
+                }
+            }
+            std::array<std::size_t, SA::kMaxSlots> order{};
+            const std::size_t n = SA::PriorityOrder(in.slots, order);
+            for (std::size_t k = 0; k < n; ++k) {
+                const std::uint64_t key = in.memory.seats[order[k]];
+                const int r = key == 0 ? -1 : rankedRow(key);
+                if (r < 0 || taken.contains(key)) continue;
+                list.push_back({ key, c[static_cast<std::size_t>(r)].effectKey, in.nowNs });
+                rowAt.push_back(r);
+                taken.insert(key);
+            }
+        }
+        std::vector<int> fresh;
+        for (std::size_t i = 0; i < c.size(); ++i) {
+            if (c[i].isRememberedOnly || c[i].effectKey == 0 || taken.contains(c[i].dedupKey)) continue;
+            fresh.push_back(static_cast<int>(i));
+        }
+        std::stable_sort(fresh.begin(), fresh.end(), [&](int a, int b) {
+            return c[static_cast<std::size_t>(a)].score > c[static_cast<std::size_t>(b)].score;
+        });
+        for (const int r : fresh) {
+            list.push_back({ c[static_cast<std::size_t>(r)].dedupKey, c[static_cast<std::size_t>(r)].effectKey, in.nowNs });
+            rowAt.push_back(r);
+        }
+
+        std::vector<std::uint32_t> rank(c.size(), SA::kNone);
+        std::set<std::uint32_t> clusters;
+        for (const auto& e : list) clusters.insert(e.cluster);
+        const std::size_t free = std::max<std::uint32_t>(in.settings.effectFree, 1u);
+        for (const std::uint32_t k : clusters) {
+            std::vector<std::size_t> pos;
+            std::vector<int> rows;
+            for (std::size_t q = 0; q < list.size(); ++q) {
+                if (list[q].cluster == k && rowAt[q] >= 0) {
+                    pos.push_back(q);
+                    rows.push_back(rowAt[q]);
+                }
+            }
+            auto score = [&](int r) { return c[static_cast<std::size_t>(r)].score; };
+            std::size_t top = 0;
+            std::size_t size = std::min(free, rows.size());
+            while (top < rows.size()) {
+                const std::size_t end = top + size;
+                while (true) {
+                    // The best below the tier (the first of the highest), the
+                    // weakest in it (the last of the lowest).
+                    int best = -1;
+                    for (std::size_t b = end; b < rows.size(); ++b) {
+                        if (best < 0 || score(rows[b]) > score(rows[static_cast<std::size_t>(best)])) best = static_cast<int>(b);
+                    }
+                    std::size_t weakest = top;
+                    for (std::size_t w = top; w < end; ++w) {
+                        if (score(rows[w]) <= score(rows[weakest])) weakest = w;
+                    }
+                    if (best < 0 || !policy.LeadExceeds(score(rows[static_cast<std::size_t>(best)]), score(rows[weakest]))) break;
+                    const int up = rows[static_cast<std::size_t>(best)];
+                    const int down = rows[weakest];
+                    rows.erase(rows.begin() + best);
+                    rows[weakest] = up;
+                    rows.insert(rows.begin() + static_cast<std::ptrdiff_t>(end), down);
+                }
+                top = end;
+                size = 1;
+            }
+            for (std::size_t q = 0; q < rows.size(); ++q) {
+                rank[static_cast<std::size_t>(rows[q])] = static_cast<std::uint32_t>(q);
+                list[pos[q]] = { c[static_cast<std::size_t>(rows[q])].dedupKey, k, in.nowNs };
+            }
+        }
+        ref = std::move(list);
+        return rank;
+    }
+
     /// Thompson-style sampling, the rule doc 9 rules out for flicker: each
     /// comparison draws the gap from its posterior, so the same beliefs can
     /// answer yes, then no. The contrast that shows the property test can see
@@ -875,5 +992,326 @@ TEST_CASE("bTestAllChallengers: no swap-back on fixed beliefs, and the pages set
         CHECK(unsettled == 0);
         CHECK(giveWays > 100);
         CHECK(pastHigher > 0);
+    }
+}
+
+TEST_CASE("effect repeat discount: no swap-back on fixed beliefs, and the pages settle (property test)")
+{
+    // 0.24.61: R9's worlds with the effect repeat discount on: every row in
+    // one of a few clusters (or exempt), x0.25-0.75, one or two free. With
+    // the scores fixed the cluster order settles on the first run, every
+    // row's term with it, and the hold on fixed scores answers no swap with
+    // a swap back: with nothing moving the page settles -- with the
+    // challenger rule and with the fixed margin.
+    for (const bool withBeliefs : { true, false }) {
+        std::mt19937 rng(withBeliefs ? 20261206u : 20261207u);
+        T::SyntheticGenerator gen(withBeliefs ? 81 : 82,
+            T::SyntheticSpec{ .exoticSettings = true, .formPool = 40, .maxCandidates = 30 });
+        int worlds = 0, giveWays = 0, byEffect = 0, swapBacks = 0, unsettled = 0;
+        for (int s = 0; s < 600; ++s) {
+            FixedWorld w = MakeWorld(rng, gen);
+            std::uniform_int_distribution<int> cluster(0, 3);   // 0 = exempt
+            for (auto& c : w.in.candidates) c.effectKey = static_cast<std::uint32_t>(cluster(rng));
+            w.in.settings.effectRepeat = true;
+            const float discounts[] = { 0.25f, 0.5f, 0.75f };
+            w.in.settings.effectDiscount = discounts[s % 3];
+            w.in.settings.effectFree = (s % 2) + 1u;
+            const auto policy = SA::LogScorePolicy::From(w.in.settings);
+            std::set<std::pair<std::uint32_t, std::uint32_t>> beaten;
+            SA::Input in = w.in;
+            in.beliefs = withBeliefs ? &w.table : nullptr;
+            std::uniform_int_distribution<int> dt(0, 30);
+            int late = 0;
+            const int passes = 12;
+            std::vector<std::vector<SA::PageSlot>> pages;
+            for (int p = 0; p < passes; ++p) {
+                in.nowNs += static_cast<std::int64_t>(dt(rng)) * 100'000'000LL;
+                const auto out = SA::Allocate(in, policy);
+                for (const auto& e : out.events) {
+                    if (e.kind != SA::EventKind::HoldGaveWay) continue;
+                    ++giveWays;
+                    if (e.byEffect) ++byEffect;
+                    if (p >= passes - 3) ++late;
+                    if (beaten.contains({ e.b, e.c })) ++swapBacks;
+                    beaten.insert({ e.c, e.b });
+                }
+                pages.push_back(SA::PageOf(in, out));
+                in.memory = out.memory;
+                in.generationMatches = out.generationMatches;
+            }
+            INFO("world " << s << " beliefs " << withBeliefs);
+            CHECK(late == 0);
+            // The page itself settles, not only the hold: the last four
+            // passes show the same items on the same keys (a page cycling
+            // through the fill, the seating or a rehome with no give-way
+            // would pass the event count).
+            const bool still = pages[passes - 1] == pages[passes - 4] && pages[passes - 2] == pages[passes - 4] &&
+                               pages[passes - 3] == pages[passes - 4];
+            CHECK(still);
+            unsettled += (late > 0 || !still) ? 1 : 0;
+            ++worlds;
+        }
+        MESSAGE("effect repeat on, " << std::string(withBeliefs ? "challenger rule" : "fixed margin") << ": "
+                << giveWays << " give-ways in " << worlds << " worlds (" << byEffect << " decided by the discount), "
+                << swapBacks << " swap-backs, " << unsettled << " unsettled");
+        CHECK(swapBacks == 0);
+        CHECK(unsettled == 0);
+        CHECK(giveWays > 100);
+        CHECK(byEffect > 0);
+    }
+}
+
+TEST_CASE("effect repeat discount: under moving scores and items coming and going, the page is the plain hold's on the run's scores, and a lead changes only past the margin (property test)")
+{
+    // 0.24.61, the second adversarial review: scores move every pass (a
+    // random walk), and items come and go -- a candidate leaves the list and
+    // comes back (used up, filtered), is equipped (refused by the keys that
+    // skip equipped items), is shown by a pinned override of its own form
+    // ([Overrides] bPin*ToSlot) or a pinned override of another takes the
+    // first key, a cached wildcard sits on the seat. Every Regular, the class
+    // cap off.
+    //
+    // Two checks, every pass, nothing skipped:
+    //   1. The page with the discount is the page the PLAIN hold (discount
+    //      off) builds on the scores raw + term, each row's term the run's
+    //      (Output::effectRank), and the plain hold carrying its own memory:
+    //      the same items on the same keys, the same seats. So the discount
+    //      makes no key change the plain hold would not make on the scores
+    //      it weighs: no change inside a run comes from the discount (the
+    //      review's cascade, a holder discounted for a twin that gave way
+    //      later), only the scores it hands the hold.
+    //   2. Those terms are the rule's: every row's place in its cluster
+    //      equals the place a plain reference (ReferenceRanks above) gives it
+    //      from the raw scores and its own history -- the absence window,
+    //      rows leaving and coming back, the seats an emptied order starts
+    //      from, the tiers against the best row below -- every pass, every
+    //      cluster, nothing skipped; and the leaders trail no row of their
+    //      cluster by more than the lead's margin.
+    for (const bool withBeliefs : { true, false }) {
+        std::mt19937 rng(withBeliefs ? 20261210u : 20261211u);
+        T::SyntheticGenerator gen(withBeliefs ? 85 : 86,
+            T::SyntheticSpec{ .exoticSettings = true, .formPool = 40, .maxCandidates = 30 });
+        std::uniform_real_distribution<double> u(0.0, 1.0);
+        int worlds = 0, passesRun = 0, giveWays = 0, byEffect = 0, pageMismatches = 0, seatMismatches = 0;
+        int leadChecks = 0, leadSwaps = 0, leadViolations = 0, comings = 0, overrideRuns = 0, wildcardRuns = 0;
+        int rankMismatches = 0;
+        for (int s = 0; s < 300; ++s) {
+            FixedWorld w = MakeWorld(rng, gen);
+            auto& set = w.in.settings;
+            set.effectRepeat = true;
+            const float discounts[] = { 0.25f, 0.5f, 0.75f };
+            set.effectDiscount = discounts[s % 3];
+            set.effectFree = (s % 2) + 1u;
+            const float homes[] = { 0.0f, 5.0f, 20.0f, 60.0f };   // the absence window: 10 s (the floor), 20 s, 60 s
+            set.homeKeyMemorySec = homes[(s / 2) % 4];
+            set.classDiscount = 1.0f;   // the class cap off: one term to reason about
+            set.challengerMargin = static_cast<float>(0.5 * u(rng));
+            set.fillJobKeysFromRegular = false;
+            set.keepSlotPositions = true;
+            set.holdSeatedItems = true;
+            for (auto& sl : w.in.slots) {
+                sl.classIndex = T::kRegular;
+                sl.regular = true;
+                sl.skipEquipped = u(rng) < 0.5;
+                sl.wildcardsEnabled = u(rng) < 0.7;
+                sl.remembrance = false;
+                sl.overrideAccept = 0;
+            }
+            w.in.slots[0].overrideAccept = 1u << 0;
+            std::uniform_int_distribution<int> cluster(0, 3);   // 0 = exempt
+            for (auto& c : w.in.candidates) {
+                c.effectKey = static_cast<std::uint32_t>(cluster(rng));
+                c.matchMask = 1u << T::kRegular;
+                c.isEquipped = false;
+                c.playerEquipped = false;
+                c.isRememberedOnly = false;
+            }
+            const auto policy = SA::LogScorePolicy::From(set);
+            auto plainSet = set;
+            plainSet.effectRepeat = false;
+            const auto plainPolicy = SA::LogScorePolicy::From(plainSet);
+
+            std::vector<SA::CandidateRec> all = w.in.candidates;   // every row the world has, present or not
+            std::vector<bool> present(all.size(), true);
+            std::uint32_t pinnedForm = 0;                         // the cached wildcard's form, 0 = none
+            int overrideKind = 0;                                 // 0 none, 1 another form, 2 a candidate's own form
+            std::uint32_t overrideForm = 0;
+            SA::PageMemory mem1 = w.in.memory;
+            SA::PageMemory mem2 = w.in.memory;
+            bool gen1 = true, gen2 = true;
+            std::int64_t now = w.in.nowNs;
+            std::vector<RefPlace> refOrder;   // the reference's own history
+            std::map<std::uint64_t, std::uint32_t> prevRank;
+
+            std::normal_distribution<double> step(0.0, 0.12);
+            const int passes = 40;
+            for (int p = 0; p < passes; ++p) {
+                now += u(rng) < 0.05 ? 12'000'000'000LL : 300'000'000LL;   // now and then past the absence window
+                for (auto& c : all) c.score += step(rng);
+                // Items coming and going.
+                if (u(rng) < 0.15) {
+                    const auto k = static_cast<std::size_t>(gen.Int(0, static_cast<int>(all.size()) - 1));
+                    present[k] = !present[k];
+                    ++comings;
+                }
+                if (u(rng) < 0.15) {
+                    auto& c = all[static_cast<std::size_t>(gen.Int(0, static_cast<int>(all.size()) - 1))];
+                    c.isEquipped = !c.isEquipped;
+                }
+                if (u(rng) < 0.12) {
+                    overrideKind = gen.Int(0, 2);
+                    overrideForm = all[static_cast<std::size_t>(gen.Int(0, static_cast<int>(all.size()) - 1))].formID;
+                }
+                if (u(rng) < 0.12) {
+                    pinnedForm = u(rng) < 0.5
+                        ? 0u
+                        : all[static_cast<std::size_t>(gen.Int(0, static_cast<int>(all.size()) - 1))].formID;
+                }
+
+                SA::Input in = w.in;
+                in.nowNs = now;
+                in.beliefs = withBeliefs ? &w.table : nullptr;
+                in.candidates.clear();
+                for (std::size_t k = 0; k < all.size(); ++k) {
+                    if (present[k]) in.candidates.push_back(all[k]);
+                }
+                std::stable_sort(in.candidates.begin(), in.candidates.end(),
+                    [](const SA::CandidateRec& a, const SA::CandidateRec& b) { return a.score > b.score; });
+                in.overridesActive = overrideKind != 0;
+                in.overrides.clear();
+                if (overrideKind != 0) {
+                    SA::OverrideRec o;
+                    o.formID = overrideKind == 1 ? 0xF00u : overrideForm;
+                    o.dedupKey = o.formID;
+                    o.name = overrideKind == 1 ? std::string("Urgent") : std::string();
+                    if (overrideKind == 2) {
+                        for (const auto& c : all) {
+                            if (c.formID == overrideForm) {
+                                o.dedupKey = c.dedupKey;
+                                o.uniqueID = c.uniqueID;
+                                o.name = c.name;
+                            }
+                        }
+                    }
+                    o.category = 0;
+                    o.pinnedToSlot = true;
+                    o.matchMask = 1u << T::kRegular;
+                    in.overrides.push_back(o);
+                    ++overrideRuns;
+                }
+                in.wildcard = {};
+                in.wildcard.roll = false;
+                for (std::uint32_t i = 0; i < in.candidates.size(); ++i) {
+                    if (pinnedForm != 0 && in.candidates[i].formID == pinnedForm) in.wildcard.pinned = i;
+                }
+                wildcardRuns += in.wildcard.pinned != SA::kNone ? 1 : 0;
+
+                SA::Input in1 = in;
+                in1.memory = mem1;
+                in1.generationMatches = gen1;
+                const auto out1 = SA::Allocate(in1, policy);
+                REQUIRE(out1.effectRank.size() == in1.candidates.size());
+
+                // The plain hold on the run's scores.
+                SA::Input in2 = in;
+                in2.settings = plainSet;
+                in2.memory = mem2;
+                in2.generationMatches = gen2;
+                for (std::size_t i = 0; i < in2.candidates.size(); ++i) {
+                    const std::uint32_t r = out1.effectRank[i];
+                    if (r != SA::kNone) in2.candidates[i].score += Huginn::Core::EffectRepeat::Term(set.effectDiscount, set.effectFree, r);
+                }
+                std::vector<std::uint32_t> perm(in2.candidates.size());
+                for (std::uint32_t i = 0; i < perm.size(); ++i) perm[i] = i;
+                std::stable_sort(perm.begin(), perm.end(), [&](std::uint32_t a, std::uint32_t b) {
+                    return in2.candidates[a].score > in2.candidates[b].score;
+                });
+                std::vector<SA::CandidateRec> sorted;
+                std::uint32_t pinned2 = SA::kNone;
+                for (std::uint32_t k = 0; k < perm.size(); ++k) {
+                    if (perm[k] == in.wildcard.pinned) pinned2 = k;
+                    sorted.push_back(in2.candidates[perm[k]]);
+                }
+                in2.candidates = std::move(sorted);
+                in2.wildcard.pinned = pinned2;
+                const auto out2 = SA::Allocate(in2, plainPolicy);
+
+                const bool samePage = SA::PageOf(in1, out1) == SA::PageOf(in2, out2);
+                const bool sameSeats = out1.memory.seats == out2.memory.seats &&
+                                       out1.memory.lastPlaced == out2.memory.lastPlaced &&
+                                       out1.memory.homeClaims == out2.memory.homeClaims &&
+                                       out1.memory.departed == out2.memory.departed;
+                INFO("world " << s << " beliefs " << withBeliefs << " pass " << p);
+                CHECK(samePage);
+                CHECK(sameSeats);
+                pageMismatches += samePage ? 0 : 1;
+                seatMismatches += sameSeats ? 0 : 1;
+                for (const auto& e : out1.events) {
+                    if (e.kind != SA::EventKind::HoldGaveWay) continue;
+                    ++giveWays;
+                    byEffect += e.byEffect ? 1 : 0;
+                }
+
+                // The terms are the rule's: the reference, from the raw
+                // scores and its own history.
+                const auto expected = ReferenceRanks(in1, policy, refOrder);
+                const bool sameRanks = expected == out1.effectRank;
+                CHECK(sameRanks);
+                rankMismatches += sameRanks ? 0 : 1;
+                // ...and the leaders trail no row of their cluster by more
+                // than the lead's margin.
+                std::map<std::uint32_t, double> weakestLeader, bestOther;
+                for (std::size_t i = 0; i < in1.candidates.size(); ++i) {
+                    const std::uint32_t r = out1.effectRank[i];
+                    if (r == SA::kNone) continue;
+                    const std::uint32_t k = in1.candidates[i].effectKey;
+                    const double sc = in1.candidates[i].score;
+                    if (r < set.effectFree) {
+                        weakestLeader[k] = weakestLeader.contains(k) ? std::min(weakestLeader[k], sc) : sc;
+                    } else {
+                        bestOther[k] = bestOther.contains(k) ? std::max(bestOther[k], sc) : sc;
+                    }
+                }
+                for (const auto& [k, b] : bestOther) {
+                    ++leadChecks;
+                    const bool ok = !policy.LeadExceeds(b, weakestLeader[k]);
+                    CHECK(ok);
+                    leadViolations += ok ? 0 : 1;
+                }
+                for (std::size_t i = 0; i < in1.candidates.size(); ++i) {
+                    if (out1.effectRank[i] == 0 && prevRank.contains(in1.candidates[i].dedupKey) &&
+                        prevRank[in1.candidates[i].dedupKey] != 0) {
+                        ++leadSwaps;
+                    }
+                }
+                prevRank.clear();
+                for (std::size_t i = 0; i < in1.candidates.size(); ++i) {
+                    if (out1.effectRank[i] != SA::kNone) prevRank[in1.candidates[i].dedupKey] = out1.effectRank[i];
+                }
+
+                mem1 = out1.memory;
+                gen1 = out1.generationMatches;
+                mem2 = out2.memory;
+                gen2 = out2.generationMatches;
+                ++passesRun;
+            }
+            ++worlds;
+        }
+        MESSAGE("effect repeat, moving scores and items coming and going, "
+                << std::string(withBeliefs ? "challenger rule" : "fixed margin") << ": " << worlds << " worlds, "
+                << passesRun << " passes, " << giveWays << " give-ways (" << byEffect << " decided by the discount), "
+                << comings << " items leaving or coming back, " << overrideRuns << " runs under a pinned override, "
+                << wildcardRuns << " with a wildcard on its seat; " << pageMismatches << " pages and " << seatMismatches
+                << " seatings unlike the plain hold's; " << rankMismatches << " passes with a term unlike the "
+                << "reference's; " << leadSwaps << " new leaders; " << leadViolations << " of " << leadChecks
+                << " clusters with a row past its leader by more than the margin");
+        CHECK(pageMismatches == 0);
+        CHECK(seatMismatches == 0);
+        CHECK(leadViolations == 0);
+        CHECK(rankMismatches == 0);
+        CHECK(byEffect > 20);
+        CHECK(leadSwaps > 20);
+        CHECK(overrideRuns > 100);
+        CHECK(wildcardRuns > 100);
     }
 }

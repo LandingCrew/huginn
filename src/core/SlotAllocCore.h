@@ -4,6 +4,7 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -11,9 +12,11 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 #include <vector>
 
 #include "core/ChallengerRule.h"
+#include "core/EffectRepeat.h"
 #include "core/SlotClassCapMath.h"
 #include "core/SlotScoreMath.h"
 #include "core/WildcardPick.h"
@@ -59,6 +62,12 @@
 //   bool  ExceedsBelief(Score c, Score h, double sigmaDelta);   the Bayesian
 //         challenger rule (core/ChallengerRule.h), used by the hold when the
 //         Input carries the scorer's beliefs for both rows
+//   bool  EffectActive(); Cap EffectCapFor(uint32_t above); Cap Combine(Cap, Cap);
+//         bool LeadExceeds(double c, double h);
+//         0.24.61, the effect repeat discount (core/EffectRepeat.h): on a
+//         Regular key a row's term for the ranked rows of its cluster standing
+//         ahead of it in the cluster's order (decided once per run), added to
+//         its class cap term
 // =============================================================================
 
 namespace Huginn::Core::SlotAlloc
@@ -105,6 +114,11 @@ namespace Huginn::Core::SlotAlloc
         bool playerEquipped = false;      // player->IsItemEquipped(formID)
         std::uint32_t matchMask = 0;      // bit k: SlotClassifier::Matches(c, k), for the layout's classes
         std::uint8_t capClass = 0;        // SlotClassCap::ClassOf(c)
+        /// 0.24.61: the effect repeat discount's cluster (core/EffectRepeat.h
+        /// KeyOf); 0 = exempt (a summon, an item the catalog does not map, a
+        /// test that states none): never discounted, never counted. Not in
+        /// the snapshot's CAND / ITEM lines: its own EKEY line.
+        std::uint32_t effectKey = 0;
         /// R9: this row's index in Input::beliefs (the ranking run's belief
         /// table); kNone = no belief (a remembered-only row, a test that
         /// states utilities). Not in the snapshot format.
@@ -158,6 +172,18 @@ namespace Huginn::Core::SlotAlloc
         /// a line the best one missed, so the hold stops at the best one there
         /// either way. Not in the snapshot format (as the two above).
         bool testAllChallengers = false;
+        /// 0.24.61, the effect repeat discount (core/EffectRepeat.h):
+        /// `[SlotLocker] bEffectRepeatDiscount`, `fEffectRepeatDiscount`,
+        /// `iEffectFreeSlots`. On a Regular key an item with `effectFree` or
+        /// more ranked rows of its cluster standing ahead of it in the
+        /// cluster's order (PageMemory::effectOrder, Engine::DecideEffectTerms)
+        /// competes at + (above - free + 1) ln effectDiscount, a term decided
+        /// once per run before anything is placed. A key with a job, an
+        /// override and the wildcard on its seat are not discounted. In the
+        /// snapshot format as its own optional EFF line.
+        bool effectRepeat = EffectRepeat::kDefaultOn;
+        float effectDiscount = EffectRepeat::kDefaultDiscount;
+        std::uint32_t effectFree = EffectRepeat::kDefaultFree;
     };
 
     struct Departure
@@ -167,14 +193,36 @@ namespace Huginn::Core::SlotAlloc
         friend bool operator==(const Departure&, const Departure&) = default;
     };
 
+    /// 0.24.61: one row of the effect repeat discount's cluster order (the
+    /// leader map): an item, its cluster, and when it was last a ranked row.
+    struct EffectPlace
+    {
+        std::uint64_t key = 0;            // the item's dedup key
+        std::uint32_t cluster = 0;        // its EffectRepeat key (never kExempt)
+        std::int64_t seenNs = 0;          // the last run it was a ranked row (Input::nowNs)
+        friend bool operator==(const EffectPlace&, const EffectPlace&) = default;
+    };
+
     /// One page's seating memory (SlotAllocator's m_seating, m_lastPlaced,
-    /// m_departed, m_homeClaims rows).
+    /// m_departed, m_homeClaims, m_effectOrder rows).
     struct PageMemory
     {
         std::array<std::uint64_t, kMaxSlots> seats{};
         std::array<std::uint64_t, kMaxSlots> lastPlaced{};
         std::array<std::array<Departure, kHomeMemory>, kMaxSlots> departed{};
         std::array<std::uint64_t, kMaxSlots> homeClaims{};
+        /// 0.24.61, the effect repeat discount: the order the rows of each
+        /// cluster stand in, first first (the rows of one cluster in this
+        /// list's order; clusters interleave). The first `effectFree` ranked
+        /// rows of a cluster are its leaders, at full score. Kept from run to
+        /// run whether or not a row is on the page: a row takes a tier of
+        /// the order only when its raw score beats the weakest row in it by
+        /// the lead's margin (EffectRepeat::LeadMargin); a row that is not a
+        /// ranked row this run keeps its place, uncounted, for [SlotLocker]
+        /// fHomeKeyMemorySec (at least EffectRepeat::kMinAbsenceSec), then
+        /// drops out (Engine::DecideEffectTerms). Empty when the discount is
+        /// off. The memoryless page reads it too (SlotAllocStateless.h).
+        std::vector<EffectPlace> effectOrder;
         friend bool operator==(const PageMemory&, const PageMemory&) = default;
     };
 
@@ -232,6 +280,10 @@ namespace Huginn::Core::SlotAlloc
         Kind kind = Kind::Empty;
         std::uint32_t src = kNone;        // candidate index, or override index for Kind::Override
         bool seatMoved = false;
+        /// 0.24.61: the effect repeat discount decided this placement -- the
+        /// fill or the hold would have put another row here without it (the
+        /// [Soak] heartbeat's `effect` cause, SlotLocker).
+        bool byEffect = false;
         friend bool operator==(const SlotState&, const SlotState&) = default;
 
         [[nodiscard]] bool IsEmpty() const noexcept { return kind == Kind::Empty; }
@@ -304,6 +356,11 @@ namespace Huginn::Core::SlotAlloc
         float f = 0.0f;
         double sd = -1.0;                 // HoldGaveWay: sigma_Delta under the challenger rule; < 0 = the fixed margin decided
         bool capped = false;
+        /// HoldGaveWay (0.24.61): the effect repeat terms inside z / w (the
+        /// holder's, the challenger's), and whether the challenger would have
+        /// missed the line without them.
+        double ez = 0.0, ew = 0.0;
+        bool byEffect = false;
         Away why = Away::None;
         std::uint64_t key = 0;
     };
@@ -317,6 +374,14 @@ namespace Huginn::Core::SlotAlloc
         bool seatingRecorded = false;     // RecordSeating ran
         std::array<std::uint64_t, kMaxSlots> seatsBeforeRecord{};   // for the [Seating] change log
         std::vector<std::uint32_t> skipped;   // candidates the class cap passed over (SlotClassCap's notes)
+        /// 0.24.61: candidates the effect repeat discount passed over -- the
+        /// row the class cap alone would have placed (the [EffectRepeat] note).
+        std::vector<std::uint32_t> effectSkipped;
+        /// 0.24.61: per candidate, its place among the ranked rows of its
+        /// cluster this run (0 = first; its term is EffectCapFor(place) on a
+        /// Regular key), kNone for a row with none (no cluster, remembered-
+        /// only, shadowed). Empty when the discount is off.
+        std::vector<std::uint32_t> effectRank;
         std::vector<Event> events;
         WildcardOut wildcard;
     };
@@ -334,14 +399,32 @@ namespace Huginn::Core::SlotAlloc
         double logMargin = 0.0;
         double minGap = 0.0;   // R9: ln m of the challenger rule
         double z = 0.0;        // R9: Phi^-1(tau)
+        float effectDiscount = 1.0f;       // 0.24.61: the effect repeat discount (1 = off)
+        std::uint32_t effectFree = 1;
+        double leadMargin = 0.0;           // 0.24.61: the effect lead's margin (EffectRepeat::LeadMargin)
 
         [[nodiscard]] static LogScorePolicy From(const Settings& s) noexcept
         {
             return { ClampClassCapDiscount(s.classDiscount), s.classFree, LogHoldMargin(s.challengerMargin),
                 Challenger::ClampMinGap(static_cast<double>(s.challengerMinGap)),
-                Challenger::ZForConfidence(static_cast<double>(s.challengerConfidence)) };
+                Challenger::ZForConfidence(static_cast<double>(s.challengerConfidence)),
+                EffectRepeat::EffectiveDiscount(s.effectRepeat, s.effectDiscount), s.effectFree,
+                EffectRepeat::LeadMargin(s.challengerMargin) };
         }
         [[nodiscard]] bool CapActive() const noexcept { return ClassCapActive(discount); }
+        /// 0.24.61 (optional in a Policy; the legacy arithmetic has none): the
+        /// effect repeat discount, its term for an item with `above` items of
+        /// its cluster standing ahead of it, and two terms together.
+        [[nodiscard]] bool EffectActive() const noexcept { return ClassCapActive(effectDiscount); }
+        [[nodiscard]] Cap EffectCapFor(std::uint32_t above) const noexcept
+        {
+            return EffectRepeat::Term(effectDiscount, effectFree, above);
+        }
+        [[nodiscard]] static Cap Combine(Cap a, Cap b) noexcept { return a + b; }
+        /// The effect lead: a row takes a tier of its cluster's order from
+        /// the weakest row in it when its raw score beats that one's by
+        /// leadMargin (core/SlotAllocCore.h DecideEffectTerms).
+        [[nodiscard]] bool LeadExceeds(double c, double h) const noexcept { return ScoreExceedsByMargin(c, h, leadMargin); }
         [[nodiscard]] Score Raw(const CandidateRec& c) const noexcept { return c.score; }
         [[nodiscard]] Cap NoCap() const noexcept { return 0.0; }
         [[nodiscard]] Cap CapFor(std::uint32_t shown) const noexcept { return ClassCapTerm(discount, freePerClass, shown); }
@@ -414,9 +497,21 @@ namespace Huginn::Core::SlotAlloc
             using Score = typename Policy::Score;
             using Cap = typename Policy::Cap;
 
+            /// 0.24.61: the policy carries the effect repeat discount
+            /// (LogScorePolicy); the legacy arithmetic of the golden tests does not.
+            static constexpr bool kHasEffect = requires(const Policy& p, Cap c) {
+                { p.EffectActive() } -> std::convertible_to<bool>;
+                { p.EffectCapFor(0u) } -> std::convertible_to<Cap>;
+                { p.Combine(c, c) } -> std::convertible_to<Cap>;
+                { p.LeadExceeds(0.0, 0.0) } -> std::convertible_to<bool>;
+            };
+
             Engine(const Input& in, const Policy& policy) :
                 m_in(in), m_p(policy), m_cap(policy.CapActive())
             {
+                if constexpr (kHasEffect) {
+                    m_eff.active = policy.EffectActive();
+                }
                 m_out.memory = in.memory;
                 m_out.generationMatches = in.generationMatches;
                 m_state.assign(in.slots.size(), SlotState{});
@@ -463,6 +558,261 @@ namespace Huginn::Core::SlotAlloc
                     if (n > 0) --n;
                 }
             };
+
+            // --- the effect repeat discount (0.24.61) ------------------------
+            // Every row's term is decided ONCE per run, before anything is
+            // placed, from the cluster order the page keeps (the leader map,
+            // PageMemory::effectOrder), never from what the page shows: a row
+            // is weighed the same by the hold, the fill, the seating, the
+            // rehome and the draw, and nothing placed or given way during the
+            // run re-rates another row. So within a run the allocation is the
+            // plain one on the scores raw + term (the property test checks it
+            // page for page), and between runs a term moves only when its
+            // cluster's ranked rows change or a tier changes hands past the
+            // lead's margin.
+            //
+            // The order (DecideEffectTerms), per cluster:
+            //   - the rows the page remembered keep their order, the ones that
+            //     are not ranked rows this run (used up, filtered) included,
+            //     uncounted, for fHomeKeyMemorySec (at least
+            //     EffectRepeat::kMinAbsenceSec) after they were last seen;
+            //   - rows new to it join at the back: first the ones a key of the
+            //     page holds as its seat (in key priority order: an emptied
+            //     map, after a page switch, starts from the page's seats, not
+            //     from the scores), then the rest best first;
+            //   - then the tiers, top down, each against the best row below
+            //     it, never a neighbour: the leaders (the first
+            //     iEffectFreeSlots ranked rows) keep the lead while no row
+            //     below beats the WEAKEST of them by the lead's margin
+            //     (EffectRepeat::LeadMargin, ln(1 + fChallengerMargin) with
+            //     the margin in [0.25, 1]: 0.405 at the default); the best row
+            //     below that does takes its place, the weakest steps down to
+            //     the head of the rest, and again. Then each place below, one
+            //     row a tier, the same way. So the leader trails the cluster's
+            //     best by at most the margin, however many twins stand near
+            //     it (the third review: A 3.00, B 3.35, C 3.70 learned in
+            //     that order kept C last when a row could only pass its
+            //     neighbour). Not the challenger rule's per-pair line: two
+            //     twins share most of their features, so their sigma_Delta is
+            //     small and the rule's line between them sits near
+            //     fChallengerMinGap (0 by default), and a lead that changes
+            //     hands re-rates two rows -- up to two keys, where a swap the
+            //     hold lets through is one;
+            //   - its term is EffectCapFor(place among the ranked rows).
+            // A ranked row is a candidate that is not remembered-only and not
+            // shadowed (one per dedup key), with a cluster: on the page or
+            // not, equipped or not (a frost spell in the hand is the frost
+            // spell the player has), shown by an override or as the
+            // wildcard or not. So the leader keeps its full score through an
+            // override on its key, a cast that equips it, the wildcard's
+            // seat; a twin within the margin of it stays behind it.
+            struct EffectCounter
+            {
+                bool active = false;
+                std::vector<Cap> term;               // per candidate
+                std::vector<std::uint32_t> rank;     // per candidate (Output::effectRank)
+                std::vector<EffectPlace> order;      // the order this run leaves (PageMemory::effectOrder)
+                std::vector<std::uint32_t> skipped;  // candidate indices (Output::effectSkipped)
+                std::vector<std::uint32_t> skippedIDs;
+            };
+
+            [[nodiscard]] std::uint32_t EffectKeyOf(std::uint32_t i) const noexcept
+            {
+                return i < m_in.candidates.size() ? m_in.candidates[i].effectKey : EffectRepeat::kExempt;
+            }
+
+            /// Row i's raw score for the cluster order: a NaN reads as -inf
+            /// (never ahead, and passed by anything finite).
+            [[nodiscard]] double OrderScore(std::uint32_t i) const
+            {
+                const double s = Policy::ToDouble(m_p.Raw(m_in.candidates[i]));
+                return s == s ? s : -std::numeric_limits<double>::infinity();
+            }
+
+            /// The run's cluster order and every row's term (see above).
+            void DecideEffectTerms()
+            {
+                if constexpr (kHasEffect) {
+                    if (!m_eff.active) return;
+                    const auto& cands = m_in.candidates;
+                    const auto n = static_cast<std::uint32_t>(cands.size());
+                    m_eff.term.assign(n, m_p.NoCap());
+                    m_eff.rank.assign(n, kNone);
+                    m_eff.order.clear();
+
+                    // The ranked rows with a cluster, by dedup key.
+                    std::vector<std::pair<std::uint64_t, std::uint32_t>> byKey;
+                    byKey.reserve(n);
+                    for (std::uint32_t i = 0; i < n; ++i) {
+                        const auto& c = cands[i];
+                        if (c.isRememberedOnly || Shadowed(i) || c.effectKey == EffectRepeat::kExempt) continue;
+                        byKey.emplace_back(c.dedupKey, i);
+                    }
+                    std::sort(byKey.begin(), byKey.end());
+                    const auto rowOf = [&byKey](std::uint64_t key) -> std::uint32_t {
+                        const auto it =
+                            std::lower_bound(byKey.begin(), byKey.end(), std::pair{ key, std::uint32_t{ 0 } });
+                        return it != byKey.end() && it->first == key ? it->second : kNone;
+                    };
+
+                    // The remembered order: ranked rows still of the same
+                    // cluster, and the others while within the window. The
+                    // order is read on any input whose layout generation
+                    // matches -- the memoryless page too, which the caller
+                    // hands the live run's order (SlotAllocStateless.h).
+                    struct Entry
+                    {
+                        EffectPlace place;
+                        std::uint32_t row = kNone;   // kNone: not a ranked row this run
+                    };
+                    std::vector<Entry> list;
+                    std::vector<bool> listed(n, false);
+                    const double windowSec = std::max(EffectRepeat::kMinAbsenceSec,
+                        std::min(static_cast<double>(m_in.settings.homeKeyMemorySec), 1.0e6));
+                    const auto windowNs = static_cast<std::int64_t>(windowSec * 1.0e9);
+                    if (m_in.generationMatches && !m_in.memory.effectOrder.empty()) {
+                        const auto& stored = m_in.memory.effectOrder;
+                        std::unordered_set<std::uint64_t> seenKeys;   // a key listed twice: the first stands
+                        seenKeys.reserve(stored.size());
+                        for (const auto& e : stored) {
+                            if (e.key == 0 || e.cluster == EffectRepeat::kExempt) continue;
+                            if (!seenKeys.insert(e.key).second) continue;
+                            const std::uint32_t r = rowOf(e.key);
+                            if (r != kNone) {
+                                // A row whose cluster changed joins its new one as a newcomer.
+                                if (cands[r].effectKey != e.cluster || listed[r]) continue;
+                                listed[r] = true;
+                                list.push_back({ { e.key, e.cluster, m_in.nowNs }, r });
+                            } else if (m_in.nowNs - e.seenNs <= windowNs) {
+                                list.push_back({ e, kNone });
+                            }
+                        }
+                    }
+                    // Newcomers: the page's seat owners first, in key
+                    // priority order, then the rest best first (stable: the
+                    // scorer's order on a tie).
+                    if (m_in.memoryAvailable && m_in.generationMatches) {
+                        const std::size_t slotCount = std::min(m_in.slots.size(), kMaxSlots);
+                        for (std::size_t k = 0; k < slotCount; ++k) {
+                            const std::size_t j = m_order[k];
+                            if (j >= slotCount) continue;
+                            const std::uint32_t r = m_in.memory.seats[j] == 0 ? kNone : rowOf(m_in.memory.seats[j]);
+                            if (r == kNone || listed[r]) continue;
+                            listed[r] = true;
+                            list.push_back({ { cands[r].dedupKey, cands[r].effectKey, m_in.nowNs }, r });
+                        }
+                    }
+                    std::vector<std::uint32_t> fresh;
+                    for (const auto& [key, r] : byKey) {
+                        if (!listed[r]) fresh.push_back(r);
+                    }
+                    std::sort(fresh.begin(), fresh.end(), [&](std::uint32_t a, std::uint32_t b) {
+                        const double sa = OrderScore(a);
+                        const double sb = OrderScore(b);
+                        if (sa != sb) return sa > sb;
+                        return a < b;
+                    });
+                    for (const std::uint32_t r : fresh) {
+                        list.push_back({ { cands[r].dedupKey, cands[r].effectKey, m_in.nowNs }, r });
+                    }
+
+                    // Per cluster: the tiers, top down (see above). The rows
+                    // that are not ranked keep their places in the list.
+                    std::vector<std::size_t> byCluster(list.size());
+                    for (std::size_t k = 0; k < list.size(); ++k) byCluster[k] = k;
+                    std::stable_sort(byCluster.begin(), byCluster.end(), [&list](std::size_t a, std::size_t b) {
+                        return list[a].place.cluster < list[b].place.cluster;
+                    });
+                    const auto beats = [&](const Entry& c, const Entry& h) {
+                        return m_p.LeadExceeds(OrderScore(c.row), OrderScore(h.row));
+                    };
+                    std::vector<std::size_t> at;     // list positions of one cluster's ranked rows
+                    std::vector<Entry> seq;          // ...and their entries, being ordered
+                    for (std::size_t g = 0; g < byCluster.size();) {
+                        const std::uint32_t cluster = list[byCluster[g]].place.cluster;
+                        at.clear();
+                        seq.clear();
+                        for (; g < byCluster.size() && list[byCluster[g]].place.cluster == cluster; ++g) {
+                            if (list[byCluster[g]].row == kNone) continue;
+                            at.push_back(byCluster[g]);
+                            seq.push_back(list[byCluster[g]]);
+                        }
+                        // Tier by tier: [top, top + size) against the best below.
+                        std::size_t top = 0;
+                        std::size_t size = std::min<std::size_t>(std::max<std::uint32_t>(m_in.settings.effectFree, 1u), seq.size());
+                        while (top < seq.size()) {
+                            const std::size_t end = top + size;
+                            for (;;) {
+                                std::size_t best = seq.size();
+                                for (std::size_t b = end; b < seq.size(); ++b) {
+                                    if (best == seq.size() || OrderScore(seq[b].row) > OrderScore(seq[best].row)) best = b;
+                                }
+                                std::size_t weakest = top;
+                                for (std::size_t w = top + 1; w < end; ++w) {
+                                    if (OrderScore(seq[w].row) <= OrderScore(seq[weakest].row)) weakest = w;
+                                }
+                                if (best == seq.size() || !beats(seq[best], seq[weakest])) break;
+                                const Entry up = seq[best];
+                                const Entry down = seq[weakest];
+                                seq.erase(seq.begin() + static_cast<std::ptrdiff_t>(best));
+                                seq[weakest] = up;
+                                seq.insert(seq.begin() + static_cast<std::ptrdiff_t>(end), down);
+                            }
+                            top = end;
+                            size = 1;
+                        }
+                        for (std::size_t k = 0; k < seq.size(); ++k) {
+                            list[at[k]] = seq[k];
+                            const auto place = static_cast<std::uint32_t>(k);
+                            m_eff.rank[seq[k].row] = place;
+                            m_eff.term[seq[k].row] = m_p.EffectCapFor(place);
+                        }
+                    }
+                    m_eff.order.reserve(list.size());
+                    for (const auto& e : list) m_eff.order.push_back(e.place);
+                }
+            }
+
+            /// Row i's effect repeat term this run (none when the discount is
+            /// off or the policy has none).
+            [[nodiscard]] Cap EffectCapOf(std::uint32_t i) const
+            {
+                if (m_eff.active && i < m_eff.term.size()) return m_eff.term[i];
+                return m_p.NoCap();
+            }
+            /// A class cap term and an effect repeat term, together.
+            [[nodiscard]] Cap WithEffect(Cap classCap, Cap effectCap) const
+            {
+                if constexpr (kHasEffect) {
+                    if (m_eff.active) return m_p.Combine(classCap, effectCap);
+                }
+                (void)effectCap;
+                return classCap;
+            }
+            /// Row i's whole term on a Regular key: its class cap and its
+            /// effect repeat term.
+            [[nodiscard]] Cap FullCapOf(std::uint32_t i) const
+            {
+                return WithEffect(CapOf(m_in.candidates[i].capClass), EffectCapOf(i));
+            }
+            /// Row i's score on key j as the page weighs it for the effect
+            /// repeat discount (its term on a Regular key; no class cap).
+            [[nodiscard]] Score EffectScoreOn(std::uint32_t i, std::size_t j) const
+            {
+                const Score raw = m_p.Raw(m_in.candidates[i]);
+                if (!m_eff.active || j >= m_in.slots.size() || !m_in.slots[j].regular) return raw;
+                return m_p.Apply(raw, EffectCapOf(i));
+            }
+            [[nodiscard]] bool AnyCapActive() const noexcept { return m_cap.active || m_eff.active; }
+
+            void NoteEffectSkipped(std::uint32_t i)
+            {
+                const std::uint32_t id = m_in.candidates[i].formID;
+                if (std::find(m_eff.skippedIDs.begin(), m_eff.skippedIDs.end(), id) == m_eff.skippedIDs.end()) {
+                    m_eff.skipped.push_back(i);
+                    m_eff.skippedIDs.push_back(id);
+                }
+            }
 
             [[nodiscard]] ItemView View(const SlotState& s) const
             {
@@ -554,11 +904,14 @@ namespace Huginn::Core::SlotAlloc
 
             void Recount()
             {
-                if (!m_cap.active) return;
-                m_cap.onPage.fill(0);
-                for (const auto& s : m_state) {
-                    if (!s.IsEmpty()) m_cap.Add(View(s).capClass);
+                if (m_cap.active) {
+                    m_cap.onPage.fill(0);
+                    for (const auto& s : m_state) {
+                        if (!s.IsEmpty()) m_cap.Add(View(s).capClass);
+                    }
                 }
+                // The effect repeat discount counts nothing here: its terms
+                // are decided once per run (DecideEffectTerms, 0.24.61).
             }
 
             [[nodiscard]] Cap CapOf(std::uint8_t cls) const
@@ -581,18 +934,25 @@ namespace Huginn::Core::SlotAlloc
             /// (under the hold's own test, TakesKey).
             void DropSkipsSince(std::size_t mark, std::uint32_t holder, Score holderScore)
             {
-                if (mark >= m_cap.skipped.size()) return;
+                DropSkipsSince(m_cap.skipped, m_cap.skippedIDs, mark, holder, holderScore);
+            }
+            /// The same for a list of notes (the class cap's, the effect
+            /// repeat discount's).
+            void DropSkipsSince(std::vector<std::uint32_t>& skipped, std::vector<std::uint32_t>& skippedIDs,
+                std::size_t mark, std::uint32_t holder, Score holderScore)
+            {
+                if (mark >= skipped.size()) return;
                 std::size_t w = mark;
-                for (std::size_t r = mark; r < m_cap.skipped.size(); ++r) {
-                    const std::uint32_t i = m_cap.skipped[r];
+                for (std::size_t r = mark; r < skipped.size(); ++r) {
+                    const std::uint32_t i = skipped[r];
                     if (TakesKey(i, m_p.Raw(m_in.candidates[i]), holder, holderScore, nullptr)) {
-                        m_cap.skipped[w] = m_cap.skipped[r];
-                        m_cap.skippedIDs[w] = m_cap.skippedIDs[r];
+                        skipped[w] = skipped[r];
+                        skippedIDs[w] = skippedIDs[r];
                         ++w;
                     }
                 }
-                m_cap.skipped.resize(w);
-                m_cap.skippedIDs.resize(w);
+                skipped.resize(w);
+                skippedIDs.resize(w);
             }
 
             /// The slot hold's test: does challenger c (at score cs, its cap
@@ -643,14 +1003,24 @@ namespace Huginn::Core::SlotAlloc
             ///
             /// `noteSkips` false: a hypothetical search that leaves no class-cap
             /// note (the hold's further challengers under bTestAllChallengers).
+            ///
+            /// 0.24.61: on a Regular key the effect repeat discount's term
+            /// (EffectCapOf) is added to the class cap's. `*byEffect` (when
+            /// given) says whether it changed the answer: the class cap alone
+            /// would have taken another row, which is then noted as passed
+            /// over by the discount (Output::effectSkipped).
             [[nodiscard]] std::optional<std::uint32_t> FindBest(const SlotRec& slot,
                 const std::set<std::uint32_t>& ids, const std::set<std::string_view>& names,
-                bool skipEquipped, bool useCap, bool noteSkips = true)
+                bool skipEquipped, bool useCap, bool noteSkips = true, bool* byEffect = nullptr)
             {
-                const bool capped = useCap && m_cap.active && slot.regular;
+                if (byEffect) *byEffect = false;
+                const bool capped = useCap && AnyCapActive() && slot.regular;
                 std::uint32_t first = kNone;
                 std::uint32_t best = kNone;
                 Score bestScore{};
+                // The class cap's own answer, to tell the effect discount's part.
+                std::uint32_t classBest = kNone;
+                Score classBestScore{};
                 const auto& cands = m_in.candidates;
                 for (std::uint32_t i = 0; i < cands.size(); ++i) {
                     const auto& c = cands[i];
@@ -665,28 +1035,44 @@ namespace Huginn::Core::SlotAlloc
                     // Under the class cap: the first match wins outright
                     // unless its class is already full on the page; then
                     // every later match is weighed with its own cap term, to
-                    // the end of the list.
+                    // the end of the list. The same with the effect repeat
+                    // discount: the first match wins unless a better one of
+                    // its cluster is already on the page.
+                    const Cap classCap = CapOf(c.capClass);
+                    const Cap cap = WithEffect(classCap, EffectCapOf(i));
                     if (best == kNone) {
-                        const Cap cap = CapOf(c.capClass);
                         if (!m_p.IsCapped(cap)) {
                             return i;
                         }
-                        first = best = i;
+                        first = best = classBest = i;
                         bestScore = m_p.Apply(m_p.Raw(c), cap);
+                        if (m_eff.active) classBestScore = m_p.Apply(m_p.Raw(c), classCap);
                         continue;
                     }
-                    const Score effective = m_p.Apply(m_p.Raw(c), CapOf(c.capClass));
+                    const Score effective = m_p.Apply(m_p.Raw(c), cap);
                     if (m_p.Greater(effective, bestScore)) {
                         best = i;
                         bestScore = effective;
+                    }
+                    if (m_eff.active) {
+                        const Score classOnly = m_p.Apply(m_p.Raw(c), classCap);
+                        if (m_p.Greater(classOnly, classBestScore)) {
+                            classBest = i;
+                            classBestScore = classOnly;
+                        }
                     }
                 }
                 if (best == kNone) {
                     return std::nullopt;
                 }
-                if (best != first && noteSkips) {
-                    NoteSkipped(first);
+                if (!m_eff.active) classBest = best;
+                if (noteSkips) {
+                    // The class cap passed over the first match; the effect
+                    // discount passed over what the class cap alone would take.
+                    if (classBest != first) NoteSkipped(first);
+                    if (best != classBest) NoteEffectSkipped(classBest);
                 }
+                if (byEffect) *byEffect = best != classBest;
                 return best;
             }
 
@@ -735,6 +1121,7 @@ namespace Huginn::Core::SlotAlloc
             const Input& m_in;
             const Policy& m_p;
             ClassCounter m_cap;
+            EffectCounter m_eff;   // 0.24.61
             Output m_out;
             std::vector<SlotState> m_state;
             std::array<std::size_t, kMaxSlots> m_order{};
@@ -755,6 +1142,7 @@ namespace Huginn::Core::SlotAlloc
             }
             const std::size_t priorityCount = ComputePriorityOrder();
             const auto& set = m_in.settings;
+            DecideEffectTerms();   // 0.24.61: every row's effect repeat term, once, before anything is placed
 
             // PASS 1 / 1b: overrides.
             if (m_in.overridesActive) {
@@ -832,6 +1220,9 @@ namespace Huginn::Core::SlotAlloc
 
             m_out.slots = m_state;
             m_out.skipped = m_cap.skipped;
+            m_out.effectSkipped = m_eff.skipped;
+            m_out.effectRank = m_eff.rank;
+            m_out.memory.effectOrder = std::move(m_eff.order);   // empty when the discount is off
             return m_out;
         }
 
@@ -1185,10 +1576,19 @@ namespace Huginn::Core::SlotAlloc
                 // be held there for good.
                 m_cap.Remove(it.capClass);
                 const std::size_t skipMark = m_cap.skipped.size();
+                const std::size_t effectSkipMark = m_eff.skipped.size();
                 auto challenger = FindBest(config, excludedIDs, excludedNames, config.skipEquipped,
                     /*useCap=*/true);
                 const bool capped = config.regular;
-                const Cap itemCap = capped ? holderCap[t] : m_p.NoCap();
+                // 0.24.61: the effect repeat terms are the run's, decided
+                // before the hold (DecideEffectTerms): a holder judged later
+                // giving way re-rates nobody judged before it. (The class
+                // cap's holderCap above is still counted up front, from the
+                // holders together, and so still counts a holder that gives
+                // way later in the pass.)
+                const Cap itemClassCap = capped ? holderCap[t] : m_p.NoCap();
+                const Cap itemEffectCap = capped ? EffectCapOf(item) : m_p.NoCap();
+                const Cap itemCap = WithEffect(itemClassCap, itemEffectCap);
                 const Score itemScore = m_p.Apply(m_p.Raw(it), itemCap);
 
                 // bTestAllChallengers: the challengers already asked, kept out
@@ -1199,7 +1599,9 @@ namespace Huginn::Core::SlotAlloc
                 bool gaveWay = false;
                 while (challenger) {
                     const auto& ch = cands[*challenger];
-                    const Cap challengerCap = capped ? CapOf(ch.capClass) : m_p.NoCap();
+                    const Cap challengerClassCap = capped ? CapOf(ch.capClass) : m_p.NoCap();
+                    const Cap challengerEffectCap = capped ? EffectCapOf(*challenger) : m_p.NoCap();
+                    const Cap challengerCap = WithEffect(challengerClassCap, challengerEffectCap);
                     const Score challengerScore = m_p.Apply(m_p.Raw(ch), challengerCap);
                     double sd = -1.0;
                     if (!TakesKey(*challenger, challengerScore, item, itemScore, &sd)) {
@@ -1222,6 +1624,7 @@ namespace Huginn::Core::SlotAlloc
                             // holder -- what the holder staying would leave
                             // (below); the further searches note nothing.
                             DropSkipsSince(skipMark, item, itemScore);
+                            DropSkipsSince(m_eff.skipped, m_eff.skippedIDs, effectSkipMark, item, itemScore);
                             askedIDs = excludedIDs;
                             askedNames = excludedNames;
                         }
@@ -1243,9 +1646,23 @@ namespace Huginn::Core::SlotAlloc
                         e.sd = sd;
                         e.capped = m_p.IsCapped(itemCap) || m_p.IsCapped(challengerCap);
                         if (passedOver > 0) e.d = passedOver;   // bTestAllChallengers: higher ones that missed
+                        // 0.24.61: would the challenger have missed the line
+                        // without the effect repeat terms? Then the discount
+                        // decided this give-way (the heartbeat's `effect`).
+                        bool byEffect = false;
+                        if constexpr (kHasEffect) {
+                            if (m_eff.active && capped) {
+                                e.ez = Policy::ToDouble(itemEffectCap);
+                                e.ew = Policy::ToDouble(challengerEffectCap);
+                                byEffect = !TakesKey(*challenger, m_p.Apply(m_p.Raw(ch), challengerClassCap), item,
+                                    m_p.Apply(m_p.Raw(it), itemClassCap), nullptr);
+                            }
+                        }
+                        e.byEffect = byEffect;
                         Note(e);
 
                         Place(j, Kind::Normal, *challenger);
+                        m_state[j].byEffect = byEffect;
                         Assign(ch.formID, ch.name);
                         excludedIDs.insert(ch.formID);
                         excludedNames.insert(ch.name);
@@ -1288,6 +1705,7 @@ namespace Huginn::Core::SlotAlloc
                 // was kept off by the cap only if, uncapped, it would have
                 // taken the slot from this holder.
                 DropSkipsSince(skipMark, item, itemScore);
+                DropSkipsSince(m_eff.skipped, m_eff.skippedIDs, effectSkipMark, item, itemScore);
             }
         }
 
@@ -1303,13 +1721,16 @@ namespace Huginn::Core::SlotAlloc
                 // Passes 2b and 4 (refill) note nothing; pass 2 notes a key
                 // nothing fits. R10: no wildcard re-run -- the fill places
                 // ranked rows only (the wildcard has its own passes).
-                const auto best = FindBest(config, m_ids, m_names, config.skipEquipped, /*useCap=*/true);
+                bool byEffect = false;
+                const auto best = FindBest(config, m_ids, m_names, config.skipEquipped, /*useCap=*/true,
+                    /*noteSkips=*/true, &byEffect);
                 if (!best) {
                     if (!refill) Note({ EventKind::NoCandidate, static_cast<std::uint32_t>(idx) });
                     continue;
                 }
                 const auto& c = m_in.candidates[*best];
                 Place(idx, Kind::Normal, *best);
+                m_state[idx].byEffect = byEffect;
                 Assign(c.formID, c.name);
                 m_cap.Add(c.capClass);
             }
@@ -1764,7 +2185,10 @@ namespace Huginn::Core::SlotAlloc
             const SlotState moving{ Kind::Normal, d, false };
             const auto& held = m_in.wildcard.heldForms;
 
-            // The weakest: lowest raw score; ties to the key filled later.
+            // The weakest: lowest score as its key weighs it for the effect
+            // repeat discount (raw on a key with a job; 0.24.61: a twin the
+            // discount holds low is weaker than a unique effect a little
+            // above its raw score); ties to the key filled later.
             std::size_t to = npos;
             for (std::size_t k = slotCount; k-- > 0;) {
                 const std::size_t j = m_order[k];
@@ -1773,19 +2197,24 @@ namespace Huginn::Core::SlotAlloc
                 const auto& row = cands[m_state[j].src];
                 if (std::find(held.begin(), held.end(), row.formID) != held.end()) continue;
                 if (!SlotAccepts(slots[j], moving)) continue;
-                if (to == npos || m_p.RawGreater(m_p.Raw(cands[m_state[to].src]), m_p.Raw(row))) to = j;
+                if (to == npos || m_p.RawGreater(EffectScoreOn(m_state[to].src, to), EffectScoreOn(m_state[j].src, j))) {
+                    to = j;
+                }
             }
             if (to == npos) return npos;
 
             const auto& dc = cands[d];
-            const auto& wc = cands[m_state[to].src];
+            const std::uint32_t wsrc = m_state[to].src;
+            const auto& wc = cands[wsrc];
             Recount();
             const bool dOnPage = m_state[w.seat].kind == Kind::Normal && m_state[w.seat].src == d;
             m_cap.Remove(wc.capClass);
-            if (dOnPage) m_cap.Remove(dc.capClass);
+            if (dOnPage) {
+                m_cap.Remove(dc.capClass);
+            }
             const bool capped = slots[to].regular;
-            const Cap dCap = capped ? CapOf(dc.capClass) : m_p.NoCap();
-            const Cap wCap = capped ? CapOf(wc.capClass) : m_p.NoCap();
+            const Cap dCap = capped ? FullCapOf(d) : m_p.NoCap();
+            const Cap wCap = capped ? FullCapOf(wsrc) : m_p.NoCap();
             Recount();
             return m_p.Greater(m_p.Apply(m_p.Raw(dc), dCap), m_p.Apply(m_p.Raw(wc), wCap)) ? to : npos;
         }
@@ -1846,14 +2275,34 @@ namespace Huginn::Core::SlotAlloc
             constexpr double kHuge = std::numeric_limits<double>::infinity();
             double muCut = -kHuge;   // an empty seat with nothing ranked shown: no cut
             std::size_t moveTo = npos;
+            // 0.24.61: on a Regular seat the draw weighs a row as the page
+            // does, after the run's effect repeat term (DecideEffectTerms):
+            // the twins the discount just kept off the page are the
+            // best-scored rows not shown, and on raw scores they led the draw
+            // and raised the chance of a roll, so the seat put the second
+            // frost spell back on the page. A twin well ahead of the cut is
+            // still drawn. The cut is on the same scale: the leaving row's
+            // score after its term, or with the seat empty the lowest ranked
+            // row shown, after its term on its own key.
+            const bool effectDraw = m_eff.active && m_in.slots[w.seat].regular;
+            auto drawScore = [&](std::uint32_t i) -> double {
+                const double raw = m_in.candidates[i].score;
+                if constexpr (kHasEffect) {
+                    if (effectDraw) return raw + Policy::ToDouble(EffectCapOf(i));
+                }
+                return raw;
+            };
             if (occupant.kind == Kind::Normal) {
                 moveTo = RehomeFor(occupant.src);
                 const std::uint32_t leaving = moveTo == npos ? occupant.src : m_state[moveTo].src;
-                muCut = m_in.candidates[leaving].score;
+                muCut = drawScore(leaving);
             } else {
+                // ...each row as its own key weighs it (no term on a key with a job).
                 double lowest = kHuge;
-                for (const auto& s : m_state) {
-                    if (s.kind == Kind::Normal) lowest = std::min(lowest, m_in.candidates[s.src].score);
+                for (std::size_t j = 0; j < m_state.size(); ++j) {
+                    const auto& s = m_state[j];
+                    if (s.kind != Kind::Normal) continue;
+                    lowest = std::min(lowest, effectDraw ? Policy::ToDouble(EffectScoreOn(s.src, j)) : drawScore(s.src));
                 }
                 if (lowest < kHuge) muCut = lowest;
             }
@@ -1881,7 +2330,7 @@ namespace Huginn::Core::SlotAlloc
                 if (std::find(held.begin(), held.end(), c.formID) != held.end()) continue;
                 if (std::find(heldNames.begin(), heldNames.end(), c.name) != heldNames.end()) continue;
                 if (!SlotAccepts(seat, SlotState{ Kind::Normal, i, false })) continue;
-                const double rel = Core::Wildcard::Relevance(c.score, muCut);
+                const double rel = Core::Wildcard::Relevance(drawScore(i), muCut);
                 rows.push_back(i);
                 forms.push_back(c.formID);
                 rels.push_back(rel);

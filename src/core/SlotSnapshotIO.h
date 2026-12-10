@@ -29,6 +29,8 @@
 //   C    <item id> <utility> <score> <flags>
 //   CAND <formID> <uniqueID> <key> <utility> <score> <tieBreak> <flags> <matchMask> <capClass> =<name>
 //   SD   <sd>...                               (R10: every row's sd, in order; when any is not 0)
+//   EFF  <on> <discount> <free>                (0.24.61: the effect repeat discount's settings, with EKEY)
+//   EKEY <key>...                              (0.24.61: every row's cluster key, hex, in order; when any is not 0)
 //   WILD <pinned row|-> <roll> <uRoll> <uDraw> <base> <max> <share>   (R10: Input::wildcard, when set)
 //   WHELD <formID>...                          (R10: forms a slot lock holds, kept out of the draw; when any)
 //   WKEYS <mask>                               (R10: keys a slot lock holds, bit j = key j, hex; when any)
@@ -37,9 +39,10 @@
 //   HOLD <slot> <formID>                       (active Remembrance holds)
 //   MEM <seats x10> | <lastPlaced x10> | <claims x10>
 //   DEP <slot> <key> <leftAtNs> <key> <leftAtNs> <key> <leftAtNs>   (non-empty rows)
+//   EORD <cluster> <key> <seenNs>...           (0.24.61: PageMemory::effectOrder, hex, hex, ns; when not empty)
 //   OUT gen=<0|1> cleared=<0|1>                (the recorded result, optional)
 //   A <kind> <formID> <uniqueID> <key> <seatMoved> =<name>          (one per slot)
-//   OMEM ... / ODEP ...                        (memory after, as MEM/DEP)
+//   OMEM ... / ODEP ... / OEORD ...            (memory after, as MEM/DEP/EORD)
 //   KEPT <formID>...                           (what the class cap kept off)
 //   EVENTS                                     (events recorded, optional)
 //   EV <code> <f> <value>...                   (one per event, PageEvent below)

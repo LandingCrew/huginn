@@ -4,6 +4,7 @@
 #include "SlotClassifier.h"
 #include "SlotSettings.h"
 #include "core/ChoiceBeliefs.h"
+#include "core/EffectRepeat.h"
 #include "override/OverrideConfig.h"
 #include <algorithm>
 #include <atomic>
@@ -40,6 +41,9 @@ namespace Huginn::Slot
         out.fillJobKeysFromRegular = s.FillJobKeysFromRegular();
         out.classDiscount = s.ClassRepeatDiscount();
         out.classFree = s.ClassFreeSlots();
+        out.effectRepeat = s.EffectRepeatOn();
+        out.effectDiscount = s.EffectRepeatDiscount();
+        out.effectFree = s.EffectFreeSlots();
         out.homeKeyMemorySec = s.HomeKeyMemorySec();
         out.returnToHomeKey = s.ReturnToHomeKey();
         out.remembranceToJob = s.RemembranceToJobKey();
@@ -86,6 +90,10 @@ namespace Huginn::Slot
         // The class of every candidate only matters on a Regular key under an
         // active cap (SlotClassCap classified lazily; the same answer).
         const bool needCapClass = anyRegular && Core::ClassCapActive(settings.classDiscount);
+        // 0.24.61: the effect repeat discount's cluster, likewise only on a
+        // Regular key with the discount on (core/EffectRepeat.h).
+        const bool needEffectKey = anyRegular &&
+            Core::ClassCapActive(Core::EffectRepeat::EffectiveDiscount(settings.effectRepeat, settings.effectDiscount));
 
         auto maskOf = [classesUsed](const auto& candidate) {
             uint32_t mask = 0;
@@ -134,6 +142,7 @@ namespace Huginn::Slot
             c.playerEquipped = player && player->IsItemEquipped(base.formID);
             c.matchMask = maskOf(sc);
             c.capClass = needCapClass ? static_cast<uint8_t>(SlotClassCap::ClassOf(sc)) : 0;
+            c.effectKey = needEffectKey && !sc.isRememberedOnly ? SlotClassifier::SubjectOf(sc).effectKey : 0;
             if (beliefs && !sc.isRememberedOnly && sc.choice.beliefs.get() == beliefs &&
                 sc.choice.beliefRow < beliefs->Size()) {
                 c.beliefRow = sc.choice.beliefRow;

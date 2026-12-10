@@ -101,6 +101,7 @@ namespace Huginn::Effect
             e.perkRows = GradePerkRows(m, pops);
             e.unlockReach = m.unlockReach;
             e.chargeCost = m.chargeCost;   // 0.24.45
+            e.costliest = m.costliest;     // 0.24.61
             return e;
         }
     }

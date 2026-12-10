@@ -19,6 +19,12 @@
 //             input's candidates), and the candidates re-ordered by it the way
 //             UtilityScorer::Rank orders the live list: RanksBefore on
 //             (score, tie-break), exact ties in the live list's order
+//   kept too  (0.24.61) the effect repeat discount's cluster order
+//             (PageMemory::effectOrder), which the caller sets to the live
+//             run's: so the memoryless page discounts the twins the live page
+//             discounts, and an upsert does not ask for the twin the live page
+//             keeps behind its leader (a second sword on a frozen key: gear
+//             has no one-answer rule)
 //   dropped   the seating memory (memoryAvailable false: no slot hold, home
 //             keys or seating), the Remembrance holds, the wildcard (no pin,
 //             no roll: the seat fills by rank like any key), the beliefs
@@ -68,7 +74,9 @@ namespace Huginn::Core::SlotAlloc
 
         in.memoryAvailable = false;     // no seating memory: no slot hold, home keys or seating
         in.generationMatches = true;    // (read only with memory; true keeps clearedAllPages false)
+        auto effectOrder = std::move(in.memory.effectOrder);
         in.memory = PageMemory{};
+        in.memory.effectOrder = std::move(effectOrder);   // 0.24.61: kept (see the header)
         in.holds = {};                  // no Remembrance hold
         in.wildcard = Input::WildcardIn{};   // no pinned or rolled wildcard: the seat fills by rank
         // No beliefs: the hold that reads them needs the seating memory,

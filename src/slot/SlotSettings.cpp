@@ -245,6 +245,26 @@ namespace Huginn::Slot
             SKSE::log::info("[SlotSettings] Class cap: off"sv);
         }
 
+        // 0.24.61: the effect repeat discount (core/EffectRepeat.h).
+        const bool effectOn = ini.GetBoolValue("SlotLocker", "bEffectRepeatDiscount", Core::EffectRepeat::kDefaultOn);
+        const float effectDiscount = std::clamp(static_cast<float>(finiteOr(
+            ini.GetDoubleValue("SlotLocker", "fEffectRepeatDiscount", Core::EffectRepeat::kDefaultDiscount),
+            Core::EffectRepeat::kDefaultDiscount)), Core::EffectRepeat::kMinDiscount, 1.0f);
+        const auto effectFree = static_cast<uint32_t>(std::clamp(
+            ini.GetLongValue("SlotLocker", "iEffectFreeSlots", static_cast<long>(Core::EffectRepeat::kDefaultFree)),
+            1L, static_cast<long>(MAX_SLOTS_PER_PAGE)));
+        m_effectRepeatOn.store(effectOn, std::memory_order_release);
+        m_effectRepeatDiscount.store(effectDiscount, std::memory_order_release);
+        m_effectFreeSlots.store(effectFree, std::memory_order_release);
+        if (effectOn && effectDiscount < 1.0f) {
+            SKSE::log::info("[SlotSettings] Effect repeat discount: on Regular keys, the first {} of each kind and "
+                            "primary effect (its leaders, kept from run to run) at full score, each one past that at "
+                            "x{:.2f} ({:+.3f} on mu); summons exempt"sv,
+                effectFree, effectDiscount, std::log(static_cast<double>(effectDiscount)));
+        } else {
+            SKSE::log::info("[SlotSettings] Effect repeat discount: off"sv);
+        }
+
         const float remembranceMs = std::max(0.0f,
             static_cast<float>(ini.GetDoubleValue("SlotLocker", "fRemembranceDurationMs", 15000.0)));
         m_remembranceDurationMs.store(remembranceMs, std::memory_order_release);
@@ -319,6 +339,9 @@ namespace Huginn::Slot
         m_homeKeyMemorySec.store(60.0f, std::memory_order_release);
         m_classRepeatDiscount.store(0.5f, std::memory_order_release);
         m_classFreeSlots.store(3, std::memory_order_release);
+        m_effectRepeatOn.store(Core::EffectRepeat::kDefaultOn, std::memory_order_release);
+        m_effectRepeatDiscount.store(Core::EffectRepeat::kDefaultDiscount, std::memory_order_release);
+        m_effectFreeSlots.store(Core::EffectRepeat::kDefaultFree, std::memory_order_release);
         // The Remembrance and fill-job keys: LoadFromIni's fallbacks.
         m_remembranceDurationMs.store(15000.0f, std::memory_order_release);
         m_remembranceMismatchMs.store(5000.0f, std::memory_order_release);

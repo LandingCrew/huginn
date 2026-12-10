@@ -283,6 +283,7 @@ namespace Huginn::Slot
         // What the class cap kept off each page last pass (its [SlotClassCap] line),
         // so [SlotClassCap] logs when that changes, not every pass. m_logMutex.
         mutable std::array<std::string, MAX_PAGES> m_classCapLog{};
+        mutable std::array<std::string, MAX_PAGES> m_effectRepeatLog{};   // 0.24.61, as m_classCapLog
 
         /// Should this placement be logged? Returns why (for the debug line), or
         /// nullptr to stay quiet, and records the placement either way.
@@ -380,6 +381,12 @@ namespace Huginn::Slot
         /// (SlotAssignment::seatMoved) -- that move, and the gap-filler it
         /// swaps out, are the only ones that release a lock early.
         mutable std::array<std::array<uint64_t, MAX_SLOTS_PER_PAGE>, MAX_PAGES> m_homeClaims{};
+        /// 0.24.61, the effect repeat discount's cluster order (the leader
+        /// map, Core::SlotAlloc::PageMemory::effectOrder), per page. Same
+        /// mutex and generation as m_seating, in memory only; cleared on a
+        /// game load (Reset), a page switch (SetCurrentPage) and a settings
+        /// reload (the generation: every LoadFromIni bumps it).
+        mutable std::array<std::vector<Core::SlotAlloc::EffectPlace>, MAX_PAGES> m_effectOrder{};
 
         /// One page's seating memory as the slot core's record, and back.
         /// Caller holds m_seatingMutex.

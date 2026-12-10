@@ -95,6 +95,10 @@ namespace Huginn::Effect
         // enchantment's base cost; 0 unknown), for the unlock pick's
         // StaffCanCast (core/LockReach.h).
         float chargeCost = 0.0f;
+        // 0.24.61: the column of its costliest kept effect row (the game's
+        // primary effect; ItemMapping::costliest), for the effect repeat
+        // discount's cluster key (core/EffectRepeat.h KeyOf).
+        Core::Effect::Col costliest = Core::Effect::Col::_Count;
     };
 
     /// 0.24.30: one effect of a spell, potion or food as the player would

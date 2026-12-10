@@ -28,7 +28,9 @@ from collections import Counter
 from pathlib import Path
 
 PLAYER_CAUSES = ('page', 'used', 'remembrance', 'override')
-HOLD_CAUSES = ('expired', 'unheld')
+# 'effect' (v0.24.61): a hold give-way or expiry the effect repeat discount
+# decided -- taken from the two above, so it counts as hold churn too.
+HOLD_CAUSES = ('expired', 'unheld', 'effect')
 
 SOAK = re.compile(r'\[Soak\] up=(\d+)h(\d+)m(\d+)s')
 CHURN = re.compile(r'slotChurn=(\d+)(?: peak5s=\S+ \(([^)]*)\))?')
