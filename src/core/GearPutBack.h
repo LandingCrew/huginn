@@ -1,0 +1,244 @@
+#pragma once
+
+// =============================================================================
+// GEAR PUT-BACK (0.24.64) -- the armour that skill gear took off
+// =============================================================================
+// Skill gear (core/SkillGear.h) that goes on takes something off. Once none of
+// its skills has been in hand for kIdleMs, the piece it took off is offered
+// back, until the gear comes off, the piece goes back on, or it leaves the
+// inventory.
+//
+// The two offers cannot trade places forever: skill gear is offered only with
+// one of its skills in hand, what it took off only with none, and putting that
+// back on remembers nothing (the undo). Tests: tests/core/GearPutBackTests.cpp.
+//
+// The engine's unequip and equip events come in either order, so a piece came
+// off "for" another when the two events are within kPairMs and their biped slots
+// overlap. A replaced piece of skill gear hands on what IT took off: the plain
+// armour under both stays the one to go back to.
+//
+// Not thread-safe (apparel/ApparelRegistry holds the lock). Times are
+// milliseconds on one steady clock. Pure: standard library only
+// (src/core/README.md).
+// =============================================================================
+
+#include "core/SkillGear.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <utility>
+#include <vector>
+
+namespace Huginn::Core::SkillGear
+{
+    inline constexpr std::int64_t kPairMs = 1500;   // an off and an on this close are one swap
+    inline constexpr std::int64_t kIdleMs = 2000;   // swapping weapons flickers: no skill for this long
+
+    struct Piece
+    {
+        std::uint32_t form = 0;
+        std::uint16_t uid = 0;     // ExtraUniqueID, 0 when none
+        std::uint32_t slots = 0;   // biped slot mask
+    };
+
+    /// The same stack; a uniqueID of 0 on either side matches any (a piece
+    /// gains its uniqueID when it is first worn).
+    [[nodiscard]] constexpr bool SameStack(std::uint32_t formA, std::uint16_t uidA, std::uint32_t formB,
+                                           std::uint16_t uidB) noexcept
+    {
+        return formA == formB && (uidA == uidB || uidA == 0 || uidB == 0);
+    }
+    [[nodiscard]] constexpr bool SameStack(const Piece& a, const Piece& b) noexcept
+    {
+        return SameStack(a.form, a.uid, b.form, b.uid);
+    }
+
+    class PutBack
+    {
+    public:
+        enum class What : std::uint8_t
+        {
+            Remembered,   // `gear` took `off` off
+            GearOff,      // ended: the gear came off
+            BackOn,       // ended: the piece is worn again
+            Gone,         // ended: the piece left the inventory
+        };
+        struct Note
+        {
+            What what = What::Remembered;
+            Piece gear, off;
+        };
+
+        /// A piece went on. `skills`: the skills it fortifies, 0 for anything
+        /// that is not skill gear.
+        void OnEquip(const Piece& p, Mask skills, std::int64_t nowMs)
+        {
+            Prune(nowMs);
+            for (auto& pair : pairs_) {
+                if (pair.end != End::BackOn && SameStack(pair.off, p)) {
+                    pair.end = End::BackOn;
+                    pair.endedMs = nowMs;
+                    pair.due = false;
+                    notes_.push_back({ What::BackOn, pair.gear, pair.off });
+                }
+                else if (pair.end == End::GearOff && SameStack(pair.gear, p)) {   // off and on again
+                    pair.end = End::None;
+                    pair.lastInHandMs = nowMs;
+                }
+            }
+            std::erase_if(offs_, [&](const Event& e) { return SameStack(e.piece, p); });
+            const auto displaced = offs_;
+            std::erase_if(offs_, [&](const Event& e) { return Conflict(e.piece.slots, p.slots); });
+            for (const auto& e : displaced) {
+                if (Conflict(e.piece.slots, p.slots)) Displaced(p, skills, e.piece, nowMs);
+            }
+            Push(ons_, { p, skills, nowMs });
+        }
+
+        /// A piece came off.
+        void OnUnequip(const Piece& p, std::int64_t nowMs)
+        {
+            Prune(nowMs);
+            for (auto& pair : pairs_) {
+                if (pair.end == End::None && SameStack(pair.gear, p)) {
+                    // Kept for kPairMs: what replaces it may be more skill gear.
+                    pair.end = End::GearOff;
+                    pair.endedMs = nowMs;
+                    pair.due = false;
+                }
+            }
+            std::erase_if(ons_, [&](const Event& e) { return SameStack(e.piece, p); });
+            bool explained = false;
+            const auto ons = ons_;
+            for (const auto& e : ons) {
+                if (!Conflict(e.piece.slots, p.slots)) continue;
+                explained = true;
+                Displaced(e.piece, e.skills, p, nowMs);
+            }
+            if (!explained) Push(offs_, { p, 0, nowMs });
+        }
+
+        /// Every tick: the skills in hand now. True when a piece became due or
+        /// stopped being due (the page changes).
+        bool Tick(Mask inHand, std::int64_t nowMs)
+        {
+            Prune(nowMs);
+            bool changed = false;
+            for (auto& pair : pairs_) {
+                if (pair.end != End::None) continue;
+                if ((pair.skills & inHand) != 0) pair.lastInHandMs = nowMs;
+                const bool due = nowMs - pair.lastInHandMs >= kIdleMs;
+                changed |= due != pair.due;
+                pair.due = due;
+            }
+            return changed;
+        }
+
+        /// After an inventory scan: forget what is no longer carried.
+        template <class Carried>
+        void KeepCarried(Carried&& carried)
+        {
+            std::erase_if(pairs_, [&](const Pair& pair) {
+                if (pair.end != End::None || carried(pair.off)) return false;
+                notes_.push_back({ What::Gone, pair.gear, pair.off });
+                return true;
+            });
+        }
+
+        /// Is this the piece to put back, now?
+        [[nodiscard]] bool IsDue(std::uint32_t form, std::uint16_t uid) const noexcept
+        {
+            return std::ranges::any_of(pairs_, [&](const Pair& p) {
+                return p.end == End::None && p.due && SameStack(p.off.form, p.off.uid, form, uid);
+            });
+        }
+
+        /// Is this a piece some skill gear took off (due or not)?
+        [[nodiscard]] bool Remembers(std::uint32_t form, std::uint16_t uid) const noexcept
+        {
+            return std::ranges::any_of(pairs_, [&](const Pair& p) {
+                return p.end == End::None && SameStack(p.off.form, p.off.uid, form, uid);
+            });
+        }
+
+        void Clear()
+        {
+            pairs_.clear();
+            ons_.clear();
+            offs_.clear();
+            notes_.clear();
+        }
+
+        /// What happened since the last call, for the log.
+        [[nodiscard]] std::vector<Note> TakeNotes() { return std::exchange(notes_, {}); }
+
+    private:
+        enum class End : std::uint8_t { None, GearOff, BackOn };
+        struct Pair
+        {
+            Piece gear;
+            Mask skills = 0;
+            Piece off;
+            std::int64_t lastInHandMs = 0;
+            End end = End::None;        // ended pairs stay kPairMs: the swap's other event may be late
+            std::int64_t endedMs = 0;
+            bool due = false;
+        };
+        struct Event
+        {
+            Piece piece;
+            Mask skills = 0;
+            std::int64_t atMs = 0;
+        };
+        static constexpr std::size_t kMax = 16;
+
+        template <class T>
+        static void Push(std::vector<T>& to, T item)
+        {
+            if (to.size() >= kMax) to.erase(to.begin());
+            to.push_back(std::move(item));
+        }
+
+        /// `off` came off because `gear` went on.
+        void Displaced(const Piece& gear, Mask skills, const Piece& off, std::int64_t nowMs)
+        {
+            if (skills == 0 || SameStack(gear, off)) return;
+            for (const auto& pair : pairs_) {
+                // The put-back itself, or a doubled event: nothing to remember.
+                if (SameStack(pair.gear, off) && SameStack(pair.off, gear)) return;
+                if (pair.end == End::None && SameStack(pair.gear, gear) && SameStack(pair.off, off)) return;
+            }
+            bool carried = false;
+            for (auto& pair : pairs_) {
+                if (pair.end == End::BackOn || !SameStack(pair.gear, off) || !Conflict(pair.off.slots, gear.slots)) continue;
+                pair.gear = gear;
+                pair.skills = skills;
+                pair.lastInHandMs = nowMs;
+                pair.end = End::None;
+                pair.due = false;
+                notes_.push_back({ What::Remembered, gear, pair.off });
+                carried = true;
+            }
+            if (carried) return;
+            Push(pairs_, Pair{ .gear = gear, .skills = skills, .off = off, .lastInHandMs = nowMs });
+            notes_.push_back({ What::Remembered, gear, off });
+        }
+
+        void Prune(std::int64_t nowMs)
+        {
+            const auto old = [nowMs](std::int64_t at) { return nowMs - at > kPairMs; };
+            std::erase_if(ons_, [&](const Event& e) { return old(e.atMs); });
+            std::erase_if(offs_, [&](const Event& e) { return old(e.atMs); });
+            std::erase_if(pairs_, [&](const Pair& p) {
+                if (p.end == End::None || !old(p.endedMs)) return false;
+                if (p.end == End::GearOff) notes_.push_back({ What::GearOff, p.gear, p.off });
+                return true;
+            });
+        }
+
+        std::vector<Pair> pairs_;
+        std::vector<Event> ons_, offs_;   // the last kPairMs
+        std::vector<Note> notes_;
+    };
+}

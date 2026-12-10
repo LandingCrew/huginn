@@ -58,6 +58,9 @@ GOLDEN_0_24_42 = REPO / "tests" / "core" / "fixtures" / "decisions" / "synthetic
 # engine's columns (util, est..wu, lm, um, amu..bk), ctx.old and dec.rid; 0.24.57
 # dropped them and wrote version 4.
 GOLDEN_0_24_56 = REPO / "tests" / "core" / "fixtures" / "decisions" / "synthetic_v3_0.24.56.jsonl"
+# The golden file as 0.24.57-0.24.63 wrote it: 23 filters, before 0.24.64
+# appended skill_not_in_hand.
+GOLDEN_0_24_63 = REPO / "tests" / "core" / "fixtures" / "decisions" / "synthetic_v3_0.24.63.jsonl"
 OLD_KEYS = ("est", "a", "n", "ucb", "rec", "prior", "cw", "fl", "wu", "hk")
 SHADOW_KEYS = ("mu", "sd", "lm", "um", "ex")
 SHADOW_A_KEYS = ("amu", "ar", "br", "ak", "bk")   # 0.24.17
@@ -349,7 +352,8 @@ class GoldenFileV4(unittest.TestCase):
         self.assertNotIn("floors", h)
         self.assertNotIn("scored", h["flags"])
         self.assertEqual(h["flags"]["favorite"], 512)
-        self.assertEqual(len(h["filters"]), 23)
+        self.assertEqual(len(h["filters"]), 24)
+        self.assertEqual(h["filters"][22:], ["unlock_overreach", "skill_not_in_hand"])   # 0.24.64: appended
         self.assertTrue(h["bootstrap"]["sha256"].startswith("0011"))
         for d in self.decs:
             self.assertEqual(d["v"], 4)
@@ -439,6 +443,20 @@ class GoldenFile0_24_42(unittest.TestCase):
         new = replay.load_v3([GOLDEN_0_24_56])
         self.assertEqual(len(old[0]["head"]["filters"]), 22)
         self.assertEqual(new[0]["head"]["filters"][:22], old[0]["head"]["filters"])
+        rows = lambda decs: [(r["form"], r["fb"], r["flags"]) for d in decs for r in d["rows"]]
+        self.assertEqual(rows(old), rows(new))
+        self.assertEqual([d["out"] for d in old], [d["out"] for d in new])
+
+
+class GoldenFile0_24_63(unittest.TestCase):
+    """The same session as 0.24.63 wrote it (23 filters, before 0.24.64
+    appended skill_not_in_hand): the decoded session is the same."""
+
+    def test_same_session(self):
+        old = replay.load_v3([GOLDEN_0_24_63])
+        new = replay.load_v3([GOLDEN])
+        self.assertEqual(len(old[0]["head"]["filters"]), 23)
+        self.assertEqual(new[0]["head"]["filters"][:23], old[0]["head"]["filters"])
         rows = lambda decs: [(r["form"], r["fb"], r["flags"]) for d in decs for r in d["rows"]]
         self.assertEqual(rows(old), rows(new))
         self.assertEqual([d["out"] for d in old], [d["out"] for d in new])

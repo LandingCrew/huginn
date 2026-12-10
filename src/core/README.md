@@ -164,6 +164,11 @@ either alone is not a pick; Dual Wield Poisoning's second dose, the other
 hand's coat and one more drop, folds into the pick before it). The game side
 is learning/MenuPoisonTracker.
 
+Skill gear (0.24.64): `SkillGear.h` (armour fortifying a skill the player can
+hold: which are in hand, whether a piece beats what is worn), `HardGates.h`
+GateGear (when a piece is offered) and `GearPutBack.h` (what skill gear took
+off, offered back). `SkillGearTests.cpp`.
+
 The effect catalog's late entries (0.23.41): `LateCatalog.h` (which held forms
 the catalog maps after its build -- player-made potions, spells no tome
 teaches -- and the per-load entry table).

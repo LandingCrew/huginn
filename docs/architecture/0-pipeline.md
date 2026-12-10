@@ -81,7 +81,7 @@ A third summon is dropped when the player can only hold two.
 The filters run in this order:
 
 1. **Basic checks:** the item is available, not already equipped, and its vital is not full.
-2. **Hard gates:** rules that never bend. A torch is only offered in the dark, a heal-other spell only with a follower nearby, and crafting gear only at the matching station.
+2. **Hard gates:** rules that never bend. A torch is only offered in the dark, a heal-other spell only with a follower nearby, crafting gear only at the matching station, and skill gear only with a skill it fortifies in hand.
 3. **Active buffs:** the effect is not already running with time to spare.
 4. **Clean-up:** cooldowns, duplicates, the best set of resist potions, and the cheapest item of each kind that opens the lock in the crosshair.[^unlock]
 5. **Truncation:** the list is cut to a fixed length.

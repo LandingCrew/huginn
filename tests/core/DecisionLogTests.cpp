@@ -15,7 +15,8 @@
 // filters, before 0.24.43 appended unlock_overreach; synthetic_v3_0.24.56.jsonl:
 // version 3, before 0.24.57 dropped the old engine's columns -- util, est..wu,
 // lm, um, the D2 shadow's amu..bk, a context's "old", a pick's "rid" -- and
-// wrote version 4), so the readers keep reading it.
+// wrote version 4; synthetic_v3_0.24.63.jsonl: 23 filters, before 0.24.64
+// appended skill_not_in_hand), so the readers keep reading it.
 
 #include "core/DecisionLog.h"
 #include "core/NeedIds.h"

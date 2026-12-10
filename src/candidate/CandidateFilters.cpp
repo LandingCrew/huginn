@@ -70,8 +70,15 @@ namespace Huginn::Candidate
                     return R::lock_out_of_reach;
             }
             if constexpr (std::is_same_v<T, ApparelCandidate>) {
-                if (Core::Gate::NoWorkstation(CraftsOf(c.magnitudes), g.station))
-                    return R::no_workstation;
+                using Core::Gate::GearDrop;
+                switch (Core::Gate::GateGear({ .crafts = CraftsOf(c.magnitudes), .craftBeatsWorn = c.craftBeatsWorn,
+                                               .skills = c.skills, .skillBeatsWorn = c.skillBeatsWorn,
+                                               .putBack = c.putBack },
+                                             g.station, g.skillsInHand)) {
+                    case GearDrop::NoWorkstation: return R::no_workstation;
+                    case GearDrop::SkillNotInHand: return R::skill_not_in_hand;
+                    case GearDrop::None: break;
+                }
             }
             else if constexpr (std::is_same_v<T, TorchCandidate>) {
                 if (Core::Gate::NotDark(g.darknessApplies))
@@ -317,7 +324,8 @@ namespace Huginn::Candidate
             // APPAREL (R8.1: no arm before; the gather skips worn pieces)
             // =================================================================
             else if constexpr (std::is_same_v<T, ApparelCandidate>) {
-                // No station up for any craft the piece fortifies.
+                // No station up for any craft the piece fortifies, and
+                // (0.24.64) no skill it fortifies in hand.
                 return HardGate(c, gates, false);
             }
             else {
@@ -478,6 +486,7 @@ namespace Huginn::Candidate
                             [[fallthrough]];
                         case R::no_follower:
                         case R::no_workstation:
+                        case R::skill_not_in_hand:
                         case R::not_dark:
                             ++stats.filteredByHardGate;
                             if (isWeapon) ++weaponsFilteredByHardGate;

@@ -1,10 +1,18 @@
 #pragma once
 
+#include "core/SkillGear.h"
+
 #include <algorithm>   // std::max (CraftMagnitudes::Set)
 #include <array>
 #include <cstdint>
 #include <format>
+#include <memory>
 #include <string>
+
+namespace Huginn::Effect
+{
+   struct CatalogEntry;   // effect/EffectCatalog.h
+}
 
 namespace Huginn::Apparel
 {
@@ -13,9 +21,10 @@ namespace Huginn::Apparel
    // =============================================================================
    // The three crafting skills a workstation context can ask for. Apparel is
    // deliberately NOT a general candidate source: only gear that fortifies one of
-   // these enters the pool, so the candidate count grows by the size of the
-   // player's fortify set rather than the size of their wardrobe (the scope guard
-   // in #65). Resist/carry-weight enchantments are out of scope by design.
+   // these, or a skill the player can hold (0.24.64, core/SkillGear.h), enters the
+   // pool, so the candidate count grows by the size of the player's fortify set
+   // rather than the size of their wardrobe (the scope guard in #65).
+   // Resist/carry-weight enchantments are out of scope by design.
    // =============================================================================
    enum class CraftSkill : uint8_t
    {
@@ -183,6 +192,8 @@ namespace Huginn::Apparel
       CraftSkill     craftSkill = CraftSkill::None;  // Strongest craft — display/ranking
       float          magnitude = 0.0f;               // ...and its magnitude
       CraftMagnitudes magnitudes;                    // Every craft it fortifies
+      Core::SkillGear::Values skills;                // 0.24.64: every held skill it fortifies
+      uint32_t       bipedSlots = 0;                 // its biped slot mask (what it takes off)
       ApparelSlot    slot = ApparelSlot::Unknown;
       uint16_t       uniqueID = 0;                   // ExtraUniqueID — distinguishes
                                                      // two enchanted copies of one base form
@@ -190,6 +201,8 @@ namespace Huginn::Apparel
       [[nodiscard]] bool IsCraftRelevant() const noexcept {
          return craftSkill != CraftSkill::None;
       }
+
+      [[nodiscard]] bool IsSkillGear() const noexcept { return skills.Skills() != 0; }
 
       [[nodiscard]] std::string ToString() const
       {
@@ -220,6 +233,11 @@ namespace Huginn::Apparel
    {
       ApparelData data;
       bool isEquipped = false;   // Currently worn — filtered out of the candidate pool
+      bool wornCopy = false;     // another copy under this key is worn (no uniqueID between them)
+
+      /// 0.24.64: cap(i) of a player-enchanted piece of skill gear, which the
+      /// base form's catalog entry knows nothing of. Null otherwise.
+      std::shared_ptr<const Effect::CatalogEntry> instance;
 
       /// Registry key. Two rings the player enchanted themselves commonly share
       /// one base form (both "Gold Ring"), so formID alone would collapse them

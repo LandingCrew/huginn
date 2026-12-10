@@ -252,8 +252,7 @@ static void InitializeGameSystems(bool isNewGame, bool loadSucceeded = true)
     // scan to do here: a player-applied enchantment lives in extraLists, which
     // are not readable this early, and apparel is classified BY its enchantment.
     // The first periodic reconcile past the stabilization window fills it — see
-    // ApparelRegistry.h. Nothing is waiting on it; apparel only matters at a
-    // workstation.
+    // ApparelRegistry.h.
     g_apparelRegistry->RebuildRegistry();
 
     // ── 4. CandidateConfig + CandidateGenerator ────────────────────────

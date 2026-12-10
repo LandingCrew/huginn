@@ -65,6 +65,8 @@ namespace Huginn::Core::Filter
         no_ally_aimed,        // a spell or scroll for someone else, no ally in the crosshair
         // 0.24.43 (core/LockReach.h OverreachingAmong), appended
         unlock_overreach,     // an unlock item reaching past the least of its kind that opens the lock in the crosshair
+        // 0.24.64 (core/HardGates.h GateGear), appended
+        skill_not_in_hand,    // skill gear, none of the skills it fortifies in hand
         _Count
     };
     inline constexpr std::size_t kReasonCount = static_cast<std::size_t>(Reason::_Count);
@@ -75,6 +77,7 @@ namespace Huginn::Core::Filter
         "waterbreathing", "resist",      "cooldown",    "duplicate",      "truncated",
         "no_follower",    "no_workstation", "not_dark", "favorite_suppressed",
         "lock_out_of_reach", "resist_weaker", "no_ally_aimed", "unlock_overreach",
+        "skill_not_in_hand",
     };
 
     [[nodiscard]] constexpr std::string_view ReasonName(Reason r) noexcept
@@ -96,10 +99,11 @@ namespace Huginn::Core::Filter
     /// it was cast for is (no_ally_aimed, 0.24.31: no ally in the crosshair --
     /// Fire Shell on Target held a key 17 s after the player looked away from
     /// the follower, Fire Shell on Self off the page, 2026-11-14), or no ally
-    /// is near at all (no_follower: the follower died or fell behind).
+    /// is near at all (no_follower: the follower died or fell behind), or the
+    /// weapon it is for was put away (skill_not_in_hand).
     [[nodiscard]] constexpr bool FreesCombatKey(Reason r) noexcept
     {
-        return IsActiveBuff(r) || r == Reason::no_ally_aimed || r == Reason::no_follower;
+        return IsActiveBuff(r) || r == Reason::no_ally_aimed || r == Reason::no_follower || r == Reason::skill_not_in_hand;
     }
 
     /// One gathered candidate the filters dropped, and why.

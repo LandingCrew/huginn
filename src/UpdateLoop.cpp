@@ -544,18 +544,30 @@ static void MaintainRegistries(RE::PlayerCharacter* player,
     }
 
     // Apparel registry (#65) — reconcile only, on the same 30s interval. There is
-    // no delta scan: craft gear is not consumed, so there is no consumption event
-    // to detect, and picking up a new fortify ring mid-fight is not urgent. The
-    // reconcile is a no-op until extraLists stabilize (ApparelRegistry.h).
+    // no delta scan: gear is not consumed, so there is no consumption event to
+    // detect. The reconcile is a no-op until extraLists stabilize
+    // (ApparelRegistry.h). Armour reaching the inventory (0.24.64) runs one,
+    // spaced from the last; not before they stabilize, where it would push back
+    // the load's primed one.
     // Armour leaving the inventory requests one at once (ApparelWornListener):
     // a worn ring dropped or sold fires its unequip BEFORE it leaves, so the
     // worn flag alone would offer a ring the player no longer has.
     if (g_apparelRegistry) {
         const bool requested = g_apparelRegistry->TakeReconcileRequest();
+        const bool arrived = Util::IsExtraListStable() &&
+            Core::InventoryArrival::ArrivalDue(g_apparelRegistry->ArrivalRequested(),
+                std::chrono::duration_cast<std::chrono::milliseconds>(
+                    now - g_registryTimers.apparelReconcile.lastRun).count());
+        if (arrived) {
+            g_apparelRegistry->TakeArrivalRequest();   // before the scan: an arrival during it asks again
+            g_registryTimers.apparelReconcile.Reset(now);
+        }
         const bool due = g_registryTimers.apparelReconcile.CheckAndReset(now, Config::ITEM_RECONCILE_INTERVAL_MS);
-        if (requested || due) {
+        if (requested || arrived || due) {
             Huginn_ZONE_NAMED("ApparelRegistry::Reconcile");
-            if (g_apparelRegistry->ReconcileApparel() > 0 && requested) {
+            g_apparelRegistry->ReconcileApparel();
+            // Whatever the count: a put-back's worn flag may be what changed.
+            if (requested || arrived) {
                 Slot::SlotAllocator::GetSingleton().MarkPageDirty();
             }
         }
@@ -785,6 +797,17 @@ void OnUpdate(float deltaSeconds)
     // state the polls just wrote; its signature is a skip-gate term
     // (PipelineCoordinator::GatherState reads NeedMonitor::LatestSignatureHash).
     Needs::NeedMonitor::GetSingleton().Tick(now);
+
+    // 0.24.64: the armour skill gear took off (core/GearPutBack.h). Its 2 s
+    // without the skill is a timer no sensor sees, so it asks for the run; and
+    // for a reconcile, which puts the piece in the registry (next tick).
+    if (g_apparelRegistry) {
+        if (const auto live = Needs::NeedMonitor::GetSingleton().Latest();
+            live && g_apparelRegistry->TickPutBack(Core::SkillGear::InHand(live->vector.value))) {
+            g_apparelRegistry->RequestReconcile();
+            Slot::SlotAllocator::GetSingleton().MarkPageDirty();
+        }
+    }
 
     // R4: the selection log v3 -- this tick's cross-features for the eligible
     // candidates, the need episodes ("nothing pressed"). Logging only: it

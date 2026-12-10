@@ -592,8 +592,8 @@ namespace Huginn::Input
       // is what makes EquipObject silently no-op.
       //
       // Whatever already occupies those slots is unequipped by the game as a
-      // side effect. That is the intended behaviour for a fortify swap, but note
-      // it is not undone: nothing here remembers the displaced piece.
+      // side effect. That is the intended behaviour for a fortify swap; what
+      // skill gear displaced is offered back later (core/GearPutBack.h).
       equipManager->EquipObject(player, armor, sourceInstance);
 
       logger::info("[EquipManager] Equipped apparel '{}' (FormID: {:08X}, uniqueID: {})"sv,

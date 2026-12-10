@@ -56,10 +56,10 @@ Game (SKSE)
 NeedMonitor: the need vector n -- K needs (health_deficit, poisoned, underwater, drop_ahead, encumbered, ...),
   each a response curve over a sensor ([Needs], docs/architecture/9-data/needs.csv)
   |
-Registries: what the player knows and carries (spells, alchemy, scrolls, weapons/ammo, crafting apparel, torches)
+Registries: what the player knows and carries (spells, alchemy, scrolls, weapons/ammo, craft and skill gear, torches)
   |  CandidateGenerator
   v
-Candidates --> CandidateFilters: hard gates (follower/ally aim, workstation, darkness, favourite, lock reach),
+Candidates --> CandidateFilters: hard gates (follower/ally aim, workstation, skill in hand, darkness, favourite, lock reach),
   |            full vitals, active buffs (with the refresh pass), redundant resists, the summon limit,
   |            the least unlock item that opens the lock (unlock_overreach, 0.24.43)
   |            -- each read off the candidate's FACETS (core/CapFacets.h over cap(i))
@@ -101,7 +101,7 @@ caps, and late forms can be mapped on demand. Since 0.24.34 the player's vital
 restores grade their rate (per second), with the totals and a spell's rate per
 magicka in columns of their own (250 columns). `hg dump all` reports the load-order
 catalog; `hg cap <FormID>` inspects one item. Catalog coverage does not imply
-recommendation eligibility: the apparel registry is still crafting-only.
+recommendation eligibility: the apparel registry holds craft and skill gear only.
 
 Since **R11** the live engine asks every yes/no question of an item through this catalog, in one place, `src/core/CapFacets.h`: the slot classes (`sClassification = HealingAny` still names the same classes; their rules are re-derived from cap(i), reviewed in [5-slots.md](architecture/5-slots.md)), the candidate filters, the override finders, the "Ally Support" label and the widget's potion styling.
 

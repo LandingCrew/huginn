@@ -95,6 +95,7 @@ namespace Huginn::Learning
             float chargeFraction = 0.0f;        // weapons/staves: current / max enchantment charge
             bool enchanted = false;             // weapons/staves with an enchantment (charge applies)
             bool favorite = false;              // in the favourites menu (the v3 row's Favorite flag)
+            std::shared_ptr<const Effect::CatalogEntry> instance;   // 0.24.64: ApparelCandidate::instance
             float wildcardPropensity = std::numeric_limits<float>::quiet_NaN();  // when it is a wildcard
             /// 0.23.56 (R8.2): the choice model (R8.3: the ranking's; mu from
             /// PipelineCoordinator::RankOnChoice, the page's part added by

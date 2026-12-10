@@ -156,7 +156,7 @@ One thing worth knowing about emergencies: a slot set to `Other` will *not* take
 | `WeaponsMelee` | Swords, axes, maces, daggers |
 | `WeaponsRanged` | Bows, crossbows, staves |
 | `AmmoAny` | Arrows and bolts |
-| `ApparelAny` | Gear that fortifies smithing, enchanting or alchemy — it only comes up at a workstation |
+| `ApparelAny` | Gear that fortifies smithing, enchanting or alchemy (it only comes up at a workstation) or the weapon, shield or spell school in your hands |
 | `Regular` | No restriction — anything at all can land here |
 
 A few things to note:

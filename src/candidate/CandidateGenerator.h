@@ -274,11 +274,12 @@ namespace Huginn::Candidate
             const State::PlayerActorState& player
         );
 
-        /// #65: craft-relevant apparel. Only fires at a workstation — see
-        /// the legacy context weight, which gives apparel no baseline.
+        /// #65: craft gear, skill gear and what skill gear took off; when
+        /// each is offered is Core::Gate::GateGear.
         void GatherApparelCandidates(
             std::vector<CandidateVariant>& out,
-            const State::PlayerActorState& player);
+            const State::PlayerActorState& player,
+            Core::SkillGear::Mask skillsInHand);
 
         void GatherTorchCandidates(
             std::vector<CandidateVariant>& out,

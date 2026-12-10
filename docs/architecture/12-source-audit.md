@@ -28,7 +28,7 @@ evidence under each finding keeps the audited version's.
 | A2 | High | Ally gate changes can be swallowed by the inner skip gate | Source-confirmed omitted dependency; quiet-scene game check pending | Open: inner gate still compares no ally fact |
 | A3 | Medium | Shared-FormID bias precision is overcounted | Reproduced against current C++ headers | Open: b's precision still summed per row, online and in the exporter |
 | A4 | Medium | Chosen-row attribution loses stack identity | Source-confirmed; gameplay incidence unmeasured | Open: `Select` and `ResolveChosen` still FormID-only |
-| A5 | Medium | All-carried-armour candidate decision remains unimplemented | Source/design mismatch | Open: craft-relevance guard and workstation gate both still in place |
+| A5 | Medium | All-carried-armour candidate decision remains unimplemented | Source/design mismatch | Partly (0.24.64): skill gear is a candidate with its skill in hand; other armour is still kept out |
 | A6 | Low | Ally-aim drops are counted as active-buff drops | Direct switch inspection | Open: no `no_ally_aimed` case; still falls to `default` |
 
 ### A1. High: decision contexts can outlive live catalog entries
@@ -233,6 +233,11 @@ guard comment is at `ApparelClassifier.h:13–22`, and the hard gate still
 returns `no_workstation` for apparel (`CandidateFilters.cpp:72–74`). The
 implementation map's Decisions entry is still checked as decided.
 
+**Since 0.24.64:** armour that fortifies a skill the player can hold is a
+candidate while that skill is in hand, and what it took off is offered back
+([candidate filtering](3-candidate-filtering.md)). Resist, carry-weight and
+plain armour are still kept out.
+
 The [implementation map](9-implementation-map.md), Phase 1 and Decisions,
 records all carried armour as candidates. Its R2 notes deferred that expansion.
 
@@ -301,6 +306,8 @@ alone does not raise this latch.
 
 The local detection gap is certain; the visible delay depends on other
 equipment/inventory events, workstation activity and live-grading invalidation.
+Since 0.24.64 a requested reconcile dirties the page whatever it returns; a
+periodic one still does not dirty it at all.
 Reproduce a same-count replacement with those wakes controlled. A semantic
 registry revision or content comparison is a better dirty signal than count
 churn.

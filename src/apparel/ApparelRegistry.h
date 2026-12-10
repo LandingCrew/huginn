@@ -2,13 +2,16 @@
 
 #include "ApparelClassifier.h"
 #include "ApparelData.h"
+#include "core/GearPutBack.h"
 
 #include <array>
 #include <atomic>
+#include <mutex>
 #include <shared_mutex>
 #include <string>
 #include <type_traits>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace Huginn::Apparel
@@ -16,9 +19,11 @@ namespace Huginn::Apparel
    // =============================================================================
    // APPAREL REGISTRY (#65)
    // =============================================================================
-   // Tracks craft-relevant wearables in the player's inventory: gear that
-   // fortifies Alchemy, Smithing or Enchanting. Everything else is rejected at
-   // classification and never stored.
+   // Tracks the wearables in the player's inventory worth offering: gear that
+   // fortifies Alchemy, Smithing or Enchanting (craft gear), gear that fortifies
+   // a skill the player can hold (skill gear, 0.24.64, core/SkillGear.h), and
+   // whatever armour skill gear took off (core/GearPutBack.h). Everything else
+   // is rejected and never stored.
    //
    // WHY THIS IS SMALLER THAN WeaponRegistry:
    //   - No charge tracking (apparel has no charge)
@@ -28,15 +33,14 @@ namespace Huginn::Apparel
    // EXTRALIST DEPENDENCY — the one real difference from every other registry.
    // A weapon's type and damage come from its base form, so WeaponRegistry can
    // do a useful scan immediately after load and fill in extraLists detail later.
-   // Apparel cannot: fortify-crafting gear is usually PLAYER-enchanted, and a
+   // Apparel cannot: fortify gear is usually PLAYER-enchanted, and a
    // player enchantment lives in ExtraEnchantment on the inventory stack, not on
    // the base form. Scanning before the stabilization window would classify every
    // player-made piece as CraftSkill::None and reject it.
    //
    // So the scan is DEFERRED rather than degraded: ReconcileApparel() is a no-op
-   // until Util::IsExtraListStable(). Nothing is lost by waiting — apparel is a
-   // workstation-context source, and the player is not at a forge during the
-   // first 500 ms after a load. This is also why there is no m_rejected cache:
+   // until Util::IsExtraListStable(). Nothing is lost by waiting the first
+   // 500 ms after a load. This is also why there is no m_rejected cache:
    // caching a rejection made from unreadable extraLists would make it permanent.
    //
    // THREAD SAFETY: shared_mutex, same pattern as WeaponRegistry/SpellRegistry.
@@ -76,10 +80,33 @@ namespace Huginn::Apparel
       /// update loop reconciles before it scores, so a piece dropped, sold or
       /// stored is gone before the page is filled again.
       void RequestReconcile() noexcept { m_reconcileRequested.store(true, std::memory_order_relaxed); }
-      [[nodiscard]] bool TakeReconcileRequest() noexcept
-      {
-         return m_reconcileRequested.exchange(false, std::memory_order_relaxed);
-      }
+      /// Also true once the effect catalog is ready after a reconcile that ran
+      /// without it (no piece was skill gear then).
+      [[nodiscard]] bool TakeReconcileRequest() noexcept;
+
+      /// Armour reached the player (0.24.64): reconcile within
+      /// core::InventoryArrival::kArrivalSpacingMs, not at the 30 s timer.
+      void RequestArrivalReconcile() noexcept { m_arrivalRequested.store(true, std::memory_order_relaxed); }
+      [[nodiscard]] bool ArrivalRequested() const noexcept { return m_arrivalRequested.load(std::memory_order_relaxed); }
+      void TakeArrivalRequest() noexcept { m_arrivalRequested.store(false, std::memory_order_relaxed); }
+
+      // =============================================================================
+      // PUT-BACK (0.24.64, core/GearPutBack.h): the armour skill gear took off
+      // =============================================================================
+
+      /// A player armour equip or unequip, any route (ApparelWornListener). Any thread.
+      void OnArmourEvent(const RE::TESObjectARMO& armor, uint16_t uniqueID, bool equipped);
+
+      /// Every tick, with the skills in hand. True when a piece became due to
+      /// go back on, or stopped being: the caller asks for a pipeline run. Logs
+      /// what was remembered and what ended.
+      [[nodiscard]] bool TickPutBack(Core::SkillGear::Mask skillsInHand);
+
+      /// The piece to offer back now?
+      [[nodiscard]] bool IsPutBackDue(RE::FormID formID, uint16_t uniqueID) const;
+
+      /// Forget it all (a load, `hg reset all`).
+      void ResetPutBack();
 
       // =============================================================================
       // ACCESSORS
@@ -169,6 +196,7 @@ namespace Huginn::Apparel
       {
          RE::TESObjectARMO*    armor = nullptr;
          RE::EnchantmentItem*  enchantment = nullptr;  // player-applied if present, else base form
+         bool                  playerEnchanted = false;
          bool                  isEquipped = false;
          uint16_t              uniqueID = 0;
          std::string           displayName;            // ExtraTextDisplayData, empty if not renamed
@@ -178,6 +206,10 @@ namespace Huginn::Apparel
       /// caller checks. Runs entirely outside the write lock.
       [[nodiscard]] std::vector<ScannedApparel> ScanPlayerApparel() const;
 
+      /// Its own lock: never take m_mutex while holding it.
+      mutable std::mutex       m_putBackMutex;
+      Core::SkillGear::PutBack m_putBack;
+
       std::vector<InventoryApparel>          m_apparel;
       std::unordered_map<uint64_t, size_t>   m_index;   // InventoryApparel::Key() -> index
 
@@ -185,5 +217,7 @@ namespace Huginn::Apparel
       mutable std::shared_mutex  m_mutex;
       std::atomic<bool>          m_isLoading{false};
       std::atomic<bool>          m_reconcileRequested{false};
+      std::atomic<bool>          m_arrivalRequested{false};
+      std::atomic<bool>          m_classifiedWithoutCatalog{false};
    };
 }

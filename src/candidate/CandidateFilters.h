@@ -59,7 +59,7 @@ namespace Huginn::Candidate
      * 2. Equipped - Is it already equipped?
      * 3. Full Vitals - Is healing/restore pointless?
      * 4. Hard gates (R8.1) - the old engine's context zeros: a spell for
-     *    others with no follower near, fortify apparel with no station up,
+     *    others with no follower near, fortify apparel with no station up (or its skill in hand),
      *    a torch while it is not dark; and a favourite under Suppress
      * 5. Active Buff - Is the effect already active? (passes again in the
      *    buff's last fRefreshPriorSec seconds: ActorBuffs::refreshDue)

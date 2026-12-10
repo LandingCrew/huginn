@@ -1426,7 +1426,9 @@ namespace Huginn::Learning::SelectionLogV3
                 g_tick.entriesEpoch = epoch;
                 g_tick.entries.clear();
                 g_tick.entries.reserve(g_tick.eligible.size());
-                for (const auto& e : g_tick.eligible) g_tick.entries.push_back(catalog.FindOrMapId(e.formID));
+                for (const auto& e : g_tick.eligible) {
+                    g_tick.entries.push_back(e.instance ? e.instance.get() : catalog.FindOrMapId(e.formID));
+                }
                 g_tick.entriesFromReadyCatalog = catalog.Ready();
             }
             if (live) {
