@@ -632,10 +632,9 @@ is a new pick.
 
 Known gaps: a poison applied from a vanilla favourites hotkey or from one of the
 player's own Wheeler wheels is not recorded (both apply poisons, but with no
-menu behind the drop they look like a script); and a poison gained in the last
-30 s has no drop to see, because the item registry adds new forms only at its
-30 s reconcile (the weapon-arrival branch adds them on the delta scan; this
-depends on it).
+menu behind the drop they look like a script); and a poison gained and applied
+between two delta scans (under 500 ms) has no drop to see, because the item
+registry adds new forms on that scan (0.24.62).
 
 **Why menu picks join the menu-open context.** Reaching into the menu is the
 decision the outcome records (doc 9: a pick from H \ A at cost κ instead of a

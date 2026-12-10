@@ -50,9 +50,8 @@
 // Not heard (known gaps): a poison applied from a vanilla favourites hotkey
 // or from one of the player's own Wheeler wheels -- they apply poisons too,
 // but with no menu behind the drop they look like a script and stay
-// unrecorded; and a poison gained in the last 30 s (the item registry adds
-// new forms at its reconcile; the weapon-arrival branch adds them on the
-// delta scan).
+// unrecorded; and a poison gained and applied between two delta scans, under
+// 500 ms (the item registry adds new forms on that scan since 0.24.62).
 //
 // Times are milliseconds on any steady clock the caller likes. Pure:
 // standard library only (src/core/README.md).
