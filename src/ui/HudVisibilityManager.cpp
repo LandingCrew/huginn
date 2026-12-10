@@ -29,7 +29,7 @@ namespace Huginn::UI
         // from it (PlayerInputGate). Noted here because this sink fires while the
         // update loop is paused by the menu.
         if (!a_event->opening && Learning::PlayerInputGate::IsSelectionMenu(a_event->menuName)) {
-            Learning::PlayerInputGate::GetSingleton().NoteMenuClosed();
+            Learning::PlayerInputGate::GetSingleton().NoteMenuClosed(a_event->menuName);
         }
 
         // Our own menu: logged (rare, and the only record of whether RE::UI

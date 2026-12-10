@@ -18,6 +18,7 @@
 #include "learning/SelectionTracker.h"
 #include "learning/SelectionLogV3.h"
 #include "learning/DiscoveryListener.h"
+#include "learning/MenuPoisonTracker.h"
 #include "util/ScopedTimer.h"
 #include "util/InventoryUtil.h"
 #include "weapon/WeaponRegistry.h"
@@ -87,7 +88,7 @@ static bool IsConsumption(RE::FormID formID, int32_t delta)
 // a selection the player made, and pending selections are cleared on load --
 // so a strip has nothing to confirm, while a real key drink in the first
 // seconds after a load must still be able to (code review of #163).
-static void HandleConsumption(RE::FormID formID, std::string_view name)
+static void HandleConsumption(RE::FormID formID, std::string_view name, int32_t removed)
 {
     auto& candidateGen = Candidate::CandidateGenerator::GetSingleton();
     if (candidateGen.IsInitialized()) {
@@ -101,9 +102,19 @@ static void HandleConsumption(RE::FormID formID, std::string_view name)
 
     if (!Learning::SelectionTracker::GetSingleton().OnConsumed(formID) &&
         !Learning::SelectionLogV3::OnConsumed(formID)) {   // R4: a pick the v3 log keeps on its own
+        // 0.24.63: a poison applied from a menu fires no equip event, so no
+        // selection is pending for it. Held until a weapon in hand is seen to
+        // take it (MenuPoisonTracker::Resolve, after this scan).
+        if (Learning::MenuPoisonTracker::OnUnclaimedDrop(formID, name, removed)) {
+            return;
+        }
         logger::debug("[Learning] Consumed with no selection behind it, teaches nothing: {} ({:08X})",
             name, formID);
+        return;
     }
+    // A pick confirmed (a Huginn key's poison): what Dual Wield Poisoning
+    // adds to it is not a menu pick (MenuPoisonTracker).
+    Learning::MenuPoisonTracker::OnConfirmedDrop(formID, removed);
 }
 
 // =============================================================================
@@ -210,7 +221,7 @@ template <typename Registry>
             continue;
         }
         logger::debug("[{}] Consumed: {} x{}"sv, tag, change.name, -change.delta);
-        HandleConsumption(change.formID, change.name);
+        HandleConsumption(change.formID, change.name, -change.delta);
     }
 
     return !changes.empty();
@@ -369,12 +380,17 @@ static void MaintainRegistries(RE::PlayerCharacter* player,
             // because ForEachItem / ForEachScroll are two names for the same
             // protected FormRegistry::ForEachEntry.
             if (itemDeltaDue) {
+                // 0.24.63: the hands' poisons before this scan's drops, so a
+                // poison applied from a menu pairs with its count drop.
+                Learning::MenuPoisonTracker::ObserveHands(player);
                 size_t liveItems = 0;
                 g_itemRegistry->ForEachItem(
                     [&](const auto& e) { if (e.count > 0) ++liveItems; });
                 inventoryChanged |= ProcessInventoryChanges(
                     *g_itemRegistry, "ItemRegistry"sv, player, inventory, liveItems, itemRegisterNew);
                 g_registryTimers.itemDelta.Reset(now);
+                // The menu poisons this scan paired with a weapon: outside picks.
+                Learning::MenuPoisonTracker::Resolve();
             }
             if (scrollDeltaDue) {
                 size_t liveScrolls = 0;

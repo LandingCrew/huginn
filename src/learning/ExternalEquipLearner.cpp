@@ -109,6 +109,44 @@ namespace Huginn::Learning
         SelectionLogV3::OnUnlearnedPick(formID, std::move(via), "armour", std::move(caseLabel));
     }
 
+    void ExternalEquipLearner::OnMenuPoison(RE::FormID formID, std::string via)
+    {
+        if (!EnvironmentReady()) {
+            return;
+        }
+        // A selection of it already pending (its own count drop would have
+        // confirmed it, so this should not happen): that selection is the pick.
+        if (SelectionTracker::GetSingleton().IsPending(formID)) {
+            logger::debug("[ExternalEquipLearner] Poison {:08X} is part of a pending selection"sv, formID);
+            return;
+        }
+
+        // The gates OnExternalEquip's ShouldSkip applies after the player-input
+        // one, which MenuPoisonTracker already passed (the menu at the drop).
+        char skip = SKIP_NONE;
+        if (!m_config.learnFromExternalEquips) {
+            skip = SKIP_DISABLED;
+        } else if (PipelineStateCache::GetSingleton().IsStale(m_config.externalEquipTimeWindow)) {
+            skip = SKIP_STALE;
+        }
+        std::string caseLabel = ComputeAttribution(formID);
+        if (skip != SKIP_NONE) {
+            Telemetry::SoakMetrics::GetSingleton().RecordEquipSkip(skip);
+            // The v3 log keeps it (learned = 0), and the drop already happened.
+            SelectionLogV3::OnUnlearnedPick(formID, std::move(via), skip == SKIP_STALE ? "stale" : "disabled",
+                std::move(caseLabel));
+            static_cast<void>(SelectionLogV3::OnConsumed(formID));
+            return;
+        }
+
+        logger::debug("[ExternalEquipLearner] Poison {:08X} via {} -- case {}"sv, formID, via, caseLabel);
+        SelectionTracker::GetSingleton().Select(formID, EquipSource::External, std::move(via), std::move(caseLabel));
+        // The count drop that MenuPoisonTracker paired with the weapon confirms it.
+        if (!SelectionTracker::GetSingleton().OnConsumed(formID)) {
+            logger::warn("[ExternalEquipLearner] Poison {:08X}: its selection did not confirm"sv, formID);
+        }
+    }
+
     char ExternalEquipLearner::ShouldSkip(RE::FormID formID, std::string& via) const
     {
         // 1. Master toggle

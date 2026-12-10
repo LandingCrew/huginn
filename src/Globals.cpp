@@ -10,6 +10,7 @@
 #include "input/HandEquipGate.h"
 #include "learning/SelectionTracker.h"
 #include "learning/SelectionLogV3.h"
+#include "learning/MenuPoisonTracker.h"
 #include "pipeline/PipelineCoordinator.h"
 #include "IniLoad.h"   // ReadClampedFloat ([Candidates] fDarkLightLevel)
 #include "core/DarkLevel.h"  // its range and default, shared with the darkness need
@@ -127,6 +128,8 @@ void ResetPipelineSubsystems() {
     Learning::SelectionTracker::GetSingleton().Clear();
     // R4: the v3 log's episodes, pending picks and menu context likewise.
     Learning::SelectionLogV3::Reset();
+    // 0.24.63: a menu poison's drop waiting for its weapon, and the hands' baseline.
+    Learning::MenuPoisonTracker::Reset();
 
     Pipeline::PipelineCoordinator::GetSingleton().ResetCrossSaveState();
     // The bucket hysteresis remembers the last character's HP/MP/SP and

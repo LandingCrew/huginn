@@ -19,6 +19,10 @@ namespace Huginn::Learning
     // menus, vanilla hotkeys or own wheels -- comes through Select(), which
     // records a PENDING selection: the item, the game state at that moment,
     // what the bar was showing, and the source (a label, never a weight).
+    // A poison applied from a menu has no equip event to start it: since
+    // 0.24.63 MenuPoisonTracker selects it once its count drop and the weapon
+    // taking it agree, and confirms it at once (ExternalEquipLearner::
+    // OnMenuPoison).
     //
     // A pending selection confirms, and is dispatched to the learner exactly
     // once, when:

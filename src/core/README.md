@@ -157,6 +157,13 @@ value reads 0 for a moment; until it reads above 0, or 3 s pass, the worn
 stack's ExtraCharge stands in, full when it has none; StateManager_Equipment, and
 since 0.24.48 WeaponRegistry::RefreshCharges, so the unlock filter reads the same charge).
 
+A poison applied from a menu (0.24.63): `MenuPoisonPick.h` (a poison's count
+drop with the inventory or favourites menu behind it, and no barter, container
+or gift menu, paired within 2 s with that poison newly on a weapon in hand;
+either alone is not a pick; Dual Wield Poisoning's second dose, the other
+hand's coat and one more drop, folds into the pick before it). The game side
+is learning/MenuPoisonTracker.
+
 The effect catalog's late entries (0.23.41): `LateCatalog.h` (which held forms
 the catalog maps after its build -- player-made potions, spells no tome
 teaches -- and the per-load entry table).
