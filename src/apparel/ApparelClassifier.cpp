@@ -1,5 +1,7 @@
 #include "ApparelClassifier.h"
 
+#include "effect/EffectCatalog.h"
+
 namespace Huginn::Apparel
 {
    namespace
@@ -62,20 +64,30 @@ namespace Huginn::Apparel
          data.name = name;
       }
       data.slot = DetermineSlot(armor);
+      data.bipedSlots = static_cast<uint32_t>(armor->GetSlotMask());
 
-      // Unenchanted gear can never be craft-relevant — leave craftSkill None so
-      // the registry rejects it without walking anything.
+      // Unenchanted gear fortifies nothing — leave it unclassified so the
+      // registry rejects it without walking anything.
       if (!enchantment) return data;
 
       // Record EVERY craft-relevant effect, one magnitude per skill. Keeping only
       // the single largest across unrelated skills is what made a dual-fortify
       // piece invisible at one of its own benches — see CraftMagnitudes.
+      const auto& catalog = Effect::EffectCatalog::GetSingleton();
       for (const auto* effect : enchantment->effects) {
          if (!effect || !effect->baseEffect) continue;
 
          // A hostile effect on the same AV is a Damage <skill> enchantment, not a
          // fortify — ranking it as craft gear would recommend sabotage.
          if (effect->baseEffect->IsHostile()) continue;
+
+         // 0.24.64: a skill the player can hold (core/SkillGear.h).
+         if (!effect->baseEffect->IsDetrimental()) {
+            if (const auto* cls = catalog.ClassOf(effect->baseEffect->GetFormID())) {
+               data.skills.Add(cls->col, effect->effectItem.magnitude);
+               data.skills.Add(cls->col2, effect->effectItem.magnitude);
+            }
+         }
 
          // Thaumaturgy (simonrim) puts 'Fortify Poison Use' on AV 106, the value
          // vanilla uses for Fortify Alchemy, so the AV alone filed a poisoner's

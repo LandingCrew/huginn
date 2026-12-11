@@ -2,6 +2,7 @@
 
 #include "Globals.h"
 #include "apparel/ApparelRegistry.h"
+#include "learning/SelectionLogV3.h"   // IsInventoryExtraReadable
 #include "slot/SlotAllocator.h"
 
 namespace Huginn::Apparel
@@ -27,6 +28,11 @@ namespace Huginn::Apparel
     // piece leaves -- the inventory still holds it at that moment -- so on its
     // own the unequip offered a dropped ring until the 30 s reconcile (in game,
     // 2026-10-06). TESContainerChangedEvent fires after the removal.
+    //
+    // 0.24.64: armour REACHING the inventory asks for one too, spaced
+    // (core/InventoryArrival.h), so a new piece of gear does not wait 30 s; and
+    // every equip and unequip outside a load goes to the put-back
+    // (core/GearPutBack.h: what skill gear took off).
     // =========================================================================
     class ApparelWornListener final : public RE::BSTEventSink<RE::TESEquipEvent>,
                                       public RE::BSTEventSink<RE::TESContainerChangedEvent>
@@ -52,6 +58,11 @@ namespace Huginn::Apparel
             if (!form || form->GetFormType() != RE::FormType::Armor) {
                 return RE::BSEventNotifyControl::kContinue;
             }
+            // Not while a load dresses the player.
+            if (const auto* armor = form->As<RE::TESObjectARMO>();
+                armor && Learning::SelectionLogV3::IsInventoryExtraReadable()) {
+                g_apparelRegistry->OnArmourEvent(*armor, event->uniqueID, event->equipped);
+            }
             // No slot sweep: the engine sends its own unequip for whatever this
             // equip displaced, and the sweep's one-piece-per-slot guess can
             // clear a still-worn piece (two-ring mods). MarkEquipped returns
@@ -72,7 +83,12 @@ namespace Huginn::Apparel
                 return RE::BSEventNotifyControl::kContinue;
             }
             auto* player = RE::PlayerCharacter::GetSingleton();
-            if (!player || event->oldContainer != player->GetFormID()) {
+            if (!player) {
+                return RE::BSEventNotifyControl::kContinue;
+            }
+            const bool left = event->oldContainer == player->GetFormID();
+            const bool arrived = !left && event->newContainer == player->GetFormID();
+            if (!left && !arrived) {
                 return RE::BSEventNotifyControl::kContinue;
             }
             // Any armour, not only pieces the registry holds: a lookup would
@@ -81,7 +97,12 @@ namespace Huginn::Apparel
             // many pieces go (a whole stack sold at a merchant).
             auto* form = RE::TESForm::LookupByID(event->baseObj);
             if (form && form->GetFormType() == RE::FormType::Armor) {
-                g_apparelRegistry->RequestReconcile();
+                if (left) {
+                    g_apparelRegistry->RequestReconcile();
+                } else if (Learning::SelectionLogV3::IsInventoryExtraReadable()) {
+                    // As WeaponDepartureListener: what a load brings, its own passes read.
+                    g_apparelRegistry->RequestArrivalReconcile();
+                }
             }
             return RE::BSEventNotifyControl::kContinue;
         }

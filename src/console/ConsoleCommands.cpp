@@ -351,14 +351,14 @@ namespace Huginn::Console
       }
 
       // Registries
-      auto regMsg = std::format("Registries: {} spells, {} items, {} weapons, {} scrolls, {} craft apparel",
+      auto regMsg = std::format("Registries: {} spells, {} items, {} weapons, {} scrolls, {} gear (craft, skill)",
       g_spellRegistry ? g_spellRegistry->GetSpellCount() : 0,
       g_itemRegistry ? g_itemRegistry->GetItemCount() : 0,
       g_weaponRegistry ? g_weaponRegistry->GetWeaponCount() : 0,
       g_scrollRegistry ? g_scrollRegistry->GetScrollCount() : 0,
       // #65. Worth reading as a diagnostic: 0 here on a character who owns
       // fortify gear means classification rejected it, which is the first thing
-      // to check when apparel never surfaces at a bench.
+      // to check when apparel never surfaces at a bench or with its skill in hand.
       g_apparelRegistry ? g_apparelRegistry->GetApparelCount() : 0);
       Print(regMsg.c_str());
 
@@ -591,7 +591,7 @@ namespace Huginn::Console
          auto c = RebuildRegistries();
 
          auto msg = std::format("Registries rebuilt ({} spells, {} items, {} weapons, {} scrolls, "
-            "{} craft apparel)",
+            "{} gear (craft, skill))",
             c.spells, c.items, c.weapons, c.scrolls, c.apparel);
          Print(msg.c_str());
          logger::info("[Console] {}"sv, msg);

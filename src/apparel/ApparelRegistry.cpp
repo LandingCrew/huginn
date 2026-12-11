@@ -1,8 +1,10 @@
 #include "ApparelRegistry.h"
 
+#include <chrono>
 #include <format>
 #include <string>
 
+#include "effect/EffectCatalog.h"
 #include "util/AtomicGuard.h"
 #include "util/ExtraListStability.h"
 #include "util/InventoryUtil.h"
@@ -47,14 +49,30 @@ namespace Huginn::Apparel
 
       // Scan and classify entirely outside the write lock — classification walks
       // enchantment effect lists and has no business holding up readers.
+      const auto& catalog = Effect::EffectCatalog::GetSingleton();
+      m_classifiedWithoutCatalog.store(!catalog.Ready() && !catalog.Failed(), std::memory_order_relaxed);
       const auto scanned = ScanPlayerApparel();
+
+      if (!scanned.empty()) {   // empty: no player
+         std::lock_guard putBackLock(m_putBackMutex);
+         m_putBack.KeepCarried([&](const Core::SkillGear::Piece& p) {
+            return std::ranges::any_of(scanned, [&](const ScannedApparel& sa) {
+               return Core::SkillGear::IsPiece(p, sa.armor->GetFormID(), sa.uniqueID);
+            });
+         });
+      }
 
       std::vector<InventoryApparel> classified;
       classified.reserve(scanned.size());
       size_t enchantedSeen = 0;
       for (const auto& sa : scanned) {
          ApparelData data = m_classifier.ClassifyApparel(sa.armor, sa.enchantment);
-         if (!data.IsCraftRelevant()) {
+         bool remembered = false;
+         {
+            std::lock_guard putBackLock(m_putBackMutex);
+            remembered = m_putBack.Remembers(data.formID, sa.uniqueID);
+         }
+         if (!data.IsCraftRelevant() && !data.IsSkillGear() && !remembered) {
             // Report ENCHANTED rejects with the actor values we actually saw.
             // Unenchanted gear is the overwhelming majority and says nothing, but
             // a rejected enchanted piece is the one case where the AV vocabulary
@@ -103,6 +121,12 @@ namespace Huginn::Apparel
          InventoryApparel entry{};
          entry.data = std::move(data);
          entry.isEquipped = sa.isEquipped;
+         entry.playerEnchanted = sa.playerEnchanted;
+         if (sa.playerEnchanted && (entry.data.IsSkillGear() || remembered)) {
+            if (auto instance = catalog.InstanceEntry(sa.armor, sa.enchantment)) {
+               entry.instance = std::make_shared<const Effect::CatalogEntry>(std::move(*instance));
+            }
+         }
          classified.push_back(std::move(entry));
       }
 
@@ -111,7 +135,7 @@ namespace Huginn::Apparel
       const size_t before = m_apparel.size();
 
       // Wholesale replace rather than diff. The set is small by construction
-      // (craft-relevant gear only, typically single digits), so an incremental
+      // (craft and skill gear only, typically single digits), so an incremental
       // add/remove walk would cost more in code than it saves in work — and a
       // replace cannot drift out of sync with the inventory the way a diff can.
       //
@@ -142,9 +166,11 @@ namespace Huginn::Apparel
          const bool betterOffer = (kept.isEquipped && !candidate.isEquipped) ||
             (kept.isEquipped == candidate.isEquipped &&
              candidate.data.magnitude > kept.data.magnitude);
+         const bool worn = kept.isEquipped || kept.wornCopy || candidate.isEquipped;
          if (betterOffer) {
             kept = std::move(candidate);
          }
+         kept.wornCopy = worn && !kept.isEquipped;
       }
 
       if (collisions > 0) {
@@ -155,30 +181,160 @@ namespace Huginn::Apparel
       const size_t after = m_apparel.size();
       const size_t churn = (after > before) ? (after - before) : (before - after);
 
-      // Log when the COUNTS change, not on churn and not every reconcile. The first
+      // Log when the gear's counts change, not on churn and not every reconcile. The first
       // version only spoke when the registry's size changed, which made "scanned
       // and found nothing" look exactly like "never ran" -- that cost a debugging
       // session, because the only apparel line in a whole log was "Rebuilding
       // apparel registry". So the first result after each load always prints (an
-      // empty result is a finding), and after that any change to the counts,
-      // including the scanned and rejected ones that leave the size alone. The
-      // same counts again every 30 s say nothing. Only the counts: one
-      // craft-relevant piece swapped for another between two reconciles, the
-      // counts unchanged, prints no line -- this line says how many, not which.
+      // empty result is a finding), and after that any change in the craft and
+      // skill gear kept or how much of it is worn (not the scanned and rejected
+      // counts: since 0.24.64 armour picked up reconciles at once, and they move
+      // with every piece looted). Only the counts: one piece swapped for another
+      // between two reconciles prints no line -- this line says how many, not which.
+      size_t gear = 0;
       size_t equipped = 0;
       for (const auto& a : m_apparel) {
+         if (!a.data.IsCraftRelevant() && !a.data.IsSkillGear()) continue;   // a put-back
+         ++gear;
          if (a.isEquipped) ++equipped;
       }
-      const std::array<size_t, 4> summary{ scanned.size(), enchantedSeen, after, equipped };
+      const std::array<size_t, 2> summary{ gear, equipped };
       if (!m_hasReconcileSummary || summary != m_lastReconcileSummary) {
          m_lastReconcileSummary = summary;
          m_hasReconcileSummary = true;
          logger::info("[ApparelRegistry] Reconciled: {} armor scanned, {} enchanted rejected, "
-                      "{} craft-relevant ({} of them currently worn, so not offered)"sv,
-            scanned.size(), enchantedSeen, after, equipped);
+                      "{} craft or skill gear ({} of them currently worn, so not offered)"sv,
+            scanned.size(), enchantedSeen, gear, equipped);
       }
 
       return churn;
+   }
+
+   bool ApparelRegistry::TakeReconcileRequest() noexcept
+   {
+      const bool requested = m_reconcileRequested.exchange(false, std::memory_order_relaxed);
+      return requested || (m_classifiedWithoutCatalog.load(std::memory_order_relaxed) &&
+                           Effect::EffectCatalog::GetSingleton().Ready());
+   }
+
+   namespace
+   {
+      int64_t NowMs()
+      {
+         return std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count();
+      }
+
+      const char* NameOf(RE::FormID formID)
+      {
+         const auto* form = RE::TESForm::LookupByID(formID);
+         const char* name = form ? form->GetName() : nullptr;
+         return name && *name ? name : "?";
+      }
+   }
+
+   void ApparelRegistry::OnArmourEvent(const RE::TESObjectARMO& armor, uint16_t uniqueID, bool equipped)
+   {
+      const Core::SkillGear::Piece piece{ armor.GetFormID(), uniqueID, static_cast<uint32_t>(armor.GetSlotMask()) };
+      Core::SkillGear::Mask skills = 0;
+      {
+         std::shared_lock lock(m_mutex);
+         if (const size_t i = FindForEvent(piece.form, piece.uid); i < m_apparel.size()) {
+            skills = m_apparel[i].data.skills.Skills();
+         }
+      }
+      std::lock_guard lock(m_putBackMutex);
+      if (equipped) {
+         m_putBack.OnEquip(piece, skills, NowMs());
+      } else {
+         m_putBack.OnUnequip(piece, skills, NowMs());
+      }
+   }
+
+   size_t ApparelRegistry::FindForEvent(RE::FormID formID, uint16_t uniqueID) const
+   {
+      InventoryApparel probe{};
+      probe.data.formID = formID;
+      probe.data.uniqueID = uniqueID;
+      auto it = m_index.find(probe.Key());
+      if (it == m_index.end() && uniqueID != 0) {
+         probe.data.uniqueID = 0;
+         it = m_index.find(probe.Key());
+      }
+      if (it != m_index.end()) return it->second;
+
+      const size_t none = m_apparel.size();
+      if (uniqueID != 0) return none;
+      size_t only = none;
+      for (size_t i = 0; i < m_apparel.size(); ++i) {
+         if (m_apparel[i].data.formID != formID) continue;
+         if (only != none) return none;
+         only = i;
+      }
+      return only != none && m_apparel[only].playerEnchanted ? none : only;
+   }
+
+   bool ApparelRegistry::TickSkillGear(Core::SkillGear::Mask skillsInHand)
+   {
+      bool heldChanged = false;
+      bool dueChanged = false;
+      std::vector<Core::SkillGear::PutBack::Note> notes;
+      {
+         std::lock_guard lock(m_putBackMutex);
+         const auto now = NowMs();
+         const auto before = m_held.Held();
+         const auto held = m_held.Update(skillsInHand, now);
+         m_heldMask.store(held, std::memory_order_relaxed);
+         heldChanged = held != before;
+         dueChanged = m_putBack.Tick(held, now);
+         notes = m_putBack.TakeNotes();
+      }
+      if (dueChanged) RequestReconcile();   // puts the piece in the registry (next tick)
+      for (const auto& n : notes) {
+         using What = Core::SkillGear::PutBack::What;
+         if (n.what == What::Remembered) {
+            logger::info("[PutBack] '{}' ({:08X}/{}) came off for '{}' ({:08X}/{}): remembered"sv,
+               NameOf(n.off.form), n.off.form, n.off.uid, NameOf(n.gear.form), n.gear.form, n.gear.uid);
+         } else {
+            logger::info("[PutBack] '{}' ({:08X}/{}) ended: {}"sv, NameOf(n.off.form), n.off.form, n.off.uid,
+               n.what == What::BackOn ? "worn again" : n.what == What::Gone ? "no longer carried"
+                                                                            : "what took it off came off");
+         }
+      }
+      return dueChanged || (heldChanged && GetApparelCount() > 0);
+   }
+
+   bool ApparelRegistry::IsPutBackPress(RE::FormID formID, uint16_t uniqueID) const
+   {
+      {
+         // Craft gear is offered in its own right at its bench: a pick.
+         std::shared_lock lock(m_mutex);
+         for (const auto& a : m_apparel) {
+            if (a.data.formID == formID && a.data.IsCraftRelevant()) return false;
+         }
+      }
+      std::lock_guard lock(m_putBackMutex);
+      return m_putBack.IsUndo(formID, uniqueID, NowMs());
+   }
+
+   bool ApparelRegistry::IsPutBackDue(RE::FormID formID, uint16_t uniqueID) const
+   {
+      std::lock_guard lock(m_putBackMutex);
+      return m_putBack.IsDue(formID, uniqueID);
+   }
+
+   bool ApparelRegistry::IsPutBack(RE::FormID formID, uint16_t uniqueID) const
+   {
+      std::lock_guard lock(m_putBackMutex);
+      return m_putBack.Remembers(formID, uniqueID);
+   }
+
+   void ApparelRegistry::ResetPutBack()
+   {
+      std::lock_guard lock(m_putBackMutex);
+      m_putBack.Clear();
+      m_held = {};
+      m_heldMask.store(0, std::memory_order_relaxed);
    }
 
    size_t ApparelRegistry::GetApparelCount() const noexcept
@@ -241,6 +397,7 @@ namespace Huginn::Apparel
 
                if (auto* extraEnch = extraList->GetByType<RE::ExtraEnchantment>(); extraEnch) {
                   sa.enchantment = extraEnch->enchantment;
+                  sa.playerEnchanted = sa.enchantment != nullptr;
                }
                if (auto* extraUnique = extraList->GetByType<RE::ExtraUniqueID>(); extraUnique) {
                   sa.uniqueID = extraUnique->uniqueID;
@@ -283,19 +440,14 @@ namespace Huginn::Apparel
 
    bool ApparelRegistry::MarkEquipped(RE::FormID formID, uint16_t uniqueID, bool equipped, bool sweepSlot)
    {
-      InventoryApparel probe{};
-      probe.data.formID = formID;
-      probe.data.uniqueID = uniqueID;
-      const uint64_t key = probe.Key();
-
       std::unique_lock lock(m_mutex);
-      auto it = m_index.find(key);
-      if (it == m_index.end() || it->second >= m_apparel.size()) return false;
+      const size_t index = FindForEvent(formID, uniqueID);
+      if (index >= m_apparel.size()) return false;
 
-      const size_t index = it->second;
       auto& entry = m_apparel[index];
 
       bool changed = false;
+      entry.wornCopy = false;
       if (entry.isEquipped != equipped) {
          entry.isEquipped = equipped;
          changed = true;

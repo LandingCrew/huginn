@@ -22,7 +22,7 @@ namespace Huginn::UI
         RangedWeapon,   // Favorited ranged weapon
         Ammo,           // Arrow or bolt (equip as ammo, not weapon)
         SoulGem,        // Soul gem (informational - weapon needs charging)
-        Apparel,        // #65: fortify-crafting gear (equip, don't consume)
+        Apparel,        // #65: armour (equip, don't consume)
         Torch           // carried light, always to the left hand
     };
 

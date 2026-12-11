@@ -32,6 +32,7 @@
 
 #include "core/BenchKind.h"
 #include "core/LockReach.h"
+#include "core/SkillGear.h"
 
 #include <cstdint>
 
@@ -115,6 +116,7 @@ namespace Huginn::Core::Gate
         bool darknessApplies = false;    // DarknessApplies
         bool suppressFavorites = false;  // [Favorites] sFavoritesMode = Suppress
         int lockLevel = Lock::kNoLock;   // 0.24.29: the crosshair lock's level (core/LockReach.h), kNoLock for none
+        SkillGear::Mask skillsInHand = 0;   // 0.24.64: the skills in hand (SkillGear::HeldSkills, off the need vector)
     };
 
     /// no_follower: a spell or scroll for someone else, with no one near to take it.
@@ -209,6 +211,39 @@ namespace Huginn::Core::Gate
     [[nodiscard]] constexpr bool NoWorkstation(Crafts fortifies, Craft station) noexcept
     {
         return !fortifies.Has(station);
+    }
+
+    /// 0.24.64: why a piece of armour is in the pool, as the gather found it.
+    struct Gear
+    {
+        Crafts crafts;                 // the crafts it fortifies
+        bool craftBeatsWorn = false;   // ... more than what is worn in its place
+        SkillGear::Mask skills = 0;    // the held skills it fortifies (core/SkillGear.h)
+        bool skillBeatsWorn = false;   // ... more, with what is in hand, than what it would take off
+        bool putBack = false;          // what skill gear took off, due back (core/GearPutBack.h)
+        bool putBackWaits = false;     // ... not due: a skill its gear is for is held, or the swap was just now
+        bool overStationGear = false;  // it would take off worn gear for the craft of the station up
+        bool takesLeftHand = false;    // a shield, the left hand busy (SkillGear::TakesLeftHand)
+    };
+
+    enum class GearDrop : std::uint8_t { None, NoWorkstation, SkillNotInHand };
+
+    /// no_workstation, skill_not_in_hand: armour is offered at a station for a
+    /// craft it fortifies, with a skill it fortifies in hand, or as the piece
+    /// to put back on. At a station only better craft gear takes craft gear
+    /// off: to each kind the other counts for nothing, so the two would trade
+    /// places forever.
+    [[nodiscard]] constexpr GearDrop GateGear(const Gear& g, Craft station, SkillGear::Mask skillsInHand) noexcept
+    {
+        if (g.craftBeatsWorn && !NoWorkstation(g.crafts, station)) return GearDrop::None;
+        if (!g.overStationGear && !g.takesLeftHand) {
+            if (g.putBack) return GearDrop::None;
+            if (g.skillBeatsWorn && (g.skills & skillsInHand) != 0) return GearDrop::None;
+        }
+        // What is in hand is against it: that frees a combat-locked key.
+        if (g.putBackWaits || (g.takesLeftHand && (g.putBack || g.skillBeatsWorn))) return GearDrop::SkillNotInHand;
+        // In hand but no better than what is worn (a craft piece, then): the station is what it waits for.
+        return g.skills != 0 && (g.skills & skillsInHand) == 0 ? GearDrop::SkillNotInHand : GearDrop::NoWorkstation;
     }
 
     /// not_dark: a torch while darkness does not apply (daylight, or a light already up).

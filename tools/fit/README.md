@@ -333,7 +333,9 @@ This means rewrite-r8's 0.23.55 (R8.1) and later. engine-rewrite's 0.23.55 is th
   (fortify apparel with no station up for a craft it fortifies), `not_dark` (a torch while
   darkness does not apply) and `favorite_suppressed` (a favourite under
   `sFavoritesMode = Suppress`). `v3load.py` and `tools/replay` read `fb` by the head's own
-  list, so older files read the same.
+  list, so older files read the same. 0.24.64 appends `skill_not_in_hand` (armour
+  that fortifies a skill the player can hold, none of those in hand; also armour it took
+  off and not due back, and a shield whose hand is busy).
 - Behaviour change in the same build: those items were eligible rows with floor `ctx` (or,
   for Suppress, `suppressed`) and are now filter drops (`fb` set, not eligible). A spell for
   others at context weight 0 can no longer be raised by the cold start (`cold`). The floor

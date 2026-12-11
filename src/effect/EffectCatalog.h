@@ -258,6 +258,10 @@ namespace Huginn::Effect
         /// the base form says; nullopt for a plain stack (use Find).
         [[nodiscard]] std::optional<CatalogEntry> InstanceEntry(const RE::TESBoundObject* base,
                                                                 const RE::ExtraDataList* extra) const;
+        /// The same for a piece carrying `playerEnchantment` (ExtraEnchantment's),
+        /// without its extra data: the apparel registry keeps that form only.
+        [[nodiscard]] std::optional<CatalogEntry> InstanceEntry(const RE::TESObjectARMO* armor,
+                                                                const RE::EnchantmentItem* playerEnchantment) const;
         /// Moves each time the population InstanceEntry grades against does
         /// (a held grading published, a load's clear): a cache of instance
         /// entries made before is stale. Any thread.
@@ -283,6 +287,8 @@ namespace Huginn::Effect
         EffectCatalog();
         ~EffectCatalog();
         void LoadOverrides();
+        [[nodiscard]] std::optional<CatalogEntry> MapInstance(const RE::TESBoundObject* base,
+            const RE::EnchantmentItem* playerEnchantment, float temper) const;
 
         // The read in slices (0.23.47), under readMutex_ (the main thread's
         // tasks and the load messages; a lock so a game job thread running an

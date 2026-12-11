@@ -58,8 +58,7 @@ namespace Huginn::Wheeler
         // answers FormNotFound (-5) and the existing retry logic handles it.
         // That is a different failure and should not be quietly deferred.
         //
-        // Armour is included for completeness even though nothing can currently
-        // reach here as one: apparel is not a candidate source yet (#65).
+        // Armour too: a piece never worn has no uniqueID (#65).
         auto* form = RE::TESForm::LookupByID(formID);
         return form && (form->Is(RE::FormType::Weapon) || form->Is(RE::FormType::Armor));
     }

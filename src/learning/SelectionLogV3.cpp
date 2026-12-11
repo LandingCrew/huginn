@@ -480,6 +480,11 @@ namespace Huginn::Learning::SelectionLogV3
             if (entry) {
                 r.kind = static_cast<uint8_t>(entry->kind);
                 r.cap = &entry->cap;
+                // A context copies the rows and outlives this tick, and so the
+                // piece's own entry.
+                if (entry == e.instance.get()) {
+                    r.capOwner = std::shared_ptr<const Core::Effect::Cap>(e.instance, &e.instance->cap);
+                }
                 Effect::StackInfo stack;
                 stack.count = e.count;
                 if (e.enchanted) {
@@ -1426,7 +1431,9 @@ namespace Huginn::Learning::SelectionLogV3
                 g_tick.entriesEpoch = epoch;
                 g_tick.entries.clear();
                 g_tick.entries.reserve(g_tick.eligible.size());
-                for (const auto& e : g_tick.eligible) g_tick.entries.push_back(catalog.FindOrMapId(e.formID));
+                for (const auto& e : g_tick.eligible) {
+                    g_tick.entries.push_back(e.instance ? e.instance.get() : catalog.FindOrMapId(e.formID));
+                }
                 g_tick.entriesFromReadyCatalog = catalog.Ready();
             }
             if (live) {

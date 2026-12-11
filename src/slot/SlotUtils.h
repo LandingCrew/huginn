@@ -43,7 +43,7 @@ namespace Huginn::Slot
             case SlotClassification::SpellsIllusion:    return "illusion spells";
             case SlotClassification::SpellsAlteration:  return "alteration spells";
             case SlotClassification::WeaponsAny:  return "weapons";
-            case SlotClassification::ApparelAny:  return "craft gear";
+            case SlotClassification::ApparelAny:  return "gear";
             default:                              return "match";
         }
     }

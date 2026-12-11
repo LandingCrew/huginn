@@ -666,7 +666,19 @@ namespace Huginn::Effect
         const auto* xe = extra->GetByType<RE::ExtraEnchantment>();
         const RE::EnchantmentItem* playerEnchantment = xe ? xe->enchantment : nullptr;
         if (std::fabs(temper - 1.0f) < 1e-4f && !playerEnchantment) return std::nullopt;
+        return MapInstance(base, playerEnchantment, temper);
+    }
 
+    std::optional<CatalogEntry> EffectCatalog::InstanceEntry(const RE::TESObjectARMO* armor,
+                                                             const RE::EnchantmentItem* playerEnchantment) const
+    {
+        if (!Ready() || !armor || !playerEnchantment) return std::nullopt;
+        return MapInstance(armor, playerEnchantment, 1.0f);
+    }
+
+    std::optional<CatalogEntry> EffectCatalog::MapInstance(const RE::TESBoundObject* base,
+        const RE::EnchantmentItem* playerEnchantment, float temper) const
+    {
         EffectReader reader;
         ReadResult rr;
         if (!reader.ReadForm(base, playerEnchantment, rr) || rr.items.empty()) return std::nullopt;

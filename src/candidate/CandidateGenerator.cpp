@@ -154,7 +154,7 @@ namespace Huginn::Candidate
         { Huginn_ZONE_NAMED("Gather::Weapons");   GatherWeaponCandidates(m_gatherBuffer, player); }
         { Huginn_ZONE_NAMED("Gather::Ammo");      GatherAmmoCandidates(m_gatherBuffer, player); }
         { Huginn_ZONE_NAMED("Gather::SoulGems");  GatherSoulGemCandidates(m_gatherBuffer, player); }
-        { Huginn_ZONE_NAMED("Gather::Apparel");   GatherApparelCandidates(m_gatherBuffer, player); }
+        { Huginn_ZONE_NAMED("Gather::Apparel");   GatherApparelCandidates(m_gatherBuffer, player, gates); }
         { Huginn_ZONE_NAMED("Gather::Torches");   GatherTorchCandidates(m_gatherBuffer, player); }
 
         // Kept whole for FindGathered: the filters below move survivors out of
@@ -468,9 +468,13 @@ namespace Huginn::Candidate
 
     void CandidateGenerator::GatherApparelCandidates(
         std::vector<CandidateVariant>& out,
-        const State::PlayerActorState& player)
+        const State::PlayerActorState& player,
+        const Core::Gate::Inputs& gates)
     {
-        (void)player;
+        const auto skillsInHand = gates.skillsInHand;
+        // The engine's worn-armour slots do not show what a shield takes off.
+        const bool leftHandBusy = player.leftHandWeapon != 0 || player.leftHandSpell != 0 || player.hasTorchEquipped ||
+            player.hasTwoHandedEquipped || player.hasBowEquipped || player.hasCrossbowEquipped;
 
         if (!m_apparelRegistry) {
             logger::warn("[CandidateGenerator] GatherApparelCandidates: m_apparelRegistry is null");
@@ -483,12 +487,14 @@ namespace Huginn::Candidate
 
         // No context gate here, deliberately. Every other source is gathered
         // unconditionally and filtered downstream, and apparel follows the same
-        // path: the no_workstation filter (R8.1; before, a 0 context weight
-        // under the old context floor) drops these away from a workstation. Gating the GATHER
-        // on world.isLookingAtWorkstation would be a second, redundant policy in
-        // a second place — and the pool is tiny by construction, because
-        // ApparelRegistry only ever holds craft-relevant pieces.
-        // WHAT IS ALREADY ON THE PLAYER, per body slot. A piece can only be
+        // path: the no_workstation and skill_not_in_hand filters
+        // (Core::Gate::GateGear) drop these away from a workstation and without
+        // their skill in hand. Gating the GATHER on world.isLookingAtWorkstation
+        // would be a second, redundant policy in a second place — and the pool is
+        // tiny by construction (ApparelRegistry.h). What the gather decides is
+        // whether a piece beats what is worn.
+        //
+        // CRAFT GEAR: WHAT IS ALREADY ON THE PLAYER, per body slot. A piece can only be
         // worth offering if wearing it would leave the player better off, and
         // for gear that occupies an OCCUPIED slot that means beating what is
         // there - putting it on takes the other one off.
@@ -504,7 +510,18 @@ namespace Huginn::Candidate
         // Element-wise per craft rather than on the single strongest magnitude:
         // a worn Fortify Smithing ring must not block a Fortify Alchemy one.
         std::array<Apparel::CraftMagnitudes, Apparel::APPAREL_SLOT_COUNT> wornBySlot{};
+        struct WornGear
+        {
+            uint32_t slots;
+            float value;   // over the skills in hand
+            bool station;  // for the craft of the station up
+        };
+        std::vector<WornGear> wornGear;
         m_apparelRegistry->ForEachApparel([&](const Apparel::InventoryApparel& apparel) {
+            if (apparel.isEquipped || apparel.wornCopy) {
+                wornGear.push_back({ apparel.data.bipedSlots, apparel.data.skills.Over(skillsInHand),
+                    CraftsOf(apparel.data.magnitudes).Has(gates.station) });
+            }
             if (!apparel.isEquipped) return;
             auto& worn = wornBySlot[static_cast<size_t>(apparel.data.slot)];
             for (size_t i = 1; i < Apparel::CRAFT_SKILL_COUNT; ++i) {
@@ -519,11 +536,32 @@ namespace Huginn::Candidate
             // drops worn apparel: this skip is the drop.
             if (apparel.isEquipped) return;
 
-            // Unknown and Other lump unrelated body slots under one value, so a
+            // Skill gear (0.24.64), by biped slots: worth more, with what is in
+            // hand, than every worn piece it would take off. A worn copy under
+            // this entry's own key counts as one. Not in hand: gathered all the
+            // same, so the filter drops it with its reason.
+            const auto skills = apparel.data.skills.Skills();
+            float wornValue = 0.0f;
+            bool overStationGear = false;
+            for (const auto& w : wornGear) {
+                if (!Core::SkillGear::Conflict(w.slots, apparel.data.bipedSlots)) continue;
+                wornValue += w.value;
+                overStationGear |= w.station;
+            }
+            const bool skillBeats = (skills & skillsInHand) != 0 &&
+                Core::SkillGear::BeatsWorn(apparel.data.skills, skillsInHand, wornValue);
+            const bool putBack = m_apparelRegistry->IsPutBackDue(apparel.data.formID, apparel.data.uniqueID);
+            // Not due (the bow drawn again): gathered too, so that the filter's
+            // reason frees a combat-locked key it holds.
+            const bool putBackWaits = !putBack &&
+                m_apparelRegistry->IsPutBack(apparel.data.formID, apparel.data.uniqueID);
+
+            // Craft gear. Unknown and Other lump unrelated body slots under one value, so a
             // suppression there could hide a piece that conflicts with nothing.
             // Offer those and let the scorer rank them.
             const auto slot = apparel.data.slot;
-            if (slot != Apparel::ApparelSlot::Unknown &&
+            bool craftBeats = apparel.data.IsCraftRelevant();
+            if (craftBeats && slot != Apparel::ApparelSlot::Unknown &&
                 slot != Apparel::ApparelSlot::Other) {
                 const auto& worn = wornBySlot[static_cast<size_t>(slot)];
 
@@ -532,18 +570,27 @@ namespace Huginn::Candidate
                     const auto craft = static_cast<Apparel::CraftSkill>(i);
                     improves = apparel.data.magnitudes.For(craft) > worn.For(craft);
                 }
-
-                if (!improves) {
-                    // Per-item per-tick, so trace: the interesting event is the
-                    // slot staying empty, which the allocator already reports.
-                    logger::trace("[CandidateGenerator] {} suppressed - does not beat "
-                        "what is worn on {}"sv,
-                        apparel.data.name, Apparel::ApparelSlotToString(slot));
-                    return;
-                }
+                craftBeats = improves;
             }
 
-            out.push_back(ApparelCandidate::FromInventoryApparel(apparel));
+            const bool skillWaits = skills != 0 && (skills & skillsInHand) == 0;
+            if (!craftBeats && !skillBeats && !skillWaits && !putBack && !putBackWaits) {
+                // Per-item per-tick, so trace: the interesting event is the
+                // slot staying empty, which the allocator already reports.
+                logger::trace("[CandidateGenerator] {} suppressed - does not beat "
+                    "what is worn on {}"sv,
+                    apparel.data.name, Apparel::ApparelSlotToString(slot));
+                return;
+            }
+
+            auto candidate = ApparelCandidate::FromInventoryApparel(apparel);
+            candidate.craftBeatsWorn = craftBeats;
+            candidate.skillBeatsWorn = skillBeats;
+            candidate.putBack = putBack;
+            candidate.putBackWaits = putBackWaits;
+            candidate.overStationGear = overStationGear;
+            candidate.takesLeftHand = Core::SkillGear::TakesLeftHand(apparel.data.bipedSlots, leftHandBusy);
+            out.push_back(std::move(candidate));
             ++gathered;
         });
         m_stats.apparelScanned = gathered;

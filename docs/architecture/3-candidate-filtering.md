@@ -33,9 +33,33 @@ survivors in this order.
   the urgent recharge override has its own switch and selection path.
 - Weapons and apparel can carry `ExtraUniqueID` to distinguish stacks.
 - Apparel gathering excludes worn pieces. More importantly,
-  `ApparelRegistry::ReconcileApparel` rejects pieces that are not
-  `IsCraftRelevant()` (Alchemy, Smithing or Enchanting). The catalog and held
-  decision-log rows cover more armour than the recommendation pool does.
+  `ApparelRegistry::ReconcileApparel` keeps only craft gear (fortifies Alchemy,
+  Smithing or Enchanting) and, since 0.24.64, **skill gear**: a piece
+  fortifying archery, one-handed, two-handed, block or one of the five magic
+  schools ([`core/SkillGear.h`](../../src/core/SkillGear.h), read off the
+  catalog's effect columns, so effect overrides and player enchantments
+  count). The catalog and held decision-log rows cover more armour than the
+  recommendation pool does.
+- A piece is gathered only if it beats what is worn: craft gear by body slot,
+  skill gear by biped slots (its magnitudes over the skills in hand, against
+  the summed ones of every worn piece it would take off; plain armour counts
+  0). Skill gear whose skill is not in hand is gathered for its drop reason.
+  A shield is not offered for its skill, or put back, while the left hand holds
+  a weapon, spell or torch, or a bow or two-hander is out: it would knock it out.
+  At a station neither skill gear nor a put-back takes off a worn piece for
+  that station's craft.
+- **What skill gear took off is offered back** (0.24.64,
+  [`core/GearPutBack.h`](../../src/core/GearPutBack.h)): when skill gear goes
+  on, by any route, the armour that came off with it (biped slots overlap,
+  within 1.5 s) is remembered, and is a candidate once none of the gear's
+  skills has been in hand for 2 s. It ranks on its own μ. It ends when the gear
+  comes off, the piece goes back on or leaves the inventory; skill gear
+  replaced by skill gear hands on the plain piece under both (and gear for the
+  same skills is not remembered itself). Pressing it is an undo and teaches
+  nothing, also on a key that still shows it after the gear's weapon is drawn
+  again (which drops it as `skill_not_in_hand` and frees the key). Plain copies
+  of a piece that has its own uniqueID are not it. Session only:
+  forgotten on a load and by `hg reset all`. Log: `[PutBack]`.
 - Torches are a distinct source and variant, with equipped/count checks.
 
 The implementation map's decision to admit **all carried armour** is still
@@ -71,7 +95,7 @@ availability, equipped, cooldown and source-specific gates still apply.
 | Scroll | Positive count | Health | Ally and lock gates; invisibility, muffle |
 | Weapon/staff | No global equipped or count rejection | None | Favourite suppression; staff lock reach |
 | Ammo | Positive count; not equipped | None | None in visitor |
-| Apparel | Worn pieces excluded while gathering | None | Matching workstation |
+| Apparel | Worn pieces excluded while gathering | None | Matching workstation, or a skill it fortifies in hand |
 | Torch | Positive count; not equipped | None | Darkness |
 
 The full-vital threshold is 99%. Spell and scroll restore-health checks exempt
@@ -92,7 +116,8 @@ from [`context/ContextFacts.h`](../../src/context/ContextFacts.h).
 |---|---|
 | `no_follower` | A spell/scroll targets others, with neither a nearby follower nor an ally in the crosshair |
 | `no_ally_aimed` | A spell/scroll targets others without held ally aim; restore-health spells also pass for `allyDown` (a teammate a heal can work on, within `fCriticalAllyHealthMaxDistance`, down or missing 65%+ of their health; 0.24.56) |
-| `no_workstation` | Apparel fortifies no craft matching the workstation in the crosshair |
+| `no_workstation` | Craft gear fortifies no craft matching the workstation in the crosshair |
+| `skill_not_in_hand` | Skill gear (0.24.64) with none of the skills it fortifies in hand, by the need vector's loadouts (equipped, not drawn; a skill counts for 2 s after it leaves the hands); a piece that is craft gear too passes at its workstation. Also a put-back not due, and a shield while the left hand is busy |
 | `not_dark` | A torch is unnecessary under the darkness/light-buff facts |
 | `favorite_suppressed` | A favourite spell or weapon under Suppress mode |
 | `lock_out_of_reach` | An unlock spell/scroll/staff cannot reach the aimed lock's level, or the lock requires a key |

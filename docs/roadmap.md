@@ -147,7 +147,8 @@ and accept% and so ship as their own small PR.
       (`ExternalEquipListener.h:81-98`); lift the skip, though it shifts
       accept% (decided by the user 2026-10-08). *(R4 lifted it for the
       selection log v3 only; the learner and accept% take armour picks with
-      this item.)*
+      this item. 0.24.64: gear for a skill in hand is a candidate; the rest of
+      the armour is not yet.)*
 - [x] `hg dump all` prints the catalog view and closes the eight dump gaps
       (doc 9, "Needs and effects, enumerated"). *(`effect/EffectDump`; gap 6
       reads the MGEF's VMAD from the winning plugin file, gap 7 is moot.)*

@@ -41,7 +41,7 @@ namespace Huginn::Candidate
         SoulGem = 5,
         Food = 6,
         Staff = 7,
-        Apparel = 8,   // #65: fortify-crafting gear (workstation contexts only)
+        Apparel = 8,   // #65: fortify-crafting gear at a station; 0.24.64: gear for the skill in hand
         Torch = 9,     // Carried light sources (darkness context only)
         _Count       // Sentinel for array sizing - must be last
     };
@@ -200,15 +200,13 @@ namespace Huginn::Candidate
     };
 
     // =============================================================================
-    // APPAREL CANDIDATE - Wraps ApparelData for fortify-crafting gear (#65)
+    // APPAREL CANDIDATE - Wraps ApparelData: craft gear (#65), skill gear and what it took off (0.24.64)
     // =============================================================================
     // Unlike every other candidate this one is EQUIPPED AND LEFT ON rather than
     // used up: there is no cooldown (see CandidateGenerator) and no consumption
     // event, so `isEquipped` is what keeps a piece you are already wearing out of
-    // the pool. It is also the only source with no baseline context weight — a
-    // Fortify Smithing ring is relevant at a forge and nowhere else, so
-    // the legacy context weight is 0 away from a workstation instead of falling
-    // back to baseRelevanceWeight.
+    // the pool. A Fortify Smithing ring is relevant at a forge, a circlet of
+    // archery with a bow in hand, and neither anywhere else: Core::Gate::GateGear.
     // =============================================================================
     struct ApparelCandidate : CandidateBase
     {
@@ -218,6 +216,17 @@ namespace Huginn::Candidate
         // than craftSkill: a "Fortify Alchemy 5 / Fortify Smithing 20" ring has a
         // Smithing primary but must still surface at an alchemy lab.
         Apparel::CraftMagnitudes magnitudes;
+        // 0.24.64, for Core::Gate::GateGear (filled by the gather, which knows what is worn).
+        Core::SkillGear::Mask skills = 0;   // the held skills it fortifies
+        bool craftBeatsWorn = false;
+        bool skillBeatsWorn = false;
+        bool putBack = false;               // what skill gear took off, due back
+        bool putBackWaits = false;          // ... not due: gathered for its drop reason
+        bool overStationGear = false;       // it would take off worn gear for the station's craft
+        bool takesLeftHand = false;         // a shield, the left hand busy
+        /// InventoryApparel::instance: what RankOnChoice scores it on, in place
+        /// of the base form's entry, when set.
+        std::shared_ptr<const Effect::CatalogEntry> instance;
         // No `slot` here on purpose. ApparelData carries one for its ToString(),
         // which the registry logs; nothing outside that reads an ApparelSlot, and
         // a field on the candidate with no consumer is the exact dead weight the

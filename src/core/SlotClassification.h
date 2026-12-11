@@ -56,7 +56,7 @@ namespace Huginn::Slot
         FoodAny,        // Food items (CC Survival Mode)
         NarcoticsAny,   // Narcotics: alcohol and drugs (ale, mead, wine, skooma, sleeping tree sap)
         AmmoAny,        // Ammunition (arrows, bolts)
-        ApparelAny,     // #65: fortify-crafting gear (only scores at a workstation)
+        ApparelAny,     // #65: armour: craft gear at a station, skill gear with its skill in hand (0.24.64)
         DamageMagic,    // Damage spells and damage scrolls: DamageAny minus
                         // weapons and poisons, for an "attack magic" key
         PoisonsAny,     // Poisons only (a poison key for an archer or assassin)

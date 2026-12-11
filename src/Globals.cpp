@@ -119,6 +119,7 @@ void ResetPipelineSubsystems() {
     // over a Reset to Defaults that could not write it (0.24.18).
     Slot::SlotLocker::GetSingleton().Reset();
     Slot::Remembrance::GetSingleton().Reset();
+    if (g_apparelRegistry) g_apparelRegistry->ResetPutBack();   // 0.24.64
 
     // An equip parked for a busy hand belongs to the abandoned session too
     // (0.24.26); dropped first, so its selection is withdrawn before the

@@ -166,11 +166,10 @@ namespace Huginn::Input
       /// Use a soul gem to recharge the equipped enchanted weapon
       bool UseSoulGem(RE::FormID formID);
 
-      /// Equip fortify-crafting apparel by FormID and ExtraUniqueID (#65).
+      /// Equip apparel by FormID and ExtraUniqueID (#65).
       /// Unlike every other entry point here this one is not "use" — the piece
-      /// goes on and STAYS on. Huginn does not track or restore what it replaced;
-      /// taking it off again is the player's business. See the note on
-      /// ApparelCandidate.
+      /// goes on and STAYS on. What skill gear replaced is offered back as an
+      /// ordinary candidate (core/GearPutBack.h); nothing is put back by itself.
       /// @param uniqueID Which inventory stack to wear; 0 lets the engine choose.
       bool EquipApparel(RE::FormID formID, uint16_t uniqueID = 0);
       /// A carried light, always to the left hand whatever hand was pressed.

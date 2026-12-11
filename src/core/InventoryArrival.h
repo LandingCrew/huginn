@@ -46,6 +46,10 @@
 //     the primed retry. Every flag is also cleared at kPreLoadGame, so one set
 //     before a load cannot do the same.
 //
+// Armour (0.24.64) goes through apparel/ApparelWornListener instead: a piece
+// reaching the player asks for the apparel reconcile under the same guard and
+// spacing (ArrivalDue); one leaving asks for it on the next tick, as before.
+//
 // When: on the first update tick after the request, unless the same pass ran
 // less than kArrivalSpacingMs ago; then on the first tick past that. Each
 // request is one flag per registry, so everything that arrives before the

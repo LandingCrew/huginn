@@ -15,6 +15,16 @@
 
 namespace Huginn::Candidate
 {
+    /// The crafts a piece fortifies, as Core::Gate reads them.
+    [[nodiscard]] inline Core::Gate::Crafts CraftsOf(const Apparel::CraftMagnitudes& m) noexcept
+    {
+        return Core::Gate::Crafts{
+            .smithing = m.Fortifies(Apparel::CraftSkill::Smithing),
+            .enchanting = m.Fortifies(Apparel::CraftSkill::Enchanting),
+            .alchemy = m.Fortifies(Apparel::CraftSkill::Alchemy),
+        };
+    }
+
     /**
      * @brief Statistics tracking for filter operations.
      *
@@ -59,7 +69,7 @@ namespace Huginn::Candidate
      * 2. Equipped - Is it already equipped?
      * 3. Full Vitals - Is healing/restore pointless?
      * 4. Hard gates (R8.1) - the old engine's context zeros: a spell for
-     *    others with no follower near, fortify apparel with no station up,
+     *    others with no follower near, fortify apparel with no station up (or its skill in hand),
      *    a torch while it is not dark; and a favourite under Suppress
      * 5. Active Buff - Is the effect already active? (passes again in the
      *    buff's last fRefreshPriorSec seconds: ActorBuffs::refreshDue)

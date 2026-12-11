@@ -171,6 +171,8 @@ namespace Huginn::Candidate
         candidate.craftSkill = invApparel.data.craftSkill;
         candidate.magnitude = invApparel.data.magnitude;
         candidate.magnitudes = invApparel.data.magnitudes;
+        candidate.skills = invApparel.data.skills.Skills();
+        candidate.instance = invApparel.instance;
 
         // Worn gear is the apparel equivalent of an active buff: re-recommending
         // what the player already has on is pure noise. The apparel gather

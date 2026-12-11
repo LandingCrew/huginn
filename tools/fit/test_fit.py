@@ -577,7 +577,8 @@ class HardGateDrops(TempWork):
     """0.23.55 (R8.1): a row dropped by each of the four hard gates reads its reason by the
     head's own filter list, in v3load and in tools/replay; the older reasons read the same.
     0.24.29: lock_out_of_reach and resist_weaker, appended after them, the same way; 0.24.31:
-    no_ally_aimed; 0.24.43: unlock_overreach."""
+    no_ally_aimed; 0.24.43: unlock_overreach. (0.24.64's skill_not_in_hand came after the
+    last version 3 head this session is written with.)"""
     NEW = ('no_follower', 'no_workstation', 'not_dark', 'favorite_suppressed', 'lock_out_of_reach',
            'resist_weaker', 'no_ally_aimed', 'unlock_overreach')
     SWORD = {"weapon_damage": 0.75, "weapon_type_sword": 1}

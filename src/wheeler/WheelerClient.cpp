@@ -131,7 +131,7 @@ namespace Huginn::Wheeler
 
         int pageIndex = -1;
         auto policy = PostActivationPolicy::Backfill;
-        bool pressedRemembered = false;
+        std::string_view undo;   // why this is no pick (a literal); empty when it is
 
         {
             std::lock_guard<std::mutex> lock(client.m_callbackMutex);
@@ -180,7 +180,7 @@ namespace Huginn::Wheeler
             // Mark as Huginn-mediated equip (for external equip detection)
             client.m_env.markHuginnEquip(static_cast<RE::FormID>(formID));
 
-            pressedRemembered = client.m_env.noteSlotActivated(
+            undo = client.m_env.noteSlotActivated(
                 static_cast<size_t>(pageIndex), static_cast<size_t>(entryIndex),
                 static_cast<RE::FormID>(formID));
 
@@ -222,8 +222,8 @@ namespace Huginn::Wheeler
         // event at .096, this callback at .102), so the item is usually already
         // pending as an outside selection. A Huginn pick relabels it; an undo
         // must withdraw it, or a swap-back is rewarded as the player's choice.
-        if (pressedRemembered) {
-            client.m_env.withdrawSelection(static_cast<RE::FormID>(formID));
+        if (!undo.empty()) {
+            client.m_env.withdrawSelection(static_cast<RE::FormID>(formID), undo);
         } else {
             client.m_env.publishWheelerEquip(static_cast<RE::FormID>(formID));
         }

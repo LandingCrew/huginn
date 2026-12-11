@@ -265,10 +265,11 @@ namespace Huginn::Wheeler
             /// Called WITHOUT m_callbackMutex held.
             std::function<void(RE::FormID)> publishWheelerEquip;
 
-            /// A remembered item was put back (Remembrance): withdraw any selection
+            /// A remembered item was put back (`why`: Remembrance, or the armour
+            /// skill gear took off): withdraw any selection
             /// its equip event already recorded. Wheeler equips BEFORE it calls
             /// back, so that event arrives first and looks like an outside pick.
-            std::function<void(RE::FormID)> withdrawSelection;
+            std::function<void(RE::FormID, std::string_view why)> withdrawSelection;
 
             /// The player activated an item on one of their OWN wheels: player
             /// input behind the equip event that follows (PlayerInputGate).
@@ -283,10 +284,11 @@ namespace Huginn::Wheeler
             /// Force the pipeline to run so the widget repaints on wheel close.
             std::function<void()> markPageDirty;
 
-            /// Remembrance: a Huginn wheel entry was activated. Returns true
-            /// when the item was that slot's remembered item -- the hold ends,
-            /// and the activation must not be published as a Huginn equip.
-            std::function<bool(size_t pageIndex, size_t slotIndex, RE::FormID)> noteSlotActivated;
+            /// A Huginn wheel entry was activated. Returns why it is an undo
+            /// -- that slot's remembered item (the hold ends), or the armour
+            /// skill gear took off -- which must not be published as a Huginn
+            /// equip; empty for a pick.
+            std::function<std::string_view(size_t pageIndex, size_t slotIndex, RE::FormID)> noteSlotActivated;
 
             /// Every effect wired. Lives on the struct, immediately below the
             /// fields, so the list cannot drift: SetEnvironment validates with

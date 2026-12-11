@@ -421,6 +421,7 @@ void PipelineCoordinator::ScoreCandidates(PipelineContext& ctx)
     auto gates = Context::HardGateInputs(ctx.playerState, ctx.targets, ctx.worldState,
         g_utilityScorer->GetConfig().favoritesMode == Scoring::FavoritesMode::Suppress);
     gates.lockLevel = ctx.lockLevel;   // 0.24.43: the held lock (Core::Lock::LockHold)
+    if (g_apparelRegistry) gates.skillsInHand = g_apparelRegistry->HeldSkills();   // 0.24.64
     // The filters' catalog lookups, one per survivor (index-aligned with
     // `candidates`), handed on to the ranked rows below.
     std::vector<Core::Facets::Subject> filterSubjects;
@@ -564,7 +565,10 @@ Scoring::ScoredCandidateList PipelineCoordinator::RankOnChoice(PipelineContext& 
         sc.runRow = static_cast<uint32_t>(i);
 
         auto& x = extras[i];
-        if (const auto* entry = catalog.FindOrMapId(form)) {
+        // 0.24.64: a player-enchanted piece of skill gear on its own entry.
+        const auto* apparel = std::get_if<Candidate::ApparelCandidate>(&c);
+        const auto* entry = apparel && apparel->instance ? apparel->instance.get() : catalog.FindOrMapId(form);
+        if (entry) {
             attrs[i] = AttrOf(model, *entry, ctx.playerState, StackOf(c));
             if (coverage.valid) {
                 const auto parts = Core::Coverage::CoveredParts(entry->cap, coverage.active, refreshPriorSec);
@@ -700,6 +704,9 @@ void PipelineCoordinator::CaptureEligible(PipelineContext& ctx,
             else if constexpr (std::is_same_v<T, Candidate::WeaponCandidate>) {
                 row.enchanted = cand.hasEnchantment;
                 row.chargeFraction = cand.currentCharge;   // already current / max (WeaponRegistry)
+            }
+            else if constexpr (std::is_same_v<T, Candidate::ApparelCandidate>) {
+                row.instance = cand.instance;
             }
         }, c);
         if (haveChoice) {
@@ -888,8 +895,9 @@ bool PipelineCoordinator::AllocateAndLock(PipelineContext& ctx)
     lockRun.memorylessPage = std::move(memoryless.page);
     // 0.24.29: a key whose item an active-buff filter dropped this run (its
     // need is covered) takes any challenger past the wanted clock; 0.24.31:
-    // so does one for someone else with no ally in the crosshair
-    // (Core::Filter::FreesCombatKey).
+    // so does one for someone else with no ally in the crosshair, and 0.24.64
+    // skill gear whose weapon was put away, or the armour it took off with that
+    // weapon out again (Core::Filter::FreesCombatKey).
     lockRun.suspendedMs = static_cast<double>(Update::UpdateHandler::GetSingleton()->SuspendedMs());
     lockRun.needCovered = [&filtered = ctx.filtered](RE::FormID formID, uint16_t uniqueID) {
         const auto reason = Core::Filter::Find(filtered, formID, uniqueID);
