@@ -149,7 +149,8 @@ def main(argv=None):
     fold_of = np.arange(len(launches), dtype=np.int32) if a.loo else launch_folds(S, a.folds, a.seed)
     FOLD = fold_of[S['LA']]
     nf = int(fold_of.max()) + 1
-    kwp = np.bincount(FOLD[np.isin(S['OUT'], KW)], minlength=nf)
+    real = ~S['SYN'] if 'SYN' in S else np.ones(len(S['Y']), dtype=bool)   # synthetic ones are in no test fold (-1)
+    kwp = np.bincount(FOLD[np.isin(S['OUT'], KW) & real], minlength=nf)
 
     out = out_file(f'cv_{a.group}.txt')
 
@@ -180,7 +181,7 @@ def main(argv=None):
     results['B ranking (ctx x mult)'] = metrics_from_scores(S, B, B, None, tiebreak=U / (np.abs(U).max() + 1))
     results['live page (shown)'] = [
         {'launch': S['LA'][d], 'out': S['OUT'][d], 'logp': None,
-         'full_hit8': bool(S['INHA'][d, S['Y'][d]] == 0) if S['Y'][d] >= 0 else None}
+         'full_hit8': bool(S['INHA'][d, S['Y'][d]] == 0) if S['Y'][d] >= 0 and real[d] else None}
         for d in range(len(S['Y']))]
 
     P('\n=== held-out results (mean [95% launch-bootstrap CI] n) ===')
