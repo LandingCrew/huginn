@@ -221,7 +221,9 @@ namespace Huginn::Core::Gate
         SkillGear::Mask skills = 0;    // the held skills it fortifies (core/SkillGear.h)
         bool skillBeatsWorn = false;   // ... more, with what is in hand, than what it would take off
         bool putBack = false;          // what skill gear took off, due back (core/GearPutBack.h)
+        bool putBackWaits = false;     // ... not due: a skill its gear is for is held, or the swap was just now
         bool overStationGear = false;  // it would take off worn gear for the craft of the station up
+        bool takesLeftHand = false;    // a shield, the left hand busy (SkillGear::TakesLeftHand)
     };
 
     enum class GearDrop : std::uint8_t { None, NoWorkstation, SkillNotInHand };
@@ -234,10 +236,12 @@ namespace Huginn::Core::Gate
     [[nodiscard]] constexpr GearDrop GateGear(const Gear& g, Craft station, SkillGear::Mask skillsInHand) noexcept
     {
         if (g.craftBeatsWorn && !NoWorkstation(g.crafts, station)) return GearDrop::None;
-        if (!g.overStationGear) {
+        if (!g.overStationGear && !g.takesLeftHand) {
             if (g.putBack) return GearDrop::None;
             if (g.skillBeatsWorn && (g.skills & skillsInHand) != 0) return GearDrop::None;
         }
+        // What is in hand is against it: that frees a combat-locked key.
+        if (g.putBackWaits || (g.takesLeftHand && (g.putBack || g.skillBeatsWorn))) return GearDrop::SkillNotInHand;
         // In hand but no better than what is worn (a craft piece, then): the station is what it waits for.
         return g.skills != 0 && (g.skills & skillsInHand) == 0 ? GearDrop::SkillNotInHand : GearDrop::NoWorkstation;
     }

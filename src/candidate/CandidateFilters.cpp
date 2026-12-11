@@ -64,7 +64,9 @@ namespace Huginn::Candidate
                 using Core::Gate::GearDrop;
                 switch (Core::Gate::GateGear({ .crafts = CraftsOf(c.magnitudes), .craftBeatsWorn = c.craftBeatsWorn,
                                                .skills = c.skills, .skillBeatsWorn = c.skillBeatsWorn,
-                                               .putBack = c.putBack, .overStationGear = c.overStationGear },
+                                               .putBack = c.putBack, .putBackWaits = c.putBackWaits,
+                                               .overStationGear = c.overStationGear,
+                                               .takesLeftHand = c.takesLeftHand },
                                              g.station, g.skillsInHand)) {
                     case GearDrop::NoWorkstation: return R::no_workstation;
                     case GearDrop::SkillNotInHand: return R::skill_not_in_hand;

@@ -122,6 +122,13 @@ TEST_CASE("skill gear: beats what it would take off, over the skills in hand")
     CHECK_FALSE(SkillGear::Conflict(kCircletSlots, kGloveSlots));
 }
 
+TEST_CASE("skill gear: only a shield takes the left hand")
+{
+    CHECK(SkillGear::TakesLeftHand(SkillGear::kShieldSlot, true));
+    CHECK_FALSE(SkillGear::TakesLeftHand(SkillGear::kShieldSlot, false));
+    CHECK_FALSE(SkillGear::TakesLeftHand(kCircletSlots | kHoodSlots | kGloveSlots, true));
+}
+
 TEST_CASE("hard gates: armour at a station, with its skill in hand, or to put back")
 {
     using Gate::Craft;
@@ -158,6 +165,26 @@ TEST_CASE("hard gates: armour at a station, with its skill in hand, or to put ba
 
     // The put-back passes anywhere.
     CHECK(GateGear({ .putBack = true }, Craft::None, 0) == GearDrop::None);
+
+    // Not due (its gear's skill in hand): dropped for a reason that frees a
+    // combat-locked key. In its own right it is still offered.
+    CHECK(GateGear({ .putBackWaits = true }, Craft::None, kBow) == GearDrop::SkillNotInHand);
+    CHECK(GateGear({ .putBackWaits = true }, Craft::None, 0) == GearDrop::SkillNotInHand);
+    Gear waitsToo = smithing;
+    waitsToo.putBackWaits = true;
+    CHECK(GateGear(waitsToo, Craft::Smithing, kBow) == GearDrop::None);
+    CHECK(GateGear(waitsToo, Craft::None, kBow) == GearDrop::SkillNotInHand);
+    CHECK(GateGear({ .skills = kBow, .skillBeatsWorn = true, .putBackWaits = true }, Craft::None, kBow) == GearDrop::None);
+
+    // A shield that would knock out what the left hand holds: neither for its
+    // skill nor back on. Craft gear at its bench still goes on.
+    CHECK(GateGear({ .skills = kBow, .skillBeatsWorn = true, .takesLeftHand = true }, Craft::None, kBow) ==
+          GearDrop::SkillNotInHand);
+    CHECK(GateGear({ .putBack = true, .takesLeftHand = true }, Craft::None, 0) == GearDrop::SkillNotInHand);
+    Gear craftShield = smithing;
+    craftShield.takesLeftHand = true;
+    CHECK(GateGear(craftShield, Craft::Smithing, 0) == GearDrop::None);
+    CHECK(GateGear(craftShield, Craft::None, 0) == GearDrop::NoWorkstation);
 
     // At a station, not over gear worn for its craft; better craft gear still goes on.
     CHECK(GateGear({ .putBack = true, .overStationGear = true }, Craft::Smithing, 0) != GearDrop::None);
@@ -230,7 +257,7 @@ TEST_CASE("put-back: remembered in either event order, due after 2 s without the
         CHECK_FALSE(hands.Tick(p, kSword, t += 1950));
         CHECK(hands.Tick(p, kSword, t += 50));
         CHECK(p.IsDue(kHood.form, kHood.uid));
-        CHECK(p.IsDue(kHood.form, 0));                       // its uniqueID unknown: still it
+        CHECK_FALSE(p.IsDue(kHood.form, 0));                 // a plain copy
         CHECK_FALSE(p.IsDue(kHood.form, 6));                 // another stack of the form
         CHECK_FALSE(p.IsDue(kCirclet.form, kCirclet.uid));
         CHECK_FALSE(hands.Tick(p, 0, t += 100));
@@ -396,6 +423,47 @@ TEST_CASE("put-back: a press on it is an undo, before its equip event or just af
     CHECK_FALSE(q.IsUndo(kHood.form, kHood.uid, 5020));
 }
 
+TEST_CASE("put-back: plain copies of an enchanted piece are not it")
+{
+    PutBack p;
+    p.OnUnequip(kHood, 0, 1000);
+    p.OnEquip(kCirclet, kBow, 1010);
+    CHECK(p.Tick(0, 5000));
+    CHECK(p.Remembers(kHood.form, kHood.uid));
+    CHECK_FALSE(p.Remembers(kHood.form, 0));
+    CHECK_FALSE(p.IsDue(kHood.form, 0));
+    // A plain copy does not keep the memory of a piece that is gone.
+    p.KeepCarried([](const Piece& x) { return SkillGear::IsPiece(x, kHood.form, 0); });
+    CHECK_FALSE(p.Remembers(kHood.form, kHood.uid));
+
+    // Taken off with no uniqueID on the event: any stack of the form may be it.
+    PutBack q;
+    q.OnUnequip({ kHood.form, 0, kHoodSlots }, 0, 1000);
+    q.OnEquip(kCirclet, kBow, 1010);
+    CHECK(q.Tick(0, 5000));
+    CHECK(q.IsDue(kHood.form, 0));
+    CHECK(q.IsDue(kHood.form, kHood.uid));
+}
+
+TEST_CASE("put-back: a press on a key that still shows it, the bow drawn again, is an undo")
+{
+    for (const bool equipFirst : { false, true }) {   // Wheeler equips before it says so
+        CAPTURE(equipFirst);
+        PutBack p;
+        p.OnUnequip(kHood, 0, 1000);
+        p.OnEquip(kCirclet, kBow, 1010);
+        CHECK(p.Tick(0, 5000));
+        CHECK(p.Tick(kBow, 5100));
+        CHECK_FALSE(p.IsDue(kHood.form, kHood.uid));
+        CHECK(p.Remembers(kHood.form, kHood.uid));   // gathered, and dropped for its reason
+        if (equipFirst) {
+            p.OnUnequip(kCirclet, kBow, 5200);
+            p.OnEquip(kHood, 0, 5210);
+        }
+        CHECK(p.IsUndo(kHood.form, kHood.uid, 5220));
+    }
+}
+
 TEST_CASE("put-back: a doubled event is one memory")
 {
     PutBack p;
@@ -466,6 +534,8 @@ TEST_CASE("put-back: pieces never trade places forever")
                                             .skills = values.Skills(),
                                             .skillBeatsWorn = SkillGear::BeatsWorn(values, inHand, under),
                                             .putBack = p.IsDue(piece.form, piece.uid),
+                                            .putBackWaits = p.Remembers(piece.form, piece.uid) &&
+                                                            !p.IsDue(piece.form, piece.uid),
                                             .overStationGear = step.forge && underSmithing > 0.0f };
                         if (Gate::GateGear(g, station, inHand) != Gate::GearDrop::None) continue;
                         // On it goes, and off comes what it displaces.

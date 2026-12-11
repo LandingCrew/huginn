@@ -55,6 +55,14 @@ namespace Huginn::Core::SkillGear
         return SameStack(a.form, a.uid, b.form, b.uid);
     }
 
+    /// Is this inventory stack the remembered piece? Exact once the piece has a
+    /// uniqueID: a player-enchanted ring leaves one, and the plain rings beside
+    /// it carry 0. (Events stay on SameStack: they can arrive without one.)
+    [[nodiscard]] constexpr bool IsPiece(const Piece& piece, std::uint32_t form, std::uint16_t uid) noexcept
+    {
+        return piece.form == form && (piece.uid == 0 || piece.uid == uid);
+    }
+
     class PutBack
     {
     public:
@@ -105,7 +113,7 @@ namespace Huginn::Core::SkillGear
                 if (pair.end == End::None && SameStack(pair.gear, p)) {
                     // Kept for kPairMs: what replaces it may be more skill gear.
                     pair.end = End::GearOff;
-                    pair.endedMs = nowMs;   // `due` stays, for IsUndo
+                    pair.endedMs = nowMs;
                 }
             }
             std::erase_if(ons_, [&](const Event& e) { return SameStack(e.piece, p); });
@@ -133,6 +141,7 @@ namespace Huginn::Core::SkillGear
                 const bool due = (pair.skills & held) == 0 && nowMs - pair.sinceMs >= kIdleMs;
                 changed |= due != pair.due;
                 pair.due = due;
+                pair.offered |= due;
             }
             return changed;
         }
@@ -152,17 +161,19 @@ namespace Huginn::Core::SkillGear
         [[nodiscard]] bool IsDue(std::uint32_t form, std::uint16_t uid) const noexcept
         {
             return std::ranges::any_of(pairs_, [&](const Pair& p) {
-                return p.end == End::None && p.due && SameStack(p.off.form, p.off.uid, form, uid);
+                return p.end == End::None && p.due && IsPiece(p.off, form, uid);
             });
         }
 
         /// Is a press on this piece putting it back, rather than a pick? Also
-        /// just after it went on: Wheeler equips before it says so. Not while
-        /// it fortifies a skill held: then it is offered in its own right.
+        /// when it has stopped being due (a key or a wheel entry that still
+        /// shows it, the weapon just drawn again), and just after it went on:
+        /// Wheeler equips before it says so. Not while it fortifies a skill
+        /// held: then it is offered in its own right.
         [[nodiscard]] bool IsUndo(std::uint32_t form, std::uint16_t uid, std::int64_t nowMs) const noexcept
         {
             return std::ranges::any_of(pairs_, [&](const Pair& p) {
-                if (!p.due || (p.offSkills & held_) != 0 || !SameStack(p.off.form, p.off.uid, form, uid)) return false;
+                if (!p.offered || (p.offSkills & held_) != 0 || !SameStack(p.off.form, p.off.uid, form, uid)) return false;
                 return p.end == End::None || (p.end == End::BackOn && nowMs - p.endedMs <= kPairMs);
             });
         }
@@ -171,7 +182,7 @@ namespace Huginn::Core::SkillGear
         [[nodiscard]] bool Remembers(std::uint32_t form, std::uint16_t uid) const noexcept
         {
             return std::ranges::any_of(pairs_, [&](const Pair& p) {
-                return p.end == End::None && SameStack(p.off.form, p.off.uid, form, uid);
+                return p.end == End::None && IsPiece(p.off, form, uid);
             });
         }
 
@@ -199,6 +210,7 @@ namespace Huginn::Core::SkillGear
             End end = End::None;        // ended pairs stay kPairMs: the swap's other event may be late
             std::int64_t endedMs = 0;
             bool due = false;
+            bool offered = false;       // has been due
         };
         struct Event
         {

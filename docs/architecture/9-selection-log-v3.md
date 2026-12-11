@@ -285,7 +285,8 @@ lock but is not the least of its kind that does; `core/LockReach.h` Overreaching
 Like `resist_weaker` it is not a visitor check: it runs over the filters' survivors
 ([filter order](3-candidate-filtering.md#2-filter-order)).
 0.24.64 appends `skill_not_in_hand` (armour that fortifies a skill the player can hold,
-none of those in hand; `core/HardGates.h` GateGear).
+none of those in hand; also armour skill gear took off and not due back on, and a
+shield that would knock out what the left hand holds; `core/HardGates.h` GateGear).
 In the visitor they run before the active-buff filters, so an item both gated
 and covered reads the gate. Appended, so the indices above do not move; a row's
 `fb` indexes its own head's list, so older files read unchanged. In the same

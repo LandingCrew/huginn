@@ -896,7 +896,8 @@ bool PipelineCoordinator::AllocateAndLock(PipelineContext& ctx)
     // 0.24.29: a key whose item an active-buff filter dropped this run (its
     // need is covered) takes any challenger past the wanted clock; 0.24.31:
     // so does one for someone else with no ally in the crosshair, and 0.24.64
-    // skill gear whose weapon was put away (Core::Filter::FreesCombatKey).
+    // skill gear whose weapon was put away, or the armour it took off with that
+    // weapon out again (Core::Filter::FreesCombatKey).
     lockRun.suspendedMs = static_cast<double>(Update::UpdateHandler::GetSingleton()->SuspendedMs());
     lockRun.needCovered = [&filtered = ctx.filtered](RE::FormID formID, uint16_t uniqueID) {
         const auto reason = Core::Filter::Find(filtered, formID, uniqueID);

@@ -472,7 +472,9 @@ namespace Huginn::Candidate
         const Core::Gate::Inputs& gates)
     {
         const auto skillsInHand = gates.skillsInHand;
-        (void)player;
+        // The engine's worn-armour slots do not show what a shield takes off.
+        const bool leftHandBusy = player.leftHandWeapon != 0 || player.leftHandSpell != 0 || player.hasTorchEquipped ||
+            player.hasTwoHandedEquipped || player.hasBowEquipped || player.hasCrossbowEquipped;
 
         if (!m_apparelRegistry) {
             logger::warn("[CandidateGenerator] GatherApparelCandidates: m_apparelRegistry is null");
@@ -549,6 +551,10 @@ namespace Huginn::Candidate
             const bool skillBeats = (skills & skillsInHand) != 0 &&
                 Core::SkillGear::BeatsWorn(apparel.data.skills, skillsInHand, wornValue);
             const bool putBack = m_apparelRegistry->IsPutBackDue(apparel.data.formID, apparel.data.uniqueID);
+            // Not due (the bow drawn again): gathered too, so that the filter's
+            // reason frees a combat-locked key it holds.
+            const bool putBackWaits = !putBack &&
+                m_apparelRegistry->IsPutBack(apparel.data.formID, apparel.data.uniqueID);
 
             // Craft gear. Unknown and Other lump unrelated body slots under one value, so a
             // suppression there could hide a piece that conflicts with nothing.
@@ -568,7 +574,7 @@ namespace Huginn::Candidate
             }
 
             const bool skillWaits = skills != 0 && (skills & skillsInHand) == 0;
-            if (!craftBeats && !skillBeats && !skillWaits && !putBack) {
+            if (!craftBeats && !skillBeats && !skillWaits && !putBack && !putBackWaits) {
                 // Per-item per-tick, so trace: the interesting event is the
                 // slot staying empty, which the allocator already reports.
                 logger::trace("[CandidateGenerator] {} suppressed - does not beat "
@@ -581,7 +587,9 @@ namespace Huginn::Candidate
             candidate.craftBeatsWorn = craftBeats;
             candidate.skillBeatsWorn = skillBeats;
             candidate.putBack = putBack;
+            candidate.putBackWaits = putBackWaits;
             candidate.overStationGear = overStationGear;
+            candidate.takesLeftHand = Core::SkillGear::TakesLeftHand(apparel.data.bipedSlots, leftHandBusy);
             out.push_back(std::move(candidate));
             ++gathered;
         });

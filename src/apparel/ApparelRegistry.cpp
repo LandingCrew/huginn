@@ -57,7 +57,7 @@ namespace Huginn::Apparel
          std::lock_guard putBackLock(m_putBackMutex);
          m_putBack.KeepCarried([&](const Core::SkillGear::Piece& p) {
             return std::ranges::any_of(scanned, [&](const ScannedApparel& sa) {
-               return Core::SkillGear::SameStack(p.form, p.uid, sa.armor->GetFormID(), sa.uniqueID);
+               return Core::SkillGear::IsPiece(p, sa.armor->GetFormID(), sa.uniqueID);
             });
          });
       }
@@ -67,12 +67,12 @@ namespace Huginn::Apparel
       size_t enchantedSeen = 0;
       for (const auto& sa : scanned) {
          ApparelData data = m_classifier.ClassifyApparel(sa.armor, sa.enchantment);
-         bool wanted = data.IsCraftRelevant() || data.IsSkillGear();
-         if (!wanted) {
+         bool remembered = false;
+         {
             std::lock_guard putBackLock(m_putBackMutex);
-            wanted = m_putBack.Remembers(data.formID, sa.uniqueID);
+            remembered = m_putBack.Remembers(data.formID, sa.uniqueID);
          }
-         if (!wanted) {
+         if (!data.IsCraftRelevant() && !data.IsSkillGear() && !remembered) {
             // Report ENCHANTED rejects with the actor values we actually saw.
             // Unenchanted gear is the overwhelming majority and says nothing, but
             // a rejected enchanted piece is the one case where the AV vocabulary
@@ -122,7 +122,7 @@ namespace Huginn::Apparel
          entry.data = std::move(data);
          entry.isEquipped = sa.isEquipped;
          entry.playerEnchanted = sa.playerEnchanted;
-         if (sa.playerEnchanted && entry.data.IsSkillGear()) {
+         if (sa.playerEnchanted && (entry.data.IsSkillGear() || remembered)) {
             if (auto instance = catalog.InstanceEntry(sa.armor, sa.enchantment)) {
                entry.instance = std::make_shared<const Effect::CatalogEntry>(std::move(*instance));
             }
@@ -321,6 +321,12 @@ namespace Huginn::Apparel
    {
       std::lock_guard lock(m_putBackMutex);
       return m_putBack.IsDue(formID, uniqueID);
+   }
+
+   bool ApparelRegistry::IsPutBack(RE::FormID formID, uint16_t uniqueID) const
+   {
+      std::lock_guard lock(m_putBackMutex);
+      return m_putBack.Remembers(formID, uniqueID);
    }
 
    void ApparelRegistry::ResetPutBack()

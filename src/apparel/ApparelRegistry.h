@@ -123,6 +123,9 @@ namespace Huginn::Apparel
       /// The piece to offer back now?
       [[nodiscard]] bool IsPutBackDue(RE::FormID formID, uint16_t uniqueID) const;
 
+      /// Is this what skill gear took off, due or not?
+      [[nodiscard]] bool IsPutBack(RE::FormID formID, uint16_t uniqueID) const;
+
       /// Is a Huginn press on this piece its put-back -- an undo, which
       /// teaches nothing? Asked as the key or wheel entry is used.
       [[nodiscard]] bool IsPutBackPress(RE::FormID formID, uint16_t uniqueID) const;

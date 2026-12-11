@@ -129,6 +129,17 @@ namespace Huginn::Core::SkillGear
         return (slotsA & slotsB) != 0;
     }
 
+    /// Biped slot 39.
+    inline constexpr std::uint32_t kShieldSlot = 1u << 9;
+
+    /// Would this piece take what the left hand holds? A shield does: a weapon,
+    /// spell or torch, or a bow or two-hander. `leftHandBusy`: it holds one of
+    /// those (not another shield, which is worn armour: Conflict).
+    [[nodiscard]] constexpr bool TakesLeftHand(std::uint32_t slots, bool leftHandBusy) noexcept
+    {
+        return leftHandBusy && (slots & kShieldSlot) != 0;
+    }
+
     /// Worth putting on: more, over the skills in hand, than the worn pieces it
     /// would take off (`wornValue`, their sum; plain armour counts 0).
     [[nodiscard]] constexpr bool BeatsWorn(const Values& piece, Mask inHand, float wornValue) noexcept

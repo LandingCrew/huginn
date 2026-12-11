@@ -480,6 +480,11 @@ namespace Huginn::Learning::SelectionLogV3
             if (entry) {
                 r.kind = static_cast<uint8_t>(entry->kind);
                 r.cap = &entry->cap;
+                // A context copies the rows and outlives this tick, and so the
+                // piece's own entry.
+                if (entry == e.instance.get()) {
+                    r.capOwner = std::shared_ptr<const Core::Effect::Cap>(e.instance, &e.instance->cap);
+                }
                 Effect::StackInfo stack;
                 stack.count = e.count;
                 if (e.enchanted) {

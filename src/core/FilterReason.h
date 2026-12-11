@@ -66,7 +66,8 @@ namespace Huginn::Core::Filter
         // 0.24.43 (core/LockReach.h OverreachingAmong), appended
         unlock_overreach,     // an unlock item reaching past the least of its kind that opens the lock in the crosshair
         // 0.24.64 (core/HardGates.h GateGear), appended
-        skill_not_in_hand,    // skill gear, none of the skills it fortifies in hand
+        skill_not_in_hand,    // skill gear or a put-back that what is in hand rules out (no skill it
+                              // fortifies; a skill of the gear over it; the shield's hand busy)
         _Count
     };
     inline constexpr std::size_t kReasonCount = static_cast<std::size_t>(Reason::_Count);
@@ -100,7 +101,8 @@ namespace Huginn::Core::Filter
     /// Fire Shell on Target held a key 17 s after the player looked away from
     /// the follower, Fire Shell on Self off the page, 2026-11-14), or no ally
     /// is near at all (no_follower: the follower died or fell behind), or the
-    /// weapon it is for was put away (skill_not_in_hand).
+    /// weapon it is for was put away, or the one that took a put-back off
+    /// drawn again (skill_not_in_hand).
     [[nodiscard]] constexpr bool FreesCombatKey(Reason r) noexcept
     {
         return IsActiveBuff(r) || r == Reason::no_ally_aimed || r == Reason::no_follower || r == Reason::skill_not_in_hand;

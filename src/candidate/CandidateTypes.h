@@ -221,7 +221,9 @@ namespace Huginn::Candidate
         bool craftBeatsWorn = false;
         bool skillBeatsWorn = false;
         bool putBack = false;               // what skill gear took off, due back
+        bool putBackWaits = false;          // ... not due: gathered for its drop reason
         bool overStationGear = false;       // it would take off worn gear for the station's craft
+        bool takesLeftHand = false;         // a shield, the left hand busy
         /// InventoryApparel::instance: what RankOnChoice scores it on, in place
         /// of the base form's entry, when set.
         std::shared_ptr<const Effect::CatalogEntry> instance;
