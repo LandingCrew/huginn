@@ -1,5 +1,6 @@
 """R6 trial fit: dataset builder, the conditional logit (doc 9 / theory page), baselines,
-an L-BFGS optimiser and the metrics. numpy only.
+an L-BFGS optimiser and the metrics. numpy; the fits' loss on the GPU through CuPy with
+HUGINN_FIT_GPU=on|auto (DeviceLoss, Model.objective).
 
 Model (theory page, 'Model and notation', P11):
     s_i(d)  = n(d)^T Theta c_i  +  b_i  +  w . f_i(d)    (f = baseline row features, optional)
@@ -1040,7 +1041,7 @@ def fit_eval(Str, Ste, obv, model_kw, nitems, p0=None, maxiter=300):
     """Fit model_kw on Str (from p0, else the model's init) and evaluate on Ste: (results, p)."""
     M = Model(Str, obvious=obv, nitems=nitems, **model_kw)
     Fm, _ = row_features(Str, M.feat_spec)
-    p, _, _ = lbfgs(lambda q: M.loss(Str, q, Fm)[:2], M.init() if p0 is None else p0, maxiter=maxiter,
+    p, _, _ = lbfgs(M.objective(Str, Fm), M.init() if p0 is None else p0, maxiter=maxiter,
                     bounds=M.box())
     M2 = Model(Ste, obvious=obv, nitems=nitems, **model_kw)
     return evaluate(M2, Ste, p), p
@@ -1420,24 +1421,38 @@ class Model:
         if self.nf:
             a, b = self.off['w']; grad[a:b] = np.einsum('drf,dr->f', Fm, Gr)
         if prior:
-            if self.theta:
-                a, b = self.off['theta']
-                dlt = (p[a:b] - self.theta0.ravel()); s2 = self.sig.ravel() ** 2
-                if self.fixed is not None:
-                    dlt = np.where(self.fixed.ravel(), 0.0, dlt)
-                f += 0.5 * (dlt ** 2 / s2).sum(); grad[a:b] += dlt / s2
-            if self.item:
-                a, b = self.off['b']
-                f += 0.5 * (p[a:b] ** 2).sum() / self.sig_b ** 2; grad[a:b] += p[a:b] / self.sig_b ** 2
-            if self.outside:
-                a, b = self.off['uout']
-                f += 0.5 * (p[a:b - 1] ** 2).sum() / self.sig_u ** 2; grad[a:b - 1] += p[a:b - 1] / self.sig_u ** 2
-                f += 0.5 * p[b - 1] ** 2 / 100.0; grad[b - 1] += p[b - 1] / 100.0
-            if self.kappa:
-                i = self.off['kappa'][0]; f += 0.5 * p[i] ** 2 / 100.0; grad[i] += p[i] / 100.0
-            if self.nf:
-                a, b = self.off['w']; f += 0.5 * (p[a:b] ** 2).sum() / self.sig_w ** 2; grad[a:b] += p[a:b] / self.sig_w ** 2
+            f = self._add_prior(p, f, grad)
         return f, grad, logp, P
+
+    def _add_prior(self, p, f, grad):
+        """The priors' negative log density added to f (returned) and its gradient to grad (in place)."""
+        if self.theta:
+            a, b = self.off['theta']
+            dlt = (p[a:b] - self.theta0.ravel()); s2 = self.sig.ravel() ** 2
+            if self.fixed is not None:
+                dlt = np.where(self.fixed.ravel(), 0.0, dlt)
+            f += 0.5 * (dlt ** 2 / s2).sum(); grad[a:b] += dlt / s2
+        if self.item:
+            a, b = self.off['b']
+            f += 0.5 * (p[a:b] ** 2).sum() / self.sig_b ** 2; grad[a:b] += p[a:b] / self.sig_b ** 2
+        if self.outside:
+            a, b = self.off['uout']
+            f += 0.5 * (p[a:b - 1] ** 2).sum() / self.sig_u ** 2; grad[a:b - 1] += p[a:b - 1] / self.sig_u ** 2
+            f += 0.5 * p[b - 1] ** 2 / 100.0; grad[b - 1] += p[b - 1] / 100.0
+        if self.kappa:
+            i = self.off['kappa'][0]; f += 0.5 * p[i] ** 2 / 100.0; grad[i] += p[i] / 100.0
+        if self.nf:
+            a, b = self.off['w']; f += 0.5 * (p[a:b] ** 2).sum() / self.sig_w ** 2; grad[a:b] += p[a:b] / self.sig_w ** 2
+        return f
+
+    def objective(self, S, Fm=None):
+        """p -> (f, grad) of loss(S, p, Fm) with the priors: what the fits hand lbfgs. On the GPU
+        (DeviceLoss) when HUGINN_FIT_GPU asks for it and S holds no missed opportunity (missed.py's
+        path stays on the host); else loss itself, unchanged."""
+        cp = gpu_module()
+        if cp is None or ('MISSED' in S and np.asarray(S['MISSED']).any()):
+            return lambda p: self.loss(S, p, Fm)[:2]
+        return DeviceLoss(cp, self, S, Fm)
 
     # -- missed opportunities (missed.py) --------------------------------------------------------
     # A missed opportunity reads theta only: its rows' scores are the need term n^T Theta a_i (no b,
@@ -1520,6 +1535,204 @@ class Model:
         I = (N ** 2).T @ V if 'W' not in S else ((N ** 2) * S['W'][:, None]).T @ V
         # 0.24.44: a weight the score does not read carries no information
         return I if self.reach is None else np.where(self.reach, I, 0.0)
+
+
+# ---------------------------------------------------------------------------
+# GPU (2026-12-11): the loss's data term through CuPy, for the fits (Model.objective)
+# ---------------------------------------------------------------------------
+def gpu_mode():
+    """HUGINN_FIT_GPU: off (the default), on (CuPy required: an error without it) or auto (CuPy
+    when it imports and finds a device, else the host)."""
+    v = os.environ.get('HUGINN_FIT_GPU', 'off').strip().lower()
+    if v not in ('off', 'on', 'auto'):
+        raise ValueError(f'HUGINN_FIT_GPU={v!r}: off, on or auto')
+    return v
+
+
+_CUPY = None
+
+
+def gpu_module():
+    """The cupy module when HUGINN_FIT_GPU asks for it and it works, else None."""
+    global _CUPY
+    mode = gpu_mode()
+    if mode == 'off':
+        return None
+    if _CUPY is None:
+        try:
+            import cupy
+            if cupy.cuda.runtime.getDeviceCount() < 1:
+                raise RuntimeError('no CUDA device')
+            _CUPY = cupy
+        except Exception as e:      # ImportError, a CUDA error
+            if mode == 'on':
+                raise RuntimeError(f'HUGINN_FIT_GPU=on but CuPy cannot run: {e}') from e
+            _CUPY = False
+    return _CUPY or None
+
+
+# Fixed-order sums (one thread per output, its terms added in index order), so a call gives the
+# same bits every time (cupy.bincount adds with atomics: its order, and so its last bits, vary).
+_DEVICE_KERNELS = r"""
+extern "C" __global__
+void cap_scores(const double* NT, const long long* capid, const double* capmat, double* out,
+                long long Dn, long long R, long long J) {
+    // out[d, r] = sum_j NT[d, j] capmat[capid[d, r], j]: the n^T Theta c_i term of every row
+    long long t = (long long)blockDim.x * blockIdx.x + threadIdx.x;
+    if (t >= Dn * R) return;
+    const double* nt = NT + (t / R) * J;
+    const double* c = capmat + capid[t] * J;
+    double acc = 0.0;
+    for (long long j = 0; j < J; ++j) acc += nt[j] * c[j];
+    out[t] = acc;
+}
+extern "C" __global__
+void cap_grad(const double* G, long long ldg, const long long* capid, const double* capmat,
+              double* E, long long Dn, long long R, long long J) {
+    // E[d, j] = sum_r G[d, r] capmat[capid[d, r], j]: dF/dlogit pulled back to the columns
+    long long t = (long long)blockDim.x * blockIdx.x + threadIdx.x;
+    if (t >= Dn * J) return;
+    long long d = t / J, j = t % J;
+    const double* g = G + d * ldg;
+    const long long* c = capid + d * R;
+    double acc = 0.0;
+    for (long long r = 0; r < R; ++r) acc += g[r] * capmat[c[r] * J + j];
+    E[t] = acc;
+}
+extern "C" __global__
+void segment_sum(const double* v, const long long* idx, const long long* starts, double* out) {
+    // out[i] = sum of v[idx[k]] for k in [starts[i], starts[i + 1]): b's gradient per item. One
+    // block of 256 threads per item: thread t adds k = start + t, + 256, ... in order, then a
+    // fixed tree adds the 256 partial sums (the same order on every call).
+    __shared__ double part[256];
+    long long i = blockIdx.x;
+    double acc = 0.0;
+    for (long long k = starts[i] + threadIdx.x; k < starts[i + 1]; k += 256) acc += v[idx[k]];
+    part[threadIdx.x] = acc;
+    __syncthreads();
+    for (int h = 128; h > 0; h >>= 1) {
+        if (threadIdx.x < h) part[threadIdx.x] += part[threadIdx.x + h];
+        __syncthreads();
+    }
+    if (threadIdx.x == 0) out[i] = part[0];
+}
+"""
+_DEVICE_MODULES = {}
+
+
+def _device_kernels(cp):
+    if cp not in _DEVICE_MODULES:
+        mod = cp.RawModule(code=_DEVICE_KERNELS)
+        _DEVICE_MODULES[cp] = {k: mod.get_function(k) for k in ('cap_scores', 'cap_grad', 'segment_sum')}
+    return _DEVICE_MODULES[cp]
+
+
+class DeviceLoss:
+    """Model.loss(S, p, Fm)[:2] (with the priors) with its data term on the GPU: S's arrays are
+    copied to the device once, each call sends p's blocks and brings back f and the gradient. The
+    same arithmetic as Model.scores and Model.loss in float64, term for term; the sums run in
+    another order (to rounding: 1e-13 relative at most on the 2026-12-11 data), but in a fixed one, so a
+    call is deterministic (_DEVICE_KERNELS). The priors are added on the host by
+    Model._add_prior. Not for an S holding missed opportunities (Model.objective keeps those on
+    the host)."""
+    BLOCK = 256
+
+    def __init__(self, cp, M, S, Fm=None):
+        self.cp, self.M = cp, M
+        self.k = _device_kernels(cp)
+        a = cp.asarray
+        Dn, R = S['CAPID'].shape
+        self.Dn, self.R = Dn, R
+        self.N = a(M.Nmat(S))
+        self.y = a(np.where(S['Y'] >= 0, S['Y'], R))
+        self.ar = cp.arange(Dn)
+        self.W = a(S['W']) if 'W' in S else None
+        self.mask = a(S['MASK'])
+        self.inha = a(S['INHA'])
+        self.syn = a(S['SYN']) if (M.outside and 'SYN' in S) else None
+        if M.theta:
+            self.J = S['CapMat'].shape[1]
+            self.capid = a(np.ascontiguousarray(S['CAPID'], dtype=np.int64))
+            self.capmat = a(np.ascontiguousarray(S['CapMat'], dtype=np.float64))
+            self.X = a(S['X'])
+            self.xcol = a(np.asarray(S['xcol'], dtype=np.int64))
+        if M.item:
+            it = np.asarray(S['ITEM'], dtype=np.int64)
+            on = it < M.nitems
+            if 'BOFF' in S:       # a row of a synthetic decision (synth.py) reads no b
+                on = on & ~S['BOFF']
+            self.item_idx = a(np.minimum(it, M.nitems - 1))
+            self.item_on = a(on.astype(float))
+            # b's gradient: each item's rows in row order, as indices into G (D x R+1). Rows with
+            # no gradient are left out: a masked row's G is 0 (probability 0, never the pick), and
+            # a synthetic decision's rows read no b (loss zeroes them, BOFF)
+            keep = np.flatnonzero((on & np.asarray(S['MASK'], dtype=bool)).ravel())
+            item = it.ravel()[keep]
+            order = np.argsort(item, kind='stable')
+            self.item_rows = a(((keep // R) * (R + 1) + keep % R)[order])
+            self.item_starts = a(np.searchsorted(item[order], np.arange(M.nitems + 1)).astype(np.int64))
+        self.Fm = a(Fm) if M.nf else None
+
+    def _launch(self, name, n, args):
+        self.k[name](((n + self.BLOCK - 1) // self.BLOCK,), (self.BLOCK,), args)
+
+    def __call__(self, p):
+        cp, M = self.cp, self.M
+        q = M.unpack(p)
+        Dn, R = self.Dn, self.R
+        i64 = np.int64
+        if M.theta:
+            NT = cp.ascontiguousarray(self.N @ cp.asarray(M.theta_read(q['theta'])))   # D x J
+            s = cp.empty((Dn, R))
+            self._launch('cap_scores', Dn * R, (NT, self.capid, self.capmat, s, i64(Dn), i64(R), i64(self.J)))
+            s += cp.einsum('drx,dx->dr', self.X, NT[:, self.xcol])
+        else:
+            s = cp.zeros((Dn, R))
+        if M.item:
+            s += cp.asarray(q['b'])[self.item_idx] * self.item_on
+        if M.nf:
+            s += self.Fm @ cp.asarray(q['w'])
+        logit = s - q['kappa'] * self.inha
+        logit = cp.where(self.mask, logit, -cp.inf)
+        if M.outside:
+            uo = cp.asarray(q['uout'])
+            u0 = self.N @ uo[:-1] + uo[-1]
+            if self.syn is not None:   # a synthetic decision is a pick by construction: no outside option
+                u0 = cp.where(self.syn, -cp.inf, u0)
+        else:
+            u0 = cp.full(Dn, -cp.inf)
+        full = cp.concatenate([logit, u0[:, None]], axis=1)
+        m = full.max(axis=1, keepdims=True)
+        e = cp.exp(full - m)
+        Z = e.sum(axis=1, keepdims=True)
+        G = e / Z                                                       # P, then dF/dlogit (D x R+1)
+        logp = full[self.ar, self.y] - m[:, 0] - cp.log(Z[:, 0])
+        f = -logp.sum() if self.W is None else -(self.W * logp).sum()
+        G[self.ar, self.y] -= 1.0
+        if self.W is not None:
+            G *= self.W[:, None]
+        Gr = G[:, :R]; Go = G[:, R]
+        grad = np.zeros(M.P)
+        if M.theta:
+            E = cp.empty((Dn, self.J))
+            self._launch('cap_grad', Dn * self.J, (G, i64(R + 1), self.capid, self.capmat, E, i64(Dn), i64(R), i64(self.J)))
+            E[:, self.xcol] += cp.einsum('drx,dr->dx', self.X, Gr)
+            gT = cp.asnumpy(self.N.T @ E)
+            if M.fixed is not None:
+                gT[M.fixed] = 0.0
+            a, b = M.off['theta']; grad[a:b] = gT.ravel()
+        if M.item:
+            gb = cp.empty(M.nitems)
+            self.k['segment_sum']((M.nitems,), (256,), (G, self.item_rows, self.item_starts, gb))
+            a, b = M.off['b']; grad[a:b] = cp.asnumpy(gb)
+        if M.kappa:
+            grad[M.off['kappa'][0]] = -float((Gr * self.inha).sum())
+        if M.outside:
+            a, b = M.off['uout']
+            grad[a:b - 1] = cp.asnumpy(self.N.T @ Go); grad[b - 1] = float(Go.sum())
+        if M.nf:
+            a, b = M.off['w']; grad[a:b] = cp.asnumpy(cp.einsum('drf,dr->f', self.Fm, Gr))
+        return M._add_prior(p, float(f), grad), grad
 
 
 def lbfgs(fun, x0, maxiter=300, m=12, tol=1e-6, verbose=False, bounds=None):
@@ -1622,7 +1835,7 @@ def lbfgs_box(fun, x0, lb, ub, maxiter=300, m=12, tol=1e-6, verbose=False):
 
 def fit(model, S, maxiter=400, verbose=False):
     Fm, _ = row_features(S, model.feat_spec)
-    fun = lambda p: model.loss(S, p, Fm)[:2]
+    fun = model.objective(S, Fm)
     p, f, it = lbfgs(fun, model.init(), maxiter=maxiter, verbose=verbose, bounds=model.box())
     return p
 

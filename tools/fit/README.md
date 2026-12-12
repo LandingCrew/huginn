@@ -444,6 +444,36 @@ listing only (196 s on the 2026-12-06 logs: 35,037 decisions, the mage's 3,620 p
 whole run is not measured: inferred several hours (cv picks one to three, honest two to five).
 The R6 fit is one character's: `--char FEFD1B039AC78799`.
 
+### The GPU (HUGINN_FIT_GPU, 2026-12-11)
+
+`HUGINN_FIT_GPU = off | on | auto` (any script; default `off`). With `on` (or `auto` and CuPy
+working) every fit hands lbfgs `Model.objective`, a `DeviceLoss`: the loss's data term and its
+gradient on the GPU through CuPy (`pip install cupy-cuda12x`), S's arrays copied to the device
+once per fit; the priors, the optimiser, `evaluate` and everything else stay on the host. The
+same float64 arithmetic as `Model.loss`, with the sums in a fixed order (three CUDA kernels in
+`fitlib._DEVICE_KERNELS`; `cupy.bincount` adds with atomics, so its last bits vary), so a fit
+is deterministic: the same inputs give the same bits. A dataset with missed opportunities
+(missed.py) stays on the host. `on` without CuPy is an error; `auto` falls back.
+
+Checked on the 2026-12-11 logs (8,779 decisions, R 319, 12,067 caps, J 251): the loss and
+gradient agree with the host's to 1e-13 relative (`DeviceLossMatchesHost` in test_fit.py checks
+every model part on a small dataset); one loss and gradient takes 6 to 14 ms on an RTX 5090
+against about 1 s on the host; export.py's fit (maxiter 400) reaches the same posterior
+(10754.85) in 261 iterations against the host's 249, the weights apart by the optimiser's
+stopping slack (theta median 1e-6, largest 0.003; b largest 7.5e-4 on a spread of 0.26).
+run_full.sh with `HUGINN_FIT_GPU=on`, the whole run in about an hour: cv picks 559 s (the host:
+about 30 min per theta spec, some 9 h for the step), drift 108 s, curve 990 s, honest 1,285 s
+(812 refits per spec, four specs in parallel), export 40 s.
+
+Two settings matter with several processes on the host and the card, and run_full.sh defaults
+both when `HUGINN_FIT_GPU` is on or auto (a value already set is kept): `OPENBLAS_NUM_THREADS=1`
+(the host's part is then small matrix products, and 16 OpenBLAS threads per process at Idle
+priority stalled them: an honest refit spent 4.5 s in `evaluate` on five test picks, 3 to 10
+times the whole refit without) and `CUPY_GPU_MEMORY_LIMIT=22%` (each process's CuPy memory
+pool keeps freed blocks of every size it saw; honest's four processes grew theirs to the card's
+32 GB, 11 GB spilled into shared system memory on Windows and the refits slowed tenfold; at the
+cap the pool frees its cached blocks instead).
+
 ### Tests
 
 `python tools/fit/test_fit.py` (numpy; exit 0 = pass): the loader's multi-file

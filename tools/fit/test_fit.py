@@ -2415,7 +2415,8 @@ class Bounds(TempWork):
             p0 = fitlib.fit(M0, S, maxiter=80)
             res0 = fitlib.cv_results(S, SYN_OBV, {'outside': False}, fitlib.launch_folds(S, 3, 1)[S['LA']], maxiter=30)
         self.assertIsNone(M0.box())
-        self.assertTrue(np.array_equal(p0, fitlib.lbfgs(lambda q: M0.loss(S, q)[:2], M0.init(), maxiter=80)[0]))
+        # the objective fit() hands lbfgs (the host loss, or the GPU's under HUGINN_FIT_GPU: compare like with like)
+        self.assertTrue(np.array_equal(p0, fitlib.lbfgs(M0.objective(S), M0.init(), maxiter=80)[0]))
         for env, kw, SS in (('off', {}, S), ('off', {}, Sw), (None, {'bounds': False}, Sw), ('auto', {}, S)):
             with bounds_env(env):
                 M = fitlib.Model(SS, obvious=SYN_OBV, **kw)
@@ -2478,6 +2479,101 @@ class Bounds(TempWork):
             # a dense weight the spec's prior shapes: no information past it on an unread pair is
             # 1 / sd^2, so the spec's sig_dense still reaches the free weights
             self.assertFalse(np.allclose(pr[:, 2], 1.0 / 0.3 ** 2, rtol=1e-3))
+
+
+def gpu_available():
+    try:
+        import cupy
+        return cupy.cuda.runtime.getDeviceCount() > 0
+    except Exception:
+        return False
+
+
+@contextlib.contextmanager
+def gpu_env(value):
+    """HUGINN_FIT_GPU set to value for the block."""
+    old = os.environ.get('HUGINN_FIT_GPU')
+    os.environ['HUGINN_FIT_GPU'] = value
+    try:
+        yield
+    finally:
+        if old is None:
+            os.environ.pop('HUGINN_FIT_GPU', None)
+        else:
+            os.environ['HUGINN_FIT_GPU'] = old
+
+
+@unittest.skipUnless(gpu_available(), 'CuPy with a CUDA device')
+class DeviceLossMatchesHost(unittest.TestCase):
+    """fitlib.DeviceLoss (HUGINN_FIT_GPU, 2026-12-11): the loss and gradient Model.loss gives, to
+    rounding, for every model part (theta with cross-features and masked rows, b with synthetic
+    rows that read none and padding items, kappa, the outside option, row features, the bias
+    need, held weights), and the same bits on every call."""
+
+    @staticmethod
+    def rich_S(n=300, seed=4):
+        S = synth_S(n, seed=seed)
+        rng = np.random.default_rng(seed)
+        R = S['CAPID'].shape[1]
+        S['xcol'] = np.array([1])
+        S['X'] = rng.uniform(0, 1, (n, R, 1))
+        S['MASK'] = S['MASK'].copy(); S['MASK'][::7, -1] = False
+        S['Y'] = np.where(S['MASK'][np.arange(n), np.maximum(S['Y'], 0)], S['Y'], 0)
+        S['ITEM'] = S['ITEM'].copy(); S['ITEM'][::5, 0] = R          # a padding item: no b
+        syn = np.zeros(n, dtype=bool); syn[::4] = True
+        boff = np.zeros(S['CAPID'].shape, dtype=bool); boff[syn] = True
+        return with_synthetic(S, syn, w=rng.uniform(0.5, 1.5, n), boff=boff)
+
+    def check(self, M, S, Fm=None):
+        import cupy
+        dev = fitlib.DeviceLoss(cupy, M, S, Fm)
+        rng = np.random.default_rng(1)
+        for p in (M.init(), M.init() + 0.3 * rng.standard_normal(M.P)):
+            fh, gh = M.loss(S, p, Fm)[:2]
+            fd, gd = dev(p)
+            self.assertAlmostEqual(fd / fh, 1.0, places=12)
+            np.testing.assert_allclose(gd, gh, rtol=1e-10, atol=1e-10 * np.abs(gh).max())
+            fd2, gd2 = dev(p)
+            self.assertEqual(fd, fd2)
+            self.assertTrue(np.array_equal(gd, gd2))
+
+    def test_every_part(self):
+        S = self.rich_S()
+        R = S['CAPID'].shape[1]
+        for kw in (dict(), dict(outside=False), dict(feat_spec=['astar']), dict(bias_need=True),
+                   dict(item=False), dict(theta=False), dict(kappa=False, outside=False)):
+            with self.subTest(**{k: str(v) for k, v in kw.items()}):
+                M = fitlib.Model(S, obvious=SYN_OBV, nitems=R, **kw)
+                Fm, _ = fitlib.row_features(S, M.feat_spec)
+                self.check(M, S, Fm)
+
+    def test_bounds_and_held_weights(self):
+        S = with_synthetic(buff_S(300), np.zeros(300, dtype=bool))
+        with bounds_env('on'):
+            M = fitlib.Model(S, obvious=SYN_OBV)
+        self.assertIsNotNone(M.fixed)
+        self.check(M, S)
+
+    def test_objective_picks_the_device(self):
+        S = self.rich_S()
+        M = fitlib.Model(S, obvious=SYN_OBV)
+        with gpu_env('on'):
+            self.assertIsInstance(M.objective(S), fitlib.DeviceLoss)
+            Sm = dict(S, MISSED=np.arange(len(S['Y'])) == 0)        # missed opportunities stay on the host
+            self.assertNotIsInstance(M.objective(Sm), fitlib.DeviceLoss)
+        with gpu_env('off'):
+            self.assertNotIsInstance(M.objective(S), fitlib.DeviceLoss)
+
+    def test_fit_lands_where_the_host_fit_does(self):
+        S = self.rich_S(600)
+        M = fitlib.Model(S, obvious=SYN_OBV)
+        with gpu_env('off'):
+            ph = fitlib.fit(M, S, maxiter=300)
+        with gpu_env('on'):
+            pd = fitlib.fit(M, S, maxiter=300)
+            self.assertTrue(np.array_equal(pd, fitlib.fit(M, S, maxiter=300)))   # deterministic
+        self.assertAlmostEqual(M.loss(S, pd)[0], M.loss(S, ph)[0], places=6)
+        np.testing.assert_allclose(pd, ph, atol=1e-4)
 
 
 def write_golden():

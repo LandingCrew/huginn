@@ -37,6 +37,15 @@
 # 30-40 min per spec on 1,865); drift, curve and export minutes to half an hour. Plan on a night.
 # The R6 fit is one character's (--char FEFD1B039AC78799, the mage).
 #
+# The GPU (README, "The GPU"): HUGINN_FIT_GPU=on puts every fit's loss on the GPU through CuPy.
+# Measured on the 2026-12-11 logs (8,779 picks, 4,994 synthetic decisions): the whole run in
+# about an hour (cv picks 559 s, curve 990 s, honest 1,285 s, export 40 s), where the host was
+# on course for days (cv picks about 30 min per theta spec). With it on, the script defaults
+# OPENBLAS_NUM_THREADS to 1 (the host's work is then small: 16 threads per process at Idle
+# priority stalled it, refits 3 to 10 times slower) and CUPY_GPU_MEMORY_LIMIT to 22% per process
+# (honest's four processes otherwise grew their memory pools past the card: 11 GB spilled into
+# shared system memory and the refits slowed tenfold); a value already set is kept.
+#
 # Idle priority: the shell sets its own Windows priority class to Idle first; every process it
 # starts afterwards inherits it (CreateProcess: a child of an Idle process is Idle).
 set -euo pipefail
@@ -80,6 +89,11 @@ DUMP="$SKSE/Huginn_All.csv"
 
 export HUGINN_FIT_WORK="$WORK"
 unset HUGINN_FIT_SYNTH HUGINN_FIT_BOUNDS
+case "${HUGINN_FIT_GPU:-off}" in
+    on|auto)
+        export OPENBLAS_NUM_THREADS="${OPENBLAS_NUM_THREADS:-1}"
+        export CUPY_GPU_MEMORY_LIMIT="${CUPY_GPU_MEMORY_LIMIT:-22%}" ;;
+esac
 [ ! -d "$WORK" ] || cd "$WORK"
 
 if [ "$DRY" = 0 ] && [ -r "/proc/$$/winpid" ]; then

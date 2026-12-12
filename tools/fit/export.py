@@ -126,7 +126,7 @@ def fit_all(S, obv, spec, maxiter=400, hold=()):
         fixed = np.hstack([fixed] * (Sv['J'] // S['J']))
     M = Model(Sv, obvious=ov, nitems=len(S['items']), theta_fixed=fixed, **model_kw)
     Fm, _ = row_features(Sv, M.feat_spec)
-    p, f, it = lbfgs(lambda q: M.loss(Sv, q, Fm)[:2], M.init(), maxiter=maxiter, bounds=M.box())
+    p, f, it = lbfgs(M.objective(Sv, Fm), M.init(), maxiter=maxiter, bounds=M.box())
     return Sv, M, p, f, it
 
 
