@@ -1,4 +1,4 @@
-// skill_matches_hand (0.24.60): a potion or food whose fortify column matches
+// skill_matches_hand (0.24.65): a potion or food whose fortify column matches
 // what is in hand (core/CrossFeatures.h SkillMatchesHand). The truth table is
 // tools/fit/synth.py's (test_synth.py SkillMatchesHand, branch buff-pairs):
 // the game's value must equal the offline fit's for the same cap and needs.
@@ -69,6 +69,8 @@ namespace
     }
 
     constexpr auto kSmhCol = static_cast<std::uint16_t>(Col::skill_matches_hand);
+    /// The bootstrap shipped until 0.24.64, which predates the column.
+    constexpr const char* kFile0_24_64 = "tests/core/fixtures/bootstrap/Huginn_Bootstrap_0.24.64.json";
     constexpr auto kSmhX = static_cast<std::size_t>(DL::Cross::skill_matches_hand);
 }
 
@@ -163,9 +165,9 @@ TEST_CASE("skill_matches_hand: a(i) carries it in every grading, beside the cap"
     }
 }
 
-TEST_CASE("skill_matches_hand: the shipped bootstrap lacks the column -- theta at the prior, mu unchanged, sd up")
+TEST_CASE("skill_matches_hand: a bootstrap without the column (0.24.64's) -- theta at the prior, mu unchanged, sd up")
 {
-    const auto r = Bootstrap::Read(ReadFile("configs/Huginn_Bootstrap.json"));
+    const auto r = Bootstrap::Read(ReadFile(kFile0_24_64));
     REQUIRE(r.Ok());
     CHECK(std::find(r.doc->cols.begin(), r.doc->cols.end(), "skill_matches_hand") == r.doc->cols.end());
     const auto mapped = Bootstrap::MapToBuild(*r.doc);
@@ -192,6 +194,36 @@ TEST_CASE("skill_matches_hand: the shipped bootstrap lacks the column -- theta a
     const auto on = C::Score(m, tick, C::MakeAttr(m.grading, &cap, x), C::RowExtra{}, false);
     CHECK(on.mu == doctest::Approx(off.mu).epsilon(1e-12));
     CHECK(on.var == doctest::Approx(off.var + 2.0 / Bootstrap::kPrecisionDense));
+}
+
+TEST_CASE("skill_matches_hand: the shipped bootstrap (0.24.65, the 2026-12-11 fit) carries the column's weights")
+{
+    const auto r = Bootstrap::Read(ReadFile("configs/Huginn_Bootstrap.json"));
+    REQUIRE(r.Ok());
+    CHECK(std::find(r.doc->cols.begin(), r.doc->cols.end(), "skill_matches_hand") != r.doc->cols.end());
+    const auto& m = Bootstrap::MapToBuild(*r.doc).model;
+    const auto th = [&](NeedId k) { return m.Th(static_cast<std::size_t>(k), kSmhCol).mu; };
+    CHECK(th(NeedId::combat_onset) == doctest::Approx(2.20004));
+    CHECK(th(NeedId::in_combat) == doctest::Approx(1.07036));
+    CHECK(th(NeedId::boss_fight) == doctest::Approx(0.45476));
+
+    // A Fortify Destruction potion at a fight's onset: with Destruction in
+    // hand it gains the column's weight under each need that is on (the
+    // fight's two and loadout_destruction's own, small); the cap's terms are
+    // the same either way.
+    std::array<double, C::K> n{};
+    n[static_cast<std::size_t>(NeedId::in_combat)] = 1.0;
+    n[static_cast<std::size_t>(NeedId::combat_onset)] = 1.0;
+    n[static_cast<std::size_t>(NeedId::loadout_destruction)] = 1.0;
+    const auto tick = C::MakeTick(m, n, std::vector<double>(m.recent.size(), 0.0));
+    std::array<float, DL::kCrossCount> x{};
+    const auto cap = CapOf({ { Col::fortify_skill, 0.6f }, { Col::fortify_skill_destruction, 0.6f }, { Col::kind_potion, 1.0f } });
+    const auto off = C::Score(m, tick, C::MakeAttr(m.grading, &cap, x), C::RowExtra{}, false);
+    x[kSmhX] = 1.0f;
+    const auto on = C::Score(m, tick, C::MakeAttr(m.grading, &cap, x), C::RowExtra{}, false);
+    MESSAGE("Fortify Destruction at a fight's onset: mu " << off.mu << " without the match, " << on.mu << " with it");
+    CHECK(th(NeedId::loadout_destruction) == doctest::Approx(0.0333349));
+    CHECK(on.mu - off.mu == doctest::Approx(2.20004 + 1.07036 + 0.0333349));
 }
 
 TEST_CASE("skill_matches_hand: the online update learns it -- the matched potion picked over the other")
@@ -225,7 +257,7 @@ TEST_CASE("skill_matches_hand: THTA keys it by name -- an old save lacks it (the
     const auto other = Bootstrap::StableKey("theta", "health_deficit", "restore_health");
     const std::vector<std::uint64_t> build{ other, key };
 
-    // a save written before 0.24.60: no entry for the new column
+    // a save written before 0.24.65: no entry for the new column
     CC::MergeReport oldRep;
     const auto oldMerged = CC::MergeTheta(build, std::vector<CC::ThetaEntry>{ { other, 2.0, 0.1 } }, oldRep);
     CHECK(oldRep.applied == 1);

@@ -340,7 +340,7 @@ class NarcoticColumn(TempWork):
         old = v3load.load([self.DEC / 'synthetic_v3_0.24.8.jsonl'])
         new = v3load.load([self.DEC / 'synthetic_v3.jsonl'])
         self.assertEqual(old['heads'][0]['ncols'], 243)
-        self.assertEqual(new['heads'][0]['ncols'], 251)   # 0.24.33 added heal_slow, 0.24.34 total_restore_* and rate_per_magicka, 0.24.60 skill_matches_hand
+        self.assertEqual(new['heads'][0]['ncols'], 251)   # 0.24.33 added heal_slow, 0.24.34 total_restore_* and rate_per_magicka, 0.24.65 skill_matches_hand
         self.assertNotIn('narcotic', old['cols'])
         self.assertNotIn('alcohol', new['cols'])
         self.assertEqual(new['cols'].index('narcotic'), new['cols'].index('kind_light') + 1)
@@ -357,7 +357,7 @@ class NarcoticColumn(TempWork):
             if 'launch' in r:
                 r['launch'] = '20261009-110000'
         D = v3load.load([self.write('old.jsonl', edit_lines(old, relaunch)), self.DEC / 'synthetic_v3.jsonl'])
-        self.assertEqual(len(D['cols']), 251)          # the union by name: narcotic, 0.24.33-0.24.34's six and 0.24.60's skill_matches_hand appended once
+        self.assertEqual(len(D['cols']), 251)          # the union by name: narcotic, 0.24.33-0.24.34's six and 0.24.65's skill_matches_hand appended once
         self.assertEqual(D['stats']['dup_ctx'], 2)      # each file's own second segment, nothing across
         by_launch = {}
         for (launch, cid), ctx in D['ctxs'].items():
@@ -376,7 +376,7 @@ class NarcoticColumn(TempWork):
         self.assertEqual(old['heads'][0]['ncols'], 244)
         at = old['cols'].index('alcohol')
         self.assertNotIn('narcotic', old['cols'])
-        nc = [c for c in new['cols'] if c not in ('heal_slow', 'total_restore_health', 'total_restore_magicka', 'total_restore_stamina', 'total_restore_health_other', 'rate_per_magicka', 'skill_matches_hand')]   # 0.24.33-0.24.34's columns, before alcohol's place; 0.24.60's, after it
+        nc = [c for c in new['cols'] if c not in ('heal_slow', 'total_restore_health', 'total_restore_magicka', 'total_restore_stamina', 'total_restore_health_other', 'rate_per_magicka', 'skill_matches_hand')]   # 0.24.33-0.24.34's columns, before alcohol's place; 0.24.65's, after it
         self.assertEqual(nc.index('narcotic'), at)
         self.assertEqual(old['cols'][:at] + old['cols'][at + 1:], nc[:at] + nc[at + 1:])
         self.assertEqual(self.named_caps(old), self.named_caps(new))   # the session sets neither column

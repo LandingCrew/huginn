@@ -216,7 +216,7 @@ The new model (R8.2, 0.23.56, in shadow then; it ranks since R8.3, 0.24.0):
   rest of the row (`lock_in_crosshair`: `utility_unlock` and
   `fortify_skill_lockpicking`; 0.24.46 `weapon_charge_deficit`:
   `soulgem_charge`).
-- `WeightBounds.h` (0.24.60): the fit's weight bounds (`tools/fit/bounds.csv`,
+- `WeightBounds.h` (0.24.65): the fit's weight bounds (`tools/fit/bounds.csv`,
   GENERATED into `WeightBoundRules.h` by `tools/fit/make_weight_bounds.py`;
   `WeightBoundsTests` reads the csv): the family columns `fortify_skill`,
   `fortify_combat`, `fortify_vital` pinned at 0, every buff column never below

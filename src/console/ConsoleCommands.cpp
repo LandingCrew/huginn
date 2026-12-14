@@ -522,7 +522,7 @@ namespace Huginn::Console
       PrintAndLog(std::format("  facets: {}", Core::Facets::Names(Core::Facets::FromCap(entry->cap, entry->kind))));
       // The terms now: n_k * mu_kj * a_j over the needs that are on.
       const auto live = Needs::ReadLiveNeeds();
-      // 0.24.60: skill_matches_hand needs no stack, only the hands' loadout
+      // 0.24.65: skill_matches_hand needs no stack, only the hands' loadout
       // needs: read now for the terms below, and as if matched (every hand
       // need on) for its largest weights. The stack's cross-features are
       // `hg cap`'s.
@@ -804,7 +804,7 @@ namespace Huginn::Console
       auto* bound = form->As<RE::TESBoundObject>();
       if (!player || !bound) return;
       const auto state = State::StateManager::GetSingleton().GetPlayerState();
-      const auto liveNeeds = Needs::ReadLiveNeeds();   // skill_matches_hand's loadout needs (0.24.60)
+      const auto liveNeeds = Needs::ReadLiveNeeds();   // skill_matches_hand's loadout needs (0.24.65)
 
       // Every stack of it the player carries (inventory entries are per stack).
       auto inventory = Util::GetInventorySafe(player, [bound](RE::TESBoundObject& o) { return &o == bound; });

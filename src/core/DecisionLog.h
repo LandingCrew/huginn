@@ -87,7 +87,7 @@ namespace Huginn::Core::DecisionLog
         /// scored with one shared weight, theta_covered, since R8.3 (0.24.0;
         /// core/ChoiceScore.h).
         covered,
-        /// 0.24.60: a potion or food whose fortify column matches what is in
+        /// 0.24.65: a potion or food whose fortify column matches what is in
         /// hand (core/CrossFeatures.h SkillMatchesHand; tools/fit/synth.py's
         /// definition). After covered, so covered keeps index 7.
         skill_matches_hand,

@@ -145,9 +145,11 @@ TEST_CASE("bootstrap: the golden fixtures read and map")
     }
 }
 
-TEST_CASE("bootstrap: the shipped file reads and maps by name")
+TEST_CASE("bootstrap: the 0.24.64 file (R6's fit) reads and maps by name")
 {
-    const auto text = ReadFile("configs/Huginn_Bootstrap.json");
+    // Shipped until 0.24.64; frozen in tests/core/fixtures/bootstrap/ when
+    // 0.24.65 shipped the 2026-12-11 fit (the next test).
+    const auto text = ReadFile("tests/core/fixtures/bootstrap/Huginn_Bootstrap_0.24.64.json");
     const auto r = Bootstrap::Read(text);
     REQUIRE_MESSAGE(r.Ok(), (r.errors.empty() ? "" : r.errors[0]));
     const auto& d = *r.doc;
@@ -171,7 +173,7 @@ TEST_CASE("bootstrap: the shipped file reads and maps by name")
                            "total_restore_health_other", "rate_per_magicka" }) {
         CHECK(std::find(d.cols.begin(), d.cols.end(), c) == d.cols.end());
     }
-    // 0.24.60's skill_matches_hand (a runtime cross-feature, no obvious pair):
+    // 0.24.65's skill_matches_hand (a runtime cross-feature, no obvious pair):
     // at the prior, 0 (tests/core/SkillMatchesHandTests.cpp).
     CHECK(std::find(d.cols.begin(), d.cols.end(), "skill_matches_hand") == d.cols.end());
     CHECK(m.report.colsPrior == 8);
@@ -239,6 +241,43 @@ TEST_CASE("bootstrap: the shipped file reads and maps by name")
     CHECK(m.model.covered.var == 1.0);
 }
 
+TEST_CASE("bootstrap: the shipped file (0.24.65, the 2026-12-11 fit) reads and maps by name")
+{
+    const auto text = ReadFile("configs/Huginn_Bootstrap.json");
+    const auto r = Bootstrap::Read(text);
+    REQUIRE_MESSAGE(r.Ok(), (r.errors.empty() ? "" : r.errors[0]));
+    const auto& d = *r.doc;
+    CHECK(d.spec == "theta + b + recent_<family>");
+    CHECK(d.items.size() == 1039);
+    CHECK(d.needs.size() == C::K);
+    CHECK(d.cols.size() == C::J);
+    const auto m = Bootstrap::MapToBuild(d);
+    // every need and column the build has, none it lacks
+    CHECK(m.report.needsUnknown.empty());
+    CHECK(m.report.colsUnknown.empty());
+    CHECK(m.report.needsPrior == 0);
+    CHECK(m.report.colsPrior == 0);
+    // the fit carries no row features: the row constant c is 0 (it was
+    // util missing's 0.107469 in R6's fit; a constant on every row ranks
+    // nothing differently)
+    CHECK(d.features.empty());
+    CHECK(m.report.featuresWeighted == 0);
+    CHECK(m.report.featuresRetired == 0);
+    CHECK(m.model.rowConst == 0.0);
+    CHECK(m.model.kappa == 3.55069);
+    // the heal for others: learned from the follower picks the 2026-12-11
+    // logs carry (no hand edit), and the player's own heal
+    CHECK(m.model.Th(Need(Needs::NeedId::ally_injured), Col(Effect::Col::restore_health_other)).mu ==
+          doctest::Approx(3.27438));
+    CHECK(m.model.Th(Need(Needs::NeedId::health_deficit), Col(Effect::Col::restore_health)).mu ==
+          doctest::Approx(3.70375));
+    // a save that learned from it is not re-seeded (kReseededTheta names
+    // only the files before 0.24.31's edit)
+    CHECK(Bootstrap::ReseededThetaKeys(Sha256Hex(text)).empty());
+    REQUIRE(m.curves.size() == 1);
+    CHECK(m.curves[0].need == Need(Needs::NeedId::encumbrance));
+}
+
 TEST_CASE("bootstrap: the copy compiled into the DLL is the shipped file, byte for byte, and reads OK (0.24.57)")
 {
     // ChoiceLearner::LoadBootstrap reads it when Data/SKSE/Plugins'
@@ -250,7 +289,7 @@ TEST_CASE("bootstrap: the copy compiled into the DLL is the shipped file, byte f
     const auto r = Bootstrap::Read(built);
     REQUIRE_MESSAGE(r.Ok(), (r.errors.empty() ? "" : r.errors[0]));
     const auto m = Bootstrap::MapToBuild(*r.doc);
-    CHECK(m.model.rowConst == 0.107469);
+    CHECK(m.model.rowConst == 0.0);   // 0.24.65: the fit carries no row constant
     CHECK(Sha256Hex(built) == Sha256Hex(text));
 }
 

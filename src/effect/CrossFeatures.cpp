@@ -46,7 +46,7 @@ namespace Huginn::Effect
             f.schoolFortified = SchoolFortified(static_cast<std::uint8_t>(item.school), mask);
         }
 
-        // 0.24.60: the need vector's hands, not the player snapshot's, so the
+        // 0.24.65: the need vector's hands, not the player snapshot's, so the
         // value is the one the offline fit computes from the logged needs.
         f.skillMatchesHand = SkillMatchesHand(item.kind, item.cap, needs);
         return f;

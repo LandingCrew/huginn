@@ -5,9 +5,11 @@
 //   - the header is the csv, rule for rule (this test reads the csv);
 //   - the globs match as fnmatchcase does, and the table's masks give every
 //     weight the intersection of its rules;
-//   - the load clamp on the shipped bootstrap: the counts, nothing outside
-//     after it, a pinned weight's variance the prior's and every other
-//     variance untouched, the recent rows untouched, idempotent;
+//   - the load clamp on the bootstrap shipped until 0.24.64 (R6's fit, made
+//     before the bounds; frozen in tests/core/fixtures/bootstrap/): the
+//     counts, nothing outside after it, a pinned weight's variance the
+//     prior's and every other variance untouched, the recent rows untouched,
+//     idempotent; the shipped one (0.24.65, fit under the bounds) needs none;
 //   - the update never moves a pinned weight (mean or variance) and never
 //     leaves a bounded mean below its bound, over random update sequences
 //     (theta, strength), and leaves the recent rows free (2026-12-07);
@@ -54,9 +56,12 @@ namespace
         return ss.str();
     }
 
+    /// The bootstrap shipped until 0.24.64 (R6's fit, made before the bounds).
+    constexpr const char* kFile0_24_64 = "tests/core/fixtures/bootstrap/Huginn_Bootstrap_0.24.64.json";
+
     C::Model ShippedRaw()
     {
-        const auto r = Bootstrap::Read(ReadFile("configs/Huginn_Bootstrap.json"));
+        const auto r = Bootstrap::Read(ReadFile(kFile0_24_64));
         REQUIRE(r.Ok());
         return Bootstrap::MapToBuild(*r.doc).model;
     }
@@ -212,14 +217,14 @@ TEST_CASE("weight bounds: the shipped table (the buff-pairs design, 2026-12-06)"
     CHECK(lower == 34 * C::K);
 }
 
-TEST_CASE("weight bounds: the load clamp on the shipped bootstrap")
+TEST_CASE("weight bounds: the load clamp on the 0.24.64 bootstrap")
 {
     const C::Model raw = ShippedRaw();
     C::Model m = raw;
     const auto& t = WB::Shipped();
     const auto before = WB::Count(m, t);
     const auto rep = WB::Clamp(m, t);
-    MESSAGE("shipped bootstrap: " << rep.Total() << " means clamped (" << rep.pinned << " pinned, " << rep.lower
+    MESSAGE("0.24.64 bootstrap: " << rep.Total() << " means clamped (" << rep.pinned << " pinned, " << rep.lower
                                   << " raised, " << rep.upper << " lowered; theta " << rep.theta << ", bias "
                                   << rep.bias << "), largest " << rep.largest << "; " << rep.pinnedVar
                                   << " pinned variances set to " << WB::kPinnedVar << " (largest " << rep.pinnedVarMax
@@ -302,6 +307,33 @@ TEST_CASE("weight bounds: the load clamp on the shipped bootstrap")
     const C::Model once = m;
     CHECK_FALSE(WB::Clamp(m, t).Changed());
     SameModel(once, m);
+}
+
+TEST_CASE("weight bounds: the shipped bootstrap (the 2026-12-11 fit, under the same table) needs no clamp")
+{
+    // 0.24.65 ships a fit made under tools/fit/bounds.csv (its source.bounds
+    // block): no mean outside its bounds, so the load clamp moves none. The
+    // pinned weights carry the fit's prior precision as the file writes it
+    // (11.1111, six digits), so their variances are set to kPinnedVar's exact
+    // bits, a move of under 1e-6.
+    const auto r = Bootstrap::Read(ReadFile("configs/Huginn_Bootstrap.json"));
+    REQUIRE(r.Ok());
+    C::Model m = Bootstrap::MapToBuild(*r.doc).model;
+    const auto& t = WB::Shipped();
+    const auto before = WB::Count(m, t);
+    MESSAGE("shipped bootstrap: " << before.pinned << " pinned, " << before.bounded << " bounded, "
+                                  << before.atBound << " at a bound, " << before.outside << " outside");
+    CHECK(before.outside == 0);
+    CHECK(before.pinned == 3 * C::K);   // the three family columns under every need
+    const auto rep = WB::Clamp(m, t);
+    CHECK(rep.Total() == 0);
+    CHECK(rep.pinnedVar <= 3 * C::K);
+    if (rep.pinnedVar > 0) CHECK(rep.pinnedVarMax == doctest::Approx(WB::kPinnedVar).epsilon(1e-5));
+    for (const auto k : { Needs::NeedId::combat_onset, Needs::NeedId::in_combat, Needs::NeedId::boss_fight }) {
+        CHECK(m.Th(Need(k), Col(Effect::Col::fortify_skill)).mu == 0.0);
+        CHECK(m.Th(Need(k), Col(Effect::Col::fortify_combat)).mu == 0.0);
+        CHECK(m.Th(Need(k), Col(Effect::Col::fortify_vital)).mu == 0.0);
+    }
 }
 
 TEST_CASE("weight bounds: a saved weight outside them (a THTA from before the bounds) is clamped")
@@ -639,9 +671,9 @@ TEST_CASE("weight bounds: switched off is the update before the bounds; on, the 
     }
 }
 
-TEST_CASE("weight bounds: the play impact of the clamp on the shipped bootstrap (a fortify potion at a fight's start)")
+TEST_CASE("weight bounds: the play impact of the clamp on the 0.24.64 bootstrap (a fortify potion at a fight's start)")
 {
-    // Not a gate: the numbers the 0.24.60 commit reports. A fortify potion's
+    // Not a gate: the numbers the 0.24.65 commit reports. A fortify potion's
     // need part, cap 1 in its specific column (the family column reads the
     // same, max over its specifics), under pinned fight contexts.
     const C::Model raw = ShippedRaw();
@@ -699,11 +731,11 @@ TEST_CASE("weight bounds: a recent row learns below 0 on a buff column with the 
 
 TEST_CASE("weight bounds: a pinned weight's variance is the prior's from the load; a fortify potion's sd at a fight's start")
 {
-    // The shipped bootstrap's pinned family weights that carried the lift had
+    // The 0.24.64 bootstrap's pinned family weights that carried the lift had
     // variance 0.87 - 0.98: in the sd (the challenger hold, the wildcard
     // draw) of every potion of the family. Reset to the prior's 0.09 on load.
     const C::Model raw = ShippedRaw();
-    C::Model meansOnly = raw;   // the 0.24.60 clamp before 2026-12-07: means only
+    C::Model meansOnly = raw;   // the 0.24.65 clamp before 2026-12-07: means only
     {
         const auto& t = WB::Shipped();
         WB::ForEachBounded(meansOnly, t, [](WB::Block, const WB::Bound& b, C::Weight& w) { w.mu = b.Project(w.mu); },

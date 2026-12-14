@@ -12,7 +12,7 @@
 //   ammo_matches_launcher                arrows with a bow, bolts with a crossbow
 //   school_fortified                     the spell's school has an active Fortify
 //   skill_matches_hand                   a fortify-skill potion or food for what
-//                                        is in hand (0.24.60)
+//                                        is in hand (0.24.65)
 //
 // The game side (src/effect/CrossFeatures.*) reads the state and calls these.
 // Since R8.3 (0.24.0) they are attributes a_j of the choice score (mu), through
@@ -89,7 +89,7 @@ namespace Huginn::Core::Effect
         return (SchoolBit(itemSchool) & fortified) != 0 ? 1.0f : 0.0f;
     }
 
-    // --- skill_matches_hand (0.24.60) -----------------------------------------
+    // --- skill_matches_hand (0.24.65) -----------------------------------------
     // The soak's fortify-skill potions (2026-12-06): the family x situation
     // weights (combat_onset / boss_fight x fortify_skill, in_combat x
     // fortify_combat) lift every potion of the family alike, so with a

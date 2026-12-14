@@ -4,7 +4,7 @@
 // RUNTIME CROSS-FEATURES -- the cap(i) columns that need the live state
 // =============================================================================
 // overshoot_health/_magicka/_stamina, weapon_charge, stack_count,
-// ammo_matches_launcher, school_fortified, skill_matches_hand (0.24.60)
+// ammo_matches_launcher, school_fortified, skill_matches_hand (0.24.65)
 // (effects.csv). The math is in core/CrossFeatures.h (host-tested); this file
 // only gathers its inputs from the StateManager's player snapshot, the
 // inventory stack and (skill_matches_hand) the need vector's loadout needs.
@@ -30,7 +30,7 @@ namespace Huginn::Effect
         float stackCount = 0.0f;
         float ammoMatchesLauncher = 0.0f;
         float schoolFortified = 0.0f;
-        float skillMatchesHand = 0.0f;   // 0.24.60
+        float skillMatchesHand = 0.0f;   // 0.24.65
     };
 
     struct StackInfo
