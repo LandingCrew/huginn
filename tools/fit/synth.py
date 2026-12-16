@@ -56,7 +56,10 @@ potion's (or food's) skill matches what is in hand, max over both hands:
     loadout_illusion    -> fortify_skill_illusion        hands_empty         -> fortify_combat_unarmed
 
 else 0 (loadout_staff and loadout_quarterstaff match nothing: a staff casts at its record's
-numbers, and the quarterstaff is the mage's walking stick; open). synth.py computes it for every
+numbers, and the quarterstaff is the mage's walking stick; open), and never for a narcotic
+(NO_MATCH_COLS, game 0.24.66: LoreRim's Skoomas fortify one-handed, two-handed and unarmed for
+3 minutes and damage maximum magicka and stamina by 100 for 30, and one ranked second at a
+wolf fight's onset with a sword in hand). synth.py computes it for every
 row of a synthetic context, and (unless --no-cross-real) merge() also writes it onto the real
 rows of the log, so the fit can learn it from both. It is a new effect column of the fit
 (`skill_matches_hand`) with no obvious pair and no effects.csv row; a bootstrap exported with
@@ -96,6 +99,8 @@ HAND_SKILL = {
     'hands_empty': 'fortify_combat_unarmed',
 }
 HAND_ON = 0.5                     # a loadout need is a step (0 / 1); on at >= 0.5
+# A cap carrying one of these never matches (game 0.24.66, core/CrossFeatures.h SkillMatchesHand).
+NO_MATCH_COLS = ('narcotic',)
 # The kinds whose rows skill_matches_hand is written on: what the player drinks or eats.
 SKILL_MATCH_KINDS = ('Potion', 'Food')
 # Needs the game evaluates to 0 today (src/core/NeedEvaluator.cpp: "deferred"): an active
@@ -315,7 +320,10 @@ def matched_columns(need):
 
 
 def skill_matches_hand(cap, need):
-    """1.0 when the cap ({column: grade}) carries a fortify column the hands match, else 0.0."""
+    """1.0 when the cap ({column: grade}) carries a fortify column the hands match, else 0.0;
+    0.0 for a narcotic (NO_MATCH_COLS)."""
+    if any(cap.get(c, 0.0) > 0 for c in NO_MATCH_COLS):
+        return 0.0
     return 1.0 if any(cap.get(c, 0.0) > 0 for c in matched_columns(need)) else 0.0
 
 

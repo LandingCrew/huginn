@@ -250,6 +250,15 @@ class SkillMatchesHand(unittest.TestCase):
         # family column alone is not a match
         self.assertEqual(synth.skill_matches_hand({'fortify_skill': 1}, {'loadout_destruction': 1}), 0.0)
 
+    def test_narcotic_matches_nothing(self):
+        # LoreRim's Skooma (game 0.24.66): weapon-skill and unarmed fortifies, and a drug
+        skooma = {'fortify_skill': 0.5, 'fortify_skill_one_handed': 0.5, 'fortify_skill_two_handed': 0.5,
+                  'fortify_combat': 0.4, 'fortify_combat_unarmed': 0.4, 'narcotic': 1}
+        for n in ('loadout_one_handed', 'loadout_two_handed', 'hands_empty'):
+            self.assertEqual(synth.skill_matches_hand(skooma, {n: 1}), 0.0)
+        self.assertEqual(synth.skill_matches_hand(self.F1H, {'loadout_one_handed': 1}), 1.0)
+        self.assertEqual(synth.skill_matches_hand(dict(self.F1H, narcotic=1), {'loadout_one_handed': 1}), 0.0)
+
     def test_annotate_real_rows(self):
         D = fake_log()
         D['cross'].append(synth.CROSS)
