@@ -135,9 +135,14 @@ namespace Huginn::Core::Effect
 
     /// 1 when `cap` carries a fortify column a hand need on in `need`
     /// matches (synth.py skill_matches_hand); the kind is not checked here.
+    /// 0.24.66: never a narcotic (synth.py NO_MATCH_COLS). LoreRim's Skoomas
+    /// fortify one-handed, two-handed and unarmed for 3 minutes and damage
+    /// maximum magicka and stamina by 100 for 30; matched, a Skooma ranked
+    /// second at a wolf fight's onset with a sword in hand (2026-12-16).
     [[nodiscard]] inline float SkillMatchesHand(const Cap& cap,
                                                 const std::array<float, Needs::kNeedCount>& need) noexcept
     {
+        if (Get(cap, Col::narcotic) > 0.0f) return 0.0f;
         for (const auto& [n, c] : kHandSkill) {
             if (need[static_cast<std::size_t>(n)] >= kHandOn && Get(cap, c) > 0.0f) return 1.0f;
         }

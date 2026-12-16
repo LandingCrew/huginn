@@ -125,6 +125,32 @@ TEST_CASE("skill_matches_hand: nothing matches (synth: test_nothing_matches)")
                                    On({ { NeedId::loadout_one_handed, 1.0f }, { NeedId::hands_empty, 1.0f } })) == 0.0f);
 }
 
+TEST_CASE("skill_matches_hand: a narcotic matches nothing (0.24.66; synth: test_narcotic_matches_nothing)")
+{
+    // LoreRim's Skooma: Fortify One-Handed, Two-Handed and Unarmed for 3
+    // minutes, Damage Maximum Magicka and Stamina for 30 (hg dump all,
+    // 2026-12-06); a drug (OCF_AlchDrug), so the catalog gives it narcotic.
+    const auto skooma = CapOf({ { Col::fortify_skill, 0.5f },
+                                { Col::fortify_skill_one_handed, 0.5f },
+                                { Col::fortify_skill_two_handed, 0.5f },
+                                { Col::fortify_combat, 0.4f },
+                                { Col::fortify_combat_unarmed, 0.4f },
+                                { Col::narcotic, 1.0f } });
+    for (const auto n : { NeedId::loadout_one_handed, NeedId::loadout_two_handed, NeedId::hands_empty }) {
+        INFO(Needs::kNeeds[static_cast<std::size_t>(n)].id);
+        CHECK(Effect::SkillMatchesHand(skooma, On({ { n, 1.0f } })) == 0.0f);
+        CHECK(Effect::SkillMatchesHand(Kind::Potion, skooma, On({ { n, 1.0f } })) == 0.0f);
+    }
+    // a Fortify One-Handed potion still matches the sword; the same cap
+    // with narcotic (a fortifying drink) does not
+    const auto sword = On({ { NeedId::loadout_one_handed, 1.0f } });
+    CHECK(Effect::SkillMatchesHand(kF1H, sword) == 1.0f);
+    CHECK(Effect::SkillMatchesHand(CapOf({ { Col::fortify_skill, 0.5f },
+                                            { Col::fortify_skill_one_handed, 0.5f },
+                                            { Col::narcotic, 1.0f } }),
+                                   sword) == 0.0f);
+}
+
 TEST_CASE("skill_matches_hand: only what the player drinks or eats (synth: SKILL_MATCH_KINDS)")
 {
     const auto n = On({ { NeedId::loadout_destruction, 1.0f } });
