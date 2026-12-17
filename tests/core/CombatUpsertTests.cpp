@@ -886,3 +886,259 @@ TEST_CASE("combat upsert: two keys clearing the margin at once change one at a t
     page.Run(1000.0 + kCombatUpsertPageSpacingMs, wanted, b, 10000.0);
     CHECK(page.changes == 2);
 }
+
+// =============================================================================
+// 0.24.68: the class cap in a fight (UpsertClassCap). The 2026-12-16 19:19
+// fight: upserts put a poison or an oil on all eight keys at raw leads of
+// 1.01-1.63, each a different answer.
+// =============================================================================
+
+namespace
+{
+    constexpr int kPoison = 1;
+    constexpr int kWeapon = 2;
+    constexpr double kLn2 = 0.69314718055994531;
+
+    // A page of eight Regular keys: key 0 the bow (kWeapon, `bowScore`), keys
+    // 1..`poisons` poisons scoring 2.0, the rest one class each (3, 4, ...).
+    struct CapPage
+    {
+        std::vector<std::optional<UpsertKey>> keys;
+        UpsertClassCap cap;
+    };
+
+    CapPage PoisonPage(std::size_t poisons, double bowScore, float discount = 0.5f)
+    {
+        CapPage p;
+        p.cap.discount = discount;
+        p.cap.freePerClass = 3;
+        for (std::size_t k = 0; k < 8; ++k) {
+            const bool bow = k == 0;
+            const bool poison = !bow && k <= poisons;
+            const double s = bow ? bowScore : 2.0;
+            p.keys.push_back(bow ? Held(s) : std::nullopt);   // only the bow's key is open
+            p.cap.keyClasses.push_back(bow ? kWeapon : poison ? kPoison : static_cast<int>(k) + 2);
+            p.cap.keyScores.push_back(s);
+            p.cap.regular.push_back(true);
+        }
+        return p;
+    }
+}
+
+TEST_CASE("combat upsert: class cap terms count the other keys (0.24.68)")
+{
+    UpsertClassCap cap;
+    cap.discount = 0.5f;
+    cap.freePerClass = 3;
+    cap.regular.assign(5, true);
+    const std::vector<int> classes{ kPoison, kPoison, kPoison, kPoison, kWeapon };
+    const std::vector<SlotScore> scores{ 4.0, 3.0, 2.0, 1.0, 0.0 };
+    // A challenger poison on key 4 sees four poisons: two steps past three free.
+    CHECK(UpsertChallengerCap(cap, classes, 4, kPoison) == doctest::Approx(-2.0 * kLn2));
+    // On key 0, the key it takes does not count: three others, one step.
+    CHECK(UpsertChallengerCap(cap, classes, 0, kPoison) == doctest::Approx(-kLn2));
+    CHECK(UpsertChallengerCap(cap, classes, 4, kWeapon) == 0.0);
+    CHECK(UpsertChallengerCap(cap, classes, 4, -1) == 0.0);   // no class
+    // The items on the keys: by rank in their class, as the hold ranks holders.
+    CHECK(UpsertHolderCap(cap, classes, scores, 0) == 0.0);
+    CHECK(UpsertHolderCap(cap, classes, scores, 2) == 0.0);
+    CHECK(UpsertHolderCap(cap, classes, scores, 3) == doctest::Approx(-kLn2));
+    CHECK(UpsertHolderCap(cap, classes, scores, 4) == 0.0);
+    // Equal scores: the lower key ranks first.
+    const std::vector<SlotScore> flat(5, 1.0);
+    CHECK(UpsertHolderCap(cap, classes, flat, 0) == 0.0);
+    CHECK(UpsertHolderCap(cap, classes, flat, 3) == doctest::Approx(-kLn2));
+    // A key with a job pays nothing, and neither does anything with the cap off.
+    cap.regular[3] = false;
+    CHECK(UpsertHolderCap(cap, classes, scores, 3) == 0.0);
+    CHECK(UpsertChallengerCap(cap, classes, 3, kPoison) == 0.0);
+    cap.regular[3] = true;
+    cap.discount = 1.0f;
+    CHECK(UpsertHolderCap(cap, classes, scores, 3) == 0.0);
+    CHECK(UpsertChallengerCap(cap, classes, 4, kPoison) == 0.0);
+}
+
+TEST_CASE("combat upsert: the 19:19 fight's swaps under the class cap (0.24.68)")
+{
+    const double m = 1.0;
+    const std::vector<std::vector<bool>> fits(8, std::vector<bool>{ true });
+    const std::vector<int> noAnswers;
+    const auto plan = [&](const CapPage& p, double challenger, bool withCap) {
+        UpsertClassCap cap = p.cap;
+        cap.challengerClasses = { kPoison };
+        return PlanCombatUpserts(p.keys, { challenger }, fits, m, 1, 0.0, noAnswers, noAnswers,
+            withCap ? cap : UpsertClassCap{});
+    };
+
+    SUBCASE("19:19:38 Battleaxe -> Poison of Soul Trap, +1.63, two poisons shown: free, lands")
+    {
+        const auto p = PoisonPage(2, 0.0);
+        const auto picks = plan(p, 1.63, true);
+        REQUIRE(picks.size() == 1);
+        CHECK(picks[0].lead == doctest::Approx(1.63));
+        CHECK(picks[0].challengerCap == 0.0);
+        CHECK(picks[0].keyCap == 0.0);
+    }
+    SUBCASE("19:19:41 Bow -> Damage Stamina, +1.59, three poisons shown: +0.90, held")
+    {
+        const auto p = PoisonPage(3, 0.0);
+        CHECK(plan(p, 1.59, false).size() == 1);   // what the game did
+        CHECK(plan(p, 1.59, true).empty());
+    }
+    SUBCASE("19:20:42 Bow -> Poison of Silence, +1.02, seven poisons shown: -3.47, held")
+    {
+        const auto p = PoisonPage(7, 0.0);
+        CHECK(plan(p, 1.02, false).size() == 1);
+        CHECK(plan(p, 1.02, true).empty());
+        // It would need a raw lead past 1 + 5 ln 2.
+        const auto far = plan(p, 1.0 + 5.0 * kLn2 + 0.01, true);
+        REQUIRE(far.size() == 1);
+        CHECK(far[0].challengerCap == doctest::Approx(-5.0 * kLn2));
+    }
+    SUBCASE("a key with a job is not capped")
+    {
+        auto p = PoisonPage(7, 0.0);
+        p.cap.regular[0] = false;
+        CHECK(plan(p, 1.02, true).size() == 1);
+    }
+}
+
+TEST_CASE("combat upsert: a capped key asks its best challenger after the cap (0.24.68)")
+{
+    // Key 0 a weapon at 0.0, three poisons on other keys. A fourth poison at
+    // 3.0 caps to 2.31; a scroll (class 99) at 2.5 now comes first and takes the key.
+    auto p = PoisonPage(3, 0.0);
+    p.cap.challengerClasses = { kPoison, 99 };
+    const std::vector<SlotScore> challengers{ 3.0, 2.5 };
+    const std::vector<std::vector<bool>> fits(8, std::vector<bool>{ true, true });
+    const auto raw = PlanCombatUpserts(p.keys, challengers, fits, 1.0);
+    REQUIRE(raw.size() == 1);
+    CHECK(raw[0].challenger == 0);
+    const auto capped = PlanCombatUpserts(p.keys, challengers, fits, 1.0, 1, 0.0, {}, {}, p.cap);
+    REQUIRE(capped.size() == 1);
+    CHECK(capped[0].challenger == 1);
+    CHECK(capped[0].score == doctest::Approx(2.5));
+    CHECK(capped[0].lead == doctest::Approx(2.5));
+
+    // A covered key takes the best after the cap too, with no lead asked.
+    p.keys[0] = UpsertKey{ 5.0, true };
+    const auto covered = PlanCombatUpserts(p.keys, challengers, fits, 1.0, 1, 0.0, {}, {}, p.cap);
+    REQUIRE(covered.size() == 1);
+    CHECK(covered[0].challenger == 1);
+    CHECK(covered[0].covered);
+}
+
+TEST_CASE("combat upsert: the item on the key holds at its capped score (0.24.68)")
+{
+    // Four poisons on keys 0-3; key 3, the weakest (1.0), ranks fourth in its
+    // class and holds at 1.0 - ln 2. A scroll at 1.5 leads by 0.5 raw, 1.19
+    // after the cap: it takes the key.
+    UpsertClassCap cap;
+    cap.discount = 0.5f;
+    cap.freePerClass = 3;
+    cap.keyClasses = { kPoison, kPoison, kPoison, kPoison };
+    cap.keyScores = { 4.0, 3.0, 2.0, 1.0 };
+    cap.regular.assign(4, true);
+    cap.challengerClasses = { 99 };
+    const std::vector<std::optional<UpsertKey>> keys{ std::nullopt, std::nullopt, std::nullopt, Held(1.0) };
+    const std::vector<std::vector<bool>> fits(4, std::vector<bool>{ true });
+    CHECK(PlanCombatUpserts(keys, { 1.5 }, fits, 1.0).empty());
+    const auto picks = PlanCombatUpserts(keys, { 1.5 }, fits, 1.0, 1, 0.0, {}, {}, cap);
+    REQUIRE(picks.size() == 1);
+    CHECK(picks[0].keyCap == doctest::Approx(-kLn2));
+    CHECK(picks[0].lead == doctest::Approx(0.5 + kLn2));
+
+    // A poison for a poison: the key it takes does not count for the
+    // challenger (three others: one step) and the item on it pays one step
+    // too, so the raw lead decides.
+    cap.challengerClasses = { kPoison };
+    CHECK(PlanCombatUpserts(keys, { 1.9 }, fits, 1.0, 1, 0.0, {}, {}, cap).empty());
+    CHECK(PlanCombatUpserts(keys, { 2.1 }, fits, 1.0, 1, 0.0, {}, {}, cap).size() == 1);
+}
+
+TEST_CASE("combat upsert: a pick's class counts for the picks after it (0.24.68)")
+{
+    // Two open keys of other classes, two poisons already shown: the first
+    // poison lands free (the third), the second would be the fourth.
+    UpsertClassCap cap;
+    cap.discount = 0.5f;
+    cap.freePerClass = 3;
+    cap.keyClasses = { 5, 6, kPoison, kPoison };
+    cap.keyScores = { 0.0, 0.0, 2.0, 2.0 };
+    cap.regular.assign(4, true);
+    cap.challengerClasses = { kPoison, kPoison };
+    const std::vector<std::optional<UpsertKey>> keys{ Held(0.0), Held(0.0), std::nullopt, std::nullopt };
+    const std::vector<std::vector<bool>> fits(4, std::vector<bool>{ true, true });
+    const std::vector<SlotScore> challengers{ 1.5, 1.4 };
+    CHECK(PlanCombatUpserts(keys, challengers, fits, 1.0).size() == 2);
+    const auto picks = PlanCombatUpserts(keys, challengers, fits, 1.0, 8, 0.0, {}, {}, cap);
+    REQUIRE(picks.size() == 1);
+    CHECK(picks[0].challenger == 0);
+}
+
+TEST_CASE("combat upsert: the class cap off plans as before (0.24.68)")
+{
+    auto p = PoisonPage(7, 0.0, 1.0f);
+    p.cap.challengerClasses = { kPoison, kPoison };
+    const std::vector<SlotScore> challengers{ 1.02, 3.0 };
+    const std::vector<std::vector<bool>> fits(8, std::vector<bool>{ true, true });
+    const auto off = PlanCombatUpserts(p.keys, challengers, fits, 1.0, 8, 0.0, {}, {}, p.cap);
+    const auto none = PlanCombatUpserts(p.keys, challengers, fits, 1.0);
+    REQUIRE(off.size() == none.size());
+    for (std::size_t i = 0; i < off.size(); ++i) {
+        CHECK(off[i].key == none[i].key);
+        CHECK(off[i].challenger == none[i].challenger);
+        CHECK(off[i].lead == none[i].lead);
+    }
+}
+
+TEST_CASE("combat upsert: a discount of 0 shuts a class out past its free keys (0.24.68)")
+{
+    // The item on key 0 is its class's fourth: the page would not show it,
+    // so any finite challenger takes the key. A challenger that would be its
+    // class's fourth never does.
+    UpsertClassCap cap;
+    cap.discount = 0.0f;
+    cap.freePerClass = 3;
+    cap.keyClasses = { kPoison, kPoison, kPoison, kPoison };
+    cap.keyScores = { 1.0, 2.0, 2.0, 2.0 };
+    cap.regular.assign(4, true);
+    const std::vector<std::optional<UpsertKey>> keys{ Held(1.0), std::nullopt, std::nullopt, std::nullopt };
+    const std::vector<std::vector<bool>> fits(4, std::vector<bool>{ true });
+    cap.challengerClasses = { 99 };
+    const auto picks = PlanCombatUpserts(keys, { 0.5 }, fits, 1.0, 1, 0.0, {}, {}, cap);
+    REQUIRE(picks.size() == 1);
+    CHECK(picks[0].lead == kInf);
+    cap.challengerClasses = { kPoison };
+    CHECK(PlanCombatUpserts(keys, { 50.0 }, fits, 1.0, 1, 0.0, {}, {}, cap).empty());
+}
+
+TEST_CASE("combat upsert: a shut-out key waits out the page's spacing, as a covered key does (0.24.68)")
+{
+    UpsertClassCap cap;
+    cap.discount = 0.0f;
+    cap.freePerClass = 3;
+    cap.keyClasses = { kPoison, kPoison, kPoison, kPoison };
+    cap.keyScores = { 1.0, 2.0, 2.0, 2.0 };
+    cap.regular.assign(4, true);
+    cap.challengerClasses = { 99 };
+    const std::vector<std::optional<UpsertKey>> keys{ Held(1.0), std::nullopt, std::nullopt, std::nullopt };
+    const std::vector<std::vector<bool>> fits(4, std::vector<bool>{ true });
+    CHECK(PlanCombatUpserts(keys, { 0.5 }, fits, 1.0, 1, /*requiredLead=*/3.0, {}, {}, cap).empty());
+    CHECK(PlanCombatUpserts(keys, { 0.5 }, fits, 1.0, 1, 0.0, {}, {}, cap).size() == 1);
+}
+
+TEST_CASE("combat upsert: a pinned or wildcard item counts ahead of the item on the key (0.24.68)")
+{
+    // Two poisons at 2.0, a wildcard poison the game passes at +inf (its own
+    // score is low), the open poison at 1.0: the fourth of its class.
+    UpsertClassCap cap;
+    cap.discount = 0.5f;
+    cap.freePerClass = 3;
+    cap.keyClasses = { kPoison, kPoison, kPoison, kPoison };
+    cap.regular.assign(4, true);
+    cap.keyScores = { 2.0, 2.0, kInf, 1.0 };
+    CHECK(UpsertHolderCap(cap, cap.keyClasses, cap.keyScores, 3) == doctest::Approx(-kLn2));
+    cap.keyScores = { 2.0, 2.0, -1.0, 1.0 };   // its raw score: not counted
+    CHECK(UpsertHolderCap(cap, cap.keyClasses, cap.keyScores, 3) == 0.0);
+}

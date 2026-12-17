@@ -1,6 +1,7 @@
 #include "SlotLocker.h"
 #include "override/OverrideConditions.h"
 #include "SlotClassifier.h"
+#include "SlotClassCap.h"
 #include "effect/EffectCatalog.h"
 #include "core/CombatLock.h"
 #include "core/ChallengerRule.h"
@@ -1031,6 +1032,15 @@ namespace Huginn::Slot
             }
             return answer;
         }
+
+        // 0.24.68: the slot class an assignment counts against for the class
+        // cap (SlotClassCap::ClassOf, as the page fill counts it); -1 for an
+        // empty key or one with no candidate.
+        int CapClassOf(const SlotAssignment& a)
+        {
+            if (a.IsEmpty() || !a.candidate) return -1;
+            return static_cast<int>(SlotClassCap::ClassOf(*a.candidate));
+        }
     }
 
     void SlotLocker::ApplyOneAnswerRefills(SlotAssignments& result, const SlotAssignments& wanted,
@@ -1379,19 +1389,48 @@ namespace Huginn::Slot
         std::vector<int> challengerAnswers(pool.size(), Core::kNoAnswer);
         for (size_t k = 0; k < n; ++k) keyAnswers[k] = AnswerOfAssignment(result[k]);
         for (size_t c = 0; c < pool.size(); ++c) challengerAnswers[c] = AnswerOfAssignment(*pool[c]);
+
+        // 0.24.68: the class cap, as the page fill weighs it (core/CombatUpsert.h
+        // UpsertClassCap): on a Regular key both scores after the cap, every
+        // key of the page counted. Before it, upserts put a poison or an oil
+        // on all eight keys (2026-12-16 19:19-19:20).
+        Core::UpsertClassCap classCap;
+        {
+            const auto& settings = SlotSettings::GetSingleton();
+            classCap.discount = settings.ClassRepeatDiscount();
+            classCap.freePerClass = settings.ClassFreeSlots();
+        }
+        if (classCap.Active()) {
+            classCap.keyClasses.resize(n, -1);
+            classCap.keyScores.resize(n, Core::kUnrankedScore);
+            classCap.regular.resize(n, false);
+            for (size_t k = 0; k < n; ++k) {
+                classCap.keyClasses[k] = CapClassOf(result[k]);
+                // An override, a Remembrance item and the wildcard are placed
+                // before the hold judges anything, so they count ahead of every
+                // held item of their class, whatever they score (Recount).
+                classCap.keyScores[k] = result[k].IsPinned() || result[k].IsWildcard()
+                    ? Core::kPinnedScore : result[k].score;
+                classCap.regular[k] = result[k].classification == SlotClassification::Regular;
+            }
+            classCap.challengerClasses.resize(pool.size(), -1);
+            for (size_t c = 0; c < pool.size(); ++c) classCap.challengerClasses[c] = CapClassOf(*pool[c]);
+        }
         for (const auto& pick : Core::PlanCombatUpserts(frozen, scores, fits, margin, /*maxPicks=*/1,
-                 /*requiredLead=*/pageOpen ? 0.0 : skipLead, keyAnswers, challengerAnswers)) {
+                 /*requiredLead=*/pageOpen ? 0.0 : skipLead, keyAnswers, challengerAnswers, classCap)) {
             const size_t k = pick.key;
             auto& slot = m_lockedSlots[k];
             SlotAssignment next = *pool[pick.challenger];
             next.slotIndex = k;
             next.classification = result[k].classification;
             next.seatMoved = false;
-            spdlog::info("[SlotLocker] Slot {} combat upsert: '{}' -> '{}' (s={:+.3f} vs {:+.3f}, {}, wanted {:.1f}s{})",
+            spdlog::info("[SlotLocker] Slot {} combat upsert: '{}' -> '{}' (s={:+.3f} vs {:+.3f}, {}, wanted {:.1f}s{}{})",
                 k, result[k].name, next.name, next.score, result[k].score,
                 pick.covered ? std::string("its need is covered") : std::format("lead {:+.3f} > {:.2f}", pick.lead, margin),
                 wantedFor[pick.challenger] / 1000.0,
-                pageOpen ? std::string() : std::format(", inside the page's spacing: lead >= {:.2f}", skipLead));
+                pageOpen ? std::string() : std::format(", inside the page's spacing: lead >= {:.2f}", skipLead),
+                pick.challengerCap != 0.0 || pick.keyCap != 0.0
+                    ? std::format("; class cap {:+.3f} vs {:+.3f}", pick.challengerCap, pick.keyCap) : std::string());
             m_upsertMemory.NoteLeft({ result[k].formID, result[k].uniqueID, result[k].name }, nowMs);
             m_upsertMemory.NoteUpsert(nowMs);
             result[k] = next;

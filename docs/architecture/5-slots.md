@@ -538,6 +538,10 @@ column for `tools/replay`.
   in the top 8 at 76.3% (76.7% without) and menu picks at 30.8% (29.7%), and no
   page held five of one class (196 did without). Discounting from the 2nd item
   cost 3-10 points overall and up to 25 on potions.
+- **The combat upsert uses it too** (0.24.68, `Core::UpsertClassCap`): a
+  combat-locked key holds against the page fill, so the cap reached a fight
+  only through the upsert, which compared raw scores until 0.24.68. See
+  [Combat upsert](#combat-upsert-class-cap) below.
 - `[SlotClassCap]` (debug) logs, on change, which items the cap kept off a page.
   `fClassRepeatDiscount = 1.0` turns it off.
 
@@ -1333,6 +1337,26 @@ another magicka potion all fight, a repeat with no option old enough yet stayed
 12 to 22 s, and a page carried into a fight kept its repeats. Against a fire mage (2026-11-29) the page held
 three or four fire resists and two or three magicka potions, none pressed.
 
+<a id="combat-upsert-class-cap"></a>**The class cap in a fight** (0.24.68,
+`Core::UpsertClassCap`, `PlanCombatUpserts`). On a Regular key both scores are
+weighed after the class cap, as the fill and the hold weigh them: the
+challenger at `ClassCapTerm` of its class on the page's other keys (the key it
+would take does not count, so a poison replacing a poison pays for the others
+only), the item on the key at the term of its rank by score within its class
+on the page (a higher score, or an equal one on a lower key, ranks first), as
+the hold ranks its holders. Every non-empty key counts, an override's and a
+pinned item's too; a key with a job pays nothing. Each key asks its fitting
+challengers in the order of their capped score, so it passes a capped poison
+for the best item of another class, and the picks are ordered on the capped
+score. With a discount of 0, an item on a key past its class's free count
+takes any finite challenger, and a challenger past it never takes a key.
+Before it the upsert compared raw scores, and on 2026-12-16 (19:19-19:20,
+LoreRim) upserts put a poison or an oil on all eight keys at leads of
+1.01-1.63, each a different answer, so one answer per page let them through:
+Damage Stamina over the bow with three poisons shown (-0.69, lead +0.90 after
+the cap), Silence with seven (-3.47). The log line then ends `; class cap
+-0.693 vs +0.000` (the challenger's term, then the item on the key's).
+
 The upsert: none in a run where any key of the page
 changes (one visible change per run; checked for the whole page before the
 per-key gates); since an item only leaves a key that changes, that also stops
@@ -1360,7 +1384,8 @@ window + 100 ms), so a pending hold or tap never acts on an upsert even with
 The 500 ms floor is the default of those two. The new item is combat-locked
 like any other. One info line each, `[SlotLocker] Slot N combat upsert:
 'Old' -> 'New' (s=+a vs -b, lead +d > 1.00, wanted 1.6s)`, or `its need is
-covered` in place of the lead.
+covered` in place of the lead; `s=` are the raw scores, the lead is after the
+class cap, and a cap on either side adds `; class cap -c vs -k` (0.24.68).
 The change counts as `upsert` in `[SlotChurn]` and the heartbeat.
 Replayed on the 2026-10-11 12:05-13:27 log (11 fights, 15.7 min in combat, 105
 page-0 changes), before the page limit and the departure rule: about 32-36
