@@ -1406,7 +1406,11 @@ namespace Huginn::Slot
             classCap.regular.resize(n, false);
             for (size_t k = 0; k < n; ++k) {
                 classCap.keyClasses[k] = CapClassOf(result[k]);
-                classCap.keyScores[k] = result[k].score;
+                // An override, a Remembrance item and the wildcard are placed
+                // before the hold judges anything, so they count ahead of every
+                // held item of their class, whatever they score (Recount).
+                classCap.keyScores[k] = result[k].IsPinned() || result[k].IsWildcard()
+                    ? Core::kPinnedScore : result[k].score;
                 classCap.regular[k] = result[k].classification == SlotClassification::Regular;
             }
             classCap.challengerClasses.resize(pool.size(), -1);

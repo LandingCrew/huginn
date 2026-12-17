@@ -324,7 +324,9 @@ namespace Huginn::Core
     ///     count, so a poison replacing a poison pays for the others only;
     ///   - the item on the key at ClassCapTerm(discount, free, the items of
     ///     its class on other keys that rank above it: a higher score, or an
-    ///     equal one on a lower key), as the hold ranks its holders: a crowd
+    ///     equal one on a lower key), as the hold ranks its holders (the
+    ///     game passes +inf for a pinned or wildcard item, which the hold
+    ///     counts ahead of every holder whatever it scores): a crowd
     ///     that formed before the cap applied does not keep its members at
     ///     full score.
     /// Every non-empty key counts, an override's and a pinned item's too (the
@@ -540,7 +542,8 @@ namespace Huginn::Core
     /// the class cap on a Regular key, every lead and order above included; a
     /// pick's class and score count for the picks after it. An item on the
     /// key whose term is -inf (a discount of 0: the page would not show it)
-    /// takes any finite challenger, as a covered key does but with a lead.
+    /// takes any finite challenger, as a covered key does, and like a
+    /// covered key it waits out the page's spacing (its lead is +inf).
     [[nodiscard]] inline std::vector<CombatUpsertPick> PlanCombatUpserts(
         const std::vector<std::optional<UpsertKey>>& keys, const std::vector<SlotScore>& challengers,
         const std::vector<std::vector<bool>>& fits, double margin,
@@ -617,7 +620,7 @@ namespace Huginn::Core
                     // a lead the best one missed.
                     if (!key.covered && !shutOut && !CombatUpsertBeats(score, keyScore, margin)) break;
                     const CombatUpsertPick pick{ k, c, score - keyScore, key.covered, score, term, keyTerm };
-                    if (spaced && (pick.covered || pick.lead < requiredLead)) break;
+                    if (spaced && (pick.covered || shutOut || pick.lead < requiredLead)) break;
                     // Its answer is on another key: the next one down may
                     // answer something else and still clear the line.
                     const int answer = c < challengerAnswers.size() ? challengerAnswers[c] : kNoAnswer;

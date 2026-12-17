@@ -1112,3 +1112,33 @@ TEST_CASE("combat upsert: a discount of 0 shuts a class out past its free keys (
     cap.challengerClasses = { kPoison };
     CHECK(PlanCombatUpserts(keys, { 50.0 }, fits, 1.0, 1, 0.0, {}, {}, cap).empty());
 }
+
+TEST_CASE("combat upsert: a shut-out key waits out the page's spacing, as a covered key does (0.24.68)")
+{
+    UpsertClassCap cap;
+    cap.discount = 0.0f;
+    cap.freePerClass = 3;
+    cap.keyClasses = { kPoison, kPoison, kPoison, kPoison };
+    cap.keyScores = { 1.0, 2.0, 2.0, 2.0 };
+    cap.regular.assign(4, true);
+    cap.challengerClasses = { 99 };
+    const std::vector<std::optional<UpsertKey>> keys{ Held(1.0), std::nullopt, std::nullopt, std::nullopt };
+    const std::vector<std::vector<bool>> fits(4, std::vector<bool>{ true });
+    CHECK(PlanCombatUpserts(keys, { 0.5 }, fits, 1.0, 1, /*requiredLead=*/3.0, {}, {}, cap).empty());
+    CHECK(PlanCombatUpserts(keys, { 0.5 }, fits, 1.0, 1, 0.0, {}, {}, cap).size() == 1);
+}
+
+TEST_CASE("combat upsert: a pinned or wildcard item counts ahead of the item on the key (0.24.68)")
+{
+    // Two poisons at 2.0, a wildcard poison the game passes at +inf (its own
+    // score is low), the open poison at 1.0: the fourth of its class.
+    UpsertClassCap cap;
+    cap.discount = 0.5f;
+    cap.freePerClass = 3;
+    cap.keyClasses = { kPoison, kPoison, kPoison, kPoison };
+    cap.regular.assign(4, true);
+    cap.keyScores = { 2.0, 2.0, kInf, 1.0 };
+    CHECK(UpsertHolderCap(cap, cap.keyClasses, cap.keyScores, 3) == doctest::Approx(-kLn2));
+    cap.keyScores = { 2.0, 2.0, -1.0, 1.0 };   // its raw score: not counted
+    CHECK(UpsertHolderCap(cap, cap.keyClasses, cap.keyScores, 3) == 0.0);
+}
