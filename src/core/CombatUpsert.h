@@ -99,6 +99,12 @@
 // Shell on Self, two Resist Fire potions, Fire Shell on Target) and two or
 // three magicka potions, none of them pressed.
 //
+// The class cap in a fight (0.24.68, UpsertClassCap): on a Regular key both
+// scores are weighed after the class cap, as the page fill and the hold weigh
+// them (the first iClassFreeSlots of a class free, then + ln d each). Before
+// it the upsert compared raw scores, and on 2026-12-16 (19:19-19:20) it put a
+// poison or an oil on all eight keys, each a different answer.
+//
 // Never on a key that
 //   - is not combat-locked;
 //   - shows an override or Remembrance ("Swap Back") item, or has an active
@@ -295,9 +301,79 @@ namespace Huginn::Core
     {
         std::size_t key = 0;          ///< index into `keys`
         std::size_t challenger = 0;   ///< index into `challengers`
-        double lead = 0.0;            ///< s(challenger) - s(item on the key)
+        double lead = 0.0;            ///< s(challenger) - s(item on the key), both after the class cap
         bool covered = false;         ///< the key's item's need was covered: no lead asked
+        SlotScore score = kUnrankedScore;   ///< the challenger's score after the class cap
+        SlotScore challengerCap = 0.0;      ///< 0.24.68: the challenger's class cap term (<= 0)
+        SlotScore keyCap = 0.0;             ///< 0.24.68: the class cap term of the item on the key (<= 0)
     };
+
+    /// 0.24.68: the class cap in a fight (SlotClassCap; the page fill's
+    /// arithmetic, ClassCapTerm). An upsert compares two scores; without the
+    /// cap a fourth, fifth, eighth poison came at full score, and on
+    /// 2026-12-16 (19:19-19:20) upserts put a poison or an oil on all eight
+    /// keys at leads of 1.01-1.63: Damage Stamina over the bow with three
+    /// poisons already shown (cap -0.69, lead +0.90 after it), Silence with
+    /// seven (-3.47). One answer per page did not catch them: frost, shock,
+    /// paralysis and silence are different answers.
+    ///
+    /// On a Regular key both sides are weighed as the hold's give-way weighs
+    /// them (core/SlotAllocCore.h):
+    ///   - the challenger at ClassCapTerm(discount, free, the items of its
+    ///     class on the page's other keys): the key it would take does not
+    ///     count, so a poison replacing a poison pays for the others only;
+    ///   - the item on the key at ClassCapTerm(discount, free, the items of
+    ///     its class on other keys that rank above it: a higher score, or an
+    ///     equal one on a lower key), as the hold ranks its holders: a crowd
+    ///     that formed before the cap applied does not keep its members at
+    ///     full score.
+    /// Every non-empty key counts, an override's and a pinned item's too (the
+    /// fill counts them); a key with a job (not Regular) pays nothing, as in
+    /// the fill. Each key's challengers are asked in the order of their capped
+    /// score, so a key passes a capped poison for the best item of another
+    /// class. Off (discount 1, or no classes given): the plain comparison.
+    struct UpsertClassCap
+    {
+        float discount = 1.0f;                  ///< fClassRepeatDiscount; 1 = off
+        std::uint32_t freePerClass = 0;         ///< iClassFreeSlots
+        std::vector<int> keyClasses;            ///< the class of the item on each key of the page; < 0 none
+        std::vector<SlotScore> keyScores;       ///< the score of the item on each key (a pinned item: +inf)
+        std::vector<bool> regular;              ///< the key is Regular: the cap applies on it
+        std::vector<int> challengerClasses;     ///< each challenger's class; < 0 none
+
+        [[nodiscard]] bool Active() const noexcept { return ClassCapActive(discount); }
+    };
+
+    /// The class cap term of the item on key `k` (UpsertClassCap): 0 off, on
+    /// a key that is not Regular, or for an item with no class.
+    [[nodiscard]] inline SlotScore UpsertHolderCap(const UpsertClassCap& cap, const std::vector<int>& classes,
+        const std::vector<SlotScore>& scores, std::size_t k) noexcept
+    {
+        if (!cap.Active() || k >= classes.size() || k >= cap.regular.size() || !cap.regular[k] || classes[k] < 0) {
+            return 0.0;
+        }
+        const SlotScore mine = k < scores.size() ? scores[k] : kUnrankedScore;
+        std::uint32_t above = 0;
+        for (std::size_t j = 0; j < classes.size(); ++j) {
+            if (j == k || classes[j] != classes[k]) continue;
+            const SlotScore theirs = j < scores.size() ? scores[j] : kUnrankedScore;
+            if (theirs > mine || (theirs == mine && j < k)) ++above;
+        }
+        return ClassCapTerm(cap.discount, cap.freePerClass, above);
+    }
+
+    /// The class cap term of a challenger of class `cls` on key `k`
+    /// (UpsertClassCap): its class on the other keys.
+    [[nodiscard]] inline SlotScore UpsertChallengerCap(const UpsertClassCap& cap, const std::vector<int>& classes,
+        std::size_t k, int cls) noexcept
+    {
+        if (!cap.Active() || cls < 0 || k >= cap.regular.size() || !cap.regular[k]) return 0.0;
+        std::uint32_t shown = 0;
+        for (std::size_t j = 0; j < classes.size(); ++j) {
+            if (j != k && classes[j] == cls) ++shown;
+        }
+        return ClassCapTerm(cap.discount, cap.freePerClass, shown);
+    }
 
     /// No answer: an item without a specific effect among its explanation terms.
     inline constexpr int kNoAnswer = -1;
@@ -459,11 +535,18 @@ namespace Huginn::Core
     /// AnsweredOnAnotherKey): the key then asks its next fitting challenger,
     /// which may answer something else. Missing entries: no answer. A pick's
     /// answer counts for the picks after it in the same plan.
+    ///
+    /// `classCap` (0.24.68, UpsertClassCap): both scores are weighed after
+    /// the class cap on a Regular key, every lead and order above included; a
+    /// pick's class and score count for the picks after it. An item on the
+    /// key whose term is -inf (a discount of 0: the page would not show it)
+    /// takes any finite challenger, as a covered key does but with a lead.
     [[nodiscard]] inline std::vector<CombatUpsertPick> PlanCombatUpserts(
         const std::vector<std::optional<UpsertKey>>& keys, const std::vector<SlotScore>& challengers,
         const std::vector<std::vector<bool>>& fits, double margin,
         std::size_t maxPicks = std::numeric_limits<std::size_t>::max(), double requiredLead = 0.0,
-        const std::vector<int>& keyAnswers = {}, const std::vector<int>& challengerAnswers = {})
+        const std::vector<int>& keyAnswers = {}, const std::vector<int>& challengerAnswers = {},
+        const UpsertClassCap& classCap = {})
     {
         std::vector<CombatUpsertPick> picks;
         if (!(margin >= 0.0) || !std::isfinite(margin)) return picks;   // off
@@ -474,31 +557,66 @@ namespace Huginn::Core
         std::stable_sort(order.begin(), order.end(),
             [&challengers](std::size_t a, std::size_t b) { return challengers[a] > challengers[b]; });
         // The covered keys rank before any lead; among them, the lower key.
-        // Then the challenger the ranking wants most, then the wider lead.
-        auto before = [&challengers](const CombatUpsertPick& a, const CombatUpsertPick& b) {
+        // Then the challenger the ranking wants most (after the cap), then
+        // the wider lead.
+        auto before = [](const CombatUpsertPick& a, const CombatUpsertPick& b) {
             if (a.covered != b.covered) return a.covered;
             if (a.covered) return false;
-            const SlotScore sa = challengers[a.challenger];
-            const SlotScore sb = challengers[b.challenger];
-            if (sa != sb) return sa > sb;
+            if (a.score != b.score) return a.score > b.score;
             return a.lead > b.lead;
         };
         const bool spaced = requiredLead > 0.0 && std::isfinite(requiredLead);
         std::vector<int> answersNow(keyAnswers);
         if (answersNow.size() < keys.size()) answersNow.resize(keys.size(), kNoAnswer);
+        // The class cap's view of the page, moved on by each pick.
+        const bool capOn = classCap.Active();
+        std::vector<int> classesNow(classCap.keyClasses);
+        std::vector<SlotScore> scoresNow(classCap.keyScores);
+        if (capOn) {
+            if (classesNow.size() < keys.size()) classesNow.resize(keys.size(), -1);
+            if (scoresNow.size() < keys.size()) scoresNow.resize(keys.size(), kUnrankedScore);
+        }
+        const auto classOf = [&classCap](std::size_t c) {
+            return c < classCap.challengerClasses.size() ? classCap.challengerClasses[c] : -1;
+        };
         std::vector<bool> keyTaken(keys.size(), false);
         std::vector<bool> challengerTaken(challengers.size(), false);
+        struct Capped
+        {
+            std::size_t c;
+            SlotScore term;
+            SlotScore score;
+        };
+        std::vector<Capped> asked;
+        asked.reserve(order.size());
         while (picks.size() < maxPicks) {
             std::optional<CombatUpsertPick> best;
             for (std::size_t k = 0; k < keys.size(); ++k) {
                 if (keyTaken[k] || !keys[k] || k >= fits.size()) continue;
                 const auto& key = *keys[k];
+                const SlotScore keyTerm = capOn ? UpsertHolderCap(classCap, classesNow, scoresNow, k) : 0.0;
+                const SlotScore keyScore = key.score + keyTerm;
+                const bool shutOut = !key.covered && std::isfinite(key.score) && keyTerm == kUnrankedScore;
+                // This key's fitting challengers in the order of their
+                // capped score (the raw order when the cap is off: stable).
+                asked.clear();
                 for (const std::size_t c : order) {
                     if (challengerTaken[c] || c >= fits[k].size() || !fits[k][c]) continue;
+                    const SlotScore term = capOn ? UpsertChallengerCap(classCap, classesNow, k, classOf(c)) : 0.0;
+                    asked.push_back({ c, term, challengers[c] + term });
+                }
+                if (capOn) {
+                    std::stable_sort(asked.begin(), asked.end(),
+                        [](const Capped& a, const Capped& b) { return a.score > b.score; });
+                }
+                for (const auto& [c, term, score] : asked) {
+                    // A capped score of -inf (a discount of 0) never takes a
+                    // key, and every one after it is -inf too.
+                    if (!std::isfinite(score)) break;
                     // The best fitting challenger: a lower score cannot clear
                     // a lead the best one missed.
-                    if (!key.covered && !CombatUpsertBeats(challengers[c], key.score, margin)) break;
-                    const CombatUpsertPick pick{ k, c, challengers[c] - key.score, key.covered };
+                    if (!key.covered && !shutOut && !CombatUpsertBeats(score, keyScore, margin)) break;
+                    const CombatUpsertPick pick{ k, c, score - keyScore, key.covered, score, term, keyTerm };
                     if (spaced && (pick.covered || pick.lead < requiredLead)) break;
                     // Its answer is on another key: the next one down may
                     // answer something else and still clear the line.
@@ -513,6 +631,10 @@ namespace Huginn::Core
             challengerTaken[best->challenger] = true;
             answersNow[best->key] = best->challenger < challengerAnswers.size()
                 ? challengerAnswers[best->challenger] : kNoAnswer;
+            if (capOn) {
+                classesNow[best->key] = classOf(best->challenger);
+                scoresNow[best->key] = challengers[best->challenger];
+            }
             picks.push_back(*best);
         }
         return picks;
