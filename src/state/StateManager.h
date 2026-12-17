@@ -107,6 +107,13 @@ namespace Huginn::State
       // PlayerActorState at 10 Hz and without StateManager learning what a
       // SlotAllocator is -- the same shape the inventory delta scan already uses
       // for the same reason.
+      /// 0.24.71: the weapon's poison coat changed (PlayerActorState::weaponCoat):
+      /// a poison applied, its charges run out, or a weapon with another coat
+      /// drawn. Not a GameState hash dimension either, so the update loop forces
+      /// one run, as for the ammo count.
+      [[nodiscard]] bool ConsumeWeaponCoatChanged() noexcept {
+         return m_weaponCoatChanged.exchange(false, std::memory_order_acq_rel);
+      }
       [[nodiscard]] bool ConsumeAmmoCountChanged() noexcept {
          return m_ammoCountChanged.exchange(false, std::memory_order_acq_rel);
       }
@@ -459,6 +466,7 @@ namespace Huginn::State
       // Used by UpdateLoop to skip expensive pipeline when state is stable
       std::atomic<bool> m_lastUpdateChanged{true};  // Default true to run pipeline on first update
       std::atomic<bool> m_ammoCountChanged{false};  // See ConsumeAmmoCountChanged
+      std::atomic<bool> m_weaponCoatChanged{false};  // See ConsumeWeaponCoatChanged (0.24.71)
 
       // Published combat flag (set in PollPlayerPosition)
       std::atomic<bool> m_isInCombat{false};

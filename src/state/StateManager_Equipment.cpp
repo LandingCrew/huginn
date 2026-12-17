@@ -11,6 +11,7 @@
 #include "StateConstants.h"
 #include "../Profiling.h"
 #include "../core/WeaponLoadout.h"
+#include "../core/WeaponCoat.h"       // pure: the poison on the weapon a poison goes on (0.24.71)
 #include "../util/InventoryUtil.h"
 #include "DropAheadProbe.h"   // GameSeconds: the hand charge's settle clock
 
@@ -39,6 +40,7 @@ namespace Huginn::State
       m_playerState.hasSpellEquipped = false;
       m_playerState.hasTorchEquipped = false;
       m_playerState.equippedTorchFormID = 0;
+      m_playerState.weaponCoat = 0;
       return false;
       }
 
@@ -159,6 +161,30 @@ namespace Huginn::State
         newLeftHandSpell = leftHand->GetFormID();
         newHasSpellEquipped = true;
       }
+      }
+
+      // 0.24.71: the poison on the weapon a new poison would go on
+      // (core/WeaponCoat.h): the right hand's weapon, else the left's. The coat
+      // is read from the hand's worn stack (Util::WornPoison), only for a
+      // weapon that takes poison; the left one only when the right takes none.
+      RE::FormID newWeaponCoat = 0;
+      {
+      const auto handOf = [player](RE::TESForm* obj, bool left, bool readCoat) {
+        Core::WeaponCoat::Hand h;
+        auto* w = obj ? obj->As<RE::TESObjectWEAP>() : nullptr;
+        if (!w) return h;
+        h.weapon = w->GetFormID();
+        h.staff = w->GetWeaponType() == RE::WEAPON_TYPE::kStaff;
+        if (readCoat && !h.staff) {
+           const auto coat = Util::WornPoison(player, left);
+           h.poison = coat.poison;
+           h.charges = coat.charges;
+        }
+        return h;
+      };
+      const auto coatRight = handOf(rightHand, false, true);
+      const auto coatLeft = handOf(leftHand, true, !Core::WeaponCoat::TakesPoison(coatRight));
+      newWeaponCoat = Core::WeaponCoat::TargetCoat(coatRight, coatLeft);
       }
 
       // Weapon charge via Actor Values (v0.12.x: replaces unreliable ExtraCharge traversal)
@@ -282,9 +308,18 @@ namespace Huginn::State
       std::int32_t prevArrowCount = 0;
       std::int32_t prevBoltCount = 0;
       bool returnChanged = false;
+      bool coatChanged = false;
+      RE::FormID prevWeaponCoat = 0;
       {
       std::unique_lock lock(m_playerMutex);
       bool changed = false;
+
+      if (m_playerState.weaponCoat != newWeaponCoat) {
+        prevWeaponCoat = m_playerState.weaponCoat;
+        m_playerState.weaponCoat = newWeaponCoat;
+        coatChanged = true;
+        changed = true;
+      }
 
       if (m_playerState.hasEnchantedWeapon != newHasEnchantedWeapon) {
         m_playerState.hasEnchantedWeapon = newHasEnchantedWeapon;
@@ -408,6 +443,19 @@ namespace Huginn::State
       if (boltCountChanged) {
         logger::debug("[StateManager] bolts {} -> {}"sv, prevBoltCount, newBoltCount);
       }
+      }
+
+      // 0.24.71: the weapon's poison coat, transitions only (a poison put on,
+      // its charges run out, a weapon with another coat drawn).
+      if (coatChanged) {
+      m_weaponCoatChanged.store(true, std::memory_order_release);
+      const auto nameOf = [](RE::FormID id) -> std::string {
+        if (!id) return "none";
+        const auto* form = RE::TESForm::LookupByID(id);
+        return std::format("{:08X} '{}'", id, form ? form->GetName() : "?");
+      };
+      logger::info("[StateManager] Weapon coat: {} -> {} (other poisons {})"sv, nameOf(prevWeaponCoat),
+         nameOf(newWeaponCoat), newWeaponCoat ? "filtered: weapon_poisoned" : "offered");
       }
 
       return returnChanged;  // Stage 3b: Return change detection flag

@@ -91,7 +91,7 @@ availability, equipped, cooldown and source-specific gates still apply.
 | Variant | Availability/equipped | Full vitals | Other checks |
 |---|---|---|---|
 | Spell | Magicka policy; currently equipped spell | Health, magicka | Favourite, ally and lock gates; invisibility, muffle, armour, summon limit, warming; own active resist effects |
-| Item | Positive count | Health, magicka, stamina; food exempt | Potion resist overlap, waterbreathing, invisibility |
+| Item | Positive count | Health, magicka, stamina; food exempt | A poison while the weapon carries another (`weapon_poisoned`); potion resist overlap, waterbreathing, invisibility |
 | Scroll | Positive count | Health | Ally and lock gates; invisibility, muffle |
 | Weapon/staff | No global equipped or count rejection | None | Favourite suppression; staff lock reach |
 | Ammo | Positive count; not equipped | None | None in visitor |
@@ -179,6 +179,23 @@ through as its blocking effect approaches expiry. Invisibility, muffle,
 armour, warming and waterbreathing use the blocking effects' remaining time;
 a constant blocker does not expire. At the summon limit, the oldest commanded
 summon's timer is the relevant one. Resists use their own potion/spell timers.
+
+### The weapon's coat
+
+Since 0.24.71 a poison is dropped as `weapon_poisoned` while the weapon it
+would go on carries another poison with charges left
+([`core/WeaponCoat.h`](../../src/core/WeaponCoat.h)). That weapon is the right
+hand's, or the left hand's when the right holds none; a staff takes no poison.
+The coat's own poison is kept, ready for the reapply when the charges run out;
+then every poison is back. A second poison on a coated weapon only replaces
+the first. Without it, five poisons took keys in the 30 s after an Oil of
+Frost went on (2026-12-16) and all eight keys showed a poison or an oil. The
+coat (`ExtraPoison` on the hand's worn stack, which the inventory shows) is
+read by the equipment poll (`PlayerActorState::weaponCoat`); a change forces
+one pipeline run, as the ammo count does, and logs one
+`[StateManager] Weapon coat:` line. It runs with the active-buff filters
+(`bFilterActiveBuffs`), is counted with them, and frees a combat-locked key
+(`FreesCombatKey`). There is no refresh window: charges, not time, end a coat.
 
 `ActorBuffs::refreshDue` tracks the refresh blocks and participates in the
 inner skip signature. This does not guarantee that every change to a buff or

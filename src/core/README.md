@@ -169,6 +169,10 @@ hold: which are in hand, whether a piece beats what is worn), `HardGates.h`
 GateGear (when a piece is offered) and `GearPutBack.h` (what skill gear took
 off, offered back). `SkillGearTests.cpp`.
 
+The weapon's coat (0.24.71): `WeaponCoat.h` (the weapon a poison goes on, its
+coat, and the weapon_poisoned filter's rule: every other poison dropped while
+it has charges, its own kept for the reapply). `WeaponCoatTests.cpp`.
+
 The effect catalog's late entries (0.23.41): `LateCatalog.h` (which held forms
 the catalog maps after its build -- player-made potions, spells no tome
 teaches -- and the per-load entry table).

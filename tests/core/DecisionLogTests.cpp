@@ -17,7 +17,9 @@
 // lm, um, the D2 shadow's amu..bk, a context's "old", a pick's "rid" -- and
 // wrote version 4; synthetic_v3_0.24.63.jsonl: 23 filters, before 0.24.64
 // appended skill_not_in_hand; synthetic_v3_0.24.64.jsonl: 250 columns and 8
-// cross-features, before 0.24.65 added skill_matches_hand), so the readers
+// cross-features, before 0.24.65 added skill_matches_hand;
+// synthetic_v3_0.24.70.jsonl: 24 filters, before 0.24.71 appended
+// weapon_poisoned), so the readers
 // keep reading it.
 
 #include "core/DecisionLog.h"
