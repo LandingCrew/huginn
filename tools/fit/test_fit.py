@@ -9,6 +9,7 @@ The synthetic logs come from the encoder in tools/replay/test_replay_v3.py
 Run:  python tools/fit/test_fit.py     (exit 0 = pass; needs numpy)
 """
 import contextlib
+import csv
 import importlib.util
 import io
 import json
@@ -218,6 +219,8 @@ class Loader(TempWork):
         self.assertEqual(len(D['sources']), 2)
         self.assertEqual(len(D['ctxs']), 6)                       # two contexts per launch
         self.assertEqual(v3load.load(f2)['decs'][0]['out'], 'wheel')   # one path still works
+        # each head keeps its cross-feature names (synth.segments_without reads them per head)
+        self.assertTrue(all(isinstance(h['cross'], list) for h in D['heads']))
 
     def test_torn_head_keeps_the_earlier_launch_contexts(self):
         # a crash mid-line, then the next launch's head appended to the torn line
@@ -1602,6 +1605,35 @@ class Export(unittest.TestCase):
         self.assertEqual(d['curves'], {'encumbrance': ['logistic', 0.9, 40.0]})
         self.assertTrue(all(x > 0 for row in d['theta_precision'] for x in row))
 
+    def test_synthetic_decisions_give_b_no_precision_and_no_picks(self):
+        # synth.py's decisions read and train no b (BOFF) and are not the player's picks (SYN)
+        S = with_learner(synth_S(600, seed=7))
+        n = len(S['Y'])
+        syn = np.zeros(n, dtype=bool)
+        syn[::3] = True
+        boff = np.zeros(S['CAPID'].shape, dtype=bool)
+        boff[syn] = S['MASK'][syn]
+        S2 = with_synthetic(S, syn, boff=boff)
+        Sv, M, p, f, it = export.fit_all(S2, SYN_OBV, {'outside': False}, maxiter=150)
+        bp = export.item_precision(M, Sv, p)
+        Fm, _ = fitlib.row_features(Sv, M.feat_spec)
+        P = M.loss(Sv, p, Fm, prior=False)[3][:, :Sv['ITEM'].shape[1]]
+        w = np.where(Sv['MASK'] & ~boff, P * (1 - P), 0.0)
+        want = np.bincount(Sv['ITEM'].ravel(), weights=w.ravel(), minlength=M.nitems)[:M.nitems] + 1.0 / M.sig_b ** 2
+        np.testing.assert_allclose(bp, want, rtol=1e-12)
+        w_all = np.where(Sv['MASK'], P * (1 - P), 0.0)
+        before = np.bincount(Sv['ITEM'].ravel(), weights=w_all.ravel(), minlength=M.nitems)[:M.nitems] + 1.0 / M.sig_b ** 2
+        self.assertTrue((bp < before).all())                         # the synthetic rows counted before
+        np.testing.assert_array_equal(export.real_picks(S2), np.where((S2['Y'] >= 0) & ~syn)[0])
+        _, _, grading = export.check_spec({'outside': False})
+        d = export.document(S2, Sv, M, p, 'spec', grading, False, SYN_FORMS, {'encumbrance': ('logistic', 0.9, 40)},
+                            {'char': 'x'}, log=lambda m: None)
+        by = {(it['plugin'], it['local']): it for it in d['items']}
+        self.assertEqual(by[('Skyrim.esm', '03EAE3')]['picks'], int(((S2['Y'] == 0) & ~syn).sum()))
+        # a missed opportunity is no pick either
+        S3 = dict(S2, MISSED=np.arange(n) % 5 == 1)
+        self.assertFalse(set(export.real_picks(S3)) & set(np.where(S3['MISSED'])[0]))
+
     def test_kind_mismatch_is_dropped(self):
         *_, d, _ = self.doc({'outside': False}, log_kinds={'0001397D': 'Ammo'})
         self.assertEqual(d['items_dropped'].get('kind differs from the form map'), 1)
@@ -1929,6 +1961,7 @@ class ExportMain(TempWork):
         self.assertEqual(bootstrap.validate(written), [])
         self.assertEqual(written['model']['spec'], 'theta + b + recent_<family>')
         self.assertEqual(written['source']['char'], CHAR_A)
+        self.assertIn(' (and 0 synthetic), ', out)                     # no synth.pkl: every decision real
         self.assertEqual({(i['plugin'], i['local']) for i in written['items']},
                          {('Skyrim.esm', '03EAE3'), ('Skyrim.esm', '012EB7'), ('Skyrim.esm', '01397D'),
                           ('Skyrim.esm', '03EAE5'), ('Skyrim.esm', '099999')})
@@ -2032,12 +2065,665 @@ class CurveMain(TempWork):
             self.quiet(curve.main, ['--need', 'no_such_need', '--rounds', '1'])
 
 
+# ---------------------------------------------------------------------------
+# synthetic decisions (synth.py; tools/fit/test_synth.py tests the generator)
+# ---------------------------------------------------------------------------
+def with_synthetic(S, syn, w=None, boff=None):
+    """S with the arrays build() adds when synthetic decisions are merged: W (w, default 1), SYN
+    (the bool mask syn) and BOFF (default: no row)."""
+    out = dict(S)
+    out['SYN'] = np.asarray(syn, dtype=bool)
+    out['W'] = np.ones(len(S['Y'])) if w is None else np.asarray(w, dtype=float)
+    out['BOFF'] = np.zeros(S['CAPID'].shape, dtype=bool) if boff is None else boff
+    return out
+
+
+def without(S, keep):
+    """The real-only dataset build() would give: the decisions of keep, the launches renumbered
+    over the ones left, no synthetic arrays."""
+    out = fitlib.subset(S, np.where(keep)[0])
+    for k in ('W', 'SYN', 'BOFF'):
+        out.pop(k, None)
+    ls = np.unique(out['LA'])
+    out['launches'] = [S['launches'][l] for l in ls]
+    out['LA'] = np.searchsorted(ls, out['LA']).astype(np.int32)
+    return out
+
+
+class SyntheticDecisions(TempWork):
+    """fitlib with synthetic decisions merged (synth.py): unchanged without them; with them, each
+    decision's log-likelihood times its weight, no outside option and no b gradient for them, b
+    read as 0 on the inserted rows, and never evaluated (folds, online chunks, A*'s temperature,
+    the metrics)."""
+
+    def real_log(self):
+        text = ''.join(session(f'2026101{i}-100000', CHAR_A, '0.23.50 (abc)', minute=i) for i in range(1, 6))
+        self.quiet(v3load.main, [str(self.write('v3.jsonl', text))])
+        os.environ.pop('HUGINN_FIT_SYNTH', None)
+        return common.load()
+
+    def test_without_synthetic_nothing_changes(self):
+        """No synthetic input: build() adds no key (so the data key is the same), and the weighted
+        code path with unit weights and nothing synthetic gives bit-identical numbers."""
+        D = self.real_log()
+        for three in (False, True):
+            S = fitlib.build(D, include_nothing=three)
+            for k in ('W', 'SYN', 'BOFF'):
+                self.assertNotIn(k, S)
+            self.assertNotIn('synthetic', S['meta'][0])
+            S1 = with_synthetic(S, np.zeros(len(S['Y']), dtype=bool))
+            obv = fitlib.obvious_pairs(S['needs'], S['cols'])
+            M = fitlib.Model(S, obvious=obv, feat_spec=('learn_live',))
+            Fm, _ = fitlib.row_features(S, M.feat_spec)
+            p = M.init() + np.random.default_rng(5).normal(0, 0.1, M.P)
+            f0, g0, l0, P0 = M.loss(S, p, Fm)
+            f1, g1, l1, P1 = M.loss(S1, p, Fm)
+            self.assertEqual(f0, f1)
+            self.assertTrue(np.array_equal(g0, g1) and np.array_equal(l0, l1) and np.array_equal(P0, P1))
+            self.assertTrue(np.array_equal(M.info(S, p, Fm), M.info(S1, p, Fm)))
+            self.assertTrue(np.array_equal(fitlib.launch_folds(S, 2, 1), fitlib.launch_folds(S1, 2, 1)))
+            self.assertEqual([(a.tolist(), b.tolist()) for a, b in fitlib.online_chunks(S, 2, 1)],
+                             [(a.tolist(), b.tolist()) for a, b in fitlib.online_chunks(S1, 2, 1)])
+            self.assertEqual(fitlib.evaluate(M, S, p), fitlib.evaluate(M, S1, p))
+            z = fitlib.astar_scores(S)[1]
+            idx = np.arange(len(S['Y']))
+            self.assertEqual(fitlib.page_temperature(S, z, idx), fitlib.page_temperature(S1, z, idx))
+
+    def test_weighted_likelihood_and_gradient(self):
+        S = synth_S(240, per_launch=30, nothing=0.2, seed=4)
+        rng = np.random.default_rng(1)
+        syn = rng.random(240) < 0.3
+        syn &= S['Y'] >= 0                         # a synthetic decision is a pick
+        w = np.where(syn, rng.uniform(0.1, 2.0, 240), 1.0)
+        boff = np.repeat(syn[:, None], S['CAPID'].shape[1], axis=1)    # as build(): every row of a synthetic decision
+        Sw = with_synthetic(S, syn, w, boff)
+        M = fitlib.Model(S, obvious=SYN_OBV)
+        p = M.init() + rng.normal(0, 0.2, M.P)
+        f, g, logp, P = M.loss(Sw, p, None, prior=False)
+        # the likelihood: w times each decision's log-probability, synthetic ones without u0
+        s, logit, u0 = M.scores(Sw, p)
+        self.assertTrue(np.isneginf(u0[syn]).all() and np.isfinite(u0[~syn]).all())
+        ref = 0.0
+        for d in range(240):
+            full = np.append(logit[d], u0[d])
+            y = S['Y'][d] if S['Y'][d] >= 0 else len(logit[d])
+            m = full[np.isfinite(full)].max()
+            ref += w[d] * (full[y] - m - np.log(np.exp(full - m).sum()))
+        self.assertAlmostEqual(f, -ref, places=8)
+        # a synthetic decision reads no b
+        q = M.unpack(p)
+        b_read = s - fitlib.Model(S, obvious=SYN_OBV, item=False).scores(Sw, np.delete(p, range(*M.off['b'])))[0]
+        self.assertTrue(np.allclose(b_read[boff], 0.0))
+        self.assertTrue(np.allclose(b_read[~boff], q['b'][S['ITEM'][~boff]]))
+        # b moves only on real decisions
+        a, b = M.off['b']
+        gb_all = M.loss(Sw, p, None, prior=False)[1][a:b]
+        gb_real = M.loss(fitlib.subset(Sw, np.where(~syn)[0]), p, None, prior=False)[1][a:b]
+        self.assertTrue(np.allclose(gb_all, gb_real))
+        # the analytic gradient against finite differences, prior on
+        fun = lambda x: M.loss(Sw, x, None)[0]
+        _, gp, _, _ = M.loss(Sw, p, None)
+        for i in range(M.P):
+            e = np.zeros(M.P); e[i] = 1e-6
+            self.assertAlmostEqual((fun(p + e) - fun(p - e)) / 2e-6, gp[i], delta=1e-4 * max(1.0, abs(gp[i])))
+
+    def test_trained_on_never_evaluated(self):
+        S = synth_S(300, per_launch=30, nothing=0.2, seed=6)
+        rng = np.random.default_rng(2)
+        syn = (rng.random(300) < 0.25) & (S['Y'] >= 0)
+        syn[S['LA'] == 4] = True                   # a launch of synthetic decisions only (another character)
+        Sw = with_synthetic(S, syn, np.where(syn, 0.5, 1.0))
+        Sr = without(S, ~syn)
+        # folds: the real data's, the synthetic-only launch in every training set (-1)
+        fw, fr = fitlib.launch_folds(Sw, 3, 1), fitlib.launch_folds(Sr, 3, 1)
+        self.assertEqual(fw[4], -1)
+        self.assertEqual(np.delete(fw, 4).tolist(), fr.tolist())
+        # online chunks: the real data's test chunks; synthetic decisions only ever trained on
+        real_ix = np.where(~syn)[0]
+        cw = list(fitlib.online_chunks(Sw, every=4, min_train=20))
+        cr = list(fitlib.online_chunks(Sr, every=4, min_train=20))
+        self.assertEqual([real_ix[te].tolist() for _, te in cr], [te.tolist() for _, te in cw])
+        for tr, te in cw:
+            self.assertFalse(syn[te].any())
+            self.assertTrue((tr < te[0]).all())
+        self.assertTrue(syn[np.concatenate([tr for tr, _ in cw])].any())
+        # CV: synthetic decisions get stubs, real ones results; the synthetic-only launch trains every fold
+        FOLD = fw[Sw['LA']]
+        res = fitlib.cv_results(Sw, SYN_OBV, {'outside': False}, FOLD, maxiter=20)
+        for i, r in enumerate(res):
+            if syn[i]:
+                self.assertIsNone(r['logp'])
+                self.assertNotIn('full_hit8', r)
+            elif S['Y'][i] >= 0:
+                self.assertIn('full_hit8', r)
+        # A*: the temperature of the real decisions, no metric for the synthetic ones
+        z = fitlib.astar_scores(Sw)[1]
+        self.assertEqual(fitlib.page_temperature(Sw, z, np.arange(300)),
+                         fitlib.page_temperature(Sr, fitlib.astar_scores(Sr)[1], np.arange(len(Sr['Y']))))
+        ast, betas = fitlib.astar_results(Sw, FOLD)
+        self.assertNotIn(-1, betas)
+        self.assertTrue(all(r.get('synthetic') for r, s in zip(ast, syn) if s))
+        self.assertEqual(fitlib.level(ast, 'all picks hit@8')[3], int(((S['Y'] >= 0) & ~syn).sum()))
+
+
+@contextlib.contextmanager
+def bounds_env(value):
+    """HUGINN_FIT_BOUNDS set to value (None = unset) for the block."""
+    old = os.environ.get('HUGINN_FIT_BOUNDS')
+    if value is None:
+        os.environ.pop('HUGINN_FIT_BOUNDS', None)
+    else:
+        os.environ['HUGINN_FIT_BOUNDS'] = value
+    try:
+        yield
+    finally:
+        if old is None:
+            os.environ.pop('HUGINN_FIT_BOUNDS', None)
+        else:
+            os.environ['HUGINN_FIT_BOUNDS'] = old
+
+
+BUFF_NEEDS = ['in_combat', 'combat_onset', 'loadout_destruction']
+BUFF_COLS = ['fortify_skill', 'fortify_skill_destruction', 'restore_health']
+# the truth the choices follow: in_combat lifts the family column (+2.5, what the bounds forbid)
+# and pushes the specific one down (-2.5, below its bound); loadout_destruction lifts the specific
+# column; combat_onset x restore_health (no bound) is negative
+BUFF_TRUE = np.array([[2.5, -2.5, 0.0], [0.0, 0.0, -1.5], [0.0, 2.0, 0.0]])
+
+
+def buff_S(n=700, seed=21, rec=False):
+    """synth_S's shape with buff columns: needs in_combat, combat_onset, loadout_destruction
+    (uniform, independent) and columns fortify_skill (the family), fortify_skill_destruction and
+    restore_health; the choices follow BUFF_TRUE, b SYN_B and kappa 1. SYN_OBV's pairs are then
+    in_combat x the family (+1: pinned by bounds.csv), combat_onset x the specific column and
+    loadout_destruction x restore_health."""
+    S = synth_S(n, seed=seed, rec=rec)
+    rng = np.random.default_rng(seed + 1)
+    N = rng.uniform(0, 1, (n, 3))
+    caps = np.array([[1.0, 1.0, 0], [0.6, 0, 0.5], [0, 0, 0.8], [0, 0, 0], [0.5, 0.5, 0.3], [0, 0, 0.4]])
+    s = N @ BUFF_TRUE @ caps.T + SYN_B[None, :]
+    logit = s - S['INHA']
+    P = np.exp(logit - logit.max(1, keepdims=True))
+    P /= P.sum(1, keepdims=True)
+    Y = np.array([rng.choice(len(caps), p=p) for p in P], dtype=np.int32)
+    OUT = np.array(['key' if S['INHA'][d, y] == 0 else 'menu' for d, y in enumerate(Y)], dtype=object)
+    out = dict(S, N=N, Y=Y, OUT=OUT, CapMat=np.vstack([caps, np.zeros((1, 3))]), needs=list(BUFF_NEEDS),
+               cols=list(BUFF_COLS), IN=np.full((n, 3), np.nan))
+    if rec:                                   # a recent_<family> the columns name
+        out['recency_names'] = ['recent_restore_health@5s', 'recent_restore_health@30s']
+    return out
+
+
+class Bounds(TempWork):
+    """The weight bounds (bounds.csv, 2026-12-06): buff family columns pinned at 0, buff weights
+    >= 0; projected L-BFGS; on by default only with synthetic decisions merged; off = unchanged."""
+
+    def test_the_shipped_table(self):
+        rules = fitlib.read_bounds()
+        self.assertTrue(rules)
+        needs = ['in_combat', 'combat_onset@0.23.51', 'recent_kind_potion@5s']
+        cols = ['fortify_skill', 'fortify_combat', 'fortify_vital', 'regen', 'fortify_skill_destruction',
+                'fortify_combat_unarmed', 'fortify_vital_health', 'regen_magicka', 'skill_matches_hand',
+                'weaken_regen_health', 'resist_fire', 'restore_health', 'fortify_skill~strength',
+                'fortify_skill_archery~strength', 'damage_health_poison']
+        lo, hi = fitlib.theta_bounds(needs, cols, rules, K=4)           # + the bias need
+        C = {c: j for j, c in enumerate(cols)}
+        th = [0, 1, 3]                                                  # the theta rows; row 2 is a recency row
+        self.assertTrue(np.isneginf(lo[2]).all() and np.isposinf(hi[2]).all())      # never bounded
+        lo, hi = lo[th], hi[th]
+        for c in ('fortify_skill', 'fortify_combat', 'fortify_vital', 'fortify_skill~strength'):
+            self.assertTrue((lo[:, C[c]] == 0).all() and (hi[:, C[c]] == 0).all(), c)   # pinned, every row
+        for c in ('regen', 'fortify_skill_destruction', 'fortify_combat_unarmed', 'fortify_vital_health',
+                  'regen_magicka', 'skill_matches_hand', 'fortify_skill_archery~strength'):
+            self.assertTrue((lo[:, C[c]] == 0).all() and np.isposinf(hi[:, C[c]]).all(), c)
+        for c in ('weaken_regen_health', 'resist_fire', 'restore_health', 'damage_health_poison'):
+            self.assertTrue(np.isneginf(lo[:, C[c]]).all() and np.isposinf(hi[:, C[c]]).all(), c)
+
+    def test_recent_rows_never_bounded(self):
+        """2026-12-07: a recency row is free whatever the glob ('*' or one naming it), its split
+        copies too; the theta rows beside it are bounded."""
+        needs = ['in_combat', 'recent_fortify_skill@5s', 'recent_fortify_skill@30s', 'recent_restore']
+        for rules in (fitlib.read_bounds(), (('recent_*', 'x', 0.0, 0.0), ('*', 'x', -1.0, 1.0))):
+            cols = ['fortify_skill', 'fortify_skill_destruction', 'x']
+            lo, hi = fitlib.theta_bounds(needs, cols, rules, K=5)      # + the bias need
+            self.assertTrue(np.isneginf(lo[1:4]).all() and np.isposinf(hi[1:4]).all())
+            self.assertTrue(np.isfinite(lo[0]).any() and np.isfinite(lo[4]).any())
+        # no need of needs.csv is named like a recency row
+        with open(fitlib.EFFECTS_CSV.with_name('needs.csv'), encoding='utf-8', newline='') as f:
+            ids = [r['id'] for r in csv.DictReader(f)]
+        self.assertTrue(ids)
+        self.assertFalse([n for n in ids if n.startswith(fitlib.RECENT_ROW)])
+        # the shipped table's comment row says so, and reads as no rule
+        with open(fitlib.BOUNDS_CSV, encoding='utf-8', newline='') as f:
+            self.assertTrue(any(r['need'].startswith('#') and 'recent_' in r['need'] for r in csv.DictReader(f)))
+        self.assertFalse([r for r in fitlib.read_bounds() if r[0].startswith('#')])
+
+    def test_table_rules(self):
+        lo, hi = fitlib.theta_bounds(['a', 'b'], ['x', 'y'], (('*', 'x', 0.0, 5.0), ('a', 'x', -1.0, 2.0)))
+        self.assertEqual(lo[:, 0].tolist(), [0.0, 0.0])                # the tightest bounds, in any order
+        self.assertEqual(hi[:, 0].tolist(), [2.0, 5.0])
+        self.assertTrue(np.isneginf(lo[:, 1]).all())
+        with self.assertRaisesRegex(ValueError, 'contradict'):
+            fitlib.theta_bounds(['a'], ['x'], (('*', 'x', 1.0, 2.0), ('a', 'x', 3.0, 4.0)))
+        for body in ('a,x,2,1,\n', 'a,x,,,\n', 'a,,0,,\n', 'a,x,nan,,\n'):
+            p = self.write('b.csv', 'need,column,lower,upper,why\n' + body)
+            with self.assertRaises(ValueError, msg=body):
+                fitlib.read_bounds.__wrapped__(p)
+        p = self.write('ok.csv', 'need,column,lower,upper,why\n# a comment,,,,\n*,x,0,,"why, with a comma"\n')
+        self.assertEqual(fitlib.read_bounds.__wrapped__(p), (('*', 'x', 0.0, math.inf),))
+
+    def test_switch(self):
+        S = buff_S(60)
+        Sw = with_synthetic(S, np.zeros(60, dtype=bool))
+        with bounds_env(None):
+            self.assertIsNone(fitlib.Model(S, obvious=SYN_OBV).lo)          # auto, no synthetic data: off
+            self.assertIsNotNone(fitlib.Model(Sw, obvious=SYN_OBV).lo)      # auto, synthetic data: on
+            self.assertIsNotNone(fitlib.Model(S, obvious=SYN_OBV, bounds=True).lo)
+            self.assertIsNone(fitlib.Model(Sw, obvious=SYN_OBV, bounds=False).lo)
+        with bounds_env('on'):
+            self.assertIsNotNone(fitlib.Model(S, obvious=SYN_OBV).lo)
+        with bounds_env('off'):
+            self.assertIsNone(fitlib.Model(Sw, obvious=SYN_OBV).lo)
+            self.assertIsNone(fitlib.Model(Sw, obvious=SYN_OBV).box())
+        with bounds_env('maybe'), self.assertRaises(ValueError):
+            fitlib.Model(S, obvious=SYN_OBV)
+        # columns no rule names: on, but nothing bounded, so nothing differs
+        with bounds_env('on'):
+            M = fitlib.Model(synth_S(60), obvious=SYN_OBV)
+            self.assertIsNone(M.lo)
+            self.assertIsNone(M.box())
+
+    def test_prior_consistent(self):
+        obv = dict(SYN_OBV)
+        obv[(2, 1)] = -1.0                                             # a negative prior on a bounded weight
+        M = fitlib.Model(buff_S(60), obvious=obv, bounds=True)
+        self.assertEqual(M.theta0[0, 0], 0.0)                          # the pinned family pair: centre 0 ...
+        self.assertAlmostEqual(M.sig[0, 0], M.sig_dense)               # ... and withdrawn
+        self.assertTrue(M.fixed[:, 0].all())
+        self.assertEqual(M.theta0[2, 1], 0.0)                          # clipped to its lower bound
+        self.assertEqual(M.theta0[1, 1], 1.0)                          # in its bounds: kept
+        self.assertEqual(M.theta0[2, 2], 1.0)                          # unbounded column: kept
+        self.assertFalse(M.fixed[:, 1:].any())
+        lb, ub = M.box()
+        p0 = M.init()
+        self.assertTrue((p0 >= lb).all() and (p0 <= ub).all())
+
+    def test_bounds_hold_after_a_fit(self):
+        S = buff_S()
+        free = fitlib.Model(S, obvious=SYN_OBV, bounds=False)
+        th_free = free.unpack(fitlib.fit(free, S, maxiter=300))['theta']
+        self.assertGreater(th_free[0, 0], 0.5)                         # the data want the family weight ...
+        self.assertLess(th_free[0, 1], -0.5)                           # ... and a negative buff weight
+        M = fitlib.Model(S, obvious=SYN_OBV, bounds=True)
+        p = fitlib.fit(M, S, maxiter=300)
+        th = M.unpack(p)['theta']
+        self.assertTrue((th[:, 0] == 0.0).all())                       # pinned: exactly 0
+        self.assertGreaterEqual(th[:, 1].min(), 0.0)                   # bounded: never below
+        self.assertEqual(th[0, 1], 0.0)                                # the one the data push down sits on it
+        self.assertGreater(th[2, 1], 0.5)                              # the right one still learns
+        self.assertLess(th[1, 2], -0.05)                               # an unbounded column still goes negative
+        # a box-constrained optimum: the projected gradient is ~0
+        f, g, _, _ = M.loss(S, p)
+        lb, ub = M.box()
+        self.assertLess(np.abs(np.clip(p - g, lb, ub) - p).max(), 0.05)
+        # the posterior is no lower than a fit that ignores the bounds and is then clipped
+        pc = np.clip(fitlib.fit(free, S, maxiter=300), lb, ub)
+        self.assertLessEqual(f, M.loss(S, pc)[0] + 1e-9)
+        s = M.bounds_summary(p)
+        self.assertEqual((s['pinned'], s['lower_bounded']), (3, 3))
+        self.assertEqual(s['at_lower'], 1)
+        self.assertEqual(s['min_bounded'], 0.0)
+        # a warm start that holds a pinned weight elsewhere is put back
+        q = p.copy()
+        a, _ = M.off['theta']
+        q[a] = 3.0
+        p2, _, _ = fitlib.lbfgs(lambda x: M.loss(S, x)[:2], q, maxiter=5, bounds=M.box())
+        self.assertEqual(p2[a], 0.0)
+
+    def test_gradient_on_the_free_parameters(self):
+        S = buff_S(200)
+        rng = np.random.default_rng(3)
+        syn = rng.random(200) < 0.3
+        Sw = with_synthetic(S, syn, np.where(syn, 0.5, 1.0), np.repeat(syn[:, None], S['CAPID'].shape[1], axis=1))
+        with bounds_env(None):
+            M = fitlib.Model(Sw, obvious=SYN_OBV)
+        self.assertIsNotNone(M.lo)
+        lb, ub = M.box()
+        p = np.clip(M.init() + rng.normal(0, 0.2, M.P), lb, ub)
+        a, b = M.off['theta']
+        p[a:b] = np.where(M.fixed.ravel(), p[a:b], np.abs(p[a:b]) + 0.05)   # off the bounds (a smooth point)
+        _, g, _, _ = M.loss(Sw, p)
+        fun = lambda x: M.loss(Sw, x)[0]
+        free = M.free()
+        self.assertEqual(int((~free).sum()), 3)                        # the pinned family column only
+        for i in np.where(free)[0]:
+            e = np.zeros(M.P); e[i] = 1e-6
+            self.assertAlmostEqual((fun(p + e) - fun(p - e)) / 2e-6, g[i], delta=1e-4 * max(1.0, abs(g[i])))
+        self.assertTrue((g[~free] == 0).all())                         # held: no gradient
+
+    def test_box_optimiser_on_a_quadratic(self):
+        """lbfgs_box against the exact optimum of a box-constrained quadratic (every active set
+        tried), on random problems."""
+        rng = np.random.default_rng(0)
+        for _ in range(20):
+            n = 5
+            A = rng.normal(size=(n, n))
+            Q = A @ A.T + 0.5 * np.eye(n)
+            c = rng.normal(0, 2, n)
+            lb = np.where(rng.random(n) < 0.6, 0.0, -np.inf)
+            ub = np.where(rng.random(n) < 0.2, 0.5, np.inf)
+            ub = np.maximum(ub, lb)
+            fun = lambda x: (0.5 * x @ Q @ x - c @ x, Q @ x - c)
+            x, f, _ = fitlib.lbfgs(fun, np.zeros(n), maxiter=500, tol=1e-10, bounds=(lb, ub))
+            best = None
+            for mask in range(3 ** n):                                 # each coordinate: free, at lb, at ub
+                st = [(mask // 3 ** i) % 3 for i in range(n)]
+                fix = {i: (lb[i] if s == 1 else ub[i]) for i, s in enumerate(st) if s}
+                if any(not np.isfinite(v) for v in fix.values()):
+                    continue
+                z = np.zeros(n)
+                for i, v in fix.items():
+                    z[i] = v
+                fr = [i for i in range(n) if i not in fix]
+                if fr:
+                    z[fr] = np.linalg.solve(Q[np.ix_(fr, fr)], c[fr] - Q[np.ix_(fr, list(fix))] @ z[list(fix)])
+                if (z < lb - 1e-9).any() or (z > ub + 1e-9).any():
+                    continue
+                v = fun(z)[0]
+                if best is None or v < best[0]:
+                    best = (v, z)
+            self.assertTrue((x >= lb).all() and (x <= ub).all())
+            self.assertAlmostEqual(f, best[0], places=6)
+            np.testing.assert_allclose(x, best[1], atol=1e-4)
+
+    def test_off_changes_nothing(self):
+        """Off (auto without synthetic data, HUGINN_FIT_BOUNDS=off, bounds=False): the same numbers
+        as a model that never heard of bounds, the unbounded optimiser, the same data key."""
+        S = buff_S(300)
+        Sw = with_synthetic(S, np.zeros(300, dtype=bool))
+        with bounds_env(None):
+            M0 = fitlib.Model(S, obvious=SYN_OBV)
+            k0 = fitlib.data_key(S, SYN_OBV)
+            p0 = fitlib.fit(M0, S, maxiter=80)
+            res0 = fitlib.cv_results(S, SYN_OBV, {'outside': False}, fitlib.launch_folds(S, 3, 1)[S['LA']], maxiter=30)
+        self.assertIsNone(M0.box())
+        # the objective fit() hands lbfgs (the host loss, or the GPU's under HUGINN_FIT_GPU: compare like with like)
+        self.assertTrue(np.array_equal(p0, fitlib.lbfgs(M0.objective(S), M0.init(), maxiter=80)[0]))
+        for env, kw, SS in (('off', {}, S), ('off', {}, Sw), (None, {'bounds': False}, Sw), ('auto', {}, S)):
+            with bounds_env(env):
+                M = fitlib.Model(SS, obvious=SYN_OBV, **kw)
+                self.assertTrue(np.array_equal(M.theta0, M0.theta0) and np.array_equal(M.sig, M0.sig))
+                self.assertIsNone(M.fixed)
+                self.assertTrue(np.array_equal(fitlib.fit(M, S, maxiter=80), p0), (env, kw))
+                if SS is S and not kw:
+                    self.assertEqual(fitlib.data_key(S, SYN_OBV), k0)
+                    r = fitlib.cv_results(S, SYN_OBV, {'outside': False}, fitlib.launch_folds(S, 3, 1)[S['LA']],
+                                          maxiter=30)
+                    self.assertEqual(r, res0)
+        with bounds_env('on'):
+            self.assertNotEqual(fitlib.data_key(S, SYN_OBV), k0)       # on: another key (the caches refit)
+            self.assertFalse(np.array_equal(fitlib.fit(fitlib.Model(S, obvious=SYN_OBV), S, maxiter=80), p0))
+
+    def test_export_writes_pinned_zeros(self):
+        S = with_learner(buff_S(400, rec=True))
+        with bounds_env('on'):
+            Sv, M, p, f, it = export.fit_all(S, SYN_OBV, {'outside': False, '_with': ['recent']}, maxiter=150)
+            d = export.document(S, Sv, M, p, 'spec', 'graded', False, SYN_FORMS, {}, {'char': 'x'}, log=lambda m: None)
+        self.assertEqual(bootstrap.validate(d), [])
+        th, pr = np.array(d['theta']), np.array(d['theta_precision'])
+        self.assertTrue((th[:, 0] == 0).all())
+        # a pinned weight's precision is the dense prior's, 1 / 0.3^2 (the obvious pair in_combat x
+        # the family withdrawn to it too): the variance the game sets on load (kPinnedVar)
+        np.testing.assert_allclose(pr[:, 0], 1.0 / M.sig_dense ** 2, rtol=1e-5)   # an ordinary dense 0
+        self.assertEqual(M.sig_dense, 0.3)
+        np.testing.assert_allclose(1.0 / pr[:, 0], 0.09, rtol=1e-5)
+        # the recent rows are fitted, the family column too: free, information past the prior
+        K = len(S['needs'])
+        self.assertFalse(M.fixed[K:len(Sv['needs'])].any())
+        self.assertTrue(np.isneginf(M.lo[K:len(Sv['needs'])]).all())
+        rp = np.array([f['precision'] for f in d['recent']['features']])
+        self.assertTrue((rp[:, 0] > 1.0 / M.sig_dense ** 2 + 1e-6).any())
+        self.assertGreaterEqual(th[:, 1].min(), 0.0)
+        q = M.unpack(p)['theta']
+        np.testing.assert_allclose(th, q[:3], rtol=1e-5, atol=1e-6)
+        # the recency rows are never bounded (2026-12-07): the family column is fitted off 0
+        rt = np.array([f['theta'] for f in d['recent']['features']])
+        self.assertTrue((rt[:, 0] != 0.0).any())
+        text = bootstrap.dumps(dict(d, source=dict(d['source'], bounds=M.bounds_summary(p))))
+        self.assertEqual(json.loads(text)['source']['bounds']['pinned'], int((M.lo == M.hi).sum()))
+
+    def test_export_pinned_precision_ignores_the_spec_sig_dense(self):
+        """A spec that sets sig_dense (cv.py SENS: 'theta+b sd=1.0') still writes a pinned weight
+        with the default dense prior's precision, the variance the game resets it to on load
+        (core/WeightBounds.h kPinnedVar, generated from Model's sig_dense default)."""
+        self.assertEqual(export.PINNED_SIG, 0.3)
+        S = with_learner(buff_S(400, rec=True))
+        for sd in (1.0, 0.1):
+            with bounds_env('on'):
+                Sv, M, p, f, it = export.fit_all(S, SYN_OBV, {'outside': False, '_with': ['recent'], 'sig_dense': sd},
+                                                 maxiter=60)
+                d = export.document(S, Sv, M, p, 'spec', 'graded', False, SYN_FORMS, {}, {'char': 'x'},
+                                    log=lambda m: None)
+            self.assertEqual(bootstrap.validate(d), [])
+            self.assertEqual(M.sig_dense, sd)
+            pr = np.array(d['theta_precision'])
+            np.testing.assert_allclose(pr[:, 0], 1.0 / 0.3 ** 2, rtol=1e-5)     # pinned: the default prior
+            # a dense weight the spec's prior shapes: no information past it on an unread pair is
+            # 1 / sd^2, so the spec's sig_dense still reaches the free weights
+            self.assertFalse(np.allclose(pr[:, 2], 1.0 / 0.3 ** 2, rtol=1e-3))
+
+
+def gpu_available():
+    try:
+        import cupy
+        return cupy.cuda.runtime.getDeviceCount() > 0
+    except Exception:
+        return False
+
+
+@contextlib.contextmanager
+def gpu_env(value):
+    """HUGINN_FIT_GPU set to value for the block."""
+    old = os.environ.get('HUGINN_FIT_GPU')
+    os.environ['HUGINN_FIT_GPU'] = value
+    try:
+        yield
+    finally:
+        if old is None:
+            os.environ.pop('HUGINN_FIT_GPU', None)
+        else:
+            os.environ['HUGINN_FIT_GPU'] = old
+
+
+@unittest.skipUnless(gpu_available(), 'CuPy with a CUDA device')
+class DeviceLossMatchesHost(unittest.TestCase):
+    """fitlib.DeviceLoss (HUGINN_FIT_GPU, 2026-12-11): the loss and gradient Model.loss gives, to
+    rounding, for every model part (theta with cross-features and masked rows, b with synthetic
+    rows that read none and padding items, kappa, the outside option, row features, the bias
+    need, held weights), and the same bits on every call."""
+
+    @staticmethod
+    def rich_S(n=300, seed=4):
+        S = synth_S(n, seed=seed)
+        rng = np.random.default_rng(seed)
+        R = S['CAPID'].shape[1]
+        S['xcol'] = np.array([1])
+        S['X'] = rng.uniform(0, 1, (n, R, 1))
+        S['MASK'] = S['MASK'].copy(); S['MASK'][::7, -1] = False
+        S['Y'] = np.where(S['MASK'][np.arange(n), np.maximum(S['Y'], 0)], S['Y'], 0)
+        S['ITEM'] = S['ITEM'].copy(); S['ITEM'][::5, 0] = R          # a padding item: no b
+        syn = np.zeros(n, dtype=bool); syn[::4] = True
+        boff = np.zeros(S['CAPID'].shape, dtype=bool); boff[syn] = True
+        return with_synthetic(S, syn, w=rng.uniform(0.5, 1.5, n), boff=boff)
+
+    def check(self, M, S, Fm=None):
+        import cupy
+        dev = fitlib.DeviceLoss(cupy, M, S, Fm)
+        rng = np.random.default_rng(1)
+        for p in (M.init(), M.init() + 0.3 * rng.standard_normal(M.P)):
+            fh, gh = M.loss(S, p, Fm)[:2]
+            fd, gd = dev(p)
+            self.assertAlmostEqual(fd / fh, 1.0, places=12)
+            np.testing.assert_allclose(gd, gh, rtol=1e-10, atol=1e-10 * np.abs(gh).max())
+            fd2, gd2 = dev(p)
+            self.assertEqual(fd, fd2)
+            self.assertTrue(np.array_equal(gd, gd2))
+
+    def test_every_part(self):
+        S = self.rich_S()
+        R = S['CAPID'].shape[1]
+        for kw in (dict(), dict(outside=False), dict(feat_spec=['astar']), dict(bias_need=True),
+                   dict(item=False), dict(theta=False), dict(kappa=False, outside=False)):
+            with self.subTest(**{k: str(v) for k, v in kw.items()}):
+                M = fitlib.Model(S, obvious=SYN_OBV, nitems=R, **kw)
+                Fm, _ = fitlib.row_features(S, M.feat_spec)
+                self.check(M, S, Fm)
+
+    def test_bounds_and_held_weights(self):
+        S = with_synthetic(buff_S(300), np.zeros(300, dtype=bool))
+        with bounds_env('on'):
+            M = fitlib.Model(S, obvious=SYN_OBV)
+        self.assertIsNotNone(M.fixed)
+        self.check(M, S)
+
+    def test_objective_picks_the_device(self):
+        S = self.rich_S()
+        M = fitlib.Model(S, obvious=SYN_OBV)
+        with gpu_env('on'):
+            self.assertIsInstance(M.objective(S), fitlib.DeviceLoss)
+            Sm = dict(S, MISSED=np.arange(len(S['Y'])) == 0)        # missed opportunities stay on the host
+            self.assertNotIsInstance(M.objective(Sm), fitlib.DeviceLoss)
+        with gpu_env('off'):
+            self.assertNotIsInstance(M.objective(S), fitlib.DeviceLoss)
+
+    def test_fit_lands_where_the_host_fit_does(self):
+        S = self.rich_S(600)
+        M = fitlib.Model(S, obvious=SYN_OBV)
+        with gpu_env('off'):
+            ph = fitlib.fit(M, S, maxiter=300)
+        with gpu_env('on'):
+            pd = fitlib.fit(M, S, maxiter=300)
+            self.assertTrue(np.array_equal(pd, fitlib.fit(M, S, maxiter=300)))   # deterministic
+        self.assertAlmostEqual(M.loss(S, pd)[0], M.loss(S, ph)[0], places=6)
+        np.testing.assert_allclose(pd, ph, atol=1e-4)
+
+
 def write_golden():
     GOLDEN_DIR.mkdir(parents=True, exist_ok=True)
     for name, doc in golden_documents().items():
         assert bootstrap.validate(doc) == [], name
         (GOLDEN_DIR / name).write_text(bootstrap.dumps(doc), encoding='utf-8', newline='\n')
         print('wrote', GOLDEN_DIR / name)
+
+
+class HandNeeds(unittest.TestCase):
+    """0.24.69: the hand needs (needs.csv scope "hand") reach no narcotic, in any column, as the
+    game scores and learns it (core/NeedScope.h Hand). 2026-12-18 09:54:48: a battleaxe drawn, out
+    of a fight, Skooma first on loadout_two_handed x fortify_skill_two_handed and x
+    fortify_vital_stamina."""
+
+    def test_the_list_is_needs_csv(self):
+        want = ('hands_empty', 'loadout_one_handed', 'loadout_two_handed', 'loadout_archery', 'loadout_staff',
+                'loadout_quarterstaff', 'loadout_shield', 'loadout_destruction', 'loadout_conjuration',
+                'loadout_restoration', 'loadout_alteration', 'loadout_illusion')
+        self.assertEqual(fitlib.hand_needs(), want)
+        self.assertFalse(set(want) & set(fitlib.scoped_needs()))
+
+    def test_hand_rows(self):
+        needs = ['in_combat', 'loadout_two_handed', 'loadout_two_handed@0.23.51', 'recent_kind_food@5s']
+        H = fitlib.hand_rows(needs, K=len(needs) + 1)                # + the bias need
+        self.assertEqual(H.tolist(), [False, True, True, False, False])
+        self.assertIsNone(fitlib.hand_rows(['in_combat', 'hunger']))
+
+    @staticmethod
+    def hand_S(n=400, seed=7, missed=False, cross=False):
+        """synth_S with encumbrance read as loadout_two_handed and a narcotic column: Bread and
+        Elixir are narcotics (a fortifying drink, a Skooma)."""
+        S = synth_S(n, seed=seed)
+        S['needs'] = ['loadout_two_handed', 'hunger', 'health_deficit']
+        S['cols'] = list(SYN_COLS) + ['narcotic']
+        narc = np.zeros((S['CapMat'].shape[0], 1))
+        narc[[1, 5], 0] = 1.0
+        S['CapMat'] = np.hstack([S['CapMat'], narc])
+        S['J'] = 4
+        rng = np.random.default_rng(seed)
+        if cross:
+            R = S['CAPID'].shape[1]
+            S['xcol'] = np.array([0])
+            S['X'] = rng.uniform(0, 1, (n, R, 1))
+        if missed:
+            m = np.arange(n) % 9 == 0
+            S['MISSED'] = m
+            S['SYN'] = m.copy()
+            S['U0M'] = np.where(m, -0.5, -np.inf)
+            S['W'] = np.ones(n)
+            S['Y'] = np.where(m, -1, S['Y'])
+        return S
+
+    @staticmethod
+    def no_rule(S):
+        """S with the narcotic column renamed: the rule finds no narcotic."""
+        return dict(S, cols=list(SYN_COLS) + ['not_a_narcotic'])
+
+    def test_scores(self):
+        for cross in (False, True):
+            S = self.hand_S(cross=cross)
+            M = fitlib.Model(S, obvious=SYN_OBV, nitems=6)
+            self.assertIsNotNone(M.hand_part(S))
+            p = M.init() + 0.4 * np.random.default_rng(3).standard_normal(M.P)
+            s = M.scores(S, p)[0]
+            U = self.no_rule(S)
+            MU = fitlib.Model(U, obvious=SYN_OBV, nitems=6)
+            self.assertIsNone(MU.hand_part(U))
+            s_plain = MU.scores(U, p)[0]
+            O = dict(U, N=np.where(np.arange(3)[None, :] == 0, 0.0, S['N']))   # the hand need off
+            s_off = MU.scores(O, p)[0]
+            narc = np.isin(S['CAPID'], [1, 5])
+            np.testing.assert_allclose(s[narc], s_off[narc], rtol=1e-12, atol=1e-12)
+            np.testing.assert_array_equal(s[~narc], s_plain[~narc])
+
+    def test_gradient_and_missed(self):
+        for missed in (False, True):
+            S = self.hand_S(missed=missed, cross=True)
+            M = fitlib.Model(S, obvious=SYN_OBV, nitems=6)
+            p = M.init() + 0.3 * np.random.default_rng(5).standard_normal(M.P)
+            _, g = M.loss(S, p)[:2]
+            a, _ = M.off['theta']
+            for k in range(3):
+                for j in range(4):
+                    i = a + k * M.J + j
+                    h = 1e-5
+                    up, dn = p.copy(), p.copy()
+                    up[i] += h; dn[i] -= h
+                    fd = (M.loss(S, up)[0] - M.loss(S, dn)[0]) / (2 * h)
+                    with self.subTest(missed=missed, k=k, j=j):
+                        self.assertAlmostEqual(g[i], fd, delta=1e-5 * max(1.0, abs(fd)))
+            # the hand need's narcotic column: only narcotics carry it, so no gradient, no information
+            self.assertEqual(M.loss(S, p, prior=False)[1][a + 0 * M.J + 3], 0.0)   # the data term's
+            self.assertEqual(M.info(S, p)[0, 3], 0.0)
+            self.assertGreater(M.info(S, p)[1, 3], 0.0)              # hunger reads it
+
+    def test_info_matches_no_rule_off_the_hand_rows(self):
+        S = self.hand_S()
+        M = fitlib.Model(S, obvious=SYN_OBV, nitems=6)
+        U = self.no_rule(S)
+        MU = fitlib.Model(U, obvious=SYN_OBV, nitems=6)
+        p = M.init()
+        a, _ = M.off['theta']
+        p[a:a + M.K * M.J] = 0.0                                     # theta 0: the same P either way
+        I, IU = M.info(S, p), MU.info(U, p)
+        np.testing.assert_allclose(I[1:], IU[1:], rtol=1e-12)
+        self.assertLess(I[0, 3], IU[0, 3])
+
+    def test_device_matches_host(self):
+        try:
+            import cupy  # noqa: F401
+        except Exception:
+            self.skipTest('no CuPy')
+        S = self.hand_S(cross=True)
+        S = with_synthetic(S, np.zeros(len(S['Y']), dtype=bool))
+        M = fitlib.Model(S, obvious=SYN_OBV, nitems=6)
+        DeviceLossMatchesHost.check(self, M, S)
 
 
 if __name__ == '__main__':

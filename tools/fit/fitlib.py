@@ -1,5 +1,6 @@
 """R6 trial fit: dataset builder, the conditional logit (doc 9 / theory page), baselines,
-an L-BFGS optimiser and the metrics. numpy only.
+an L-BFGS optimiser and the metrics. numpy; the fits' loss on the GPU through CuPy with
+HUGINN_FIT_GPU=on|auto (DeviceLoss, Model.objective).
 
 Model (theory page, 'Model and notation', P11):
     s_i(d)  = n(d)^T Theta c_i  +  b_i  +  w . f_i(d)    (f = baseline row features, optional)
@@ -14,10 +15,12 @@ otherwise; b_i ~ N(0, sigma_b^2).
 import bisect
 import csv
 import datetime as dt
+import fnmatch
 import functools
 import hashlib
 import json
 import math
+import os
 import sys
 import warnings
 from collections import Counter, defaultdict
@@ -60,6 +63,10 @@ def data_key(S, obv=None):
     if obv is not None:
         h.update(repr(sorted(obv.items())).encode())
     h.update(repr(scoped_needs()).encode())   # 0.24.44: the need scope changes what is fitted
+    h.update(repr(hand_needs()).encode())     # 0.24.69: so do the hand needs
+    rules = bounds_on(S)
+    if rules is not None:                     # the weight bounds (bounds.csv) when a fit of S reads them
+        h.update(repr(('bounds', rules)).encode())
     return h.hexdigest()
 
 
@@ -235,6 +242,40 @@ def _scope_columns(names, path=EFFECTS_CSV):
             for i, n in enumerate(names)}
 
 
+# The hand needs (0.24.69): what is in hand (hands_empty and the loadout_* needs, needs.csv
+# scope "hand") reach no narcotic, in any column: the game scores, explains and learns a
+# narcotic's row without them (core/NeedScope.h Hand). 2026-12-18 09:54:48: a battleaxe drawn,
+# out of a fight, and Skooma ranked first on loadout_two_handed x fortify_skill_two_handed and
+# x fortify_vital_stamina. The rule is per row, so Model reads the hand needs' part of a
+# narcotic's score and takes it off (hand_part).
+@functools.lru_cache(maxsize=None)
+def hand_needs(path=NEEDS_CSV):
+    """The needs whose scope reads "hand" in needs.csv, in csv order (a tuple: cached)."""
+    with open(path, encoding='utf-8') as f:
+        return tuple(r['id'] for r in csv.DictReader(f) if r.get('scope') == 'hand')
+
+
+def hand_rows(needs, K=None, hand=None):
+    """K bool: whether row k of N is a hand need (a split copy '<need>@<segment>' is its need;
+    rows past the names -- the bias need -- are not), or None when none is."""
+    hand = set(hand_needs() if hand is None else hand)
+    K = len(needs) if K is None else K
+    out = np.zeros(K, dtype=bool)
+    for k, n in enumerate(list(needs)[:K]):
+        out[k] = n.split('@', 1)[0] in hand
+    return out if out.any() else None
+
+
+def narcotic_caps(S):
+    """(ncap+1) bool: the cap rows carrying narcotic (> 0 in its presence column), or None when
+    S has no such column or no such cap."""
+    cols = list(S.get('cols', ()))
+    if 'narcotic' not in cols:
+        return None
+    out = np.asarray(S['CapMat'])[:, cols.index('narcotic')] > 0
+    return out if out.any() else None
+
+
 def scope_reach(needs, cols, K=None, J=None, scoped=None, path=EFFECTS_CSV):
     """K x J bool: whether theta[k, j] counts (core/NeedScope.h Reaches), or None when no need
     is scoped. False only on a scoped need's row off its obvious pairs (sign != 0). A split
@@ -254,6 +295,112 @@ def scope_reach(needs, cols, K=None, J=None, scoped=None, path=EFFECTS_CSV):
     for k in rows:
         reach[k, :] = [c in reach_cols[base_need[k]] for c in base_col]
     return reach
+
+
+# ---------------------------------------------------------------------------
+# weight bounds (the buff-pairs design, 2026-12-06)
+# ---------------------------------------------------------------------------
+# bounds.csv, beside this file, is the one table: rows of (need pattern, column pattern, lower,
+# upper, why). A pattern is an fnmatch glob (case-sensitive). The need pattern is matched against
+# a theta row's name with any '@...' suffix taken off (a split copy 'need@0.23.51' is its need);
+# the bias need's row is '(bias)'. A recency row ('recent_kind_potion@5s', any name starting
+# 'recent_') is never bounded, whatever the glob (2026-12-07): its weights say what another use
+# of a family just used is worth, and "just drank one, a second is worth less" is a negative
+# weight on a buff column too. The column pattern is matched against the column with any
+# '~strength' suffix taken off (the presence + strength block is bounded as its presence column).
+# An empty lower or upper is no bound. A weight several rules match takes the tightest bounds
+# (their intersection), so the order of the rows does not matter; contradicting rules are refused.
+#
+# lower == upper pins the weight: its prior centre is the bound, it is held there like a
+# scoped or held weight (Model.fixed: no gradient, no prior term), and an obvious pair it pins is
+# withdrawn (its prior sd becomes sigma_dense: export.py writes it as an ordinary dense 0, with
+# the dense prior's precision 1 / sigma_dense^2, the variance the game gives a pinned weight on
+# load: core/WeightBounds.h kPinnedVar, generated from this file's sig_dense). A prior centre
+# outside a lower or upper bound is clipped into it. Bounded weights are optimised by lbfgs's
+# projected variant (Model.box).
+#
+# When (HUGINN_FIT_BOUNDS = auto | on | off, default auto): auto fits under the bounds when
+# synthetic decisions are merged (S has 'SYN', HUGINN_FIT_SYNTH) and without them otherwise, so a
+# fit of the log alone is bit-identical to the fit before the bounds (the R6 and R8 numbers, the
+# shipped bootstrap); on and off force it. A Model(bounds=...) argument overrides the variable.
+BOUNDS_CSV = Path(__file__).with_name('bounds.csv')
+BOUNDS_MODES = ('auto', 'on', 'off')
+BIAS_ROW = '(bias)'
+RECENT_ROW = 'recent_'        # a recency row's prefix: never bounded
+
+
+@functools.lru_cache(maxsize=None)
+def read_bounds(path=BOUNDS_CSV):
+    """The rules of a bounds table: a tuple of (need glob, column glob, lower, upper)."""
+    rules = []
+    with open(path, encoding='utf-8', newline='') as f:
+        for line, r in enumerate(csv.DictReader(f), 2):
+            need = (r.get('need') or '').strip()
+            if not need or need.startswith('#'):
+                continue
+            col = (r.get('column') or '').strip()
+            lo_s, hi_s = (r.get('lower') or '').strip(), (r.get('upper') or '').strip()
+            lo = float(lo_s) if lo_s else -math.inf
+            hi = float(hi_s) if hi_s else math.inf
+            if not col or math.isnan(lo) or math.isnan(hi) or lo > hi or (lo == -math.inf and hi == math.inf):
+                raise ValueError(f'{path}:{line}: a rule needs a column and a lower <= upper, one of them set')
+            rules.append((need, col, lo, hi))
+    return tuple(rules)
+
+
+def bounds_mode():
+    m = (os.environ.get('HUGINN_FIT_BOUNDS') or 'auto').strip().lower()
+    if m not in BOUNDS_MODES:
+        raise ValueError(f'HUGINN_FIT_BOUNDS={m!r}: one of {BOUNDS_MODES}')
+    return m
+
+
+def bounds_on(S, bounds=None):
+    """The bound rules a fit of S reads, or None (no bounds). bounds: None = HUGINN_FIT_BOUNDS
+    (auto: on when S holds synthetic decisions); True / False = bounds.csv / none; a sequence of
+    rules = those."""
+    if bounds is False:
+        return None
+    if bounds is True:
+        return read_bounds()
+    if bounds is not None:
+        return tuple(tuple(r) for r in bounds)
+    m = bounds_mode()
+    if m == 'off' or (m == 'auto' and not rule_synthetic(S)):
+        return None
+    return read_bounds()
+
+
+def rule_synthetic(S):
+    """Whether S holds synth.py's rule-labelled decisions (the weight bounds' `auto`): synthetic
+    decisions other than missed.py's missed opportunities (MISSED), which assume no bound."""
+    if 'SYN' not in S:
+        return False
+    if 'MISSED' not in S:
+        return True
+    return bool((np.asarray(S['SYN']) & ~np.asarray(S['MISSED'])).any())
+
+
+def theta_bounds(needs, cols, rules, K=None, J=None):
+    """(lo, hi), K x J: each theta weight's bounds under rules (-inf / inf where none applies).
+    Rows past the names are the bias need ('(bias)'). A recent_<family> row is never bounded."""
+    K = len(needs) if K is None else K
+    J = len(cols) if J is None else J
+    rown = [n.split('@', 1)[0] for n in needs][:K] + [BIAS_ROW] * max(0, K - len(needs))
+    coln = [c.split('~', 1)[0] for c in cols][:J]
+    lo, hi = np.full((K, J), -np.inf), np.full((K, J), np.inf)
+    for need, col, a, b in rules:
+        rm = np.array([fnmatch.fnmatchcase(n, need) and not n.startswith(RECENT_ROW) for n in rown], dtype=bool)
+        cm = np.array([fnmatch.fnmatchcase(c, col) for c in coln], dtype=bool)
+        if not rm.any() or not cm.any():
+            continue
+        sel = np.ix_(rm, cm)
+        lo[sel] = np.maximum(lo[sel], a)
+        hi[sel] = np.minimum(hi[sel], b)
+    if (lo > hi).any():
+        k, j = np.argwhere(lo > hi)[0]
+        raise ValueError(f'bound rules contradict on {rown[k]} x {coln[j]}: [{lo[k, j]}, {hi[k, j]}]')
+    return lo, hi
 
 
 # ---------------------------------------------------------------------------
@@ -362,8 +509,8 @@ def build(D, include_nothing=True, latest_caps=False, v2=None, since=None, until
                 and (lo is None or version(d['build']) >= lo) and (hi is None or version(d['build']) <= hi)]
     if not decs:
         raise ValueError(f'no decisions to fit (builds {since or "any"} .. {until or "any"})')
-    for v, cols in meaning_changes_spanned({d['build'] for d in decs}):
-        warnings.warn(f"the kept logs straddle {v}, where {', '.join(cols)} changed meaning "
+    for v, changed in meaning_changes_spanned({d['build'] for d in decs}):
+        warnings.warn(f"the kept logs straddle {v}, where {', '.join(changed)} changed meaning "
                       f"(CAP_MEANING_CHANGES): fit since='{v}', or until a build before it", stacklevel=2)
     if any(version(v) is None for v in split_at):
         raise ValueError(f'split_at: {list(split_at)} are not all versions (0.23.41)')
@@ -413,11 +560,25 @@ def build(D, include_nothing=True, latest_caps=False, v2=None, since=None, until
                 continue
             seen.add(key)
             rows.append((r, is_ch))
-        if d['out'] != 'nothing':
+        if d['out'] != 'nothing' and ch is not None:      # a missed opportunity (missed.py) chose no row
             taken[d['ctxkey']].add((ch[FORM], ch[UID]))
         recs.append((d, rows))
     R = max(len(rows) for d, rows in recs)
     Dn = len(recs)
+    # Synthetic decisions (synth.py, merged by common.load when HUGINN_FIT_SYNTH names a
+    # synth.pkl): W, SYN and BOFF exist only when there are some, so a dataset without them has
+    # exactly the keys and arrays it always had (and the same data_key).
+    has_syn = any(d.get('synthetic') for d, _ in recs)
+    if has_syn:
+        W = np.ones(Dn)                       # each decision's weight in the likelihood
+        SYN = np.zeros(Dn, dtype=bool)        # trained on, never evaluated
+        BOFF = np.zeros((Dn, R), dtype=bool)  # rows that read no b: every row of a synthetic decision
+    # Missed opportunities (missed.py, HUGINN_FIT_MISSED): synthetic decisions whose outcome is the
+    # outside option at a fixed utility; U0M and MISSED exist only when there are some.
+    has_missed = any(d.get('missed') for d, _ in recs)
+    if has_missed:
+        U0M = np.full(Dn, -np.inf)             # the fixed outside utility of a missed opportunity
+        MISSED = np.zeros(Dn, dtype=bool)
     CAPID = np.full((Dn, R), ncap, dtype=np.int32)
     XA = np.zeros((Dn, R, len(xcol)), dtype=np.float64)
     COV = np.zeros((Dn, R), dtype=np.float64)          # covered(i), 0 before 0.23.46
@@ -448,7 +609,14 @@ def build(D, include_nothing=True, latest_caps=False, v2=None, since=None, until
                 IN[di, k] = v
         OUT[di] = d['out']; LA[di] = LI[d['launch']]
         SEG[di] = bisect.bisect_right(cuts, version(d['build']) or (0,))
-        cands = join_v2(v2, d) if (v2 is not None and d['out'] != 'nothing') else None
+        syn = bool(d.get('synthetic'))
+        if syn:
+            W[di] = float(d.get('w', 1.0))
+            SYN[di] = True
+        if has_missed and d.get('missed'):
+            U0M[di] = float(d.get('u0', 0.0))
+            MISSED[di] = True
+        cands = join_v2(v2, d) if (v2 is not None and d['out'] != 'nothing' and not syn) else None
         v2ok[di] = cands is not None
         for ri, (r, is_ch) in enumerate(rows):
             cid = r[CAP]
@@ -462,8 +630,16 @@ def build(D, include_nothing=True, latest_caps=False, v2=None, since=None, until
                     COV[di, ri] = v
             MASK[di, ri] = True
             on_page = bool(r[FLAGS] & F['shown']) or (is_ch and d['out'] in ('key', 'wheel'))
-            INHA[di, ri] = 0.0 if on_page else 1.0
-            ITEM[di, ri] = items.setdefault(r[FORM], len(items))
+            # a synthetic decision is a ranking statement over the whole set on theta: no page, no
+            # menu cost (kappa gets no gradient from it), no b (b is the character's own, learned
+            # from real decisions only; reading it here without its gradient would not be the
+            # gradient of the objective). The rows synth.py inserted carry SYN_ROW.
+            INHA[di, ri] = 0.0 if (on_page or syn) else 1.0
+            if syn:
+                BOFF[di, ri] = True
+            # a missed opportunity (missed.py) reads no b: its rows add no item, so b's layout is the
+            # one without them
+            ITEM[di, ri] = items.get(r[FORM], 0) if (has_missed and d.get('missed')) else items.setdefault(r[FORM], len(items))
             if r[FLAGS] & F['shown'] and r[SLOT] >= 0:
                 SLOTA[di, ri] = min(r[SLOT], 7)
             if r[UTIL] is not None:
@@ -482,7 +658,7 @@ def build(D, include_nothing=True, latest_caps=False, v2=None, since=None, until
             # L1: the learner's own state, from this pick's record or the latest earlier one
             cf = c if c is not None else (
                 learner_before(v2, r[FORM], T(d['utc']), d['launch'], d.get('gen', 1), d.get('char'))
-                if (v2 is not None and d['out'] != 'nothing') else None)
+                if (v2 is not None and d['out'] != 'nothing' and not syn) else None)
             if cf is not None:
                 rc = c[V2I['rec']] if c is not None else 0.0      # recency: only this pick's own
                 LRN[di, ri, 1] = math.log(max(1.0 + cf[V2I['lambda']] * (cf[V2I['alpha']] * cf[V2I['est']] + rc), 1e-6))
@@ -491,11 +667,18 @@ def build(D, include_nothing=True, latest_caps=False, v2=None, since=None, until
         meta.append({'launch': d['launch'], 'out': d['out'], 'name': d['name'], 'kind': d['kind'],
                      'ctxkey': d['ctxkey'], 'build': d['build'], 'case': d['case'], 'need_ep': d['ep']['gi'] if d['ep'] else None,
                      'ep_why': ep_why(d)})
+        if has_syn:
+            meta[-1]['synthetic'] = d.get('synthetic') or None
     REC, rec_names = recent_families(D, [d for d, _ in recs], cols, caps, recency)
-    return dict(CapMat=CapMat, xcol=xcol, CAPID=CAPID, X=XA, COV=COV, MASK=MASK, INHA=INHA, ITEM=ITEM, SLOT=SLOTA, UTIL=UTILA,
-                V2=V2, LRN=LRN, LMUM=LMUM, ELIG=ELIG, CLS=CLS, Y=Y, N=N, IN=IN, OUT=OUT, LA=LA, SEG=SEG, REC=REC, v2ok=v2ok, launches=launches, items=items,
-                classes=classes, meta=meta, K=K, J=J, needs=needs, cols=cols, R=R,
-                segments=segment_names(list(split_at)), recency_names=rec_names)
+    out = dict(CapMat=CapMat, xcol=xcol, CAPID=CAPID, X=XA, COV=COV, MASK=MASK, INHA=INHA, ITEM=ITEM, SLOT=SLOTA, UTIL=UTILA,
+               V2=V2, LRN=LRN, LMUM=LMUM, ELIG=ELIG, CLS=CLS, Y=Y, N=N, IN=IN, OUT=OUT, LA=LA, SEG=SEG, REC=REC, v2ok=v2ok, launches=launches, items=items,
+               classes=classes, meta=meta, K=K, J=J, needs=needs, cols=cols, R=R,
+               segments=segment_names(list(split_at)), recency_names=rec_names)
+    if has_syn:
+        out.update(W=W, SYN=SYN, BOFF=BOFF)
+    if has_missed:
+        out.update(U0M=U0M, MISSED=MISSED)
+    return out
 
 
 def ep_why(d):
@@ -536,13 +719,15 @@ def recent_families(D, decs, cols, caps, taus):
     timeline = defaultdict(list)                    # (launch, gen) -> [(t, dec)] in time order
     for d in D['decs']:
         if (d['out'] != 'nothing' and d['list'] != SIMONRIM and d['C'] is not None and d['name'] not in TRANSIENT
-                and d['chosen'] is not None):
+                and d['chosen'] is not None and not d.get('synthetic')):     # a synthetic pick was never made
             timeline[(d['launch'], d.get('gen', 1))].append((pick_time(d), d))
     for v in timeline.values():
         v.sort(key=lambda x: x[0])
     times = {k: [t for t, _ in v] for k, v in timeline.items()}
     M = np.zeros((len(decs), len(famj) * len(taus)))
     for i, d in enumerate(decs):
+        if d.get('missed'):                         # a missed opportunity reads its need only (missed.py)
+            continue
         key = (d['launch'], d.get('gen', 1))
         lst = timeline.get(key)
         if not lst:
@@ -570,7 +755,7 @@ def recent_families(D, decs, cols, caps, taus):
 def subset(S, idx):
     out = dict(S)
     for k in ('CAPID', 'X', 'COV', 'MASK', 'INHA', 'ITEM', 'SLOT', 'UTIL', 'V2', 'LRN', 'LMUM', 'ELIG', 'CLS', 'Y', 'N',
-              'IN', 'OUT', 'LA', 'SEG', 'REC', 'v2ok'):
+              'IN', 'OUT', 'LA', 'SEG', 'REC', 'v2ok', 'W', 'SYN', 'BOFF', 'U0M', 'MISSED'):
         if k in S:                  # a hand-made dataset (the tests) may lack the v2-derived arrays
             out[k] = S[k][idx]
     out['meta'] = [S['meta'][i] for i in idx]
@@ -684,7 +869,21 @@ def launch_folds(S, k=10, seed=1):
     key/wheel picks, then picks, then decisions (descending; a stable sort, so ties keep the
     shuffled order), and each goes to the fold with the fewest key/wheel picks, then picks,
     then decisions, then the lowest index. k is capped at the launch count (k = launches is
-    leave-one-launch-out); every fold gets at least one launch."""
+    leave-one-launch-out); every fold gets at least one launch.
+
+    Synthetic decisions (S['SYN'], synth.py) do not count: the folds are dealt over the launches
+    with a real decision, from their real decisions only, so they are the folds the real data
+    alone gets; a launch with only synthetic decisions (another character's contexts) gets
+    fold -1, which every fold trains on and none tests."""
+    if 'SYN' in S:
+        real = ~S['SYN']
+        LAr = S['LA'][real]
+        ls = np.unique(LAr)
+        R_ = {'launches': [S['launches'][l] for l in ls], 'LA': np.searchsorted(ls, LAr).astype(np.int32),
+              'OUT': S['OUT'][real], 'Y': S['Y'][real]}
+        fold = np.full(len(S['launches']), -1, dtype=np.int32)
+        fold[ls] = launch_folds(R_, k, seed)
+        return fold
     L = len(S['launches'])
     k = max(1, min(int(k), L))
     kw = np.bincount(S['LA'][np.isin(S['OUT'], KW)], minlength=L)
@@ -725,7 +924,9 @@ def page_temperature(S, z, idx, iters=50):
     """beta maximising the within-page log-likelihood of softmax(beta * z) over the key/wheel
     picks among idx whose chosen row is on the page (concave in beta; Newton). Floored at
     1e-3, so the ranking within the page stays z's."""
-    rows = np.array([d for d in idx if S['OUT'][d] in KW and S['Y'][d] >= 0 and S['INHA'][d, S['Y'][d]] == 0], dtype=int)
+    syn = S.get('SYN')
+    rows = np.array([d for d in idx if S['OUT'][d] in KW and S['Y'][d] >= 0 and S['INHA'][d, S['Y'][d]] == 0
+                     and (syn is None or not syn[d])], dtype=int)
     if not len(rows):
         return 1.0
     on = S['MASK'][rows] & (S['INHA'][rows] == 0)
@@ -757,6 +958,8 @@ def astar_results(S, fold_of_dec):
     sp = np.zeros_like(z)
     betas = {}
     for f in np.unique(fold_of_dec):
+        if f < 0:                 # synthetic-only launches (launch_folds): never evaluated
+            continue
         te = fold_of_dec == f
         b = page_temperature(S, z, np.where(~te)[0] if (~te).any() else np.where(te)[0])
         sp[te] = b * z[te]
@@ -873,7 +1076,8 @@ def fit_eval(Str, Ste, obv, model_kw, nitems, p0=None, maxiter=300):
     """Fit model_kw on Str (from p0, else the model's init) and evaluate on Ste: (results, p)."""
     M = Model(Str, obvious=obv, nitems=nitems, **model_kw)
     Fm, _ = row_features(Str, M.feat_spec)
-    p, _, _ = lbfgs(lambda q: M.loss(Str, q, Fm)[:2], M.init() if p0 is None else p0, maxiter=maxiter)
+    p, _, _ = lbfgs(M.objective(Str, Fm), M.init() if p0 is None else p0, maxiter=maxiter,
+                    bounds=M.box())
     M2 = Model(Ste, obvious=obv, nitems=nitems, **model_kw)
     return evaluate(M2, Ste, p), p
 
@@ -891,8 +1095,13 @@ def cv_results(S, obv, spec, FOLD, split_names=None, maxiter=300):
     with no picks held out is not fitted and its decisions carry stubs (no metrics)."""
     model_kw, which, _ = split_spec(spec)
     res = [None] * len(S['Y'])
+    syn = S.get('SYN')
     for f in np.unique(FOLD):
+        if f < 0:                 # synthetic-only launches (launch_folds): trained on by every fold
+            continue
         te = np.where(FOLD == f)[0]
+        if syn is not None:       # synthetic decisions are trained on, never held out
+            te = te[~syn[te]]
         tr = np.where(FOLD != f)[0]
         if not (S['Y'][te] >= 0).any() or not len(tr):
             continue
@@ -913,11 +1122,19 @@ def online_chunks(S, every=5, min_train=150):
     least min_train picks (and at least one); within it the decisions are cut into consecutive chunks of `every`
     picks (a chunk ends at its every-th pick; the last may be shorter), each tested by a fit on
     every earlier launch plus the decisions of this launch before the chunk. Decisions of a
-    launch below min_train are never tested but enter the later training sets."""
+    launch below min_train are never tested but enter the later training sets.
+
+    Synthetic decisions (S['SYN'], synth.py) enter the training sets like the others of their
+    launch but are never tested and never count as picks (min_train, the chunks' `every`): the
+    test chunks are the ones the real decisions alone give, and a chunk is yielded only when it
+    holds a real decision."""
     LA = np.asarray(S['LA'])
     if len(LA) and (np.diff(LA) < 0).any():
         raise ValueError('online_chunks: decisions are not in launch order (build() sorts them)')
     pick = np.asarray(S['Y']) >= 0
+    syn = S.get('SYN')
+    if syn is not None:
+        pick = pick & ~syn
     every = max(1, int(every))
     for L in range(len(S['launches'])):
         idxL = np.where(LA == L)[0]
@@ -932,7 +1149,13 @@ def online_chunks(S, every=5, min_train=150):
             while end < len(idxL) and n < every:
                 n += int(pick[idxL[end]])
                 end += 1
-            yield np.concatenate([past, idxL[:start]]), idxL[start:end]
+            te = idxL[start:end]
+            if syn is not None:
+                te = te[~syn[te]]
+                if not len(te):
+                    start = end
+                    continue
+            yield np.concatenate([past, idxL[:start]]), te
             start = end
 
 
@@ -1042,7 +1265,7 @@ def row_features(S, spec):
 class Model:
     def __init__(self, S, theta=True, item=True, kappa=True, outside=True, feat_spec=(), T0=1.0,
                  sig_obv=1.0, sig_dense=0.3, sig_b=0.5, sig_u=1.0, sig_w=10.0, bias_need=False, obvious=None,
-                 nitems=None, theta_fixed=None):
+                 nitems=None, theta_fixed=None, bounds=None):
         """theta_fixed: an optional bool mask (needs x columns, without the bias need) of theta
         weights held at their prior centre theta0: their gradient is zeroed, so a fit started from
         init() (or from a p that holds them at theta0) never moves them (curve.py).
@@ -1050,7 +1273,13 @@ class Model:
         0.24.44, the need scope (scope_reach): a scoped need's weights off its obvious pairs
         are not read by the score (self.reach masks theta in scores, as core/ChoiceScore.h
         skips them) and not learned (they join self.fixed, at theta0 = 0), whatever p holds
-        there, so a p built from a bootstrap that carries them scores as the game does."""
+        there, so a p built from a bootstrap that carries them scores as the game does.
+
+        bounds (2026-12-06): the weight bounds of bounds.csv (bounds_on: None = HUGINN_FIT_BOUNDS,
+        auto = on with synthetic decisions merged). When some rule applies to a weight of S:
+        self.lo / self.hi (K x J), theta0 clipped into them, a pinned weight (lower == upper)
+        joins self.fixed at the bound with an obvious pair's prior withdrawn (sd sigma_dense), and
+        box() gives lbfgs the bounds over p. Else self.lo is None and nothing differs."""
         self.theta, self.item, self.kappa, self.outside = theta, item, kappa, outside
         self.feat_spec = list(feat_spec)
         self.K = S['K'] + (1 if bias_need else 0); self.J = S['J']
@@ -1070,6 +1299,17 @@ class Model:
         if self.reach is not None:
             self.theta0[~self.reach] = 0.0
             self.fixed = ~self.reach if self.fixed is None else (self.fixed | ~self.reach)
+        self.lo = self.hi = None
+        self.bound_rules = bounds_on(S, bounds) if theta and 'needs' in S and 'cols' in S else None
+        if self.bound_rules is not None:
+            # rows: S's needs (split copies; the recent_<family> rows are never bounded), then the bias need
+            lo, hi = theta_bounds(list(S['needs'])[:S['K']], S['cols'], self.bound_rules, self.K, self.J)
+            if np.isfinite(lo).any() or np.isfinite(hi).any():
+                pinned = lo == hi
+                self.sig[pinned] = sig_dense             # a pinned obvious pair is withdrawn
+                self.theta0 = np.clip(self.theta0, lo, hi)
+                self.fixed = pinned if self.fixed is None else (self.fixed | pinned)
+                self.lo, self.hi = lo, hi
         F_, self.fnames = row_features(S, self.feat_spec)
         self.nf = len(self.fnames)
         # layout
@@ -1091,10 +1331,63 @@ class Model:
             a, b = self.off['uout']; p[b - 1] = 0.0
         return p
 
+    def box(self):
+        """(lb, ub) over p for lbfgs(bounds=...), or None when no bound applies (then lbfgs runs
+        its unbounded code, bit-identical to the fit before the bounds). Every held theta weight
+        (self.fixed: pinned, scoped or held) is boxed at its theta0, so a warm start that holds
+        it elsewhere is put back; the other parameters are free."""
+        if self.lo is None:
+            return None
+        lb, ub = np.full(self.P, -np.inf), np.full(self.P, np.inf)
+        a, b = self.off['theta']
+        lb[a:b] = np.where(self.fixed, self.theta0, self.lo).ravel()
+        ub[a:b] = np.where(self.fixed, self.theta0, self.hi).ravel()
+        return lb, ub
+
+    def free(self):
+        """Bool over p: the parameters a fit moves (all but the held theta weights)."""
+        out = np.ones(self.P, dtype=bool)
+        if self.theta and self.fixed is not None:
+            a, b = self.off['theta']
+            out[a:b] = ~self.fixed.ravel()
+        return out
+
+    def bounds_summary(self, p=None, tol=1e-9):
+        """For the export's source and the reports: the table, the weights it pins and bounds,
+        and (given p) how many bounded weights sit on their lower bound. None without bounds."""
+        if self.lo is None:
+            return None
+        pinned = self.lo == self.hi
+        lower = np.isfinite(self.lo) & ~pinned
+        out = {'table': 'tools/fit/bounds.csv', 'rules': len(self.bound_rules),
+               'pinned': int(pinned.sum()), 'lower_bounded': int(lower.sum())}
+        if p is not None:
+            th = self.unpack(p)['theta']
+            out['at_lower'] = int((lower & (th <= self.lo + tol)).sum())
+            out['min_bounded'] = float(th[lower].min()) if lower.any() else None
+        return out
+
     def unpack(self, p):
         g = lambda n: p[self.off[n][0]:self.off[n][1]]
         return {'theta': g('theta').reshape(self.K, self.J) if self.theta else None, 'b': g('b') if self.item else None,
                 'kappa': g('kappa')[0] if self.kappa else 0.0, 'uout': g('uout') if self.outside else None, 'w': g('w')}
+
+    def hand_part(self, S):
+        """(NH, NR) for S, or None: NH = the need matrix with every row but the hand needs' at 0
+        (D x K, as Nmat), NR = the rows (D x R) whose cap is a narcotic. A narcotic's score is
+        the full one minus NH Theta a (0.24.69, hand_needs). Cached per S."""
+        c = getattr(self, '_hand_cache', None)
+        if c is not None and c[0] is S:
+            return c[1]
+        out = None
+        hand = hand_rows(S['needs'], self.K) if 'needs' in S else None
+        narc = narcotic_caps(S) if hand is not None else None
+        if narc is not None:
+            NR = narc[S['CAPID']]
+            if NR.any():
+                out = (np.where(hand[None, :], self.Nmat(S), 0.0), NR)
+        self._hand_cache = (S, out)
+        return out
 
     def theta_read(self, theta):
         """theta as the score reads it: a scoped need's weights off its obvious pairs at 0
@@ -1111,23 +1404,40 @@ class Model:
         s = np.zeros((Dn, R))
         N = self.Nmat(S)
         if self.theta:
-            NT = N @ self.theta_read(q['theta'])               # D x J
+            th = self.theta_read(q['theta'])
+            NT = N @ th                                        # D x J
             Wcap = NT @ S['CapMat'].T                          # D x ncap+1
             s += np.take_along_axis(Wcap, S['CAPID'], axis=1)
             s += np.einsum('drx,dx->dr', S['X'], NT[:, S['xcol']])
+            hp = self.hand_part(S)
+            if hp is not None:                                 # 0.24.69: a narcotic reads no hand need
+                NH, NR = hp
+                NTH = NH @ th
+                sH = np.take_along_axis(NTH @ S['CapMat'].T, S['CAPID'], axis=1)
+                sH += np.einsum('drx,dx->dr', S['X'], NTH[:, S['xcol']])
+                s -= np.where(NR, sH, 0.0)
         if self.item:
-            s += q['b'][np.minimum(S['ITEM'], self.nitems - 1)] * (S['ITEM'] < self.nitems)
+            if 'BOFF' in S:       # a row of a synthetic decision (synth.py) reads no b
+                s += np.where(S['BOFF'], 0.0, q['b'][np.minimum(S['ITEM'], self.nitems - 1)] * (S['ITEM'] < self.nitems))
+            else:
+                s += q['b'][np.minimum(S['ITEM'], self.nitems - 1)] * (S['ITEM'] < self.nitems)
         if self.nf:
             s += Fm @ q['w']
         logit = s - q['kappa'] * S['INHA']
         logit = np.where(S['MASK'], logit, -np.inf)
         if self.outside:
             u0 = N @ q['uout'][:-1] + q['uout'][-1]
+            if 'SYN' in S:        # a synthetic decision is a pick by construction: no outside option
+                u0 = np.where(S['SYN'], -np.inf, u0)
         else:
             u0 = np.full(Dn, -np.inf)
+        if 'U0M' in S:            # a missed opportunity (missed.py): the outside option at its fixed utility
+            u0 = np.where(S['MISSED'], S['U0M'], u0)
         return s, logit, u0
 
     def loss(self, S, p, Fm=None, prior=True):
+        if 'MISSED' in S and S['MISSED'].any():
+            return self._loss_with_missed(S, p, Fm, prior)
         q = self.unpack(p)
         s, logit, u0 = self.scores(S, p, Fm)
         Dn, R = logit.shape
@@ -1138,9 +1448,14 @@ class Model:
         P = e / Z
         y = np.where(S['Y'] >= 0, S['Y'], R)
         logp = (full[np.arange(Dn), y] - m[:, 0] - np.log(Z[:, 0]))
-        f = -logp.sum()
+        Wd = S.get('W')                                     # per-decision weights (synth.py); absent = 1
+        f = -logp.sum() if Wd is None else -(Wd * logp).sum()
         G = P.copy(); G[np.arange(Dn), y] -= 1.0            # dF/dlogit
+        if Wd is not None:
+            G *= Wd[:, None]
         Gr = G[:, :R]; Go = G[:, R]
+        if 'U0M' in S:                                      # a missed opportunity's u0 is fixed: no gradient
+            Go = np.where(S['MISSED'], 0.0, Go)
         grad = np.zeros(self.P)
         N = self.Nmat(S)
         if self.theta:
@@ -1150,12 +1465,22 @@ class Model:
             E = Gcap @ S['CapMat']                              # D x J
             E[:, S['xcol']] += np.einsum('drx,dr->dx', S['X'], Gr)
             gT = N.T @ E
+            hp = self.hand_part(S)
+            if hp is not None:                                  # 0.24.69: a narcotic's rows, off the hand needs
+                NH, NR = hp
+                GrN = np.where(NR, Gr, 0.0)
+                GcapN = np.bincount(flat, weights=GrN.ravel(), minlength=Dn * ncap).reshape(Dn, ncap)
+                EN = GcapN @ S['CapMat']
+                EN[:, S['xcol']] += np.einsum('drx,dr->dx', S['X'], GrN)
+                gT -= NH.T @ EN
             if self.fixed is not None:
                 gT[self.fixed] = 0.0
             a, b = self.off['theta']; grad[a:b] = gT.ravel()
         if self.item:
             a, b = self.off['b']
-            grad[a:b] = np.bincount(S['ITEM'].ravel(), weights=Gr.ravel(), minlength=self.nitems)[:self.nitems]
+            # b learns from real decisions only: a synthetic one (synth.py) reads no b (BOFF)
+            Gb = Gr if 'BOFF' not in S else np.where(S['BOFF'], 0.0, Gr)
+            grad[a:b] = np.bincount(S['ITEM'].ravel(), weights=Gb.ravel(), minlength=self.nitems)[:self.nitems]
         if self.kappa:
             grad[self.off['kappa'][0]] = -(Gr * S['INHA']).sum()
         if self.outside:
@@ -1164,27 +1489,120 @@ class Model:
         if self.nf:
             a, b = self.off['w']; grad[a:b] = np.einsum('drf,dr->f', Fm, Gr)
         if prior:
-            if self.theta:
-                a, b = self.off['theta']
-                dlt = (p[a:b] - self.theta0.ravel()); s2 = self.sig.ravel() ** 2
-                if self.fixed is not None:
-                    dlt = np.where(self.fixed.ravel(), 0.0, dlt)
-                f += 0.5 * (dlt ** 2 / s2).sum(); grad[a:b] += dlt / s2
-            if self.item:
-                a, b = self.off['b']
-                f += 0.5 * (p[a:b] ** 2).sum() / self.sig_b ** 2; grad[a:b] += p[a:b] / self.sig_b ** 2
-            if self.outside:
-                a, b = self.off['uout']
-                f += 0.5 * (p[a:b - 1] ** 2).sum() / self.sig_u ** 2; grad[a:b - 1] += p[a:b - 1] / self.sig_u ** 2
-                f += 0.5 * p[b - 1] ** 2 / 100.0; grad[b - 1] += p[b - 1] / 100.0
-            if self.kappa:
-                i = self.off['kappa'][0]; f += 0.5 * p[i] ** 2 / 100.0; grad[i] += p[i] / 100.0
-            if self.nf:
-                a, b = self.off['w']; f += 0.5 * (p[a:b] ** 2).sum() / self.sig_w ** 2; grad[a:b] += p[a:b] / self.sig_w ** 2
+            f = self._add_prior(p, f, grad)
+        return f, grad, logp, P
+
+    def _add_prior(self, p, f, grad):
+        """The priors' negative log density added to f (returned) and its gradient to grad (in place)."""
+        if self.theta:
+            a, b = self.off['theta']
+            dlt = (p[a:b] - self.theta0.ravel()); s2 = self.sig.ravel() ** 2
+            if self.fixed is not None:
+                dlt = np.where(self.fixed.ravel(), 0.0, dlt)
+            f += 0.5 * (dlt ** 2 / s2).sum(); grad[a:b] += dlt / s2
+        if self.item:
+            a, b = self.off['b']
+            f += 0.5 * (p[a:b] ** 2).sum() / self.sig_b ** 2; grad[a:b] += p[a:b] / self.sig_b ** 2
+        if self.outside:
+            a, b = self.off['uout']
+            f += 0.5 * (p[a:b - 1] ** 2).sum() / self.sig_u ** 2; grad[a:b - 1] += p[a:b - 1] / self.sig_u ** 2
+            f += 0.5 * p[b - 1] ** 2 / 100.0; grad[b - 1] += p[b - 1] / 100.0
+        if self.kappa:
+            i = self.off['kappa'][0]; f += 0.5 * p[i] ** 2 / 100.0; grad[i] += p[i] / 100.0
+        if self.nf:
+            a, b = self.off['w']; f += 0.5 * (p[a:b] ** 2).sum() / self.sig_w ** 2; grad[a:b] += p[a:b] / self.sig_w ** 2
+        return f
+
+    def objective(self, S, Fm=None):
+        """p -> (f, grad) of loss(S, p, Fm) with the priors: what the fits hand lbfgs. On the GPU
+        (DeviceLoss) when HUGINN_FIT_GPU asks for it and S holds no missed opportunity (missed.py's
+        path stays on the host); else loss itself, unchanged."""
+        cp = gpu_module()
+        if cp is None or ('MISSED' in S and np.asarray(S['MISSED']).any()):
+            return lambda p: self.loss(S, p, Fm)[:2]
+        return DeviceLoss(cp, self, S, Fm)
+
+    # -- missed opportunities (missed.py) --------------------------------------------------------
+    # A missed opportunity reads theta only: its rows' scores are the need term n^T Theta a_i (no b,
+    # no menu cost, no row features), against the outside option at its fixed utility U0M. The
+    # other decisions are fitted by the code above on S without them (subset), so their part of
+    # the loss is computed exactly as in a fit without missed opportunities; the missed ones go
+    # through a compact path (their few rows, not the dataset's R columns and every cap).
+    def _missed_split(self, S):
+        c = getattr(self, '_missed_cache', None)
+        if c is not None and c[0] is S:
+            return c[1]
+        miss = np.asarray(S['MISSED'])
+        ridx = np.where(~miss)[0]
+        midx = np.where(miss)[0]
+        Sreal = subset(S, ridx)
+        mask = S['MASK'][midx]
+        dec, row = np.nonzero(mask)                         # row-major: each decision's rows contiguous
+        A = S['CapMat'][S['CAPID'][midx][dec, row]].copy()  # rows x J: cap(i)
+        Xr = S['X'][midx][dec, row]                         # rows x cross
+        for x, j in enumerate(S['xcol']):
+            A[:, j] += Xr[:, x]                             # the cross-features scale their columns
+        Nm = S['N'][midx]
+        if self.bias_need:
+            Nm = np.hstack([Nm, np.zeros((len(midx), 1))])  # no bias: the need alone
+        starts = np.searchsorted(dec, np.arange(len(midx)))
+        if len(midx) and (np.diff(np.append(starts, len(dec))) <= 0).any():
+            raise ValueError('a missed opportunity without a row')
+        data = {'ridx': ridx, 'midx': midx, 'S': Sreal, 'A': A, 'dec': dec, 'starts': starts, 'N': Nm,
+                'W': S['W'][midx] if 'W' in S else np.ones(len(midx)), 'U0': S['U0M'][midx], 'NH': None}
+        hand = hand_rows(S['needs'], self.K) if 'needs' in S else None
+        narc = narcotic_caps(S) if hand is not None else None
+        if narc is not None:                                # 0.24.69: a narcotic's rows read no hand need
+            nr = narc[S['CAPID'][midx][dec, row]]
+            if nr.any():
+                data['NH'] = np.where(hand[None, :], Nm, 0.0)
+                data['NR'] = nr
+        self._missed_cache = (S, data)
+        return data
+
+    def _missed_part(self, c, p):
+        """(f, d f / d theta (K x J), logp per missed decision) of the missed opportunities."""
+        th = self.theta_read(self.unpack(p)['theta'])
+        NT = c['N'] @ th                                    # Dm x J
+        dec, st = c['dec'], c['starts']
+        s = np.einsum('rj,rj->r', NT[dec], c['A'])
+        if c['NH'] is not None:                             # 0.24.69 (hand_part)
+            s -= np.where(c['NR'], np.einsum('rj,rj->r', (c['NH'] @ th)[dec], c['A']), 0.0)
+        m = np.maximum(np.maximum.reduceat(s, st), c['U0'])
+        e = np.exp(s - m[dec])
+        Z = np.add.reduceat(e, st) + np.exp(c['U0'] - m)
+        logp = c['U0'] - m - np.log(Z)
+        f = -(c['W'] * logp).sum()
+        G = (c['W'] / Z)[dec] * e                           # d f / d s_row (the outcome is the outside option)
+        E = np.add.reduceat(G[:, None] * c['A'], st, axis=0)
+        gT = c['N'].T @ E
+        if c['NH'] is not None:
+            EN = np.add.reduceat(np.where(c['NR'], G, 0.0)[:, None] * c['A'], st, axis=0)
+            gT -= c['NH'].T @ EN
+        return f, gT, logp
+
+    def _loss_with_missed(self, S, p, Fm=None, prior=True):
+        c = self._missed_split(S)
+        Fr = Fm[c['ridx']] if Fm is not None else None
+        f, grad, logp_r, P_r = self.loss(c['S'], p, Fr, prior)
+        Dn = len(S['Y'])
+        logp = np.zeros(Dn); logp[c['ridx']] = logp_r
+        P = np.zeros((Dn, P_r.shape[1])); P[c['ridx']] = P_r
+        if self.theta:
+            fm, gT, logp_m = self._missed_part(c, p)
+            if self.fixed is not None:
+                gT = np.where(self.fixed, 0.0, gT)
+            a, b = self.off['theta']
+            f += fm; grad[a:b] += gT.ravel()
+            logp[c['midx']] = logp_m
         return f, grad, logp, P
 
     def info(self, S, p, Fm=None):
-        """P4: per-weight information sum_d Var_p(x_kj) over the choice set and the outside option."""
+        """P4: per-weight information sum_d Var_p(x_kj) over the choice set and the outside option.
+        Missed opportunities (missed.py) are left out."""
+        if 'MISSED' in S and S['MISSED'].any():
+            keep = np.where(~S['MISSED'])[0]
+            return self.info(subset(S, keep), p, Fm[keep] if Fm is not None else None)
         _, _, _, P = self.loss(S, p, Fm, prior=False)
         Dn, R1 = P.shape; R = R1 - 1
         ncap = S['CapMat'].shape[0]
@@ -1195,12 +1613,248 @@ class Model:
         Ec[:, S['xcol']] += Ex; Ec2[:, S['xcol']] += Ex2
         V = np.maximum(Ec2 - Ec ** 2, 0)
         N = self.Nmat(S)
-        I = (N ** 2).T @ V
+        hp = self.hand_part(S)
+        if hp is not None:
+            # 0.24.69: a hand need's row reads a narcotic's attributes as 0, so its information
+            # is the variance with those rows at 0 (hand_part)
+            NH, NR = hp
+            PH = np.where(NR, P[:, :R], 0.0)
+            PcN = np.bincount(flat, weights=PH.ravel(), minlength=Dn * ncap).reshape(Dn, ncap)
+            EcH = (Pc - PcN) @ S['CapMat']; Ec2H = (Pc - PcN) @ (S['CapMat'] ** 2)
+            PnH = P[:, :R] - PH
+            EcH[:, S['xcol']] += np.einsum('drx,dr->dx', S['X'], PnH)
+            Ec2H[:, S['xcol']] += np.einsum('drx,dr->dx', S['X'] ** 2, PnH)
+            VH = np.maximum(Ec2H - EcH ** 2, 0)
+            Nn = N - NH
+            wd = np.ones(Dn) if 'W' not in S else S['W']
+            I = ((Nn ** 2) * wd[:, None]).T @ V + ((NH ** 2) * wd[:, None]).T @ VH
+            return I if self.reach is None else np.where(self.reach, I, 0.0)
+        I = (N ** 2).T @ V if 'W' not in S else ((N ** 2) * S['W'][:, None]).T @ V
         # 0.24.44: a weight the score does not read carries no information
         return I if self.reach is None else np.where(self.reach, I, 0.0)
 
 
-def lbfgs(fun, x0, maxiter=300, m=12, tol=1e-6, verbose=False):
+# ---------------------------------------------------------------------------
+# GPU (2026-12-11): the loss's data term through CuPy, for the fits (Model.objective)
+# ---------------------------------------------------------------------------
+def gpu_mode():
+    """HUGINN_FIT_GPU: off (the default), on (CuPy required: an error without it) or auto (CuPy
+    when it imports and finds a device, else the host)."""
+    v = os.environ.get('HUGINN_FIT_GPU', 'off').strip().lower()
+    if v not in ('off', 'on', 'auto'):
+        raise ValueError(f'HUGINN_FIT_GPU={v!r}: off, on or auto')
+    return v
+
+
+_CUPY = None
+
+
+def gpu_module():
+    """The cupy module when HUGINN_FIT_GPU asks for it and it works, else None."""
+    global _CUPY
+    mode = gpu_mode()
+    if mode == 'off':
+        return None
+    if _CUPY is None:
+        try:
+            import cupy
+            if cupy.cuda.runtime.getDeviceCount() < 1:
+                raise RuntimeError('no CUDA device')
+            _CUPY = cupy
+        except Exception as e:      # ImportError, a CUDA error
+            if mode == 'on':
+                raise RuntimeError(f'HUGINN_FIT_GPU=on but CuPy cannot run: {e}') from e
+            _CUPY = False
+    return _CUPY or None
+
+
+# Fixed-order sums (one thread per output, its terms added in index order), so a call gives the
+# same bits every time (cupy.bincount adds with atomics: its order, and so its last bits, vary).
+_DEVICE_KERNELS = r"""
+extern "C" __global__
+void cap_scores(const double* NT, const long long* capid, const double* capmat, double* out,
+                long long Dn, long long R, long long J) {
+    // out[d, r] = sum_j NT[d, j] capmat[capid[d, r], j]: the n^T Theta c_i term of every row
+    long long t = (long long)blockDim.x * blockIdx.x + threadIdx.x;
+    if (t >= Dn * R) return;
+    const double* nt = NT + (t / R) * J;
+    const double* c = capmat + capid[t] * J;
+    double acc = 0.0;
+    for (long long j = 0; j < J; ++j) acc += nt[j] * c[j];
+    out[t] = acc;
+}
+extern "C" __global__
+void cap_grad(const double* G, long long ldg, const long long* capid, const double* capmat,
+              double* E, long long Dn, long long R, long long J) {
+    // E[d, j] = sum_r G[d, r] capmat[capid[d, r], j]: dF/dlogit pulled back to the columns
+    long long t = (long long)blockDim.x * blockIdx.x + threadIdx.x;
+    if (t >= Dn * J) return;
+    long long d = t / J, j = t % J;
+    const double* g = G + d * ldg;
+    const long long* c = capid + d * R;
+    double acc = 0.0;
+    for (long long r = 0; r < R; ++r) acc += g[r] * capmat[c[r] * J + j];
+    E[t] = acc;
+}
+extern "C" __global__
+void segment_sum(const double* v, const long long* idx, const long long* starts, double* out) {
+    // out[i] = sum of v[idx[k]] for k in [starts[i], starts[i + 1]): b's gradient per item. One
+    // block of 256 threads per item: thread t adds k = start + t, + 256, ... in order, then a
+    // fixed tree adds the 256 partial sums (the same order on every call).
+    __shared__ double part[256];
+    long long i = blockIdx.x;
+    double acc = 0.0;
+    for (long long k = starts[i] + threadIdx.x; k < starts[i + 1]; k += 256) acc += v[idx[k]];
+    part[threadIdx.x] = acc;
+    __syncthreads();
+    for (int h = 128; h > 0; h >>= 1) {
+        if (threadIdx.x < h) part[threadIdx.x] += part[threadIdx.x + h];
+        __syncthreads();
+    }
+    if (threadIdx.x == 0) out[i] = part[0];
+}
+"""
+_DEVICE_MODULES = {}
+
+
+def _device_kernels(cp):
+    if cp not in _DEVICE_MODULES:
+        mod = cp.RawModule(code=_DEVICE_KERNELS)
+        _DEVICE_MODULES[cp] = {k: mod.get_function(k) for k in ('cap_scores', 'cap_grad', 'segment_sum')}
+    return _DEVICE_MODULES[cp]
+
+
+class DeviceLoss:
+    """Model.loss(S, p, Fm)[:2] (with the priors) with its data term on the GPU: S's arrays are
+    copied to the device once, each call sends p's blocks and brings back f and the gradient. The
+    same arithmetic as Model.scores and Model.loss in float64, term for term; the sums run in
+    another order (to rounding: 1e-13 relative at most on the 2026-12-11 data), but in a fixed one, so a
+    call is deterministic (_DEVICE_KERNELS). The priors are added on the host by
+    Model._add_prior. Not for an S holding missed opportunities (Model.objective keeps those on
+    the host)."""
+    BLOCK = 256
+
+    def __init__(self, cp, M, S, Fm=None):
+        self.cp, self.M = cp, M
+        self.k = _device_kernels(cp)
+        a = cp.asarray
+        Dn, R = S['CAPID'].shape
+        self.Dn, self.R = Dn, R
+        self.N = a(M.Nmat(S))
+        self.y = a(np.where(S['Y'] >= 0, S['Y'], R))
+        self.ar = cp.arange(Dn)
+        self.W = a(S['W']) if 'W' in S else None
+        self.mask = a(S['MASK'])
+        self.inha = a(S['INHA'])
+        self.syn = a(S['SYN']) if (M.outside and 'SYN' in S) else None
+        if M.theta:
+            self.J = S['CapMat'].shape[1]
+            self.capid = a(np.ascontiguousarray(S['CAPID'], dtype=np.int64))
+            self.capmat = a(np.ascontiguousarray(S['CapMat'], dtype=np.float64))
+            self.X = a(S['X'])
+            self.xcol = a(np.asarray(S['xcol'], dtype=np.int64))
+            hp = M.hand_part(S)                  # 0.24.69: a narcotic reads no hand need
+            self.NH = a(hp[0]) if hp is not None else None
+            self.NR = a(hp[1].astype(np.float64)) if hp is not None else None
+        if M.item:
+            it = np.asarray(S['ITEM'], dtype=np.int64)
+            on = it < M.nitems
+            if 'BOFF' in S:       # a row of a synthetic decision (synth.py) reads no b
+                on = on & ~S['BOFF']
+            self.item_idx = a(np.minimum(it, M.nitems - 1))
+            self.item_on = a(on.astype(float))
+            # b's gradient: each item's rows in row order, as indices into G (D x R+1). Rows with
+            # no gradient are left out: a masked row's G is 0 (probability 0, never the pick), and
+            # a synthetic decision's rows read no b (loss zeroes them, BOFF)
+            keep = np.flatnonzero((on & np.asarray(S['MASK'], dtype=bool)).ravel())
+            item = it.ravel()[keep]
+            order = np.argsort(item, kind='stable')
+            self.item_rows = a(((keep // R) * (R + 1) + keep % R)[order])
+            self.item_starts = a(np.searchsorted(item[order], np.arange(M.nitems + 1)).astype(np.int64))
+        self.Fm = a(Fm) if M.nf else None
+
+    def _launch(self, name, n, args):
+        self.k[name](((n + self.BLOCK - 1) // self.BLOCK,), (self.BLOCK,), args)
+
+    def __call__(self, p):
+        cp, M = self.cp, self.M
+        q = M.unpack(p)
+        Dn, R = self.Dn, self.R
+        i64 = np.int64
+        if M.theta:
+            NT = cp.ascontiguousarray(self.N @ cp.asarray(M.theta_read(q['theta'])))   # D x J
+            s = cp.empty((Dn, R))
+            self._launch('cap_scores', Dn * R, (NT, self.capid, self.capmat, s, i64(Dn), i64(R), i64(self.J)))
+            s += cp.einsum('drx,dx->dr', self.X, NT[:, self.xcol])
+            if self.NH is not None:              # 0.24.69 (Model.hand_part)
+                NTH = cp.ascontiguousarray(self.NH @ cp.asarray(M.theta_read(q['theta'])))
+                sH = cp.empty((Dn, R))
+                self._launch('cap_scores', Dn * R, (NTH, self.capid, self.capmat, sH, i64(Dn), i64(R), i64(self.J)))
+                sH += cp.einsum('drx,dx->dr', self.X, NTH[:, self.xcol])
+                s -= sH * self.NR
+        else:
+            s = cp.zeros((Dn, R))
+        if M.item:
+            s += cp.asarray(q['b'])[self.item_idx] * self.item_on
+        if M.nf:
+            s += self.Fm @ cp.asarray(q['w'])
+        logit = s - q['kappa'] * self.inha
+        logit = cp.where(self.mask, logit, -cp.inf)
+        if M.outside:
+            uo = cp.asarray(q['uout'])
+            u0 = self.N @ uo[:-1] + uo[-1]
+            if self.syn is not None:   # a synthetic decision is a pick by construction: no outside option
+                u0 = cp.where(self.syn, -cp.inf, u0)
+        else:
+            u0 = cp.full(Dn, -cp.inf)
+        full = cp.concatenate([logit, u0[:, None]], axis=1)
+        m = full.max(axis=1, keepdims=True)
+        e = cp.exp(full - m)
+        Z = e.sum(axis=1, keepdims=True)
+        G = e / Z                                                       # P, then dF/dlogit (D x R+1)
+        logp = full[self.ar, self.y] - m[:, 0] - cp.log(Z[:, 0])
+        f = -logp.sum() if self.W is None else -(self.W * logp).sum()
+        G[self.ar, self.y] -= 1.0
+        if self.W is not None:
+            G *= self.W[:, None]
+        Gr = G[:, :R]; Go = G[:, R]
+        grad = np.zeros(M.P)
+        if M.theta:
+            E = cp.empty((Dn, self.J))
+            self._launch('cap_grad', Dn * self.J, (G, i64(R + 1), self.capid, self.capmat, E, i64(Dn), i64(R), i64(self.J)))
+            E[:, self.xcol] += cp.einsum('drx,dr->dx', self.X, Gr)
+            gTd = self.N.T @ E
+            if self.NH is not None:              # 0.24.69: a narcotic's rows, off the hand needs
+                GN = cp.zeros_like(G)
+                GN[:, :R] = Gr * self.NR
+                EN = cp.empty((Dn, self.J))
+                self._launch('cap_grad', Dn * self.J, (GN, i64(R + 1), self.capid, self.capmat, EN, i64(Dn), i64(R), i64(self.J)))
+                EN[:, self.xcol] += cp.einsum('drx,dr->dx', self.X, GN[:, :R])
+                gTd -= self.NH.T @ EN
+            gT = cp.asnumpy(gTd)
+            if M.fixed is not None:
+                gT[M.fixed] = 0.0
+            a, b = M.off['theta']; grad[a:b] = gT.ravel()
+        if M.item:
+            gb = cp.empty(M.nitems)
+            self.k['segment_sum']((M.nitems,), (256,), (G, self.item_rows, self.item_starts, gb))
+            a, b = M.off['b']; grad[a:b] = cp.asnumpy(gb)
+        if M.kappa:
+            grad[M.off['kappa'][0]] = -float((Gr * self.inha).sum())
+        if M.outside:
+            a, b = M.off['uout']
+            grad[a:b - 1] = cp.asnumpy(self.N.T @ Go); grad[b - 1] = float(Go.sum())
+        if M.nf:
+            a, b = M.off['w']; grad[a:b] = cp.asnumpy(cp.einsum('drf,dr->f', self.Fm, Gr))
+        return M._add_prior(p, float(f), grad), grad
+
+
+def lbfgs(fun, x0, maxiter=300, m=12, tol=1e-6, verbose=False, bounds=None):
+    """Minimise fun (x -> (f, grad)) from x0: (x, f, the last iteration). bounds: None, or (lb, ub)
+    arrays over x (Model.box; -inf / inf = none, lb == ub = held) for the projected variant
+    (lbfgs_box). With None this is the optimiser every fit used before the bounds, unchanged."""
+    if bounds is not None:
+        return lbfgs_box(fun, x0, bounds[0], bounds[1], maxiter=maxiter, m=m, tol=tol, verbose=verbose)
     x = x0.copy(); f, g = fun(x)
     S_, Y_ = [], []
     for it in range(maxiter):
@@ -1237,10 +1891,66 @@ def lbfgs(fun, x0, maxiter=300, m=12, tol=1e-6, verbose=False):
     return x, f, it
 
 
+def lbfgs_box(fun, x0, lb, ub, maxiter=300, m=12, tol=1e-6, verbose=False):
+    """lbfgs within lb <= x <= ub: a projected L-BFGS (the active-set heuristic of L-BFGS-B
+    without its Cauchy point). Each iteration: the active set is the coordinates on a bound whose
+    gradient pushes out of the box (and every held one, lb == ub); the two-loop direction is
+    computed on the gradient with them zeroed and keeps them still; the step x + t d is projected
+    on the box, with the Armijo test on the projected step. Stops as lbfgs does (a relative change
+    under 1e-9, or a gradient under tol: here the projected gradient), or when even a steepest
+    descent step finds no decrease (a quasi-Newton step that finds none drops the memory and
+    retries). x0 is projected first."""
+    lb = np.asarray(lb, dtype=float); ub = np.asarray(ub, dtype=float)
+    held = lb == ub
+    x = np.clip(x0, lb, ub); f, g = fun(x)
+    S_, Y_ = [], []
+    it = 0
+    for it in range(maxiter):
+        act = held | ((x <= lb) & (g > 0)) | ((x >= ub) & (g < 0))
+        gf = np.where(act, 0.0, g)
+        q = gf.copy(); al = []
+        for s, y in reversed(list(zip(S_, Y_))):
+            a = s @ q / (y @ s); al.append(a); q -= a * y
+        if S_:
+            q *= (S_[-1] @ Y_[-1]) / (Y_[-1] @ Y_[-1])
+        else:
+            q *= 1.0 / max(1.0, np.linalg.norm(gf))
+        for (s, y), a in zip(zip(S_, Y_), reversed(al)):
+            bb = y @ q / (y @ s); q += s * (a - bb)
+        d = np.where(act, 0.0, -q)
+        if g @ d >= 0:
+            d = -gf; S_, Y_ = [], []
+        t = 1.0
+        while True:
+            xn = np.clip(x + t * d, lb, ub); fn, gn = fun(xn)
+            dec = g @ (xn - x)
+            if fn <= f + 1e-4 * min(dec, 0.0) or t < 1e-10:
+                break
+            t *= 0.5
+        if not fn <= f:                     # no decrease at the smallest step: stay
+            if not S_:
+                break
+            S_, Y_ = [], []
+            continue
+        s = xn - x; y = gn - g
+        if s @ y > 1e-10:
+            S_.append(s); Y_.append(y)
+            if len(S_) > m:
+                S_.pop(0); Y_.pop(0)
+        rel = abs(f - fn) / max(1.0, abs(f))
+        x, f, g = xn, fn, gn
+        if verbose and it % 20 == 0:
+            print(it, f, np.linalg.norm(g))
+        pg = np.clip(x - g, lb, ub) - x       # the projected gradient (0 at a box-constrained optimum)
+        if rel < 1e-9 or np.linalg.norm(pg, np.inf) < tol:
+            break
+    return x, f, it
+
+
 def fit(model, S, maxiter=400, verbose=False):
     Fm, _ = row_features(S, model.feat_spec)
-    fun = lambda p: model.loss(S, p, Fm)[:2]
-    p, f, it = lbfgs(fun, model.init(), maxiter=maxiter, verbose=verbose)
+    fun = model.objective(S, Fm)
+    p, f, it = lbfgs(fun, model.init(), maxiter=maxiter, verbose=verbose, bounds=model.box())
     return p
 
 
@@ -1268,9 +1978,14 @@ def metrics_from_scores(S, s_page, s_rank, logp=None, tiebreak=None):
     res = []
     Dn, R = S['CAPID'].shape
     rng = np.random.default_rng(0)
+    syn = S.get('SYN')
     for d in range(Dn):
         y = S['Y'][d]
         rec = {'launch': S['LA'][d], 'out': S['OUT'][d], 'logp': None if logp is None else float(logp[d])}
+        if syn is not None and syn[d]:
+            # a synthetic decision (synth.py) is trained on, never evaluated: no metric at all
+            res.append({'launch': S['LA'][d], 'out': S['OUT'][d], 'logp': None, 'synthetic': True})
+            continue
         if y >= 0:
             mask = S['MASK'][d]
             onA = mask & (S['INHA'][d] == 0)

@@ -16,6 +16,12 @@ keyed by plugin + local FormID, and the fitted response curves (--curve). A curv
 need is re-read through it (curve.with_curve) before the fit, so theta matches the curve the
 file ships. --hold-needs keeps the named needs' theta rows at their prior centre (a need the log
 misreads); --provenance writes a JSON object as the file's informational `provenance`.
+The weight bounds (fitlib, bounds.csv; HUGINN_FIT_BOUNDS, on by default with synthetic decisions
+merged) are named in `source.bounds`: a pinned weight (a buff family column) is written 0 with its
+prior's precision (Model's default sigma_dense, PINNED_SIG, even under a spec that sets another
+sig_dense: the game gives a pinned weight that variance on load, core/WeightBounds.h kPinnedVar,
+generated from the same default), a bounded one as fitted; the recent_<family> rows are never
+bounded.
 
 Items. The log names forms by their runtime FormID, which changes with the load order; the
 file keys each item by the plugin that owns its FormID's load-order index and its FormID
@@ -35,6 +41,7 @@ transfer to a new one); theta is meant to.
 The output goes to the work directory (bootstrap.json by default): never into the repository."""
 import argparse
 import datetime as dt
+import inspect
 import time
 from collections import Counter
 from pathlib import Path
@@ -44,6 +51,12 @@ import numpy as np
 import bootstrap
 import curve
 from fitlib import *
+
+# The dense prior's sd as Model has it by default: the variance (its square) the game gives a
+# pinned weight on load (core/WeightBounds.h kPinnedVar, which tools/fit/make_weight_bounds.py
+# generates from this same default). A pinned weight is written with this prior's precision
+# whatever sig_dense the spec sets (cv.py's SENS specs override it), so file and game agree.
+PINNED_SIG = inspect.signature(Model.__init__).parameters['sig_dense'].default
 
 EXPORTABLE_FEATURES = {'astar', 'pos', 'learn', 'learn_live', 'mults', 'learner'}
 # read the v2 log (fitlib.row_features; learn_live on rows logged before 0.23.56)
@@ -113,25 +126,42 @@ def fit_all(S, obv, spec, maxiter=400, hold=()):
         fixed = np.hstack([fixed] * (Sv['J'] // S['J']))
     M = Model(Sv, obvious=ov, nitems=len(S['items']), theta_fixed=fixed, **model_kw)
     Fm, _ = row_features(Sv, M.feat_spec)
-    p, f, it = lbfgs(lambda q: M.loss(Sv, q, Fm)[:2], M.init(), maxiter=maxiter)
+    p, f, it = lbfgs(M.objective(Sv, Fm), M.init(), maxiter=maxiter, bounds=M.box())
     return Sv, M, p, f, it
 
 
 def item_precision(M, Sv, p):
-    """Diagonal precision of b: sum over choice-set rows of P (1 - P), plus the prior's 1 / sig_b^2."""
+    """Diagonal precision of b: sum over choice-set rows of P (1 - P), plus the prior's 1 / sig_b^2.
+    Only rows that read b: not a synthetic decision's (BOFF: synth.py's rows read and train no b)
+    and not a missed opportunity's (MISSED: theta only)."""
     Fm, _ = row_features(Sv, M.feat_spec)
     _, _, _, P = M.loss(Sv, p, Fm, prior=False)
     R = Sv['ITEM'].shape[1]
     Pr = P[:, :R]
-    w = np.where(Sv['MASK'], Pr * (1 - Pr), 0.0)
+    reads_b = np.asarray(Sv['MASK'], dtype=bool).copy()
+    if 'BOFF' in Sv:
+        reads_b &= ~np.asarray(Sv['BOFF'], dtype=bool)
+    if 'MISSED' in Sv:
+        reads_b[np.asarray(Sv['MISSED'], dtype=bool)] = False
+    w = np.where(reads_b, Pr * (1 - Pr), 0.0)
     return np.bincount(Sv['ITEM'].ravel(), weights=w.ravel(), minlength=M.nitems)[:M.nitems] + 1.0 / M.sig_b ** 2
 
 
+def real_picks(S):
+    """The decisions that are the player's picks: Y >= 0, not synth.py's (SYN) and not a missed
+    opportunity (MISSED)."""
+    m = np.asarray(S['Y']) >= 0
+    for k in ('SYN', 'MISSED'):
+        if k in S:
+            m &= ~np.asarray(S[k], dtype=bool)
+    return np.where(m)[0]
+
+
 def pick_names(S):
-    """{form: name} as the log recorded it for picks (the chosen row's form)."""
+    """{form: name} as the log recorded it for the player's picks (the chosen row's form)."""
     out = {}
     inv = {i: f for f, i in S['items'].items()}
-    for d in np.where(S['Y'] >= 0)[0]:
+    for d in real_picks(S):
         out.setdefault(inv[int(S['ITEM'][d, S['Y'][d]])], S['meta'][d]['name'])
     return out
 
@@ -165,6 +195,10 @@ def document(S, Sv, M, p, spec_name, grading, three, forms, curves, source, log=
         # a held weight (--hold-needs, or out of a need's scope) was not learned: it carries
         # its prior's precision only
         prec = np.where(M.fixed, 1.0 / M.sig ** 2, prec)
+    if M.theta and M.lo is not None:
+        # a pinned weight (bounds.csv lower == upper): the default dense prior (PINNED_SIG), the
+        # variance the game resets it to on load, even under a spec with another sig_dense
+        prec = np.where(M.lo == M.hi, 1.0 / PINNED_SIG ** 2, prec)
     strength = grading == 'presence+strength'
     blk = lambda m, rows: (m[rows, :J], m[rows, J:2 * J] if strength else None)
     base = slice(0, K)
@@ -198,7 +232,7 @@ def document(S, Sv, M, p, spec_name, grading, three, forms, curves, source, log=
     if M.item:
         bprec = item_precision(M, Sv, p)
         npick = Counter()
-        for d in np.where(S['Y'] >= 0)[0]:
+        for d in real_picks(S):                 # synth.py's pseudo-picks are not the player's
             npick[int(S['ITEM'][d, S['Y'][d]])] += 1
         names = pick_names(S)
         owners = bootstrap.index_owners(forms)
@@ -299,17 +333,22 @@ def main(argv=None):
         S = curve.with_curve(S, S['needs'].index(need), c, s)
     obv = obvious_pairs(S['needs'], S['cols'])
     Sv, M, p, f, it = fit_all(S, obv, spec, a.maxiter, hold=a.hold_needs)
-    print(f'{len(S["Y"])} decisions, {(S["Y"] >= 0).sum()} picks, {len(S["launches"])} launches; '
+    nsyn = int(np.asarray(S['SYN']).sum()) if 'SYN' in S else 0
+    print(f'{len(S["Y"]) - nsyn} decisions (and {nsyn} synthetic), {len(real_picks(S))} picks, {len(S["launches"])} launches; '
           f'{a.spec!r} fitted: posterior {f:.2f} after {it + 1} iterations')
     builds = build_range(S['meta'])
     chars = sorted({str(d['char']) for d in D['decs']})
     if not D.get('char') and len(chars) > 1:
         print(f'WARNING: {len(chars)} characters in v3.pkl ({", ".join(chars)}): b mixes them (v3load.py --char)')
     source = {'char': D.get('char') or (chars[0] if len(chars) == 1 else None), 'launches': len(S['launches']), 'first_launch': S['launches'][0],
-              'last_launch': S['launches'][-1], 'decisions': int(len(S['Y'])), 'picks': int((S['Y'] >= 0).sum()),
+              'last_launch': S['launches'][-1], 'decisions': int(len(S['Y'])) - nsyn, 'picks': int(len(real_picks(S))),
               'builds': builds, 'forms': forms_path.name, 'tool': 'tools/fit/export.py'}
     if a.hold_needs:
         source['held_needs'] = list(a.hold_needs)
+    if M.lo is not None:
+        # the weight bounds (fitlib, bounds.csv): informational, as held_needs; a reader ignores it
+        source['bounds'] = M.bounds_summary(p)
+        print(f'bounds: {source["bounds"]}')
     prov = None
     if a.provenance:
         with open(a.provenance, encoding='utf-8') as fh:

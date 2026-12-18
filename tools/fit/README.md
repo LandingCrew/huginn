@@ -47,6 +47,9 @@ python <repo>/tools/fit/curve.py        # -> curve_encumbrance.txt/.json: the en
 python <repo>/tools/fit/export.py --curve curve_encumbrance.json --forms <SKSE>/Huginn_All.csv   # -> bootstrap.json (R8)
 ```
 
+`tools/fit/run_full.sh <work dir> [--char ID]` runs all of it on every log with the synthetic
+decisions and the weight bounds, at Idle priority (below, [run_full.sh](#run_fullsh----the-whole-pipeline)).
+
 `<SKSE>` is `<Documents>/My Games/Skyrim.INI/SKSE`. `v3load.py` first; `pairs.py`
 after `cv.py picks`; `export.py --curve` after `curve.py`. The rest only need
 `v3.pkl` (`honest.py` reuses `cv_picks.pkl` when it was written for the same
@@ -275,6 +278,202 @@ writes (deterministic text) and validates the document.
   `provenance`: how the spec was chosen (the data and its digests, the
   yardstick, the gate). Informational; the reader never checks it.
 
+### synth.py -- rule-labelled synthetic decisions
+
+Labels some moments with rules where the log has too few picks, such as fortify and
+resist potions, poisons and cures. The rules live in
+`docs/architecture/9-data/buff-scenarios.csv`, one scenario per row: a condition on the
+need vector, the potions or poisons to insert, the label, and a budget in pseudo-picks.
+`synth.py` finds the real moments, from any character, where the condition holds. Into each
+it inserts pure potions or poisons from the fresh dump, using the item's cap from the log
+(builds 0.24.30 and later) when it has the same specific columns, and the dump's cap
+otherwise. It labels each moment `pick:<role>` or `real` (the real pick stays the pick), and
+weights the decisions so a scenario adds up to its budget (each one at most `--max-weight`,
+default 1). It is seeded and deterministic. It also writes the cross-feature
+`skill_matches_hand`, which the game does not compute yet: 1 when a fortify-skill potion's
+specific column is the skill of a hand in use (`HAND_SKILL` in synth.py).
+
+```sh
+python <repo>/tools/fit/synth.py --dump <SKSE>/Huginn_All.csv   # after v3load.py -> synth.pkl, synth_report.txt
+HUGINN_FIT_SYNTH=synth.pkl python <repo>/tools/fit/cv.py picks  # any script: common.load() merges it
+```
+
+Without `HUGINN_FIT_SYNTH` nothing changes: `build()` adds no key, and the arrays, the
+loss, the folds, the online chunks and the data key are bit-identical to the code before
+synth (tested in `test_fit.py` `SyntheticDecisions`, and checked against the committed
+fitlib on a real log). With it, `fitlib` multiplies each synthetic decision's
+log-likelihood by its weight. A synthetic decision has no outside option and no menu cost,
+reads no b, and moves no b.
+
+**The honest gate never sees them.** Synthetic decisions are trained on and never
+evaluated. `cv_results` returns a stub for them, `online_chunks` never tests them,
+`launch_folds` deals only the real launches (a launch with only synthetic decisions is in
+every training set), A\*'s temperature ignores them, and the metrics skip them. A gate
+number with synthetic data merged is still a number on real picks only.
+
+With synthetic data merged the fit reads the weight bounds by default (next section): the
+rules' "family x situation weights 0" and "buff weights >= 0" are enforced there, not in the
+data. `export.py` with synthetic data merged writes a `skill_matches_hand` column the game does
+not read until `core/CrossFeatures.h` has it. Tests: `python tools/fit/test_synth.py`.
+
+### bounds.csv -- weight bounds (2026-12-06)
+
+The buff-pairs design: `skill_matches_hand` carries the fight-timing lift for skill and combat
+buffs, the family columns that lift every potion of a family alike are held at 0, and a buff
+weight is never negative ("a buff is worth something or nothing, never minus": the ReLU effect
+without a clip). `bounds.csv`, beside the scripts, is the one table: `need, column, lower, upper,
+why`, one rule per row.
+
+- **Patterns.** `need` and `column` are fnmatch globs. The need is a θ row's name without its
+  `@...` suffix, so `*` covers every need, its split copies (`need@0.23.51`) and the bias need
+  (`(bias)`). The column is matched without its `~strength` suffix, so the presence + strength
+  block is bounded as its presence column. An empty `lower` / `upper` is no bound. A weight
+  several rules match takes their intersection (row order does not matter); contradicting rules
+  are refused. A row whose `need` starts with `#` is a comment.
+- **Never the recent rows** (2026-12-07). A `recent_<family>@<tau>` row is never bounded, whatever
+  the glob (`fitlib.theta_bounds` skips names starting `recent_`; the game's matcher reads its
+  theta rows only; `bounds.csv` says so in its comment row): its weights say what another use of a
+  family just used is worth, and "just drank one, a second is worth less" is a negative weight on
+  a buff column too. Until then `*` matched them, and the game's clamp of the shipped bootstrap
+  moved 2,468 means (theta 1,399, recent 1,069); now 1,399.
+- **Shipped rules.** Pinned at 0 (`lower = upper = 0`) on every row: the family columns
+  `fortify_skill`, `fortify_combat`, `fortify_vital` (review 2026-12-06, section 0:
+  combat_onset / boss_fight / loadout_staff / magicka_burn x fortify_skill, in_combat x
+  fortify_combat, combat_onset / boss_fight x fortify_vital). Lower bound 0: every
+  `fortify_skill_*`, `fortify_combat_*`, `fortify_vital_*`, `regen_*` column, `skill_matches_hand`,
+  and the `regen` family. `regen` is bounded, not pinned: `regen_suppressed` (any Damage Health,
+  Magicka or Stamina Regen debuff) pairs only the family, no cross-feature replaces it, and the
+  review does not flag it. Nothing else is bounded (resists, cures, restores, poisons, the
+  `weaken_regen_*` harms are free).
+- **No pair in `buff-scenarios.csv` is meant negative.** Its `real` scenarios (MM_marksman_far,
+  MM_block_noshield, MM_unarmed_quarterstaff, CA_staff, CA_town_buffs, MF_*) push an inserted
+  buff below the real pick, which a free fit does with a negative weight and the bounded fit
+  with 0. The resist, cure and poison scenarios label columns that are not bounded.
+- **The prior.** A prior centre outside its bounds is clipped into them. A pinned weight is
+  held like a scoped one (`Model.fixed`: no gradient, no prior term) at 0, and an obvious pair
+  it pins is withdrawn: its prior sd becomes `sigma_dense`, so `export.py` writes it as 0 with an
+  ordinary dense precision (1 / 0.3^2), and names the bounds in `source.bounds` (the rules, the
+  weights pinned and bounded, how many sit on their bound, the least bounded weight). The game
+  agrees (2026-12-07): on load it sets every pinned weight's variance to the same prior,
+  `core/WeightBounds.h` `kPinnedVar`, from `FitPrior::kSigmaDense`, which
+  `tools/fit/make_weight_bounds.py` generates from `Model`'s `sig_dense` default here; so a
+  bootstrap fitted without the bounds (the shipped one: the seven family weights that carried
+  the lift had variance 0.83 - 0.98) still enters sd with the prior's 0.09 once pinned.
+- **The optimiser.** `fitlib.lbfgs(..., bounds=(lb, ub))` (`Model.box()`) runs `lbfgs_box`, a
+  projected L-BFGS: the coordinates on a bound whose gradient points out of the box (and the
+  held ones) are kept still, the two-loop direction is computed on the rest, the step is
+  projected on the box with Armijo on the projected step, and the stop is lbfgs's with the
+  projected gradient. `bounds=None` is the unchanged unbounded loop.
+- **The switch.** `HUGINN_FIT_BOUNDS = auto | on | off` (any script; default `auto`). `auto` reads
+  the bounds when synthetic decisions are merged (`HUGINN_FIT_SYNTH`) and not otherwise: a fit
+  of the log alone stays bit-identical to the fit before the bounds (the R6 numbers, the shipped
+  bootstrap; checked against the committed fitlib on the 2026-12-06 logs: the same p and the
+  same CV results, with and without synthetic data and `off`), while a fit with the rule-labelled
+  data gets the shape the rules assume. `on` / `off` force it; `Model(bounds=...)` overrides the
+  variable. With the bounds read, `fitlib.data_key` covers the rules, so the honest.py and cv.py
+  caches refit.
+- **In the game** (0.24.60, `[Learning] bWeightBounds`): the same `bounds.csv`, generated into
+  `src/core/WeightBoundRules.h` by `tools/fit/make_weight_bounds.py` (`--check`); the load clamps
+  the bootstrap and a save's weights once, the online update holds a pinned weight and projects
+  a bounded mean (`core/WeightBounds.h`, `core/ChoiceUpdate.h`).
+
+A smoke fit (2026-12-06, the latest 2 log files, 231 real picks, 2,059 synthetic decisions of
+weight 858; `theta + b + recent_<family>`): free, the synthetic data drive in_combat x
+fortify_skill to -0.53, in_combat x fortify_combat to -0.64 and loadout_destruction x
+fortify_skill_destruction to -1.31 (2,016 of 4,590 bounded weights below 0); bounded, the three
+families read 0 on every row, the least bounded weight is 0, and combat_onset x
+`skill_matches_hand` is +1.65. In-sample hit@8 on the real picks: 0.758 real only, 0.844 with
+synthetic data free, 0.831 bounded.
+
+Tests: `test_fit.py` `Bounds` (the shipped table, the rules, the recent rows never bounded, the
+switch, the prior, a fit that holds its bounds where a free one does not, the gradient on the
+free parameters, lbfgs_box against the exact optimum of box-constrained quadratics, off changes
+nothing, the export: a pinned weight's precision the dense prior's, the recent rows fitted) and
+`test_synth.py` (on by default once synthetic decisions are merged).
+
+### missed.py -- missed opportunities (a prototype, 2026-12-07)
+
+The learner trains on picks only; a need episode that ends with nothing used is logged and never
+trained on. `HUGINN_FIT_MISSED=<w>` (any script; `common.load()` merges after synth.py's) turns
+each such episode into one weak "not this" on theta. Unset, empty or 0: nothing is merged, and
+the dataset, the loss, the folds, the online chunks and the fit are bit-identical to the code
+before it (checked on the 2026-12-07 logs: every array of `build()` and a fit's p since 0.24.34;
+tested in `test_missed.py`). The same commit fixes `build()` on logs that straddle a
+`CAP_MEANING_CHANGES` version (0.24.34): the warning's loop reused the name `cols`, so the dataset
+came back with the three restore columns as its column names, `recent_<family>` was read from
+them, and `Model` failed in `scope_reach`; every array but `REC` was right.
+
+- **Which episodes.** One whose every stretch wrote a `nothing` record (its `end` record and,
+  since 0.23.51, a `lap` record for each earlier stretch); answered in any stretch, it is not
+  missed. It is placed at the end record's seq, so the online replay learns it only once the
+  episode is over.
+- **The choice set.** The rows of the episode's onset context (the lap-0 record's: "a need
+  started while the page showed an answer", the game's opportunity) that are on a key (`shown`),
+  not in use (`equipped`), and answer the need: cap(i) > 0 on a positive obvious pair of it. None:
+  no decision.
+- **The situation.** The need alone, at its onset value: the evidence moves theta[need][.] and
+  no other need's row, so an item kept on a key while its own need is off (a heal potion at full
+  health) is not touched. No recent_<family>, no b, no menu cost, no row features.
+- **The outcome.** The outside option at a fixed utility, `HUGINN_FIT_MISSED_U0` (default 0:
+  "nothing" is worth what an item the need does not lift is), never a parameter (`U0M`).
+- **The weight.** `w` per episode (a real pick weighs 1), capped at 1.
+- Like synth.py's decisions they are `SYN` (trained on, never evaluated: the honest gate reads
+  real picks only), `W` and `BOFF`; `MISSED` marks them, so the weight bounds' `auto` still
+  follows synth.py's decisions only. Their rows add no item (b's layout is the one without them).
+  `Model.loss` fits the other decisions with the unchanged code on the dataset without them and
+  the missed ones through a compact path (their few rows), so a fit with 16,000 of them costs
+  about 1.6 times one without. `Model.info` leaves them out. `export.py` with the variable set
+  would export theta fitted with them; the game's online update has no such step yet (a picks
+  bootstrap carries no outside option), so it is a study switch, not a shipping one.
+
+The study that tried it: `analysis/2026-12-07/missed/` (its scripts; the results are in the commit that added them).
+
+### run_full.sh -- the whole pipeline
+
+`bash tools/fit/run_full.sh <work dir> [--char ID] [--skse DIR] [--spec NAME] [--stop-after N] [--dry-run]`
+
+Every selection log in `<SKSE>` (the rotated parts oldest first, then the current file), at
+Idle priority (the shell sets its own priority class; the processes it starts inherit it):
+v3load `--list`, v3load, synth.py (from every log: all characters' moments), the audits on the
+log alone, then with `HUGINN_FIT_SYNTH=synth.pkl` and `HUGINN_FIT_BOUNDS=on`: cv.py picks,
+pairs, drift, gradcheck, curve, honest.py (the four default specs in parallel, then one run
+combining their caches) and export.py, which writes `<work dir>/bootstrap.json`: a scratch file,
+never `configs/`. Each step logs to `run_full_<NN>_<name>.log` with its time. A work directory
+inside the repository is refused. `--dry-run` prints the commands; `--stop-after 1` runs the
+listing only (196 s on the 2026-12-06 logs: 35,037 decisions, the mage's 3,620 picks). The
+whole run is not measured: inferred several hours (cv picks one to three, honest two to five).
+The R6 fit is one character's: `--char FEFD1B039AC78799`.
+
+### The GPU (HUGINN_FIT_GPU, 2026-12-11)
+
+`HUGINN_FIT_GPU = off | on | auto` (any script; default `off`). With `on` (or `auto` and CuPy
+working) every fit hands lbfgs `Model.objective`, a `DeviceLoss`: the loss's data term and its
+gradient on the GPU through CuPy (`pip install cupy-cuda12x`), S's arrays copied to the device
+once per fit; the priors, the optimiser, `evaluate` and everything else stay on the host. The
+same float64 arithmetic as `Model.loss`, with the sums in a fixed order (three CUDA kernels in
+`fitlib._DEVICE_KERNELS`; `cupy.bincount` adds with atomics, so its last bits vary), so a fit
+is deterministic: the same inputs give the same bits. A dataset with missed opportunities
+(missed.py) stays on the host. `on` without CuPy is an error; `auto` falls back.
+
+Checked on the 2026-12-11 logs (8,779 decisions, R 319, 12,067 caps, J 251): the loss and
+gradient agree with the host's to 1e-13 relative (`DeviceLossMatchesHost` in test_fit.py checks
+every model part on a small dataset); one loss and gradient takes 6 to 14 ms on an RTX 5090
+against about 1 s on the host; export.py's fit (maxiter 400) reaches the same posterior
+(10754.85) in 261 iterations against the host's 249, the weights apart by the optimiser's
+stopping slack (theta median 1e-6, largest 0.003; b largest 7.5e-4 on a spread of 0.26).
+run_full.sh with `HUGINN_FIT_GPU=on`, the whole run in about an hour: cv picks 559 s (the host:
+about 30 min per theta spec, some 9 h for the step), drift 108 s, curve 990 s, honest 1,285 s
+(812 refits per spec, four specs in parallel), export 40 s.
+
+Two settings matter with several processes on the host and the card, and run_full.sh defaults
+both when `HUGINN_FIT_GPU` is on or auto (a value already set is kept): `OPENBLAS_NUM_THREADS=1`
+(the host's part is then small matrix products, and 16 OpenBLAS threads per process at Idle
+priority stalled them: an honest refit spent 4.5 s in `evaluate` on five test picks, 3 to 10
+times the whole refit without) and `CUPY_GPU_MEMORY_LIMIT=22%` (each process's CuPy memory
+pool keeps freed blocks of every size it saw; honest's four processes grew theirs to the card's
+32 GB, 11 GB spilled into shared system memory on Windows and the refits slowed tenfold; at the
+cap the pool frees its cached blocks instead).
+
 ### Tests
 
 `python tools/fit/test_fit.py` (numpy; exit 0 = pass): the loader's multi-file
@@ -308,7 +507,7 @@ export.py). `--write-golden` rewrites
 |---|---|
 | `v3load.py` | Reads the v3 file(s) into a compact pickle (several files in order, one character with `--char`, a listing with `--list`): columns, needs and cross-features mapped by name across heads (the 0.23.16, 0.23.19, 0.23.30 and 0.23.46 schema additions), the row columns past the tenth by the head's names (`fb`, `cr`; None on older rows), caps de-duplicated by content, contexts and decisions joined. Records the source path (for the v2 log). |
 | `common.py` | Shared: the work directory, `load()` (v3.pkl with each decision's rows and chosen row), the row and flag constants, `v2_path()`. |
-| `fitlib.py` | The dataset builder (with build segmentation, `recent_<family>` and the logged curve inputs `IN`), doc 9's conditional logit (θ need × effect, per-item b, menu cost κ, optional outside option u0, optional held θ weights), the baselines and variants, an L-BFGS optimiser, the folds by launch and the online schedule, A\* and the yardstick, R6's gate. |
+| `fitlib.py` | The dataset builder (with build segmentation, `recent_<family>` and the logged curve inputs `IN`), doc 9's conditional logit (θ need × effect, per-item b, menu cost κ, optional outside option u0, optional held θ weights, the weight bounds of `bounds.csv`), the baselines and variants, an L-BFGS optimiser and its projected variant for the bounds, the folds by launch and the online schedule, A\* and the yardstick, R6's gate. |
 | `inspect_heads.py` | Every head of the file and what changed between consecutive ones. |
 | `audit.py` | Counts per launch and build, context joins, duplicates, every need's range and firing rate, curve inputs (present, sentinel), effect columns ever used. |
 | `sensors.py` | Sensor sanity: curve output against input, target family against race, flicker, darkness, step needs that stay on, items missing from the catalog. |
@@ -317,12 +516,18 @@ export.py). `--write-golden` rewrites
 | `cv.py` | Cross-validation by launch (grouped 10-fold; leave-one-out with `--loo`) of the model and its baselines (`picks`, `three` outcomes, `sens`itivity), and the yardstick against A\*. |
 | `pairs.py` | Paired differences (model − baseline) with launch-bootstrap intervals, from `cv_picks.pkl`. |
 | `drift.py` | Fit on every launch: θ's drift from θ0 with its information, the u0 need weights, evidence per obvious pair. |
-| `gradcheck.py` | fitlib's analytic gradient against finite differences, and one full loss evaluation's time. |
+| `gradcheck.py` | fitlib's analytic gradient against finite differences on the free parameters (a bounded spec too), and one full loss evaluation's time. |
 | `honest.py` | The honest yardstick: the online (train-on-past) replay beside grouped CV on the same decisions, the yardstick for each, R6's gate. |
 | `curve.py` | The encumbrance curve fit from the carry-weight picks, from the documented prior; writes the `[Needs]` line and `curve_<need>.json`. |
 | `export.py` | Fits a spec on every decision and writes the R8 bootstrap file (θ, u0, κ, recent, features, b by plugin + local FormID, curves). |
+| `synth.py` | Rule-labelled synthetic decisions from `buff-scenarios.csv`, the log and the dump (`synth.pkl`); merged by `common.load()` when `HUGINN_FIT_SYNTH` names it. Trained on, never evaluated. |
+| `bounds.csv` | The weight bounds: buff family columns pinned at 0, buff weights >= 0 (read with synthetic data merged, or `HUGINN_FIT_BOUNDS=on`). |
+| `run_full.sh` | The whole pipeline on every log, with synthetic data and the bounds, at Idle priority, to a scratch `bootstrap.json`. |
 | `bootstrap.py` | The bootstrap format, version 1: document, deterministic text, validation, item keys. No numpy. |
 | `test_fit.py` | The tests above. |
+| `test_synth.py` | synth.py's tests: the scenario file, `skill_matches_hand`, the budget, determinism, the labels, the merge and fitlib's reading. |
+| `missed.py` | Missed-opportunity decisions from the log's unanswered need episodes; merged by `common.load()` when `HUGINN_FIT_MISSED` is a weight > 0. Theta only, trained on, never evaluated. |
+| `test_missed.py` | missed.py's tests: off changes nothing, the episodes, the need alone, the real arrays and folds unchanged, never evaluated, the bounds' auto, the compact loss against a reference and finite differences. |
 
 ## Reading logs written by 0.23.55 and later
 
