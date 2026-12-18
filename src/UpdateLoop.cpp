@@ -608,6 +608,11 @@ static void RunPipelineIfNeeded(float deltaMs, RE::PlayerCharacter* player,
     if (stateManager.ConsumeAmmoCountChanged()) {
         Slot::SlotAllocator::GetSingleton().MarkPageDirty();
     }
+    // 0.24.71: the weapon's poison coat, for the weapon_poisoned filter: the
+    // same reason, the same treatment.
+    if (stateManager.ConsumeWeaponCoatChanged()) {
+        Slot::SlotAllocator::GetSingleton().MarkPageDirty();
+    }
 
     // 0.24.30: LiveValues' hand-over (the items' numbers as the player has
     // them, ~230 after a load) is mapped here, a few a tick, before the gate:
