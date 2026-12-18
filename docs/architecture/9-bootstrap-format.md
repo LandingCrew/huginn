@@ -395,7 +395,10 @@ beyond the rules above:
 - **b and the character (`[Learning] sBootstrapBias`, roadmap R6 open point
   4).** `match` (default): the file's b seeds the learner only when the save's
   character (the cosave's HCID) is the file's `source.char`; theta applies to
-  every character. `always`, `never`. Taken at each load.
+  every character. `always`, `never`. Taken at each load. A file fitted on
+  several characters has `source.char` null (the 2026-12-11 fit), so under
+  `match` no character takes its b: per-item preferences start fresh, by
+  design (the log says `file character several`).
 - **Curves.** The file's curves re-read their need from the logged input
   (`curve.with_curve`) for the new model only; the `[Needs]` lines and the old
   engine are untouched. `ChoiceLearner::Curves()` hands them to PR 3's need
