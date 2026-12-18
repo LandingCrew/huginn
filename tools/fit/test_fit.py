@@ -1961,6 +1961,7 @@ class ExportMain(TempWork):
         self.assertEqual(bootstrap.validate(written), [])
         self.assertEqual(written['model']['spec'], 'theta + b + recent_<family>')
         self.assertEqual(written['source']['char'], CHAR_A)
+        self.assertIn(' (and 0 synthetic), ', out)                     # no synth.pkl: every decision real
         self.assertEqual({(i['plugin'], i['local']) for i in written['items']},
                          {('Skyrim.esm', '03EAE3'), ('Skyrim.esm', '012EB7'), ('Skyrim.esm', '01397D'),
                           ('Skyrim.esm', '03EAE5'), ('Skyrim.esm', '099999')})

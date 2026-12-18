@@ -333,14 +333,15 @@ def main(argv=None):
         S = curve.with_curve(S, S['needs'].index(need), c, s)
     obv = obvious_pairs(S['needs'], S['cols'])
     Sv, M, p, f, it = fit_all(S, obv, spec, a.maxiter, hold=a.hold_needs)
-    print(f'{len(S["Y"])} decisions, {(S["Y"] >= 0).sum()} picks, {len(S["launches"])} launches; '
+    nsyn = int(np.asarray(S['SYN']).sum()) if 'SYN' in S else 0
+    print(f'{len(S["Y"]) - nsyn} decisions (and {nsyn} synthetic), {len(real_picks(S))} picks, {len(S["launches"])} launches; '
           f'{a.spec!r} fitted: posterior {f:.2f} after {it + 1} iterations')
     builds = build_range(S['meta'])
     chars = sorted({str(d['char']) for d in D['decs']})
     if not D.get('char') and len(chars) > 1:
         print(f'WARNING: {len(chars)} characters in v3.pkl ({", ".join(chars)}): b mixes them (v3load.py --char)')
     source = {'char': D.get('char') or (chars[0] if len(chars) == 1 else None), 'launches': len(S['launches']), 'first_launch': S['launches'][0],
-              'last_launch': S['launches'][-1], 'decisions': int(len(S['Y'])), 'picks': int((S['Y'] >= 0).sum()),
+              'last_launch': S['launches'][-1], 'decisions': int(len(S['Y'])) - nsyn, 'picks': int(len(real_picks(S))),
               'builds': builds, 'forms': forms_path.name, 'tool': 'tools/fit/export.py'}
     if a.hold_needs:
         source['held_needs'] = list(a.hold_needs)
