@@ -13,6 +13,10 @@
 // (P, log p, every weight it moves, the b moves) under outcomes "picks", and
 // under outcomes "three" the outside option u0 and the update against it.
 //
+// The model is the bootstrap shipped until 0.24.64 (R6's fit), frozen as
+// tests/core/fixtures/bootstrap/Huginn_Bootstrap_0.24.64.json when 0.24.65
+// shipped the 2026-12-11 fit: the pins are the code's, not the file's.
+//
 // HUGINN_PIN_CAPTURE=1 prints every pinned value as a C hex float.
 
 #include "core/Bootstrap.h"
@@ -79,20 +83,31 @@ namespace
                 h *= 1099511628211ull;
             }
         }
+        /// A column added after the pin was taken: its weights are not in the
+        /// hash (the pin covers every weight that existed, in order), and
+        /// PutUpdate checks the update leaves them at the bootstrap's value.
+        static bool AddedSincePin(std::size_t j)
+        {
+            return j == static_cast<std::size_t>(Effect::Col::skill_matches_hand);   // 0.24.65
+        }
+
         void AddModel(const C::Model& m)
         {
-            for (const auto& w : m.theta) {
-                Add(w.mu);
-                Add(w.var);
+            for (std::size_t i = 0; i < m.theta.size(); ++i) {
+                if (AddedSincePin(i % C::J)) continue;
+                Add(m.theta[i].mu);
+                Add(m.theta[i].var);
             }
-            for (const auto& w : m.strength) {
-                Add(w.mu);
-                Add(w.var);
+            for (std::size_t i = 0; i < m.strength.size(); ++i) {
+                if (AddedSincePin(i % C::J)) continue;
+                Add(m.strength[i].mu);
+                Add(m.strength[i].var);
             }
             for (const auto& r : m.recent) {
-                for (const auto& w : r.theta) {
-                    Add(w.mu);
-                    Add(w.var);
+                for (std::size_t j = 0; j < r.theta.size(); ++j) {
+                    if (AddedSincePin(j)) continue;
+                    Add(r.theta[j].mu);
+                    Add(r.theta[j].var);
                 }
             }
             Add(m.covered.mu);
@@ -107,9 +122,12 @@ namespace
         if (eligible) f[static_cast<std::size_t>(C::Feature::eligible)] = 1.0;
     }
 
+    /// The bootstrap shipped until 0.24.64 (the pins were taken under it).
+    constexpr const char* kFile0_24_64 = "tests/core/fixtures/bootstrap/Huginn_Bootstrap_0.24.64.json";
+
     C::Model Shipped()
     {
-        const auto r = Bootstrap::Read(ReadFile("configs/Huginn_Bootstrap.json"));
+        const auto r = Bootstrap::Read(ReadFile(kFile0_24_64));
         REQUIRE(r.Ok());
         return Bootstrap::MapToBuild(*r.doc).model;
     }
@@ -220,7 +238,15 @@ namespace
 
     void PutUpdate(Pinned& p, C::Model m, const C::Tick& t, const std::vector<C::Member>& set, std::size_t chosen)
     {
+        const C::Model before = m;
         const auto res = C::Update(m, t, set, chosen);
+        // The columns the hash leaves out: no pinned row carries them, so the
+        // update must not move them.
+        for (std::size_t i = 0; i < m.theta.size(); ++i) {
+            if (!Hash::AddedSincePin(i % C::J)) continue;
+            CHECK(m.theta[i].mu == before.theta[i].mu);
+            CHECK(m.theta[i].var == before.theta[i].var);
+        }
         for (const double v : res.P) p.Put(v);
         p.Put(res.logpChosen);
         p.Put(static_cast<double>(res.weightsMoved));
@@ -235,7 +261,7 @@ namespace
     }
 }
 
-TEST_CASE("engine B pinned: a row's score under the shipped bootstrap")
+TEST_CASE("engine B pinned: a row's score under the 0.24.64 bootstrap")
 {
     const auto m = Shipped();
     const auto t = C::MakeTick(m, NeedVector(), Recent(m));

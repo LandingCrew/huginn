@@ -1,0 +1,183 @@
+"""Generate src/core/WeightBoundRules.h from tools/fit/bounds.csv (and fitlib's prior).
+
+    python -I tools/fit/make_weight_bounds.py            # write src/core/WeightBoundRules.h
+    python -I tools/fit/make_weight_bounds.py --check    # exit 1 if it is stale
+
+bounds.csv (beside this script) is the one table of weight bounds, the fit's
+(fitlib.read_bounds) and the game's: need glob, column glob, lower, upper, why.
+The header carries the rules as written; the game matches the globs against
+its own names (core/WeightBounds.h), as fitlib.theta_bounds does against the
+fit's: a theta row is its need id, the bias row is "(bias)"; the strength
+block is bounded as its presence column. A recent_<family> row is never
+bounded (2026-12-07): its weights say what another use of a family just used
+is worth, and "just drank one, a second is worth less" is a negative weight on
+a buff column too. The host test tests/core/WeightBoundsTests.cpp reads the
+csv on every build and fails when the header drifts from it.
+
+The header also carries fitlib.Model's sig_dense default (FitPrior::kSigmaDense,
+read with ast, not imported): the dense prior core/Bootstrap.h reads and the
+variance a pinned weight is given on load, as export.py writes its precision.
+
+The game's glob is fnmatchcase's * and ? only: a pattern with [ or ] is
+refused here, so the two readers cannot disagree on one.
+"""
+import ast
+import csv
+import math
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+CSV = os.path.join(ROOT, "tools", "fit", "bounds.csv")
+HEADER = os.path.join(ROOT, "src", "core", "WeightBoundRules.h")
+FITLIB = os.path.join(ROOT, "tools", "fit", "fitlib.py")
+
+
+def fit_sigma_dense():
+    """fitlib.Model's sig_dense default (the dense prior's sd), read from the
+    source without importing it (no numpy here): the prior a pinned weight
+    carries in the fit (export.py writes 1 / sig_dense^2 for it) and so in the
+    game (core/WeightBounds.h), and the dense prior core/Bootstrap.h reads."""
+    with open(FITLIB, encoding="utf-8") as f:
+        tree = ast.parse(f.read(), FITLIB)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ClassDef) and node.name == "Model":
+            for fn in node.body:
+                if isinstance(fn, ast.FunctionDef) and fn.name == "__init__":
+                    args = fn.args.args[len(fn.args.args) - len(fn.args.defaults):]
+                    for a, d in zip(args, fn.args.defaults):
+                        if a.arg == "sig_dense" and isinstance(d, ast.Constant) and isinstance(d.value, (int, float)):
+                            v = float(d.value)
+                            if not (v > 0 and math.isfinite(v)):
+                                break
+                            return v
+    raise SystemExit(f"{FITLIB}: no positive numeric default for Model.__init__'s sig_dense")
+
+
+def read_rules():
+    """fitlib.read_bounds, row for row, keeping the why for the comment."""
+    rules = []
+    with open(CSV, encoding="utf-8", newline="") as f:
+        for line, r in enumerate(csv.DictReader(f), 2):
+            need = (r.get("need") or "").strip()
+            if not need or need.startswith("#"):
+                continue
+            col = (r.get("column") or "").strip()
+            lo_s, hi_s = (r.get("lower") or "").strip(), (r.get("upper") or "").strip()
+            lo = float(lo_s) if lo_s else -math.inf
+            hi = float(hi_s) if hi_s else math.inf
+            if not col or math.isnan(lo) or math.isnan(hi) or lo > hi or (lo == -math.inf and hi == math.inf):
+                raise SystemExit(f"{CSV}:{line}: a rule needs a column and a lower <= upper, one of them set")
+            for p in (need, col):
+                if "[" in p or "]" in p or '"' in p or "\\" in p:
+                    raise SystemExit(f"{CSV}:{line}: pattern {p!r}: the game's glob reads * and ? only")
+            rules.append((need, col, lo, hi, (r.get("why") or "").strip()))
+    return rules
+
+
+def cdouble(v):
+    if v == math.inf:
+        return "kNoBound"
+    if v == -math.inf:
+        return "-kNoBound"
+    s = repr(float(v))
+    if "e" not in s and "." not in s:
+        s += ".0"
+    return s
+
+
+def wrap(text, width, prefix):
+    out, cur = [], ""
+    for word in text.split():
+        if cur and len(prefix) + len(cur) + 1 + len(word) > width:
+            out.append(prefix + cur)
+            cur = word
+        else:
+            cur = f"{cur} {word}" if cur else word
+    if cur:
+        out.append(prefix + cur)
+    return out
+
+
+def make_header(rules, sigma_dense):
+    out = []
+    w = out.append
+    w("#pragma once")
+    w("")
+    w("// =============================================================================")
+    w(f"// WEIGHT BOUND RULES -- the {len(rules)} rules of tools/fit/bounds.csv, in order;")
+    w("// and the fit's dense prior sd (fitlib.Model sig_dense)")
+    w("// =============================================================================")
+    w("// GENERATED by tools/fit/make_weight_bounds.py from tools/fit/bounds.csv (need,")
+    w("// column, lower, upper, why) and tools/fit/fitlib.py (Model's sig_dense); do not")
+    w("// edit by hand. tests/core/WeightBoundsTests.cpp fails if they drift apart. The")
+    w("// fit reads the same csv (fitlib.read_bounds); core/WeightBounds.h matches the")
+    w("// globs against the build's theta rows (never a recent_<family> row).")
+    w("//")
+    w("// Pure: standard library only (src/core/README.md).")
+    w("// =============================================================================")
+    w("")
+    w("#include <array>")
+    w("#include <limits>")
+    w("#include <string_view>")
+    w("")
+    w("namespace Huginn::Core::WeightBounds")
+    w("{")
+    w("    /// An empty lower or upper in the csv: no bound on that side.")
+    w("    inline constexpr double kNoBound = std::numeric_limits<double>::infinity();")
+    w("")
+    w("    /// One csv row: a need glob, a column glob, and the bounds every weight")
+    w("    /// they both match takes (several rules: the intersection).")
+    w("    struct Rule")
+    w("    {")
+    w("        std::string_view need;")
+    w("        std::string_view column;")
+    w("        double lower = -kNoBound;")
+    w("        double upper = kNoBound;")
+    w("    };")
+    w("")
+    w(f"    inline constexpr std::array<Rule, {len(rules)}> kRules{{ {{")
+    for need, col, lo, hi, why in rules:
+        for line in wrap(why, 100, "        // "):
+            w(line)
+        w(f'        {{ "{need}", "{col}", {cdouble(lo)}, {cdouble(hi)} }},')
+    w("    } };")
+    w("}")
+    w("")
+    w("namespace Huginn::Core::FitPrior")
+    w("{")
+    w("    /// fitlib.Model's sig_dense: the prior sd of every theta weight that is not")
+    w("    /// an obvious pair, and of a pinned one (the fit withdraws an obvious pair a")
+    w("    /// rule pins to it). core/Bootstrap.h's dense precision, and the variance a")
+    w("    /// pinned weight is given on load (core/WeightBounds.h).")
+    w(f"    inline constexpr double kSigmaDense = {cdouble(sigma_dense)};")
+    w("    inline constexpr double kPrecisionDense = 1.0 / (kSigmaDense * kSigmaDense);")
+    w("}")
+    return "\n".join(out) + "\n"
+
+
+def main(argv):
+    if argv not in ([], ["--check"]):
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    header = make_header(read_rules(), fit_sigma_dense())
+    if argv == ["--check"]:
+        try:
+            with open(HEADER, encoding="utf-8", newline="") as f:
+                have = f.read().replace("\r\n", "\n")
+        except FileNotFoundError:
+            have = None
+        if have != header:
+            print("STALE: src/core/WeightBoundRules.h (run tools/fit/make_weight_bounds.py)")
+            print("FAILED")
+            return 1
+        print("OK")
+        return 0
+    with open(HEADER, "w", encoding="utf-8", newline="\n") as f:
+        f.write(header)
+    print(f"wrote {HEADER} ({len(read_rules())} rules)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

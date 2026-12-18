@@ -114,7 +114,7 @@ Each need is a curve (`linear`, `logistic`, `gaussian`, ...) over a sensor readi
 ### The learner
 
 `ChoiceLearner` holds the model (`src/core/ChoiceScore.h`, `src/core/ChoiceUpdate.h`):
-- θ[k][j]: one Gaussian belief {μ, σ²} per need × effect column (and per `recent_<family>` × column), shared by every item that carries the column; a scoped need (`lock_in_crosshair`, `weapon_charge_deficit`; `core/NeedScope.h`, 0.24.43) reads only its obvious pairs' columns;
+- θ[k][j]: one Gaussian belief {μ, σ²} per need × effect column (and per `recent_<family>` × column), shared by every item that carries the column; a scoped need (`lock_in_crosshair`, `weapon_charge_deficit`; `core/NeedScope.h`, 0.24.43) reads only its obvious pairs' columns; a hand need (`hands_empty`, `loadout_*`; 0.24.69) reads no narcotic;
 - b(i): one belief per item, prior N(0, 0.25), with a battery: it fades with play time since the item was last chosen;
 - the discovery boost (0.24.14, `src/core/DiscoveryBoost.h`): a spell learned or an item gained for the first time on this character reads b's variance × m(age) = 1 + (M − 1)·2^(−age/H) in the wildcard draw only (`[Learning] bDiscoveryBoost`, `fDiscoveryBoostVarMult` M = 4, `fDiscoveryBoostHalfLifeSec` H = 1 h of play), until it decays or the item's first pick ends it. What a load finds is never boosted. The mean, the challenger rule and the summon gate read the unboosted posterior (a larger σ would make a challenger take a key later, and would move μ at the summon limit);
 - κ, the feature weights, the row constant c (format v1's `util missing` weight, the same on every row since the old engine retired) and the outside option u0 (θ[need, out] and an intercept): fixed by the file (format v1 gives them no precision).

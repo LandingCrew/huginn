@@ -107,6 +107,7 @@ namespace Huginn::Learning
         s.discovery.varMult = ini.GetDoubleValue("Learning", "fDiscoveryBoostVarMult", s.discovery.varMult);
         s.discovery.halfLifeSec = ini.GetDoubleValue("Learning", "fDiscoveryBoostHalfLifeSec", s.discovery.halfLifeSec);
         s.discovery = s.discovery.Clamped();
+        s.weightBounds = ini.GetBoolValue("Learning", "bWeightBounds", s.weightBounds);
         return s;
     }
 
@@ -210,16 +211,29 @@ namespace Huginn::Learning
                 C::kRetiredFeatureNames.end()) continue;
             retired += (retired.empty() ? "" : ", ") + name;
         }
+        Core::WeightBounds::ClampReport clamped;
+        Core::WeightBounds::Census held;
+        bool boundsOn = false;
         {
             std::unique_lock lock(m_mutex);
             m_createdUtc = read.doc->createdUtc;
             m_sha256 = Core::Sha256Hex(text);
             m_source = source;
-            m_bootModel = std::move(mapped.model);
+            m_bootRaw = std::move(mapped.model);
             // covered starts at fCoveredPrior (MapToBuild read it outside the
             // lock; a reload may have moved it since): the boot model holds
             // the value the live one starts from, which MovedLocked compares.
             m_bootModel.covered = C::Weight{ m_settings.coveredPrior, 1.0 };
+            // The weight bounds: the file's values clamped once into them
+            // (core/WeightBounds.h), or as the file has them with the switch off.
+            boundsOn = m_settings.weightBounds;
+            clamped = RebuildBootLocked();
+            if (!boundsOn) {
+                // off: what the bounds would have clamped, for the log line
+                Core::Choice::Model probe = m_bootRaw;
+                clamped = Core::WeightBounds::Clamp(probe, Core::WeightBounds::Shipped());
+            }
+            held = Core::WeightBounds::Count(m_bootModel, Core::WeightBounds::Shipped());
             m_curves = std::move(mapped.curves);
             m_bootItems = std::move(items);
             m_doc = std::move(*read.doc);
@@ -253,6 +267,14 @@ namespace Huginn::Learning
                                                                     : "when the save is that character",
             Core::Bootstrap::BiasModeName(settings.biasMode), d.sourceChar.empty() ? "several" : d.sourceChar,
             retired.empty() ? "" : std::format("; the old engine's {} read as 0 (retired in 0.24.57)", retired));
+        logger::info("[Choice] Weight bounds (tools/fit/bounds.csv, {} rules; [Learning] bWeightBounds = {}): {} "
+                     "pinned, {} bounded (the recent rows never); {} of the bootstrap's means outside them ({} pinned off "
+                     "their bound, {} below a lower bound, {} above an upper; theta {}, strength {}, bias {}; largest "
+                     "move {:.3f}); {} pinned variance(s) not the prior's {:.4g} (largest {:.3f}){}"sv,
+            Core::WeightBounds::Shipped().RuleCount(), boundsOn, held.pinned, held.bounded, clamped.Total(),
+            clamped.pinned, clamped.lower, clamped.upper, clamped.theta, clamped.strength, clamped.bias,
+            clamped.largest, clamped.pinnedVar, Core::WeightBounds::kPinnedVar, clamped.pinnedVarMax,
+            boundsOn ? ": clamped, and set to it" : ": read as the file has them, and the update keeps no bounds");
         if (C::WeighsSlots(m_bootModel)) {
             // core/ChoiceLive.h: a position is the allocation's output, so the
             // ranking cannot read it; only the logged mu and logit do.
@@ -265,10 +287,47 @@ namespace Huginn::Learning
 
     void ChoiceLearner::SetSettings(const ChoiceSettings& s)
     {
-        std::unique_lock lock(m_mutex);
-        m_settings = s;
-        Touch();
-        Note(ClockEvent::Settings);
+        std::optional<Core::WeightBounds::ClampReport> clampedLive;
+        bool boundsChanged = false;
+        {
+            std::unique_lock lock(m_mutex);
+            boundsChanged = m_settings.weightBounds != s.weightBounds;
+            m_settings = s;
+            // bWeightBounds turned in play (a hot reload): the start follows
+            // the switch; turned on, the live model is clamped once; turned
+            // off, the live weights stay where they are and learn free.
+            if (boundsChanged && m_bootRaw.theta.size() == C::K * C::J) {
+                RebuildBootLocked();
+                if (s.weightBounds) {
+                    clampedLive = Core::WeightBounds::Clamp(m_model, Core::WeightBounds::Shipped());
+                    if (clampedLive->Changed()) Moved();
+                }
+            }
+            Touch();
+            Note(ClockEvent::Settings);
+        }
+        if (boundsChanged && Ready()) {
+            if (clampedLive) {
+                logger::info("[Choice] [Learning] bWeightBounds turned on: {} live mean(s) clamped into the bounds "
+                             "({} pinned, {} raised to a lower bound, {} lowered; largest move {:.3f}); {} pinned "
+                             "variance(s) set to the prior's"sv,
+                    clampedLive->Total(), clampedLive->pinned, clampedLive->lower, clampedLive->upper,
+                    clampedLive->largest, clampedLive->pinnedVar);
+            }
+            else {
+                logger::info("[Choice] [Learning] bWeightBounds turned off: the live weights stay where they are and "
+                             "learn without bounds; a reset returns them to the file's values"sv);
+            }
+        }
+    }
+
+    Core::WeightBounds::ClampReport ChoiceLearner::RebuildBootLocked()
+    {
+        const C::Weight covered = m_bootModel.covered;
+        m_bootModel = m_bootRaw;
+        m_bootModel.covered = covered;
+        if (!m_settings.weightBounds) return {};
+        return Core::WeightBounds::Clamp(m_bootModel, Core::WeightBounds::Shipped());
     }
 
     std::string ChoiceLearner::BootstrapSource() const
@@ -616,7 +675,7 @@ namespace Huginn::Learning
             for (std::size_t i = 0; i < members.size(); ++i) members[i].covered = extras[i].covered;
         }
 
-        const auto res = C::Update(m_model, tick, members, chosenAt);
+        const auto res = C::Update(m_model, tick, members, chosenAt, BoundsLocked());
         for (const auto& mv : res.b) {
             auto [it, fresh] = m_b.try_emplace(mv.form);
             if (fresh) it->second.chosenAt = now;
@@ -647,7 +706,7 @@ namespace Huginn::Learning
                 const bool answered = std::any_of(page.begin(), page.end(),
                                                   [&](const C::Attr& a) { return C::Answers(m_model, k, a); });
                 if (!answered) continue;
-                C::GrowNeed(m_model, k, m_settings.thetaProcessNoise);
+                C::GrowNeed(m_model, k, m_settings.thetaProcessNoise, BoundsLocked());
                 ++m_stats.onsetsCounted;
                 grown.push_back(k);
             }
@@ -889,8 +948,21 @@ namespace Huginn::Learning
                 ++applied;
             }
         }
+        // The weight bounds: a saved mean outside them (learned before the
+        // bounds, or with them off) is clamped once, here, and a pinned
+        // weight's saved variance is set back to the prior's.
+        Core::WeightBounds::ClampReport clamped;
+        if (const auto* bounds = BoundsLocked()) clamped = Core::WeightBounds::Clamp(m_model, *bounds);
         Moved();
         Note(ClockEvent::LoadImport);
+        lock.unlock();
+        if (clamped.Changed()) {
+            logger::info("[Choice] THTA: {} saved mean(s) outside the weight bounds clamped ({} pinned, {} raised to a "
+                         "lower bound, {} lowered; largest move {:.3f}); {} pinned variance(s) set to the prior's "
+                         "(largest {:.3f}); [Learning] bWeightBounds"sv,
+                clamped.Total(), clamped.pinned, clamped.lower, clamped.upper, clamped.largest, clamped.pinnedVar,
+                clamped.pinnedVarMax);
+        }
         return applied;
     }
 
@@ -973,6 +1045,16 @@ namespace Huginn::Learning
             if (MovedLocked(slot)) ++s.thetaMoved;
         }
         return s;
+    }
+
+    ChoiceLearner::BoundsReport ChoiceLearner::GetBounds() const
+    {
+        std::shared_lock lock(m_mutex);
+        BoundsReport r;
+        r.on = m_settings.weightBounds;
+        r.rules = Core::WeightBounds::Shipped().RuleCount();
+        if (Ready()) r.live = Core::WeightBounds::Count(m_model, Core::WeightBounds::Shipped());
+        return r;
     }
 
     ChoiceLearner::DriftReport ChoiceLearner::GetDrift() const

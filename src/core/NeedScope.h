@@ -29,6 +29,21 @@
 // The offline fit reads the same column (tools/fit/fitlib.py scoped_needs), so
 // a refit neither scores nor learns the weights the game leaves out.
 //
+// The hand needs (0.24.69): what is in hand (hands_empty and the eleven
+// loadout_* needs; needs.csv scope "hand") reach no narcotic, in any column.
+// 0.24.66 took the narcotic out of skill_matches_hand, but the hand needs'
+// own weights still lifted a Skooma: with a battleaxe drawn, out of a fight,
+// Skooma ranked first at mu +5.05 (2026-12-18 09:54:48; loadout_two_handed x
+// fortify_skill_two_handed +3.32, x fortify_vital_stamina +2.72), above every
+// carry-weight potion, and its 30 minutes of -100 maximum magicka and stamina
+// had no weight against it. A drug is not what a weapon asks for; a need that
+// does ask for one of its effects (stamina_deficit, in_combat) still reads it.
+// The rule is per item, so the score keeps a second set of column sums
+// without the hand needs (core/ChoiceScore.h Tick: the narcotic view), the
+// update gives the hand needs' rows a narcotic's attributes as 0
+// (core/ChoiceUpdate.h), and the explanations skip the pair (ReachesItem).
+// The offline fit applies the same rule (tools/fit/fitlib.py hand_needs).
+//
 // Pure: standard library only (src/core/README.md).
 // =============================================================================
 
@@ -99,5 +114,19 @@ namespace Huginn::Core::NeedScope
     {
         const int s = Detail::IndexOf(k);
         return s < 0 || (j < Effect::kColumnCount && Detail::kReach[static_cast<std::size_t>(s)][j]);
+    }
+
+    /// Whether need k reads what is in hand (needs.csv scope "hand", 0.24.69):
+    /// its weights reach no narcotic.
+    [[nodiscard]] constexpr bool Hand(std::size_t k) noexcept
+    {
+        return k < Needs::kNeedCount && Needs::kNeeds[k].hand;
+    }
+
+    /// Whether theta[k][j] counts for an item: Reaches, and never a hand
+    /// need's on a narcotic (0.24.69).
+    [[nodiscard]] constexpr bool ReachesItem(std::size_t k, std::size_t j, bool narcotic) noexcept
+    {
+        return Reaches(k, j) && !(narcotic && Hand(k));
     }
 }

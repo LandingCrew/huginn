@@ -25,6 +25,11 @@
 // variance and do not enter. Each row's own sigma^2 (RowScore::var) is the
 // same sum against an empty row with var(b) = 0: Var() below.
 //
+// 0.24.69: a narcotic reads no hand need (core/NeedScope.h Hand), so a gap
+// with one in it, while a hand need is on, reads the narcotic view's columns
+// and the hand needs' part apart (core/ChoiceScore.h DeltaVarHand); the table
+// keeps all three (GapVar).
+//
 // PipelineCoordinator::RankOnChoice fills one table per run after the ranking
 // pass (covered after the upgrade gate, as the score read it) and hands it to
 // every row it ranked (ScoredCandidate::ChoiceParts::beliefs, with the row's
@@ -60,7 +65,7 @@ namespace Huginn::Core::Choice
         BeliefTable() = default;
 
         /// The tick's column variances and theta_covered's variance.
-        BeliefTable(const Tick& t, double varCovered) : m_W(t.W), m_Ws(t.Ws), m_varCovered(varCovered) {}
+        BeliefTable(const Tick& t, double varCovered) : m_g(GapVarOf(t)), m_varCovered(varCovered) {}
 
         void Reserve(std::size_t n) { m_rows.reserve(n); }
 
@@ -88,9 +93,9 @@ namespace Huginn::Core::Choice
                 // gap's variance is (sd_x - sd_y)^2 (header).
                 const double sx = x.bVar > 0.0 ? std::sqrt(x.bVar) : 0.0;
                 const double sy = y.bVar > 0.0 ? std::sqrt(y.bVar) : 0.0;
-                return Choice::DeltaVar(m_W, m_Ws, x.attr, y.attr, 0.0, 0.0) + (sx - sy) * (sx - sy) + cov;
+                return Choice::DeltaVar(m_g, x.attr, y.attr, 0.0, 0.0) + (sx - sy) * (sx - sy) + cov;
             }
-            return Choice::DeltaVar(m_W, m_Ws, x.attr, y.attr, x.bVar, y.bVar) + cov;
+            return Choice::DeltaVar(m_g, x.attr, y.attr, x.bVar, y.bVar) + cov;
         }
 
         /// A row's own sigma^2: RowScore::var for that row.
@@ -99,12 +104,11 @@ namespace Huginn::Core::Choice
             if (r >= m_rows.size()) return std::numeric_limits<double>::quiet_NaN();
             const Row& x = m_rows[r];
             const Attr empty{};   // two empty vectors: no allocation
-            return Choice::DeltaVar(m_W, m_Ws, x.attr, empty, x.bVar, 0.0) + x.covered * x.covered * m_varCovered;
+            return Choice::DeltaVar(m_g, x.attr, empty, x.bVar, 0.0) + x.covered * x.covered * m_varCovered;
         }
 
     private:
-        std::array<double, J> m_W{};
-        std::array<double, J> m_Ws{};
+        GapVar m_g{};   // W, Ws; the narcotic view's and the hand needs' (0.24.69)
         double m_varCovered = 0.0;
         std::vector<Row> m_rows;
     };

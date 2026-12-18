@@ -87,6 +87,10 @@ namespace Huginn::Core::DecisionLog
         /// scored with one shared weight, theta_covered, since R8.3 (0.24.0;
         /// core/ChoiceScore.h).
         covered,
+        /// 0.24.65: a potion or food whose fortify column matches what is in
+        /// hand (core/CrossFeatures.h SkillMatchesHand; tools/fit/synth.py's
+        /// definition). After covered, so covered keeps index 7.
+        skill_matches_hand,
         _Count
     };
     inline constexpr std::size_t kCrossCount = static_cast<std::size_t>(Cross::_Count);
@@ -95,7 +99,7 @@ namespace Huginn::Core::DecisionLog
     inline constexpr std::array<Effect::Col, kCrossCount> kCrossColumns{
         Effect::Col::overshoot_health, Effect::Col::overshoot_magicka, Effect::Col::overshoot_stamina,
         Effect::Col::weapon_charge,    Effect::Col::stack_count,       Effect::Col::ammo_matches_launcher,
-        Effect::Col::school_fortified, Effect::Col::_Count,
+        Effect::Col::school_fortified, Effect::Col::_Count,          Effect::Col::skill_matches_hand,
     };
 
     // --- A row's flags --------------------------------------------------------

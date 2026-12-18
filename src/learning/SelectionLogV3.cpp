@@ -86,6 +86,7 @@ namespace Huginn::Learning::SelectionLogV3
             r.cross[static_cast<size_t>(Cross::stack_count)] = f.stackCount;
             r.cross[static_cast<size_t>(Cross::ammo_matches_launcher)] = f.ammoMatchesLauncher;
             r.cross[static_cast<size_t>(Cross::school_fortified)] = f.schoolFortified;
+            r.cross[static_cast<size_t>(Cross::skill_matches_hand)] = f.skillMatchesHand;
         }
 
         /// A row a context or decision keeps owns a copy of any cap(i) that
@@ -461,7 +462,7 @@ namespace Huginn::Learning::SelectionLogV3
         RunGate g_runGate;
 
         Row EligibleToRow(const PipelineStateCache::EligibleRow& e, const Effect::CatalogEntry* entry,
-                          const State::PlayerActorState& player)
+                          const State::PlayerActorState& player, const Core::Needs::NeedArray& need)
         {
             Row r;
             r.form = e.formID;
@@ -491,7 +492,7 @@ namespace Huginn::Learning::SelectionLogV3
                     stack.charge = e.chargeFraction;
                     stack.maxCharge = 1.0f;
                 }
-                SetCross(r, Effect::ComputeRuntimeFeatures(*entry, player, stack));
+                SetCross(r, Effect::ComputeRuntimeFeatures(*entry, player, stack, need));
             }
             return r;
         }
@@ -661,7 +662,7 @@ namespace Huginn::Learning::SelectionLogV3
                     stack.charge = h.chargeFraction;
                     stack.maxCharge = 1.0f;
                 }
-                const auto f = Effect::ComputeRuntimeFeatures(use, player, stack);
+                const auto f = Effect::ComputeRuntimeFeatures(use, player, stack, ctx->need);   // the context's needs
                 if (const auto it = index.find(key(h.form, h.uid)); it != index.end()) {
                     auto& r = ctx->rows[it->second];
                     r.flags |= Flag::Held | (h.equipped ? Flag::Equipped : 0) | (h.favorite ? Flag::Favorite : 0);
@@ -1445,7 +1446,7 @@ namespace Huginn::Learning::SelectionLogV3
             g_tick.rows.clear();
             g_tick.rows.reserve(g_tick.eligible.size());
             for (size_t i = 0; i < g_tick.eligible.size(); ++i) {
-                g_tick.rows.push_back(EligibleToRow(g_tick.eligible[i], g_tick.entries[i], player));
+                g_tick.rows.push_back(EligibleToRow(g_tick.eligible[i], g_tick.entries[i], player, g_tick.need));
             }
             rowCount = g_tick.rows.size();
         }

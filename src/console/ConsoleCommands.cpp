@@ -14,6 +14,7 @@
 #include "spell/SpellRegistry.h"
 #include "effect/Facets.h"
 #include "core/Bootstrap.h"
+#include "core/CrossFeatures.h"
 #include "util/InventoryUtil.h"
 #include "util/FormRead.h"
 #include "effect/CrossFeatures.h"
@@ -445,6 +446,14 @@ namespace Huginn::Console
          PrintAndLog(std::format("  strength: {} means moved, mean |d| {:.4f}, largest {:+.4f}",
             d.strength.meanMoved, d.strength.meanAbsDelta, d.strength.maxDelta));
       }
+      // The weight bounds (core/WeightBounds.h, tools/fit/bounds.csv).
+      {
+         const auto bd = g_choiceLearner->GetBounds();
+         PrintAndLog(std::format("  bounds ({} rules, [Learning] bWeightBounds {}): {} weights pinned, {} bounded "
+                                 "({} at a bound now){}",
+            bd.rules, bd.on ? "on" : "off", bd.live.pinned, bd.live.bounded, bd.live.atBound,
+            bd.live.outside ? std::format(", {} outside their bounds", bd.live.outside) : std::string{}));
+      }
       PrintAndLog(std::format("  b: {} items, mean |mu| {:.3f}, largest {:.3f} ({:08X}); covered {:+.3f} (prior {:+.3f})",
          d.b.entries, d.b.meanAbsMu, d.b.maxAbsMu, d.b.maxForm, d.covered.mu, d.coveredBoot.mu));
       // The outside option at the live need vector (outcomes "three").
@@ -511,19 +520,32 @@ namespace Huginn::Console
       }
       PrintAndLog(std::format("  {} cap: {}", Core::Effect::KindName(entry->kind), Core::Effect::FormatCap(entry->cap)));
       PrintAndLog(std::format("  facets: {}", Core::Facets::Names(Core::Facets::FromCap(entry->cap, entry->kind))));
-      const auto attr = Core::Choice::MakeAttr(snap->model.grading, &entry->cap,
-         std::array<float, Core::DecisionLog::kCrossCount>{});
-      if (snap->model.theta.size() != Core::Choice::K * Core::Choice::J) return;
-
       // The terms now: n_k * mu_kj * a_j over the needs that are on.
       const auto live = Needs::ReadLiveNeeds();
+      // 0.24.65: skill_matches_hand needs no stack, only the hands' loadout
+      // needs: read now for the terms below, and as if matched (every hand
+      // need on) for its largest weights. The stack's cross-features are
+      // `hg cap`'s.
+      constexpr auto kSmh = static_cast<std::size_t>(Core::DecisionLog::Cross::skill_matches_hand);
+      std::array<float, Core::DecisionLog::kCrossCount> crossNow{}, crossAny{};
+      crossNow[kSmh] = Core::Effect::SkillMatchesHand(entry->kind, entry->cap, live.vector.value);
+      Core::Needs::NeedArray allHands{};
+      allHands.fill(1.0f);
+      crossAny[kSmh] = Core::Effect::SkillMatchesHand(entry->kind, entry->cap, allHands);
+      if (crossAny[kSmh] > 0.0f) {
+         PrintAndLog(std::format("  skill_matches_hand now: {:.0f} (a fortify column for what is in hand)", crossNow[kSmh]));
+      }
+      const auto attr = Core::Choice::MakeAttr(snap->model.grading, &entry->cap, crossNow);
+      const auto attrAny = Core::Choice::MakeAttr(snap->model.grading, &entry->cap, crossAny);
+      if (snap->model.theta.size() != Core::Choice::K * Core::Choice::J) return;
+
       const auto n = snap->Needs(live.vector.value, live.vector.input);
       struct Term { std::size_t k, j; double value, mu, var, a; };
       std::vector<Term> now;
       for (std::size_t k = 0; k < Core::Choice::K; ++k) {
          if (n[k] == 0.0) continue;
          for (const auto& [j, a] : attr.a) {
-            if (!Core::NeedScope::Reaches(k, j)) continue;   // 0.24.43: not read by the score
+            if (!Core::NeedScope::ReachesItem(k, j, attr.narcotic)) continue;   // 0.24.43, 0.24.69: not read by the score
             const auto& w = snap->model.Th(k, j);
             const double v = n[k] * w.mu * a;
             if (v != 0.0) now.push_back(Term{ k, j, v, w.mu, w.var, a });
@@ -543,8 +565,8 @@ namespace Huginn::Console
       // Its largest weights under any need (theta mu * a, the need at 1).
       std::vector<Term> any;
       for (std::size_t k = 0; k < Core::Choice::K; ++k) {
-         for (const auto& [j, a] : attr.a) {
-            if (!Core::NeedScope::Reaches(k, j)) continue;
+         for (const auto& [j, a] : attrAny.a) {
+            if (!Core::NeedScope::ReachesItem(k, j, attrAny.narcotic)) continue;
             const auto& w = snap->model.Th(k, j);
             if (w.mu != 0.0) any.push_back(Term{ k, j, w.mu * a, w.mu, w.var, a });
          }
@@ -782,6 +804,7 @@ namespace Huginn::Console
       auto* bound = form->As<RE::TESBoundObject>();
       if (!player || !bound) return;
       const auto state = State::StateManager::GetSingleton().GetPlayerState();
+      const auto liveNeeds = Needs::ReadLiveNeeds();   // skill_matches_hand's loadout needs (0.24.65)
 
       // Every stack of it the player carries (inventory entries are per stack).
       auto inventory = Util::GetInventorySafe(player, [bound](RE::TESBoundObject& o) { return &o == bound; });
@@ -809,13 +832,14 @@ namespace Huginn::Console
 
             const auto instance = catalog.InstanceEntry(bound, xl);
             const auto& use = instance ? *instance : *entry;
-            const auto f = Effect::ComputeRuntimeFeatures(use, state, stack);
+            const auto f = Effect::ComputeRuntimeFeatures(use, state, stack, liveNeeds.vector.value);
             auto msg = std::format(
                "[cap]   stack {} x{}{}: overshoot_health={:.3f} overshoot_magicka={:.3f} overshoot_stamina={:.3f} "
-               "weapon_charge={:.3f} stack_count={:.3f} ammo_matches_launcher={:.0f} school_fortified={:.0f}",
+               "weapon_charge={:.3f} stack_count={:.3f} ammo_matches_launcher={:.0f} school_fortified={:.0f} "
+               "skill_matches_hand={:.0f}",
                stacks, stack.count, instance ? " (per-instance cap: " + Core::Effect::FormatCap(instance->cap) + ")" : std::string{},
                f.overshootHealth, f.overshootMagicka, f.overshootStamina, f.weaponCharge, f.stackCount,
-               f.ammoMatchesLauncher, f.schoolFortified);
+               f.ammoMatchesLauncher, f.schoolFortified, f.skillMatchesHand);
             Print(msg.c_str());
             logger::info("{}"sv, msg);
          }

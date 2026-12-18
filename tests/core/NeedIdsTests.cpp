@@ -61,6 +61,7 @@ TEST_CASE("need ids match needs.csv, in order, with their default curves")
         CHECK(info.curve.p2 == ParseFloat(f[col["curve_p2"]]));
         CHECK(info.deferred == f[col["r3_input"]].starts_with("0 (deferred"));
         CHECK(info.scoped == (f[col["scope"]] == "obvious"));   // 0.24.44: core/NeedScope.h
+        CHECK(info.hand == (f[col["scope"]] == "hand"));        // 0.24.69: core/NeedScope.h Hand
         CHECK(CurveProblem(info.curve).empty());
         CHECK(FromName(info.id) == static_cast<NeedId>(i));
         ++i;

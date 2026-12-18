@@ -50,6 +50,18 @@
 // kappa and the feature weights do not move (format v1 gives them no
 // precision).
 //
+// Weight bounds (core/WeightBounds.h, tools/fit/bounds.csv; [Learning]
+// bWeightBounds): given a table, a pinned weight (lower == upper: the family
+// columns fortify_skill / fortify_combat / fortify_vital, at 0, with the
+// prior's variance from the load) is skipped like a scoped need's unread
+// weight -- no step, no precision, not counted in weightsMoved, and GrowNeed
+// leaves its variance -- and every other bounded weight (theta, strength)
+// steps as above and then has its mean projected into its bounds (a buff
+// weight never below 0). The variance step is kept
+// (WeightBounds::Bound::Project says why). The recent_<family> rows are never
+// bounded (2026-12-07): they step as without a table. Without a table (the
+// switch off) the update is the code before the bounds, bit for bit.
+//
 // The choice set (ChoiceSet) is fitlib.build's, row for row: the context's
 // rows then the decision's added rows; every row but the chosen one is
 // skipped when its item was already taken from this context by an earlier
@@ -91,6 +103,7 @@
 #include "core/Battery.h"
 #include "core/ChoiceScore.h"
 #include "core/DecisionLog.h"
+#include "core/WeightBounds.h"
 
 #include <algorithm>
 #include <array>
@@ -216,6 +229,9 @@ namespace Huginn::Core::Choice
     // Update keeps one owner need per tick (the gradient split has one
     // "rest"); a second entry needs an owner per column there first.
     static_assert(kOwnedColumns.size() == 1, "ChoiceUpdate: one owned column until Update splits per column");
+    // 0.24.69: a hand need's rows read the hand view (Update), never the owned split.
+    static_assert(!NeedScope::Hand(static_cast<std::size_t>(kOwnedColumns[0].need)),
+                  "ChoiceUpdate: an owner need cannot be a hand need");
 
     /// The owner need of a row under `t` and its share s (0: not owned): the
     /// first owned column the row carries whose need is active, when the row
@@ -251,9 +267,20 @@ namespace Huginn::Core::Choice
             w.var = 1.0 / prec;
             w.mu += w.var * c * g;
         }
+
+        /// The step, then the mean projected into its bounds (the variance as
+        /// the step left it: WeightBounds::Bound::Project).
+        inline void Step(Weight& w, double c, double V, double g, const WeightBounds::Bound& b) noexcept
+        {
+            Step(w, c, V, g);
+            w.mu = b.Project(w.mu);
+        }
     }
 
-    [[nodiscard]] inline UpdateResult Update(Model& m, const Tick& t, std::span<const Member> set, std::size_t chosen)
+    /// bounds: the weight bounds to keep (core/WeightBounds.h), or none (the
+    /// switch off: the update before the bounds, bit for bit).
+    [[nodiscard]] inline UpdateResult Update(Model& m, const Tick& t, std::span<const Member> set, std::size_t chosen,
+                                             const WeightBounds::Table* bounds = nullptr)
     {
         UpdateResult res;
         if (set.empty() || chosen >= set.size()) return res;
@@ -266,18 +293,31 @@ namespace Huginn::Core::Choice
         // E2r / Es2r: E_p of the rest's square, (a (1 - s))^2, for V_rest.
         std::array<double, J> E{}, E2{}, Es{}, Es2{}, Eo{}, Eso{}, E2r{}, Es2r{};
         std::array<bool, J> touched{}, touchedS{};
+        // 0.24.69, the hand view: what a hand need's row sees, a narcotic's
+        // attributes as 0 (core/NeedScope.h Hand); read only when the set has
+        // a narcotic (otherwise it is the rest's view, Vr / Gr, exactly).
+        std::array<double, J> EH{}, E2H{}, EsH{}, Es2H{};
+        std::array<bool, J> touchedH{}, touchedSH{};
+        bool anyNarcotic = false;
         std::int32_t owner = -1;
         for (std::size_t i = 0; i < set.size(); ++i) {
             const double p = res.P[i];
             const Owner o = OwnerOf(t, set[i].attr);
             if (o.need >= 0) owner = o.need;
             const double keep = 1.0 - o.share;
+            const bool narcotic = set[i].attr.narcotic;
+            anyNarcotic = anyNarcotic || narcotic;
             for (const auto& [j, a] : set[i].attr.a) {
                 E[j] += p * a;
                 E2[j] += p * a * a;
                 Eo[j] += o.share * p * a;
                 E2r[j] += p * (keep * a) * (keep * a);
                 touched[j] = true;
+                if (!narcotic) {
+                    EH[j] += p * keep * a;
+                    E2H[j] += p * (keep * a) * (keep * a);
+                    touchedH[j] = true;
+                }
             }
             for (const auto& [j, s] : set[i].attr.s) {
                 Es[j] += p * s;
@@ -285,6 +325,11 @@ namespace Huginn::Core::Choice
                 Eso[j] += o.share * p * s;
                 Es2r[j] += p * (keep * s) * (keep * s);
                 touchedS[j] = true;
+                if (!narcotic) {
+                    EsH[j] += p * keep * s;
+                    Es2H[j] += p * (keep * s) * (keep * s);
+                    touchedSH[j] = true;
+                }
             }
         }
         std::array<double, J> ach{}, sch{}, acho{}, scho{};
@@ -296,6 +341,28 @@ namespace Huginn::Core::Choice
         for (const auto& [j, s] : set[chosen].attr.s) {
             sch[j] = s;
             scho[j] = oc.share * s;
+        }
+        // The hand view's gradient and variance (0.24.69): the chosen row's
+        // rest part, 0 when it is a narcotic, minus the set's expectation.
+        std::array<double, J> VH{}, GH{}, VsH{}, GsH{};
+        if (anyNarcotic) {
+            const bool chosenN = set[chosen].attr.narcotic;
+            const double keepC = 1.0 - oc.share;
+            std::array<double, J> achH{}, schH{};
+            if (!chosenN) {
+                for (const auto& [j, a] : set[chosen].attr.a) achH[j] = keepC * a;
+                for (const auto& [j, s] : set[chosen].attr.s) schH[j] = keepC * s;
+            }
+            for (std::size_t j = 0; j < J; ++j) {
+                if (touchedH[j]) {
+                    VH[j] = std::max(E2H[j] - EH[j] * EH[j], 0.0);
+                    GH[j] = achH[j] - EH[j];
+                }
+                if (touchedSH[j]) {
+                    VsH[j] = std::max(Es2H[j] - EsH[j] * EsH[j], 0.0);
+                    GsH[j] = schH[j] - EsH[j];
+                }
+            }
         }
         std::vector<std::uint16_t> cols, colsS;
         std::array<double, J> V{}, G{}, Vr{}, Gr{}, Vs{}, Gs{}, Vsr{}, Gsr{};
@@ -323,22 +390,44 @@ namespace Huginn::Core::Choice
         for (const std::uint16_t k : t.active) {
             const double c = t.n[k];
             const bool own = static_cast<std::int32_t>(k) == owner;
-            const auto& v = own ? V : Vr;
-            const auto& g = own ? G : Gr;
-            const auto& vs = own ? Vs : Vsr;
-            const auto& gs = own ? Gs : Gsr;
+            // 0.24.69: a hand need's row learns from the set as it reads it, a
+            // narcotic's attributes at 0; a column only narcotics carry is not
+            // read by its row, so not moved.
+            const bool handView = anyNarcotic && NeedScope::Hand(k);
+            const auto& v = handView ? VH : (own ? V : Vr);
+            const auto& g = handView ? GH : (own ? G : Gr);
+            const auto& vs = handView ? VsH : (own ? Vs : Vsr);
+            const auto& gs = handView ? GsH : (own ? Gs : Gsr);
             // 0.24.43: a scoped need learns only on its own effects
             // (core/NeedScope.h); the rest of its row is not read, so not moved.
             const bool scoped = NeedScope::Scoped(k);
             for (const std::uint16_t j : cols) {
                 if (scoped && !NeedScope::Reaches(k, j)) continue;
-                Detail::Step(m.Th(k, j), c, v[j], g[j]);
+                if (handView && !touchedH[j]) continue;
+                if (bounds) {
+                    // the weight bounds: a pinned weight is held, the rest projected
+                    const WeightBounds::Bound b = bounds->Theta(k, j);
+                    if (b.Fixed()) continue;
+                    Detail::Step(m.Th(k, j), c, v[j], g[j], b);
+                }
+                else {
+                    Detail::Step(m.Th(k, j), c, v[j], g[j]);
+                }
                 ++res.weightsMoved;
             }
             if (st) {
                 for (const std::uint16_t j : colsS) {
                     if (scoped && !NeedScope::Reaches(k, j)) continue;
-                    Detail::Step(m.strength[static_cast<std::size_t>(k) * J + j], c, vs[j], gs[j]);
+                    if (handView && !touchedSH[j]) continue;
+                    auto& w = m.strength[static_cast<std::size_t>(k) * J + j];
+                    if (bounds) {
+                        const WeightBounds::Bound b = bounds->Theta(k, j);   // bounded as its presence column
+                        if (b.Fixed()) continue;
+                        Detail::Step(w, c, vs[j], gs[j], b);
+                    }
+                    else {
+                        Detail::Step(w, c, vs[j], gs[j]);
+                    }
                     ++res.weightsMoved;
                 }
             }
@@ -347,6 +436,7 @@ namespace Huginn::Core::Choice
             const double c = t.r[f];
             if (c == 0.0) continue;
             auto& rr = m.recent[f];
+            // the recent rows are never bounded (core/WeightBounds.h)
             for (const std::uint16_t j : cols) Detail::Step(rr.theta[j], c, Vr[j], Gr[j]);
             res.weightsMoved += cols.size();
             if (st && rr.strength.size() == J) {
@@ -469,6 +559,7 @@ namespace Huginn::Core::Choice
     {
         if (k >= K || m.theta.size() != K * J) return false;
         double s = 0.0;
+        if (at.narcotic && NeedScope::Hand(k)) return false;   // 0.24.69: a hand need reaches no narcotic
         for (const auto& [j, a] : at.a) {
             if (NeedScope::Reaches(k, j)) s += m.Th(k, j).mu * a;
         }
@@ -481,12 +572,22 @@ namespace Huginn::Core::Choice
     }
 
     /// Process noise on need k's theta row (and its strength row): every
-    /// variance grows by q.
-    inline void GrowNeed(Model& m, std::size_t k, double q) noexcept
+    /// variance grows by q. With weight bounds, a pinned weight's does not
+    /// (it never learns, so there is nothing for the noise to keep open).
+    inline void GrowNeed(Model& m, std::size_t k, double q, const WeightBounds::Table* bounds = nullptr) noexcept
     {
         if (!(q > 0.0) || k >= K || m.theta.size() != K * J) return;
+        const bool st = m.HasStrength() && m.strength.size() == K * J;
+        if (bounds) {
+            for (std::size_t j = 0; j < J; ++j) {
+                if (bounds->Theta(k, j).Fixed()) continue;
+                m.Th(k, j).var += q;
+                if (st) m.strength[k * J + j].var += q;
+            }
+            return;
+        }
         for (std::size_t j = 0; j < J; ++j) m.Th(k, j).var += q;
-        if (m.HasStrength() && m.strength.size() == K * J) {
+        if (st) {
             for (std::size_t j = 0; j < J; ++j) m.strength[k * J + j].var += q;
         }
     }

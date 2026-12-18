@@ -215,7 +215,20 @@ The new model (R8.2, 0.23.56, in shadow then; it ranks since R8.3, 0.24.0):
   obvious pairs' columns: the score, the explanation and the update skip the
   rest of the row (`lock_in_crosshair`: `utility_unlock` and
   `fortify_skill_lockpicking`; 0.24.46 `weapon_charge_deficit`:
-  `soulgem_charge`).
+  `soulgem_charge`). 0.24.69: the hand needs (needs.csv scope `hand`) reach
+  no narcotic (`Hand`, `ReachesItem`): ChoiceScore.h's Tick keeps the column
+  sums without them (vN, WN, vsN, WsN; WH, WsH their variance part) for a
+  narcotic's score and a gap with one in it (`DeltaVarHand`), and
+  ChoiceUpdate.h gives their rows a narcotic's attributes as 0.
+- `WeightBounds.h` (0.24.65): the fit's weight bounds (`tools/fit/bounds.csv`,
+  GENERATED into `WeightBoundRules.h` by `tools/fit/make_weight_bounds.py`;
+  `WeightBoundsTests` reads the csv): the family columns `fortify_skill`,
+  `fortify_combat`, `fortify_vital` pinned at 0, every buff column never below
+  0, on the theta rows only (never a `recent_<family>` row). The update holds
+  a pinned weight (no step, no process noise) and projects a bounded mean; the
+  load clamps once (`Clamp`: the means, and a pinned weight's variance to the
+  fit's dense prior, `FitPrior::kSigmaDense` generated from fitlib); `[Learning]
+  bWeightBounds = false` is the update before the bounds, bit for bit.
 - `ChoiceScore.h`: the score -- v = theta^T n once per tick, mu_i over a(i)
   (graded, presence, presence+strength), b, the features, theta_covered,
   kappa off the page, the row constant (0.24.57), sigma_i^2 under the diagonal approximation, the

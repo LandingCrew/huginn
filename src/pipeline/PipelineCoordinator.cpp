@@ -385,7 +385,7 @@ namespace
     /// entry for a stack: what the choice score ranks on (R8.3) and the
     /// selection log v3 records.
     Core::Choice::Attr AttrOf(const Core::Choice::Model& model, const Effect::CatalogEntry& entry,
-        const State::PlayerActorState& player, const StackFacts& sf)
+        const State::PlayerActorState& player, const StackFacts& sf, const Core::Needs::NeedArray& needs)
     {
         namespace DL = Core::DecisionLog;
         Effect::StackInfo stack;
@@ -394,7 +394,7 @@ namespace
             stack.charge = sf.chargeFraction;
             stack.maxCharge = 1.0f;
         }
-        const auto f = Effect::ComputeRuntimeFeatures(entry, player, stack);
+        const auto f = Effect::ComputeRuntimeFeatures(entry, player, stack, needs);
         std::array<float, DL::kCrossCount> cross{};
         cross[static_cast<size_t>(DL::Cross::overshoot_health)] = f.overshootHealth;
         cross[static_cast<size_t>(DL::Cross::overshoot_magicka)] = f.overshootMagicka;
@@ -403,6 +403,7 @@ namespace
         cross[static_cast<size_t>(DL::Cross::stack_count)] = f.stackCount;
         cross[static_cast<size_t>(DL::Cross::ammo_matches_launcher)] = f.ammoMatchesLauncher;
         cross[static_cast<size_t>(DL::Cross::school_fortified)] = f.schoolFortified;
+        cross[static_cast<size_t>(DL::Cross::skill_matches_hand)] = f.skillMatchesHand;
         return Core::Choice::MakeAttr(model.grading, &entry.cap, cross);
     }
 }
@@ -528,8 +529,10 @@ Scoring::ScoredCandidateList PipelineCoordinator::RankOnChoice(PipelineContext& 
     auto snap = g_choiceLearner->GetSnapshot();
     const auto& model = snap->model;
     std::array<double, C::K> n{};
+    Core::Needs::NeedArray needValues{};   // skill_matches_hand reads its loadout needs (AttrOf)
     if (const auto live = Needs::NeedMonitor::GetSingleton().Latest()) {
         n = snap->Needs(live->vector.value, live->vector.input);
+        needValues = live->vector.value;
     }
     const double nowSec = std::chrono::duration<double>(ctx.now.time_since_epoch()).count();
     const uint32_t gen = g_loadGeneration.load(std::memory_order_relaxed);
@@ -569,7 +572,7 @@ Scoring::ScoredCandidateList PipelineCoordinator::RankOnChoice(PipelineContext& 
         const auto* apparel = std::get_if<Candidate::ApparelCandidate>(&c);
         const auto* entry = apparel && apparel->instance ? apparel->instance.get() : catalog.FindOrMapId(form);
         if (entry) {
-            attrs[i] = AttrOf(model, *entry, ctx.playerState, StackOf(c));
+            attrs[i] = AttrOf(model, *entry, ctx.playerState, StackOf(c), needValues);
             if (coverage.valid) {
                 const auto parts = Core::Coverage::CoveredParts(entry->cap, coverage.active, refreshPriorSec);
                 x.covered = std::max(parts.other, parts.summonValue);

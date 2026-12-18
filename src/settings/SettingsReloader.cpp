@@ -358,7 +358,8 @@ namespace Huginn::Settings
         // fThetaProcessNoise, [Scoring] fCoveredPrior,
         // [Favorites] fFavoriteLifeMult; 0.24.14: bDiscoveryBoost,
         // fDiscoveryBoostVarMult, fDiscoveryBoostHalfLifeSec, live at the next
-        // pipeline run) and its battery. sBootstrapBias and
+        // pipeline run; bWeightBounds, at once: on clamps the live weights)
+        // and its battery. sBootstrapBias and
         // fCoveredPrior take effect at the next load or `hg reset all`.
         if (g_choiceLearner) {
             const auto cs = Learning::ChoiceSettings::FromIni(mainIni);
