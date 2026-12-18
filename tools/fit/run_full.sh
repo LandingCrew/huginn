@@ -79,9 +79,18 @@ esac
 
 [ -d "$SKSE" ] || { echo "no directory $SKSE (--skse)" >&2; exit 2; }
 SKSE="$(cd "$SKSE" && winpath)"
-# every rotated part, oldest first (the launch stamp in the name sorts by time), then the current file
+# every rotated part (Huginn_Selections_v3-<launch stamp>-<n>.jsonl: the plugin numbers a
+# launch's parts 1, 2, ... at 64 MB each), oldest first: by the stamp, which sorts by time, then
+# by the part number as a number; then the current file
 LOGS=()
-while IFS= read -r f; do LOGS+=("$f"); done < <(ls "$SKSE"/Huginn_Selections_v3-*-1.jsonl 2>/dev/null | sort)
+while IFS= read -r f; do LOGS+=("$f"); done < <(
+    for f in "$SKSE"/Huginn_Selections_v3-*-*-*.jsonl; do
+        [ -e "$f" ] || continue
+        b="${f##*/}"
+        if [[ "$b" =~ ^Huginn_Selections_v3-([0-9]{8}-[0-9]{6})-([0-9]+)\.jsonl$ ]]; then
+            printf '%s %09d %s\n' "${BASH_REMATCH[1]}" "$((10#${BASH_REMATCH[2]}))" "$f"
+        fi
+    done | sort | cut -d' ' -f3-)
 [ -f "$SKSE/Huginn_Selections_v3.jsonl" ] && LOGS+=("$SKSE/Huginn_Selections_v3.jsonl")
 [ ${#LOGS[@]} -gt 0 ] || { echo "no Huginn_Selections_v3*.jsonl in $SKSE" >&2; exit 2; }
 DUMP="$SKSE/Huginn_All.csv"

@@ -427,6 +427,38 @@ class MergeAndFit(World):
         D2, _, line = self.merged(cross_real=False)
         self.assertIn('written on 0 real rows', line)
 
+    def test_cross_real_per_log_segment(self):
+        # a log from 0.24.65 on carries skill_matches_hand; an older one loaded beside it does
+        # not, and the union of names (D['cross']) holds it: annotate the older log's rows only
+        _, doc = self.gen()
+        doc = pickle.loads(pickle.dumps(doc))
+        D = fake_log()
+        keys = sorted(D['ctxs'])
+        newer = set(keys[::2])
+        for k in newer:
+            D['ctxs'][k]['seg'] = 1
+        for d in D['decs']:
+            if d.get('ctxkey') in newer:
+                d['seg'] = 1
+        older_cross = list(D['cross'])
+        D['cross'].append(synth.CROSS)
+        D['heads'] = [{'launch': '20261206-100000', 'cross': older_cross},
+                      {'launch': '20261206-100000', 'cross': list(D['cross'])}]
+        line = synth.merge(D, doc)
+        ix = D['cross'].index(synth.CROSS)
+        marked = {k for k, c in D['ctxs'].items()
+                  if not str(k[1]).startswith('syn:') and any(i == ix for r in c['rows'] for i, _ in r[X])}
+        self.assertEqual(marked, set(keys) - newer)
+        self.assertIn(f'written on {len(marked)} real rows', line)
+        self.assertIn('(in 1 of 2 log segments)', line)
+        # every head carries it: nothing written, as before
+        D2 = fake_log()
+        D2['cross'].append(synth.CROSS)
+        D2['heads'] = [{'launch': '20261206-100000', 'cross': list(D2['cross'])}]
+        line2 = synth.merge(D2, pickle.loads(pickle.dumps(doc)))
+        self.assertIn('written on 0 real rows (the log carries it already)', line2)
+        self.assertEqual(synth.segments_without({'cross': []}), None)       # no head list: the union rule
+
     def test_build_reads_weights_flags_and_no_b(self):
         D, doc, _ = self.merged()
         S = fitlib.build(D, include_nothing=False)

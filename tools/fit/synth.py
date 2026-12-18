@@ -629,10 +629,23 @@ def write(doc, path):
 # ---------------------------------------------------------------------------
 # merge (common.load, HUGINN_FIT_SYNTH)
 # ---------------------------------------------------------------------------
-def annotate_real(D, cross_ix, need_names=None):
+def segments_without(D, name=CROSS):
+    """The segments (v3load heads, by index) whose head does not carry cross-feature `name`, or
+    None when D's heads do not say (a D built without v3load's head list): then the union rule,
+    name in D['cross'], decides for every row. A log written before the game computed the
+    feature (skill_matches_hand: 0.24.65) carries none of it, though a newer log in the same
+    load names it in D['cross'] (the union of every head's names)."""
+    heads = D.get('heads')
+    if not heads or any('cross' not in h for h in heads):
+        return None
+    return {i for i, h in enumerate(heads) if name not in h['cross']}
+
+
+def annotate_real(D, cross_ix, need_names=None, segs=None):
     """Write skill_matches_hand (cross-feature index cross_ix) onto the real rows of D: every row
     of a kind in SKILL_MATCH_KINDS whose cap carries a fortify column the context's hands match
-    (decisions' added rows read their context's needs). Returns the rows set."""
+    (decisions' added rows read their context's needs). segs: only the contexts and decisions of
+    these segments (segments_without), or None for every one. Returns the rows set."""
     cols, caps = D['cols'], D['caps']
     need_names = need_names or D['needs']
     cache = {}
@@ -655,11 +668,15 @@ def annotate_real(D, cross_ix, need_names=None):
     total = 0
     needs_of = {}
     for key, ctx in D['ctxs'].items():
+        if segs is not None and ctx.get('seg') not in segs:
+            continue
         need = {need_names[k]: v for k, v in ctx['need'].items()}
         needs_of[key] = need
         ctx['rows'], n = fix(ctx['rows'], need)
         total += n
     for d in D['decs']:
+        if segs is not None and d.get('seg') not in segs:
+            continue
         if d.get('add') and d.get('ctxkey') in needs_of:
             d['add'], n = fix(d['add'], needs_of[d['ctxkey']])
             total += n
@@ -670,12 +687,14 @@ def merge(D, syn, cross_real=True):
     """Merge a synth document into D (v3load's dict, before common.load sets each decision's
     context and rows): names mapped, caps de-duplicated, contexts keyed (launch, 'syn:<key>'),
     decisions appended. With cross_real, skill_matches_hand is also written onto D's real rows
-    (unless D's log already carries that cross-feature). Returns a summary line."""
+    whose log head does not carry that cross-feature (segments_without: per head, so an older
+    log is annotated beside a newer one that carries it). Returns a summary line."""
     if syn.get('kind') != 'huginn-synth' or syn.get('version') != SYNTH_VERSION:
         raise ValueError(f'not a synth.py document of version {SYNTH_VERSION}')
     if any(d.get('synthetic') for d in D['decs']):
         raise ValueError('D already holds synthetic decisions')
-    had_cross = CROSS in D['cross']
+    lacking = segments_without(D)
+    had_cross = (CROSS in D['cross']) if lacking is None else not lacking
     cols, needs, cross = Names(D['cols']), Names(D['needs']), Names(D['cross'])
     colmap = [cols.get(n) for n in syn['cols']]
     needmap = [needs.get(n) for n in syn['needs']]
@@ -695,7 +714,7 @@ def merge(D, syn, cross_real=True):
             capmap[cid] = capix[c]
         return capmap[cid]
 
-    n_real = annotate_real(D, cross.get(CROSS)) if (cross_real and not had_cross) else 0
+    n_real = annotate_real(D, cross.get(CROSS), segs=lacking) if (cross_real and not had_cross) else 0
     for skey, c in syn['ctxs'].items():
         ctx = dict(c)
         ctx['need'] = {needmap[k]: v for k, v in c['need'].items()}
@@ -712,7 +731,8 @@ def merge(D, syn, cross_real=True):
     w = sum(d['w'] for d in syn['decs'])
     return (f'synth: merged {len(syn["decs"])} synthetic decisions (total weight {w:.1f}, '
             f'{len({d["synthetic"] for d in syn["decs"]})} scenarios); {CROSS} written on {n_real} real rows'
-            + (' (the log carries it already)' if had_cross else ''))
+            + (' (the log carries it already)' if had_cross
+               else f' (in {len(lacking)} of {len(D["heads"])} log segments)' if lacking is not None else ''))
 
 
 def merge_file(D, path, cross_real=True):

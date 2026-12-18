@@ -219,6 +219,8 @@ class Loader(TempWork):
         self.assertEqual(len(D['sources']), 2)
         self.assertEqual(len(D['ctxs']), 6)                       # two contexts per launch
         self.assertEqual(v3load.load(f2)['decs'][0]['out'], 'wheel')   # one path still works
+        # each head keeps its cross-feature names (synth.segments_without reads them per head)
+        self.assertTrue(all(isinstance(h['cross'], list) for h in D['heads']))
 
     def test_torn_head_keeps_the_earlier_launch_contexts(self):
         # a crash mid-line, then the next launch's head appended to the torn line
@@ -1602,6 +1604,35 @@ class Export(unittest.TestCase):
         self.assertTrue(any('disagree' in m for m in msgs))
         self.assertEqual(d['curves'], {'encumbrance': ['logistic', 0.9, 40.0]})
         self.assertTrue(all(x > 0 for row in d['theta_precision'] for x in row))
+
+    def test_synthetic_decisions_give_b_no_precision_and_no_picks(self):
+        # synth.py's decisions read and train no b (BOFF) and are not the player's picks (SYN)
+        S = with_learner(synth_S(600, seed=7))
+        n = len(S['Y'])
+        syn = np.zeros(n, dtype=bool)
+        syn[::3] = True
+        boff = np.zeros(S['CAPID'].shape, dtype=bool)
+        boff[syn] = S['MASK'][syn]
+        S2 = with_synthetic(S, syn, boff=boff)
+        Sv, M, p, f, it = export.fit_all(S2, SYN_OBV, {'outside': False}, maxiter=150)
+        bp = export.item_precision(M, Sv, p)
+        Fm, _ = fitlib.row_features(Sv, M.feat_spec)
+        P = M.loss(Sv, p, Fm, prior=False)[3][:, :Sv['ITEM'].shape[1]]
+        w = np.where(Sv['MASK'] & ~boff, P * (1 - P), 0.0)
+        want = np.bincount(Sv['ITEM'].ravel(), weights=w.ravel(), minlength=M.nitems)[:M.nitems] + 1.0 / M.sig_b ** 2
+        np.testing.assert_allclose(bp, want, rtol=1e-12)
+        w_all = np.where(Sv['MASK'], P * (1 - P), 0.0)
+        before = np.bincount(Sv['ITEM'].ravel(), weights=w_all.ravel(), minlength=M.nitems)[:M.nitems] + 1.0 / M.sig_b ** 2
+        self.assertTrue((bp < before).all())                         # the synthetic rows counted before
+        np.testing.assert_array_equal(export.real_picks(S2), np.where((S2['Y'] >= 0) & ~syn)[0])
+        _, _, grading = export.check_spec({'outside': False})
+        d = export.document(S2, Sv, M, p, 'spec', grading, False, SYN_FORMS, {'encumbrance': ('logistic', 0.9, 40)},
+                            {'char': 'x'}, log=lambda m: None)
+        by = {(it['plugin'], it['local']): it for it in d['items']}
+        self.assertEqual(by[('Skyrim.esm', '03EAE3')]['picks'], int(((S2['Y'] == 0) & ~syn).sum()))
+        # a missed opportunity is no pick either
+        S3 = dict(S2, MISSED=np.arange(n) % 5 == 1)
+        self.assertFalse(set(export.real_picks(S3)) & set(np.where(S3['MISSED'])[0]))
 
     def test_kind_mismatch_is_dropped(self):
         *_, d, _ = self.doc({'outside': False}, log_kinds={'0001397D': 'Ammo'})

@@ -131,20 +131,37 @@ def fit_all(S, obv, spec, maxiter=400, hold=()):
 
 
 def item_precision(M, Sv, p):
-    """Diagonal precision of b: sum over choice-set rows of P (1 - P), plus the prior's 1 / sig_b^2."""
+    """Diagonal precision of b: sum over choice-set rows of P (1 - P), plus the prior's 1 / sig_b^2.
+    Only rows that read b: not a synthetic decision's (BOFF: synth.py's rows read and train no b)
+    and not a missed opportunity's (MISSED: theta only)."""
     Fm, _ = row_features(Sv, M.feat_spec)
     _, _, _, P = M.loss(Sv, p, Fm, prior=False)
     R = Sv['ITEM'].shape[1]
     Pr = P[:, :R]
-    w = np.where(Sv['MASK'], Pr * (1 - Pr), 0.0)
+    reads_b = np.asarray(Sv['MASK'], dtype=bool).copy()
+    if 'BOFF' in Sv:
+        reads_b &= ~np.asarray(Sv['BOFF'], dtype=bool)
+    if 'MISSED' in Sv:
+        reads_b[np.asarray(Sv['MISSED'], dtype=bool)] = False
+    w = np.where(reads_b, Pr * (1 - Pr), 0.0)
     return np.bincount(Sv['ITEM'].ravel(), weights=w.ravel(), minlength=M.nitems)[:M.nitems] + 1.0 / M.sig_b ** 2
 
 
+def real_picks(S):
+    """The decisions that are the player's picks: Y >= 0, not synth.py's (SYN) and not a missed
+    opportunity (MISSED)."""
+    m = np.asarray(S['Y']) >= 0
+    for k in ('SYN', 'MISSED'):
+        if k in S:
+            m &= ~np.asarray(S[k], dtype=bool)
+    return np.where(m)[0]
+
+
 def pick_names(S):
-    """{form: name} as the log recorded it for picks (the chosen row's form)."""
+    """{form: name} as the log recorded it for the player's picks (the chosen row's form)."""
     out = {}
     inv = {i: f for f, i in S['items'].items()}
-    for d in np.where(S['Y'] >= 0)[0]:
+    for d in real_picks(S):
         out.setdefault(inv[int(S['ITEM'][d, S['Y'][d]])], S['meta'][d]['name'])
     return out
 
@@ -215,7 +232,7 @@ def document(S, Sv, M, p, spec_name, grading, three, forms, curves, source, log=
     if M.item:
         bprec = item_precision(M, Sv, p)
         npick = Counter()
-        for d in np.where(S['Y'] >= 0)[0]:
+        for d in real_picks(S):                 # synth.py's pseudo-picks are not the player's
             npick[int(S['ITEM'][d, S['Y'][d]])] += 1
         names = pick_names(S)
         owners = bootstrap.index_owners(forms)

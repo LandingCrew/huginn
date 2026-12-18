@@ -156,7 +156,8 @@ def load(paths):
                 seg = len(heads)
                 heads.append({k: r[k] for k in ('launch', 'list', 'build', 'kinds', 'src', 'row', 'flags', 'episode', 'filters', 'floors',
                                                 'bootstrap') if k in r}
-                             | {'ncols': len(r['cols']), 'nneeds': len(r['needs']), 'file': str(path)})
+                             | {'ncols': len(r['cols']), 'nneeds': len(r['needs']), 'file': str(path),
+                                'cross': list(r['cross'])})
                 kinds, srcs = r['kinds'], r['src']
                 hfilters = r.get('filters', [])
                 # every column by the head's `row` name (0.24.57, version 4
