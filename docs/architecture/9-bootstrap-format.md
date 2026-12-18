@@ -121,6 +121,15 @@ file written before then can carry other weights on such a row (the shipped
 file's `weapon_charge_deficit × weapon_enchanted`, 1.51), which the plugin does
 not read.
 
+**Hand needs** (0.24.69, `core/NeedScope.h` `Hand`): a need whose `needs.csv`
+`scope` is `hand` (`hands_empty` and the eleven `loadout_*` needs: what is in
+hand) is left out of `T(i)` for an item whose cap carries `narcotic`, in every
+column; for every other item it reads its whole row. The file is unchanged
+(the weights are the row's); the plugin keeps a second set of the tick's
+column sums without these needs for a narcotic's score and variance, and the
+fit takes their part off a narcotic's rows (`fitlib.hand_needs`,
+`Model.hand_part`).
+
 `theta_bias` reads the item the same way, with the bias need fixed at 1
 (`T_bias(i)` with `theta_bias` as its row). The writer refuses a bias need with
 `presence+strength` (its strength row has no field), so `theta_bias` comes only

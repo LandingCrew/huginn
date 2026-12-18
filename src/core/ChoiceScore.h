@@ -142,7 +142,11 @@ namespace Huginn::Core::Choice
     {
         std::vector<std::pair<std::uint16_t, double>> a;   // the theta block
         std::vector<std::pair<std::uint16_t, double>> s;   // the strength block (presence+strength)
+        bool narcotic = false;   // the cap's narcotic column > 0: no hand need reaches it (0.24.69, core/NeedScope.h)
     };
+
+    /// The narcotic column's build index (MakeAttr sets Attr::narcotic from it).
+    inline constexpr std::uint16_t kNarcoticCol = static_cast<std::uint16_t>(Effect::Col::narcotic);
 
     using SparseCol = std::pair<std::uint16_t, double>;
 
@@ -190,6 +194,7 @@ namespace Huginn::Core::Choice
                 if (es[i].isCap) c = es[i].v;
                 else x += es[i].v;
             }
+            if (j == kNarcoticCol && c > 0.0) out.narcotic = true;
             const double base = g == Grading::Graded ? c : (c > 0.0 ? 1.0 : 0.0);
             const double a = base + x;
             if (a != 0.0) out.a.emplace_back(j, a);
@@ -237,6 +242,13 @@ namespace Huginn::Core::Choice
         std::array<double, J> vs{}, Ws{}; // strength block
         std::vector<std::uint16_t> active;  // needs with n_k != 0, ascending (the explanation's search)
         double u0 = -std::numeric_limits<double>::infinity();   // the outside option (outcomes "three")
+        // 0.24.69, the narcotic view (core/NeedScope.h Hand): a narcotic reads
+        // the column sums without the hand needs (vN, WN, vsN, WsN; recent and
+        // bias as above); WH / WsH are the hand needs' part of W / Ws, for a
+        // gap between a narcotic and another row (DeltaVar). hand: a hand need
+        // is on; off, a narcotic reads v, W, vs, Ws as every row does.
+        bool hand = false;
+        std::array<double, J> vN{}, WN{}, vsN{}, WsN{}, WH{}, WsH{};
     };
 
     [[nodiscard]] inline Tick MakeTick(const Model& m, const std::array<double, K>& n, std::span<const double> r)
@@ -256,10 +268,19 @@ namespace Huginn::Core::Choice
             const double n2 = nk * nk;
             const Weight* row = &m.theta[k * J];
             const bool scoped = NeedScope::Scoped(k);   // 0.24.43: core/NeedScope.h
+            const bool hand = NeedScope::Hand(k);       // 0.24.69: not in the narcotic view
+            t.hand = t.hand || hand;
             for (std::size_t j = 0; j < J; ++j) {
                 if (scoped && !NeedScope::Reaches(k, j)) continue;
                 t.v[j] += nk * row[j].mu;
                 t.W[j] += n2 * row[j].var;
+                if (hand) {
+                    t.WH[j] += n2 * row[j].var;
+                }
+                else {
+                    t.vN[j] += nk * row[j].mu;
+                    t.WN[j] += n2 * row[j].var;
+                }
             }
             if (st) {
                 const Weight* srow = &m.strength[k * J];
@@ -267,6 +288,13 @@ namespace Huginn::Core::Choice
                     if (scoped && !NeedScope::Reaches(k, j)) continue;
                     t.vs[j] += nk * srow[j].mu;
                     t.Ws[j] += n2 * srow[j].var;
+                    if (hand) {
+                        t.WsH[j] += n2 * srow[j].var;
+                    }
+                    else {
+                        t.vsN[j] += nk * srow[j].mu;
+                        t.WsN[j] += n2 * srow[j].var;
+                    }
                 }
             }
         }
@@ -277,16 +305,23 @@ namespace Huginn::Core::Choice
             for (std::size_t j = 0; j < J && j < rr.theta.size(); ++j) {
                 t.v[j] += rf * rr.theta[j].mu;
                 t.W[j] += rf * rf * rr.theta[j].var;
+                t.vN[j] += rf * rr.theta[j].mu;
+                t.WN[j] += rf * rf * rr.theta[j].var;
             }
             if (st) {
                 for (std::size_t j = 0; j < J && j < rr.strength.size(); ++j) {
                     t.vs[j] += rf * rr.strength[j].mu;
                     t.Ws[j] += rf * rf * rr.strength[j].var;
+                    t.vsN[j] += rf * rr.strength[j].mu;
+                    t.WsN[j] += rf * rf * rr.strength[j].var;
                 }
             }
         }
         if (m.bias.size() == J) {
-            for (std::size_t j = 0; j < J; ++j) t.v[j] += m.bias[j];
+            for (std::size_t j = 0; j < J; ++j) {
+                t.v[j] += m.bias[j];
+                t.vN[j] += m.bias[j];
+            }
         }
         if (m.three) {
             double u = m.u0Bias;
@@ -330,14 +365,20 @@ namespace Huginn::Core::Choice
 
     [[nodiscard]] inline NeedPart NeedTerms(const Tick& t, const Attr& at) noexcept
     {
+        // 0.24.69: a narcotic reads the view without the hand needs (Tick).
+        const bool nv = at.narcotic && t.hand;
+        const auto& v = nv ? t.vN : t.v;
+        const auto& W = nv ? t.WN : t.W;
+        const auto& vs = nv ? t.vsN : t.vs;
+        const auto& Ws = nv ? t.WsN : t.Ws;
         NeedPart p;
         for (const auto& [j, a] : at.a) {
-            p.mu += t.v[j] * a;
-            p.var += a * a * t.W[j];
+            p.mu += v[j] * a;
+            p.var += a * a * W[j];
         }
         for (const auto& [j, s] : at.s) {
-            p.mu += t.vs[j] * s;
-            p.var += s * s * t.Ws[j];
+            p.mu += vs[j] * s;
+            p.var += s * s * Ws[j];
         }
         return p;
     }
@@ -351,7 +392,7 @@ namespace Huginn::Core::Choice
             const double nk = t.n[k];
             const Weight* row = &m.theta[static_cast<std::size_t>(k) * J];
             for (const auto& [j, a] : at.a) {
-                if (!NeedScope::Reaches(k, j)) continue;
+                if (!NeedScope::ReachesItem(k, j, at.narcotic)) continue;
                 const double term = row[j].mu * nk * a;
                 if (term > best) {
                     best = term;
@@ -400,21 +441,12 @@ namespace Huginn::Core::Choice
     // clear downgrade near 1. Recasting a_out's own source is a refresh:
     // covered 1 * left(r_out), as Coverage::Covered reads it.
 
-    /// The same over the tick's two variance columns alone (W, Ws): what R9's
-    /// challenger rule keeps per run (core/ChoiceBeliefs.h).
-    [[nodiscard]] inline double DeltaVar(const std::array<double, J>& wTheta, const std::array<double, J>& wStrength,
-                                         const Attr& i, const Attr& o, double bVarI, double bVarO) noexcept;
-
-    [[nodiscard]] inline double DeltaVar(const Tick& t, const Attr& i, const Attr& o, double bVarI, double bVarO) noexcept
+    namespace Detail
     {
-        return DeltaVar(t.W, t.Ws, i, o, bVarI, bVarO);
-    }
-
-    [[nodiscard]] inline double DeltaVar(const std::array<double, J>& wTheta, const std::array<double, J>& wStrength,
-                                         const Attr& i, const Attr& o, double bVarI, double bVarO) noexcept
-    {
-        double v = bVarI + bVarO;
-        auto block = [&](const std::vector<SparseCol>& x, const std::vector<SparseCol>& y, const std::array<double, J>& W) {
+        /// v += sum_j (x_j - y_j)^2 W_j over two sparse rows.
+        inline void BlockVar(double& v, const std::vector<SparseCol>& x, const std::vector<SparseCol>& y,
+                             const std::array<double, J>& W) noexcept
+        {
             std::size_t p = 0, q = 0;
             while (p < x.size() || q < y.size()) {
                 std::uint16_t j;
@@ -437,10 +469,67 @@ namespace Huginn::Core::Choice
                 }
                 v += d * d * W[j];
             }
-        };
-        block(i.a, o.a, wTheta);
-        block(i.s, o.s, wStrength);
+        }
+    }
+
+    /// The same over the tick's two variance columns alone (W, Ws): what R9's
+    /// challenger rule keeps per run (core/ChoiceBeliefs.h).
+    [[nodiscard]] inline double DeltaVar(const std::array<double, J>& wTheta, const std::array<double, J>& wStrength,
+                                         const Attr& i, const Attr& o, double bVarI, double bVarO) noexcept
+    {
+        double v = bVarI + bVarO;
+        Detail::BlockVar(v, i.a, o.a, wTheta);
+        Detail::BlockVar(v, i.s, o.s, wStrength);
         return v;
+    }
+
+    /// The columns a gap's variance reads (0.24.69): every row's (W, Ws), the
+    /// narcotic view's (WN, WsN) and the hand needs' part (WH, WsH); hand: a
+    /// hand need is on (Tick::hand).
+    struct GapVar
+    {
+        std::array<double, J> W{}, Ws{}, WN{}, WsN{}, WH{}, WsH{};
+        bool hand = false;
+    };
+
+    [[nodiscard]] inline GapVar GapVarOf(const Tick& t)
+    {
+        return GapVar{ t.W, t.Ws, t.WN, t.WsN, t.WH, t.WsH, t.hand };
+    }
+
+    /// sigma_Delta^2 when a narcotic is in the gap and a hand need is on: the
+    /// hand needs read a narcotic's attributes as 0 (core/NeedScope.h), so
+    /// their part sums the difference with the narcotic's side empty, the rest
+    /// the full difference: sum_j (a_j(i) - a_j(o))^2 WN_j
+    /// + (a~_j(i) - a~_j(o))^2 WH_j, a~ = 0 on a narcotic (and the strength
+    /// block the same way). W = WN + WH, so with no narcotic it is DeltaVar.
+    [[nodiscard]] inline double DeltaVarHand(const GapVar& g, const Attr& i, const Attr& o, double bVarI,
+                                             double bVarO) noexcept
+    {
+        static const std::vector<SparseCol> kNone{};
+        double v = bVarI + bVarO;
+        Detail::BlockVar(v, i.a, o.a, g.WN);
+        Detail::BlockVar(v, i.s, o.s, g.WsN);
+        Detail::BlockVar(v, i.narcotic ? kNone : i.a, o.narcotic ? kNone : o.a, g.WH);
+        Detail::BlockVar(v, i.narcotic ? kNone : i.s, o.narcotic ? kNone : o.s, g.WsH);
+        return v;
+    }
+
+    /// sigma_Delta^2 of rows i and o: DeltaVar over (W, Ws), or DeltaVarHand
+    /// when either is a narcotic and a hand need is on (0.24.69).
+    [[nodiscard]] inline double DeltaVar(const GapVar& g, const Attr& i, const Attr& o, double bVarI,
+                                         double bVarO) noexcept
+    {
+        if (g.hand && (i.narcotic || o.narcotic)) return DeltaVarHand(g, i, o, bVarI, bVarO);
+        return DeltaVar(g.W, g.Ws, i, o, bVarI, bVarO);
+    }
+
+    [[nodiscard]] inline double DeltaVar(const Tick& t, const Attr& i, const Attr& o, double bVarI, double bVarO) noexcept
+    {
+        if (t.hand && (i.narcotic || o.narcotic)) {
+            return DeltaVarHand(GapVarOf(t), i, o, bVarI, bVarO);
+        }
+        return DeltaVar(t.W, t.Ws, i, o, bVarI, bVarO);
     }
 
     [[nodiscard]] inline double Logistic(double z) noexcept

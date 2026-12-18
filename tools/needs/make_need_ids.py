@@ -8,7 +8,9 @@ needs.csv (docs/architecture/9-data/) is the source: id, group, priority,
 curve_kind, curve_p1, curve_p2, r3_input, scope. A need whose r3_input starts
 with "0 (deferred" has no sensor yet (it always reads input 0). A need whose
 scope reads "obvious" (0.24.44) has weights that reach only its obvious pairs'
-effects: core/NeedScope.h in game, tools/fit/fitlib.py in a fit. The host test
+effects: core/NeedScope.h in game, tools/fit/fitlib.py in a fit. A need whose
+scope reads "hand" (0.24.69: what is in hand) has weights that reach no
+narcotic. The host test
 tests/core/NeedIdsTests.cpp checks NeedIds.h against the csv on every build;
 --check also compares the [Needs] block in configs/Huginn.ini. R8.3: a need
 the shipped bootstrap (configs/Huginn_Bootstrap.json `curves`) gives a curve
@@ -29,8 +31,9 @@ BOOTSTRAP = os.path.join(ROOT, "configs", "Huginn_Bootstrap.json")
 KINDS = {"logistic": "Logistic", "linear": "Linear", "quadratic": "Quadratic",
          "saturating": "Saturating", "gaussian": "Gaussian", "step": "Step", "decay": "Decay"}
 # needs.csv `scope` (0.24.44): "" = the need's weights reach every effect; "obvious" = only
-# its obvious pairs' effects (core/NeedScope.h; fitlib.scoped_needs reads the same column)
-SCOPES = {"", "obvious"}
+# its obvious pairs' effects (core/NeedScope.h; fitlib.scoped_needs reads the same column);
+# "hand" (0.24.69) = what is in hand: every effect, but never a narcotic's (fitlib.hand_needs)
+SCOPES = {"", "obvious", "hand"}
 
 
 def read_rows():
@@ -81,7 +84,9 @@ def make_header(rows):
     w(f"// it per need); `deferred` marks the {n_deferred} needs whose sensor is not built yet")
     w("// (their r3_input reads \"0 (deferred: ...)\"): they always read input 0.")
     w("// `scoped` marks the needs whose weights reach only their obvious pairs'")
-    w("// effects (csv scope \"obvious\"; core/NeedScope.h, 0.24.44).")
+    w("// effects (csv scope \"obvious\"; core/NeedScope.h, 0.24.44); `hand` the")
+    w("// needs that read what is in hand, whose weights reach no narcotic (csv")
+    w("// scope \"hand\"; core/NeedScope.h, 0.24.69).")
     w("//")
     w("// Pure: standard library only (src/core/README.md).")
     w("// =============================================================================")
@@ -114,6 +119,7 @@ def make_header(rows):
     w("        std::uint8_t priority;  // 1, 2 or 3 (csv P1..P3)")
     w("        bool deferred;         // no sensor yet: input is always 0")
     w("        bool scoped;           // csv scope \"obvious\": weights reach only its obvious pairs")
+    w("        bool hand;             // csv scope \"hand\": what is in hand; weights reach no narcotic")
     w("    };")
     w("")
     w("    inline constexpr std::array<NeedInfo, kNeedCount> kNeeds{ {")
@@ -122,7 +128,8 @@ def make_header(rows):
         prio = int(r["priority"].lstrip("P"))
         w(f'        {{ "{r["id"]}", "{r["group"]}", {{ CurveKind::{kind}, {cfloat(r["curve_p1"])}, '
           f'{cfloat(r["curve_p2"])} }}, {prio}, {"true" if deferred(r) else "false"}, '
-          f'{"true" if r["scope"] == "obvious" else "false"} }},')
+          f'{"true" if r["scope"] == "obvious" else "false"}, '
+          f'{"true" if r["scope"] == "hand" else "false"} }},')
     w("    } };")
     w("")
     w("    [[nodiscard]] constexpr std::size_t Index(NeedId id) noexcept { return static_cast<std::size_t>(id); }")

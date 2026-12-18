@@ -215,7 +215,11 @@ The new model (R8.2, 0.23.56, in shadow then; it ranks since R8.3, 0.24.0):
   obvious pairs' columns: the score, the explanation and the update skip the
   rest of the row (`lock_in_crosshair`: `utility_unlock` and
   `fortify_skill_lockpicking`; 0.24.46 `weapon_charge_deficit`:
-  `soulgem_charge`).
+  `soulgem_charge`). 0.24.69: the hand needs (needs.csv scope `hand`) reach
+  no narcotic (`Hand`, `ReachesItem`): ChoiceScore.h's Tick keeps the column
+  sums without them (vN, WN, vsN, WsN; WH, WsH their variance part) for a
+  narcotic's score and a gap with one in it (`DeltaVarHand`), and
+  ChoiceUpdate.h gives their rows a narcotic's attributes as 0.
 - `WeightBounds.h` (0.24.65): the fit's weight bounds (`tools/fit/bounds.csv`,
   GENERATED into `WeightBoundRules.h` by `tools/fit/make_weight_bounds.py`;
   `WeightBoundsTests` reads the csv): the family columns `fortify_skill`,

@@ -167,7 +167,7 @@ If the bootstrap file is missing or broken, Huginn logs an error and reads the c
 
 **Where it lives:** `RankOnChoice` in [`src/pipeline/PipelineCoordinator.cpp`](../../src/pipeline/PipelineCoordinator.cpp).
 The arithmetic is in [`src/core/ChoiceScore.h`](../../src/core/ChoiceScore.h) and [`src/core/ChoiceLive.h`](../../src/core/ChoiceLive.h).
-Scoped needs are in [`src/core/NeedScope.h`](../../src/core/NeedScope.h).
+Scoped needs, and the hand needs that read no narcotic (0.24.69), are in [`src/core/NeedScope.h`](../../src/core/NeedScope.h).
 The bootstrap format is in [9-bootstrap-format.md](9-bootstrap-format.md).
 
 ## Stage 4: place
