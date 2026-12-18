@@ -63,6 +63,7 @@ def data_key(S, obv=None):
     if obv is not None:
         h.update(repr(sorted(obv.items())).encode())
     h.update(repr(scoped_needs()).encode())   # 0.24.44: the need scope changes what is fitted
+    h.update(repr(hand_needs()).encode())     # 0.24.69: so do the hand needs
     rules = bounds_on(S)
     if rules is not None:                     # the weight bounds (bounds.csv) when a fit of S reads them
         h.update(repr(('bounds', rules)).encode())
@@ -239,6 +240,40 @@ def _scope_columns(names, path=EFFECTS_CSV):
     obv = obvious_pairs(names, cols, path)
     return {n: frozenset(cols[j] for (k, j), v in obv.items() if k == i and v != 0.0)
             for i, n in enumerate(names)}
+
+
+# The hand needs (0.24.69): what is in hand (hands_empty and the loadout_* needs, needs.csv
+# scope "hand") reach no narcotic, in any column: the game scores, explains and learns a
+# narcotic's row without them (core/NeedScope.h Hand). 2026-12-18 09:54:48: a battleaxe drawn,
+# out of a fight, and Skooma ranked first on loadout_two_handed x fortify_skill_two_handed and
+# x fortify_vital_stamina. The rule is per row, so Model reads the hand needs' part of a
+# narcotic's score and takes it off (hand_part).
+@functools.lru_cache(maxsize=None)
+def hand_needs(path=NEEDS_CSV):
+    """The needs whose scope reads "hand" in needs.csv, in csv order (a tuple: cached)."""
+    with open(path, encoding='utf-8') as f:
+        return tuple(r['id'] for r in csv.DictReader(f) if r.get('scope') == 'hand')
+
+
+def hand_rows(needs, K=None, hand=None):
+    """K bool: whether row k of N is a hand need (a split copy '<need>@<segment>' is its need;
+    rows past the names -- the bias need -- are not), or None when none is."""
+    hand = set(hand_needs() if hand is None else hand)
+    K = len(needs) if K is None else K
+    out = np.zeros(K, dtype=bool)
+    for k, n in enumerate(list(needs)[:K]):
+        out[k] = n.split('@', 1)[0] in hand
+    return out if out.any() else None
+
+
+def narcotic_caps(S):
+    """(ncap+1) bool: the cap rows carrying narcotic (> 0 in its presence column), or None when
+    S has no such column or no such cap."""
+    cols = list(S.get('cols', ()))
+    if 'narcotic' not in cols:
+        return None
+    out = np.asarray(S['CapMat'])[:, cols.index('narcotic')] > 0
+    return out if out.any() else None
 
 
 def scope_reach(needs, cols, K=None, J=None, scoped=None, path=EFFECTS_CSV):
@@ -1337,6 +1372,23 @@ class Model:
         return {'theta': g('theta').reshape(self.K, self.J) if self.theta else None, 'b': g('b') if self.item else None,
                 'kappa': g('kappa')[0] if self.kappa else 0.0, 'uout': g('uout') if self.outside else None, 'w': g('w')}
 
+    def hand_part(self, S):
+        """(NH, NR) for S, or None: NH = the need matrix with every row but the hand needs' at 0
+        (D x K, as Nmat), NR = the rows (D x R) whose cap is a narcotic. A narcotic's score is
+        the full one minus NH Theta a (0.24.69, hand_needs). Cached per S."""
+        c = getattr(self, '_hand_cache', None)
+        if c is not None and c[0] is S:
+            return c[1]
+        out = None
+        hand = hand_rows(S['needs'], self.K) if 'needs' in S else None
+        narc = narcotic_caps(S) if hand is not None else None
+        if narc is not None:
+            NR = narc[S['CAPID']]
+            if NR.any():
+                out = (np.where(hand[None, :], self.Nmat(S), 0.0), NR)
+        self._hand_cache = (S, out)
+        return out
+
     def theta_read(self, theta):
         """theta as the score reads it: a scoped need's weights off its obvious pairs at 0
         (scope_reach; core/NeedScope.h). What export.py writes, too."""
@@ -1352,10 +1404,18 @@ class Model:
         s = np.zeros((Dn, R))
         N = self.Nmat(S)
         if self.theta:
-            NT = N @ self.theta_read(q['theta'])               # D x J
+            th = self.theta_read(q['theta'])
+            NT = N @ th                                        # D x J
             Wcap = NT @ S['CapMat'].T                          # D x ncap+1
             s += np.take_along_axis(Wcap, S['CAPID'], axis=1)
             s += np.einsum('drx,dx->dr', S['X'], NT[:, S['xcol']])
+            hp = self.hand_part(S)
+            if hp is not None:                                 # 0.24.69: a narcotic reads no hand need
+                NH, NR = hp
+                NTH = NH @ th
+                sH = np.take_along_axis(NTH @ S['CapMat'].T, S['CAPID'], axis=1)
+                sH += np.einsum('drx,dx->dr', S['X'], NTH[:, S['xcol']])
+                s -= np.where(NR, sH, 0.0)
         if self.item:
             if 'BOFF' in S:       # a row of a synthetic decision (synth.py) reads no b
                 s += np.where(S['BOFF'], 0.0, q['b'][np.minimum(S['ITEM'], self.nitems - 1)] * (S['ITEM'] < self.nitems))
@@ -1405,6 +1465,14 @@ class Model:
             E = Gcap @ S['CapMat']                              # D x J
             E[:, S['xcol']] += np.einsum('drx,dr->dx', S['X'], Gr)
             gT = N.T @ E
+            hp = self.hand_part(S)
+            if hp is not None:                                  # 0.24.69: a narcotic's rows, off the hand needs
+                NH, NR = hp
+                GrN = np.where(NR, Gr, 0.0)
+                GcapN = np.bincount(flat, weights=GrN.ravel(), minlength=Dn * ncap).reshape(Dn, ncap)
+                EN = GcapN @ S['CapMat']
+                EN[:, S['xcol']] += np.einsum('drx,dr->dx', S['X'], GrN)
+                gT -= NH.T @ EN
             if self.fixed is not None:
                 gT[self.fixed] = 0.0
             a, b = self.off['theta']; grad[a:b] = gT.ravel()
@@ -1481,7 +1549,14 @@ class Model:
         if len(midx) and (np.diff(np.append(starts, len(dec))) <= 0).any():
             raise ValueError('a missed opportunity without a row')
         data = {'ridx': ridx, 'midx': midx, 'S': Sreal, 'A': A, 'dec': dec, 'starts': starts, 'N': Nm,
-                'W': S['W'][midx] if 'W' in S else np.ones(len(midx)), 'U0': S['U0M'][midx]}
+                'W': S['W'][midx] if 'W' in S else np.ones(len(midx)), 'U0': S['U0M'][midx], 'NH': None}
+        hand = hand_rows(S['needs'], self.K) if 'needs' in S else None
+        narc = narcotic_caps(S) if hand is not None else None
+        if narc is not None:                                # 0.24.69: a narcotic's rows read no hand need
+            nr = narc[S['CAPID'][midx][dec, row]]
+            if nr.any():
+                data['NH'] = np.where(hand[None, :], Nm, 0.0)
+                data['NR'] = nr
         self._missed_cache = (S, data)
         return data
 
@@ -1491,6 +1566,8 @@ class Model:
         NT = c['N'] @ th                                    # Dm x J
         dec, st = c['dec'], c['starts']
         s = np.einsum('rj,rj->r', NT[dec], c['A'])
+        if c['NH'] is not None:                             # 0.24.69 (hand_part)
+            s -= np.where(c['NR'], np.einsum('rj,rj->r', (c['NH'] @ th)[dec], c['A']), 0.0)
         m = np.maximum(np.maximum.reduceat(s, st), c['U0'])
         e = np.exp(s - m[dec])
         Z = np.add.reduceat(e, st) + np.exp(c['U0'] - m)
@@ -1498,7 +1575,11 @@ class Model:
         f = -(c['W'] * logp).sum()
         G = (c['W'] / Z)[dec] * e                           # d f / d s_row (the outcome is the outside option)
         E = np.add.reduceat(G[:, None] * c['A'], st, axis=0)
-        return f, c['N'].T @ E, logp
+        gT = c['N'].T @ E
+        if c['NH'] is not None:
+            EN = np.add.reduceat(np.where(c['NR'], G, 0.0)[:, None] * c['A'], st, axis=0)
+            gT -= c['NH'].T @ EN
+        return f, gT, logp
 
     def _loss_with_missed(self, S, p, Fm=None, prior=True):
         c = self._missed_split(S)
@@ -1532,6 +1613,22 @@ class Model:
         Ec[:, S['xcol']] += Ex; Ec2[:, S['xcol']] += Ex2
         V = np.maximum(Ec2 - Ec ** 2, 0)
         N = self.Nmat(S)
+        hp = self.hand_part(S)
+        if hp is not None:
+            # 0.24.69: a hand need's row reads a narcotic's attributes as 0, so its information
+            # is the variance with those rows at 0 (hand_part)
+            NH, NR = hp
+            PH = np.where(NR, P[:, :R], 0.0)
+            PcN = np.bincount(flat, weights=PH.ravel(), minlength=Dn * ncap).reshape(Dn, ncap)
+            EcH = (Pc - PcN) @ S['CapMat']; Ec2H = (Pc - PcN) @ (S['CapMat'] ** 2)
+            PnH = P[:, :R] - PH
+            EcH[:, S['xcol']] += np.einsum('drx,dr->dx', S['X'], PnH)
+            Ec2H[:, S['xcol']] += np.einsum('drx,dr->dx', S['X'] ** 2, PnH)
+            VH = np.maximum(Ec2H - EcH ** 2, 0)
+            Nn = N - NH
+            wd = np.ones(Dn) if 'W' not in S else S['W']
+            I = ((Nn ** 2) * wd[:, None]).T @ V + ((NH ** 2) * wd[:, None]).T @ VH
+            return I if self.reach is None else np.where(self.reach, I, 0.0)
         I = (N ** 2).T @ V if 'W' not in S else ((N ** 2) * S['W'][:, None]).T @ V
         # 0.24.44: a weight the score does not read carries no information
         return I if self.reach is None else np.where(self.reach, I, 0.0)
@@ -1656,6 +1753,9 @@ class DeviceLoss:
             self.capmat = a(np.ascontiguousarray(S['CapMat'], dtype=np.float64))
             self.X = a(S['X'])
             self.xcol = a(np.asarray(S['xcol'], dtype=np.int64))
+            hp = M.hand_part(S)                  # 0.24.69: a narcotic reads no hand need
+            self.NH = a(hp[0]) if hp is not None else None
+            self.NR = a(hp[1].astype(np.float64)) if hp is not None else None
         if M.item:
             it = np.asarray(S['ITEM'], dtype=np.int64)
             on = it < M.nitems
@@ -1686,6 +1786,12 @@ class DeviceLoss:
             s = cp.empty((Dn, R))
             self._launch('cap_scores', Dn * R, (NT, self.capid, self.capmat, s, i64(Dn), i64(R), i64(self.J)))
             s += cp.einsum('drx,dx->dr', self.X, NT[:, self.xcol])
+            if self.NH is not None:              # 0.24.69 (Model.hand_part)
+                NTH = cp.ascontiguousarray(self.NH @ cp.asarray(M.theta_read(q['theta'])))
+                sH = cp.empty((Dn, R))
+                self._launch('cap_scores', Dn * R, (NTH, self.capid, self.capmat, sH, i64(Dn), i64(R), i64(self.J)))
+                sH += cp.einsum('drx,dx->dr', self.X, NTH[:, self.xcol])
+                s -= sH * self.NR
         else:
             s = cp.zeros((Dn, R))
         if M.item:
@@ -1717,7 +1823,15 @@ class DeviceLoss:
             E = cp.empty((Dn, self.J))
             self._launch('cap_grad', Dn * self.J, (G, i64(R + 1), self.capid, self.capmat, E, i64(Dn), i64(R), i64(self.J)))
             E[:, self.xcol] += cp.einsum('drx,dr->dx', self.X, Gr)
-            gT = cp.asnumpy(self.N.T @ E)
+            gTd = self.N.T @ E
+            if self.NH is not None:              # 0.24.69: a narcotic's rows, off the hand needs
+                GN = cp.zeros_like(G)
+                GN[:, :R] = Gr * self.NR
+                EN = cp.empty((Dn, self.J))
+                self._launch('cap_grad', Dn * self.J, (GN, i64(R + 1), self.capid, self.capmat, EN, i64(Dn), i64(R), i64(self.J)))
+                EN[:, self.xcol] += cp.einsum('drx,dr->dx', self.X, GN[:, :R])
+                gTd -= self.NH.T @ EN
+            gT = cp.asnumpy(gTd)
             if M.fixed is not None:
                 gT[M.fixed] = 0.0
             a, b = M.off['theta']; grad[a:b] = gT.ravel()

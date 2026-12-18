@@ -2584,6 +2584,116 @@ def write_golden():
         print('wrote', GOLDEN_DIR / name)
 
 
+class HandNeeds(unittest.TestCase):
+    """0.24.69: the hand needs (needs.csv scope "hand") reach no narcotic, in any column, as the
+    game scores and learns it (core/NeedScope.h Hand). 2026-12-18 09:54:48: a battleaxe drawn, out
+    of a fight, Skooma first on loadout_two_handed x fortify_skill_two_handed and x
+    fortify_vital_stamina."""
+
+    def test_the_list_is_needs_csv(self):
+        want = ('hands_empty', 'loadout_one_handed', 'loadout_two_handed', 'loadout_archery', 'loadout_staff',
+                'loadout_quarterstaff', 'loadout_shield', 'loadout_destruction', 'loadout_conjuration',
+                'loadout_restoration', 'loadout_alteration', 'loadout_illusion')
+        self.assertEqual(fitlib.hand_needs(), want)
+        self.assertFalse(set(want) & set(fitlib.scoped_needs()))
+
+    def test_hand_rows(self):
+        needs = ['in_combat', 'loadout_two_handed', 'loadout_two_handed@0.23.51', 'recent_kind_food@5s']
+        H = fitlib.hand_rows(needs, K=len(needs) + 1)                # + the bias need
+        self.assertEqual(H.tolist(), [False, True, True, False, False])
+        self.assertIsNone(fitlib.hand_rows(['in_combat', 'hunger']))
+
+    @staticmethod
+    def hand_S(n=400, seed=7, missed=False, cross=False):
+        """synth_S with encumbrance read as loadout_two_handed and a narcotic column: Bread and
+        Elixir are narcotics (a fortifying drink, a Skooma)."""
+        S = synth_S(n, seed=seed)
+        S['needs'] = ['loadout_two_handed', 'hunger', 'health_deficit']
+        S['cols'] = list(SYN_COLS) + ['narcotic']
+        narc = np.zeros((S['CapMat'].shape[0], 1))
+        narc[[1, 5], 0] = 1.0
+        S['CapMat'] = np.hstack([S['CapMat'], narc])
+        S['J'] = 4
+        rng = np.random.default_rng(seed)
+        if cross:
+            R = S['CAPID'].shape[1]
+            S['xcol'] = np.array([0])
+            S['X'] = rng.uniform(0, 1, (n, R, 1))
+        if missed:
+            m = np.arange(n) % 9 == 0
+            S['MISSED'] = m
+            S['SYN'] = m.copy()
+            S['U0M'] = np.where(m, -0.5, -np.inf)
+            S['W'] = np.ones(n)
+            S['Y'] = np.where(m, -1, S['Y'])
+        return S
+
+    @staticmethod
+    def no_rule(S):
+        """S with the narcotic column renamed: the rule finds no narcotic."""
+        return dict(S, cols=list(SYN_COLS) + ['not_a_narcotic'])
+
+    def test_scores(self):
+        for cross in (False, True):
+            S = self.hand_S(cross=cross)
+            M = fitlib.Model(S, obvious=SYN_OBV, nitems=6)
+            self.assertIsNotNone(M.hand_part(S))
+            p = M.init() + 0.4 * np.random.default_rng(3).standard_normal(M.P)
+            s = M.scores(S, p)[0]
+            U = self.no_rule(S)
+            MU = fitlib.Model(U, obvious=SYN_OBV, nitems=6)
+            self.assertIsNone(MU.hand_part(U))
+            s_plain = MU.scores(U, p)[0]
+            O = dict(U, N=np.where(np.arange(3)[None, :] == 0, 0.0, S['N']))   # the hand need off
+            s_off = MU.scores(O, p)[0]
+            narc = np.isin(S['CAPID'], [1, 5])
+            np.testing.assert_allclose(s[narc], s_off[narc], rtol=1e-12, atol=1e-12)
+            np.testing.assert_array_equal(s[~narc], s_plain[~narc])
+
+    def test_gradient_and_missed(self):
+        for missed in (False, True):
+            S = self.hand_S(missed=missed, cross=True)
+            M = fitlib.Model(S, obvious=SYN_OBV, nitems=6)
+            p = M.init() + 0.3 * np.random.default_rng(5).standard_normal(M.P)
+            _, g = M.loss(S, p)[:2]
+            a, _ = M.off['theta']
+            for k in range(3):
+                for j in range(4):
+                    i = a + k * M.J + j
+                    h = 1e-5
+                    up, dn = p.copy(), p.copy()
+                    up[i] += h; dn[i] -= h
+                    fd = (M.loss(S, up)[0] - M.loss(S, dn)[0]) / (2 * h)
+                    with self.subTest(missed=missed, k=k, j=j):
+                        self.assertAlmostEqual(g[i], fd, delta=1e-5 * max(1.0, abs(fd)))
+            # the hand need's narcotic column: only narcotics carry it, so no gradient, no information
+            self.assertEqual(M.loss(S, p, prior=False)[1][a + 0 * M.J + 3], 0.0)   # the data term's
+            self.assertEqual(M.info(S, p)[0, 3], 0.0)
+            self.assertGreater(M.info(S, p)[1, 3], 0.0)              # hunger reads it
+
+    def test_info_matches_no_rule_off_the_hand_rows(self):
+        S = self.hand_S()
+        M = fitlib.Model(S, obvious=SYN_OBV, nitems=6)
+        U = self.no_rule(S)
+        MU = fitlib.Model(U, obvious=SYN_OBV, nitems=6)
+        p = M.init()
+        a, _ = M.off['theta']
+        p[a:a + M.K * M.J] = 0.0                                     # theta 0: the same P either way
+        I, IU = M.info(S, p), MU.info(U, p)
+        np.testing.assert_allclose(I[1:], IU[1:], rtol=1e-12)
+        self.assertLess(I[0, 3], IU[0, 3])
+
+    def test_device_matches_host(self):
+        try:
+            import cupy  # noqa: F401
+        except Exception:
+            self.skipTest('no CuPy')
+        S = self.hand_S(cross=True)
+        S = with_synthetic(S, np.zeros(len(S['Y']), dtype=bool))
+        M = fitlib.Model(S, obvious=SYN_OBV, nitems=6)
+        DeviceLossMatchesHost.check(self, M, S)
+
+
 if __name__ == '__main__':
     if '--write-golden' in sys.argv:
         write_golden()
