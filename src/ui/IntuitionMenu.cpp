@@ -695,7 +695,12 @@ namespace Huginn::UI
             case SlotContentType::NoMatch:       return IntuitionSlotType::kNoMatch;
             case SlotContentType::Spell:         return IntuitionSlotType::kSpell;
             case SlotContentType::Wildcard:      return IntuitionSlotType::kWildcard;
-            case SlotContentType::Potion:        return IntuitionSlotType::kHealthPotion;  // Generic potion fallback
+            // 0.24.74: red only for a heal. A consumable that restores no vital
+            // (food; fortify, resist, cure potions) is beige, a poison acid
+            // green: at low health a blind press on red must give a heal, and
+            // it gave Poison of Damage Health as readily.
+            case SlotContentType::Potion:        return IntuitionSlotType::kConsumable;
+            case SlotContentType::Poison:        return IntuitionSlotType::kPoison;
             case SlotContentType::HealthPotion:  return IntuitionSlotType::kHealthPotion;
             case SlotContentType::MagickaPotion: return IntuitionSlotType::kMagickaPotion;
             case SlotContentType::StaminaPotion: return IntuitionSlotType::kStaminaPotion;

@@ -58,6 +58,8 @@ class Intuition extends MovieClip
     private static var COLOR_STAMINA_POT:Number = 0x66FF66;  // Soft green
     private static var COLOR_WEAPON:Number      = 0xE6B84D;  // Warm gold
     private static var COLOR_APPAREL:Number     = 0xC99BFF;  // Soft violet (#65 craft gear)
+    private static var COLOR_POISON:Number      = 0xC8E64C;  // Acid green (0.24.74)
+    private static var COLOR_CONSUMABLE:Number  = 0xE8D9B5;  // Warm beige: food, buff/resist/cure potions (0.24.74)
     private static var COLOR_EMPTY:Number       = 0x808080;  // Gray
     private static var COLOR_KEY:Number         = 0x999999;  // Dim
 
@@ -72,6 +74,8 @@ class Intuition extends MovieClip
     private static var TYPE_MELEE_WEAPON:Number   = 7;
     private static var TYPE_RANGED_WEAPON:Number  = 8;
     private static var TYPE_APPAREL:Number        = 9;
+    private static var TYPE_POISON:Number         = 10;  // 0.24.74
+    private static var TYPE_CONSUMABLE:Number     = 11;  // 0.24.74
 
     // ── Instance references ───────────────────────────────────
     private var _background:MovieClip;
@@ -695,6 +699,8 @@ class Intuition extends MovieClip
         if (type == TYPE_MELEE_WEAPON)   return COLOR_WEAPON;
         if (type == TYPE_RANGED_WEAPON)  return COLOR_WEAPON;
         if (type == TYPE_APPAREL)        return COLOR_APPAREL;
+        if (type == TYPE_POISON)         return COLOR_POISON;
+        if (type == TYPE_CONSUMABLE)     return COLOR_CONSUMABLE;
         return COLOR_EMPTY;
     }
 
