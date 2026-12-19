@@ -56,6 +56,7 @@ namespace Huginn::State
       m_playerState.hasTorchEquipped = false;
       m_playerState.equippedTorchFormID = 0;
       m_playerState.weaponCoat = 0;
+      m_weaponCoatApplying = false;
       return false;
       }
 
