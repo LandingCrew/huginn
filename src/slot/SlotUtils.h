@@ -146,7 +146,13 @@ namespace Huginn::Slot
                         }
                     }
                 }
-                // All other potions (resist, buff, cure, etc.) use generic Potion type
+                // 0.24.74: a poison or oil has its own style (acid green); all
+                // other consumables (food; resist, buff, cure potions) the
+                // generic Potion (beige), not the health red.
+                if (candidate.Is<Candidate::ItemCandidate>() &&
+                    SlotClassifier::SubjectOf(candidate).kind == Core::Effect::Kind::Poison) {
+                    return UI::SlotContent::Poison(name, formID);
+                }
                 return UI::SlotContent::Potion(name, formID);
 
             case Candidate::SourceType::Weapon:

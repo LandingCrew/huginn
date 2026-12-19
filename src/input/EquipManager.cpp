@@ -1193,6 +1193,7 @@ namespace Huginn::Input
       break;
 
       case UI::SlotContentType::Potion:
+      case UI::SlotContentType::Poison:
       case UI::SlotContentType::HealthPotion:
       case UI::SlotContentType::MagickaPotion:
       case UI::SlotContentType::StaminaPotion:

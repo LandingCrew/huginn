@@ -23,7 +23,8 @@ namespace Huginn::UI
         Ammo,           // Arrow or bolt (equip as ammo, not weapon)
         SoulGem,        // Soul gem (informational - weapon needs charging)
         Apparel,        // #65: armour (equip, don't consume)
-        Torch           // carried light, always to the left hand
+        Torch,          // carried light, always to the left hand
+        Poison          // 0.24.74: a poison or oil (acid green), used like a potion
     };
 
     /**
@@ -67,6 +68,9 @@ namespace Huginn::UI
         static SlotContent Potion(const std::string& name, RE::FormID formID) {
             return { SlotContentType::Potion, name, 0.0f, formID };
         }
+        static SlotContent Poison(const std::string& name, RE::FormID formID) {
+            return { SlotContentType::Poison, name, 0.0f, formID };
+        }
         static SlotContent HealthPotion(const std::string& name = "Health Potion", RE::FormID formID = 0) {
             return { SlotContentType::HealthPotion, name, 0.0f, formID };
         }
@@ -104,6 +108,7 @@ namespace Huginn::UI
         bool IsNoMatch() const { return type == SlotContentType::NoMatch; }
         bool IsPotion() const {
             return type == SlotContentType::Potion ||
+                   type == SlotContentType::Poison ||
                    type == SlotContentType::HealthPotion ||
                    type == SlotContentType::MagickaPotion ||
                    type == SlotContentType::StaminaPotion;

@@ -32,7 +32,12 @@ namespace Huginn::UI
         // TYPE_* constants in src/swf/Intuition.as must match, and Intuition.swf
         // must be REBUILT and committed (docs/reference/intuition-scaleform-build.md).
         // The C++ build only copies the committed artifact.
-        kApparel        = 9
+        kApparel        = 9,
+        // 0.24.74: red is a heal again. A poison or oil is acid green, every
+        // other consumable (food; fortify, resist, cure potions) warm beige;
+        // both read the Potion before.
+        kPoison         = 10,
+        kConsumable     = 11
     };
 
     /**

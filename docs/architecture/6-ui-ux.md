@@ -477,7 +477,7 @@ sync with `Intuition.as`'s `TYPE_*` constants.
 | `NoMatch` | `kNoMatch` (1) | |
 | `Spell` | `kSpell` (2) | |
 | `Wildcard` | `kWildcard` (3) | |
-| `Potion` | `kHealthPotion` (4) | Generic potion → red, as a visual fallback |
+| `Potion` | `kConsumable` (11) | A consumable that restores no vital (food; fortify, resist, cure potions): beige, so red means a heal (0.24.74; the red before) |
 | `HealthPotion` | `kHealthPotion` (4) | |
 | `MagickaPotion` | `kMagickaPotion` (5) | |
 | `StaminaPotion` | `kStaminaPotion` (6) | |
@@ -486,6 +486,8 @@ sync with `Intuition.as`'s `TYPE_*` constants.
 | `Ammo` | `kRangedWeapon` (8) | Arrows/bolts share the ranged visual |
 | `SoulGem` | `kSpell` (2) | No gem visual; reuses the spell styling |
 | `Apparel` | `kApparel` (9) | Craft gear; own colour so it is not mistaken for a weapon |
+| `Torch` | `kMeleeWeapon` (7) | Goes in a hand, like a weapon |
+| `Poison` | `kPoison` (10) | A poison or oil (the catalog's kind Poison), 0.24.74 |
 
 **Colors** (`Intuition.as`, `getColorForType` / `getAlphaForType`):
 
@@ -501,6 +503,8 @@ sync with `Intuition.as`'s `TYPE_*` constants.
 | `kMeleeWeapon` | `#E6B84D` warm gold | 100% |
 | `kRangedWeapon` | `#E6B84D` warm gold | 100% |
 | `kApparel` | `#C99BFF` soft violet | 100% |
+| `kPoison` | `#C8E64C` acid green | 100% |
+| `kConsumable` | `#E8D9B5` warm beige | 100% |
 
 Slot key labels are drawn in `#999999` and show `index + 1`. The background is a
 40%-alpha black panel with a 15%-alpha white border, auto-sized to the widest
