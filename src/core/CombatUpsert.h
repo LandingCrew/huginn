@@ -284,6 +284,16 @@ namespace Huginn::Core
         return sinceCloseMs >= 0.0 && sinceCloseMs < WheelCloseHoldMs(graceMs);
     }
 
+    /// The upsert log's reason for a key a filter freed (0.24.73): that
+    /// filter's name (`weapon_poisoned`, `resist` ...), not "its need is
+    /// covered" for every one of them; the old words when the reason is
+    /// unknown.
+    [[nodiscard]] inline std::string FreedKeyLabel(std::string_view reason)
+    {
+        if (reason.empty()) return "its need is covered";
+        return std::string("freed by ") + std::string(reason);
+    }
+
     /// A key open to an upsert: the score of the item on it, and whether an
     /// active-buff filter dropped that item this run (its need is covered).
     struct UpsertKey

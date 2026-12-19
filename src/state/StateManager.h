@@ -114,6 +114,10 @@ namespace Huginn::State
       [[nodiscard]] bool ConsumeWeaponCoatChanged() noexcept {
          return m_weaponCoatChanged.exchange(false, std::memory_order_acq_rel);
       }
+      /// 0.24.73: the player picked poison `formID` (a key, the wheel; the
+      /// selection tracker): it counts as the weapon's coat until the game
+      /// shows it there, for Core::WeaponCoat::kApplyingHoldMs at most.
+      void NotePoisonPicked(RE::FormID formID) noexcept;
       [[nodiscard]] bool ConsumeAmmoCountChanged() noexcept {
          return m_ammoCountChanged.exchange(false, std::memory_order_acq_rel);
       }
@@ -467,6 +471,11 @@ namespace Huginn::State
       std::atomic<bool> m_lastUpdateChanged{true};  // Default true to run pipeline on first update
       std::atomic<bool> m_ammoCountChanged{false};  // See ConsumeAmmoCountChanged
       std::atomic<bool> m_weaponCoatChanged{false};  // See ConsumeWeaponCoatChanged (0.24.71)
+      // NotePoisonPicked (0.24.73): the poison and when (steady ms); guarded by m_poisonPickedMutex.
+      mutable std::mutex m_poisonPickedMutex;
+      RE::FormID m_poisonPicked = 0;
+      double m_poisonPickedMs = 0.0;
+      bool m_weaponCoatApplying = false;   // weaponCoat is a pick not on the weapon yet (under m_playerMutex)
 
       // Published combat flag (set in PollPlayerPosition)
       std::atomic<bool> m_isInCombat{false};

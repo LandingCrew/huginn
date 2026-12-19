@@ -886,3 +886,11 @@ TEST_CASE("combat upsert: two keys clearing the margin at once change one at a t
     page.Run(1000.0 + kCombatUpsertPageSpacingMs, wanted, b, 10000.0);
     CHECK(page.changes == 2);
 }
+
+TEST_CASE("combat upsert: a freed key's log names the filter that freed it (0.24.73)")
+{
+    // 2026-12-19 13:17:12.7: Poison of Silence, freed by weapon_poisoned, read "its need is covered"
+    CHECK(FreedKeyLabel("weapon_poisoned") == "freed by weapon_poisoned");
+    CHECK(FreedKeyLabel("resist") == "freed by resist");
+    CHECK(FreedKeyLabel("") == "its need is covered");   // no reason given: the old words
+}

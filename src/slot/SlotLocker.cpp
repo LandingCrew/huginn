@@ -1308,6 +1308,7 @@ namespace Huginn::Slot
         // last score the key had; and whether an active-buff filter dropped
         // that item this run (covered: no lead asked, core/CombatUpsert.h).
         std::vector<std::optional<Core::UpsertKey>> frozen(n);
+        std::vector<std::string_view> freedBy(n);   // 0.24.73: the reason a covered key was freed (the log)
         bool anyOpen = false;
         double keyWaitMs = std::numeric_limits<double>::infinity();   // the first key to open on time
         for (size_t i = 0; i < n; ++i) {
@@ -1339,6 +1340,7 @@ namespace Huginn::Slot
             if (!covered && !std::isfinite(shown.score)) {
                 continue;
             }
+            if (covered && run.freedBy) freedBy[i] = run.freedBy(shown.formID, shown.uniqueID);
             frozen[i] = Core::UpsertKey{ shown.score, covered };
             anyOpen = true;
         }
@@ -1389,7 +1391,7 @@ namespace Huginn::Slot
             next.seatMoved = false;
             spdlog::info("[SlotLocker] Slot {} combat upsert: '{}' -> '{}' (s={:+.3f} vs {:+.3f}, {}, wanted {:.1f}s{})",
                 k, result[k].name, next.name, next.score, result[k].score,
-                pick.covered ? std::string("its need is covered") : std::format("lead {:+.3f} > {:.2f}", pick.lead, margin),
+                pick.covered ? Core::FreedKeyLabel(freedBy[k]) : std::format("lead {:+.3f} > {:.2f}", pick.lead, margin),
                 wantedFor[pick.challenger] / 1000.0,
                 pageOpen ? std::string() : std::format(", inside the page's spacing: lead >= {:.2f}", skipLead));
             m_upsertMemory.NoteLeft({ result[k].formID, result[k].uniqueID, result[k].name }, nowMs);

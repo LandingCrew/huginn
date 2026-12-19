@@ -906,6 +906,10 @@ bool PipelineCoordinator::AllocateAndLock(PipelineContext& ctx)
         const auto reason = Core::Filter::Find(filtered, formID, uniqueID);
         return reason && Core::Filter::FreesCombatKey(*reason);
     };
+    lockRun.freedBy = [&filtered = ctx.filtered](RE::FormID formID, uint16_t uniqueID) -> std::string_view {
+        const auto reason = Core::Filter::Find(filtered, formID, uniqueID);
+        return reason ? Core::Filter::ReasonName(*reason) : std::string_view{};
+    };
     // A combat-locked key's item, checked against the game every run: a spell
     // or shout the player no longer knows, or an item now equipped / worn.
     // The worn stack's uniqueID in one hand (the list carrying ExtraWorn, else

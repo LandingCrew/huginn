@@ -5,6 +5,7 @@
 #include "ReachReporter.h"
 #include "Config.h"
 #include "Globals.h"
+#include "state/StateManager.h"
 #include "telemetry/SoakMetrics.h"
 
 namespace Huginn::Learning
@@ -168,6 +169,17 @@ namespace Huginn::Learning
             : Config::SELECTION_CONFIRM_MS;
         const auto deadline = now + std::chrono::duration_cast<std::chrono::steady_clock::duration>(
             std::chrono::duration<float, std::milli>(windowMs));
+
+        // 0.24.73: a poison picked counts as the weapon's coat until the game
+        // puts it on (core/WeaponCoat.h EffectiveCoat): the other poisons stay
+        // off the keys in between.
+        if (event.kind == SelectionKind::Consumable && source != EquipSource::External) {
+            if (const auto* form = RE::TESForm::LookupByID(formID)) {
+                if (const auto* alch = form->As<RE::AlchemyItem>(); alch && alch->IsPoison()) {
+                    State::StateManager::GetSingleton().NotePoisonPicked(formID);
+                }
+            }
+        }
 
         // A soul gem is used up the moment Huginn's key succeeds -- and only a
         // Huginn key can select one, which calls back on success alone. A
