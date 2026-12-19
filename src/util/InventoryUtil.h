@@ -364,4 +364,47 @@ namespace Huginn::Util
         }
         return xCharge->charge;
     }
+
+    // The poison coating a hand's weapon (ExtraPoison on its worn stack) and
+    // the charges it has left (0.24.71, core/WeaponCoat.h); {0, 0} when the
+    // stack has none or extra data must not be read now (IsExtraListStable).
+    // The hand's own worn list is preferred (ExtraWorn for the right,
+    // ExtraWornLeft for the left: two copies of one weapon, one per hand,
+    // share an entry), then any worn one, then the first, as
+    // MenuPoisonTracker's ReadHand.
+    struct WornPoisonCoat
+    {
+        RE::FormID poison = 0;
+        std::uint32_t charges = 0;
+    };
+    inline WornPoisonCoat WornPoison(RE::PlayerCharacter* player, bool leftHand)
+    {
+        if (!IsExtraListStable()) {
+            return {};
+        }
+        RE::InventoryEntryData* entry = player ? player->GetEquippedEntryData(leftHand) : nullptr;
+        if (!entry || !entry->extraLists) {
+            return {};
+        }
+        RE::ExtraDataList* own = nullptr;
+        RE::ExtraDataList* other = nullptr;
+        RE::ExtraDataList* first = nullptr;
+        for (auto* extraList : *entry->extraLists) {
+            if (!extraList) continue;
+            if (!first) first = extraList;
+            const bool wornRight = extraList->HasType<RE::ExtraWorn>();
+            const bool wornLeft = extraList->HasType<RE::ExtraWornLeft>();
+            if (leftHand ? wornLeft : wornRight) {
+                own = extraList;
+                break;
+            }
+            if (!other && (wornLeft || wornRight)) other = extraList;
+        }
+        RE::ExtraDataList* xl = own ? own : other ? other : first;
+        const auto* xPoison = xl ? xl->GetByType<RE::ExtraPoison>() : nullptr;
+        if (!xPoison || !xPoison->poison) {
+            return {};
+        }
+        return { xPoison->poison->GetFormID(), xPoison->count };
+    }
 }

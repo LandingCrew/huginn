@@ -4,6 +4,7 @@
 #include "core/RefreshPass.h"  // the refresh pass (R8.1)
 #include "core/ResistPotions.h"  // 0.24.29: resist potions do not stack
 #include "core/LockReach.h"      // 0.24.43: the least unlock item that opens the lock
+#include "core/WeaponCoat.h"     // 0.24.71: a poison while the weapon carries another
 #include "effect/EffectCatalog.h"
 #include <algorithm>
 
@@ -235,6 +236,14 @@ namespace Huginn::Candidate
                 if (checkResists && !isFood && Core::ResistPotions::Blocked(f, player.buffs.potionResist))
                     return R::resist;
                 if (checkBuffs) {
+                    // 0.24.71: a poison while the weapon it would go on
+                    // carries another (core/WeaponCoat.h); the coat's own
+                    // poison stays for the reapply. The catalog's kind, as
+                    // the PoisonsAny slot class reads it (a form the catalog
+                    // lacks reads its source type's kind, never Poison).
+                    if (subject.kind == Core::Effect::Kind::Poison &&
+                        Core::WeaponCoat::OtherThanCoat(c.formID, player.weaponCoat))
+                        return R::weapon_poisoned;
                     if (f.Has(F::Waterbreathing) && player.buffs.hasWaterBreathing &&
                         !Due(player, B::waterbreathing))
                         return R::waterbreathing;
@@ -522,7 +531,8 @@ namespace Huginn::Candidate
                             ++stats.filteredByFullVitals;
                             if (isWeapon) ++weaponsFilteredByFullVitals;
                             break;
-                        default:   // the active-buff filters (Core::Filter::IsActiveBuff)
+                        default:   // the active-buff filters (Core::Filter::IsActiveBuff), and
+                                   // weapon_poisoned (0.24.71), which runs with them
                             ++stats.filteredByActiveBuff;
                             if (isWeapon) ++weaponsFilteredByActiveBuff;
                             break;

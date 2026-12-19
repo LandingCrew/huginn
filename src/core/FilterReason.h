@@ -68,6 +68,8 @@ namespace Huginn::Core::Filter
         // 0.24.64 (core/HardGates.h GateGear), appended
         skill_not_in_hand,    // skill gear or a put-back that what is in hand rules out (no skill it
                               // fortifies; a skill of the gear over it; the shield's hand busy)
+        // 0.24.71 (core/WeaponCoat.h), appended
+        weapon_poisoned,      // a poison while the weapon it would go on carries another (the coat's own stays)
         _Count
     };
     inline constexpr std::size_t kReasonCount = static_cast<std::size_t>(Reason::_Count);
@@ -78,7 +80,7 @@ namespace Huginn::Core::Filter
         "waterbreathing", "resist",      "cooldown",    "duplicate",      "truncated",
         "no_follower",    "no_workstation", "not_dark", "favorite_suppressed",
         "lock_out_of_reach", "resist_weaker", "no_ally_aimed", "unlock_overreach",
-        "skill_not_in_hand",
+        "skill_not_in_hand", "weapon_poisoned",
     };
 
     [[nodiscard]] constexpr std::string_view ReasonName(Reason r) noexcept
@@ -102,10 +104,13 @@ namespace Huginn::Core::Filter
     /// the follower, Fire Shell on Self off the page, 2026-11-14), or no ally
     /// is near at all (no_follower: the follower died or fell behind), or the
     /// weapon it is for was put away, or the one that took a put-back off
-    /// drawn again (skill_not_in_hand).
+    /// drawn again (skill_not_in_hand), or a poison now that the weapon
+    /// carries another (weapon_poisoned, 0.24.71: five poisons took keys in the
+    /// 30 s after an Oil of Frost went on, 2026-12-16).
     [[nodiscard]] constexpr bool FreesCombatKey(Reason r) noexcept
     {
-        return IsActiveBuff(r) || r == Reason::no_ally_aimed || r == Reason::no_follower || r == Reason::skill_not_in_hand;
+        return IsActiveBuff(r) || r == Reason::no_ally_aimed || r == Reason::no_follower ||
+               r == Reason::skill_not_in_hand || r == Reason::weapon_poisoned;
     }
 
     /// One gathered candidate the filters dropped, and why.

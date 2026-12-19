@@ -447,6 +447,11 @@ namespace Huginn::State
     RE::FormID rightHandSpell = 0;  // Spell FormID in right hand (0 = none)
     RE::FormID leftHandSpell = 0;   // Spell FormID in left hand (0 = none)
     RE::FormID equippedShield = 0;
+    /// 0.24.71: the poison coating the weapon a new poison would go on (the
+    /// right hand's, else the left's; a staff takes none), 0 when that weapon
+    /// is bare or its coat has no charges left (core/WeaponCoat.h TargetCoat).
+    /// The weapon_poisoned filter drops every other poison while it is set.
+    RE::FormID weaponCoat = 0;
     bool hasMeleeEquipped = false;
     bool hasStaffEquipped = false;
     bool hasShieldEquipped = false;

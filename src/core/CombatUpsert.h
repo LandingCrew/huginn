@@ -29,7 +29,8 @@
 // follower died or fell behind): the one it was for is out of view, and its
 // "on Self" twin is the buff; and for skill gear whose weapon has been out of
 // hand for 2 s, or the armour it took off with that weapon out again
-// (skill_not_in_hand, 0.24.64) (Core::Filter::FreesCombatKey).
+// (skill_not_in_hand, 0.24.64); and for a poison once the weapon carries
+// another (weapon_poisoned, 0.24.71) (Core::Filter::FreesCombatKey).
 // Every other filter that drops a key's item (it cannot be afforded, it
 // is equipped, on cooldown just after use, a heal at full health) says the
 // player used it or will want it back in a moment: those keys keep the score
