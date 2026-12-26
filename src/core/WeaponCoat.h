@@ -17,6 +17,12 @@
 //
 // The coat is ExtraPoison on the hand's worn stack, which the inventory shows
 // the player (fair to read). Pure: standard library only (src/core/README.md).
+//
+// A poison picked from a key or the wheel (0.24.73) counts as the coat until
+// the game puts it on, for kApplyingHoldMs at most: the game took 1.3 s to coat
+// the axe after a wheel pick (2026-12-19 13:17:08.8 -> 13:17:10.1), and a combat
+// upsert put Poison of Silence on a key in between. A pick that never coats
+// (LoreRim's bow takes none) holds the other poisons back for that long only.
 // =============================================================================
 
 #include <cstdint>
@@ -43,6 +49,35 @@ namespace Huginn::Core::WeaponCoat
         const Hand& target = TakesPoison(right) ? right : left;
         if (!TakesPoison(target) || target.poison == 0 || target.charges == 0) return 0;
         return target.poison;
+    }
+
+    /// How long a picked poison counts as the coat before the game shows it.
+    inline constexpr double kApplyingHoldMs = 3000.0;
+
+    /// A poison the player picked (a key, the wheel) that the weapon may not
+    /// carry yet: its form and when it was picked (a steady clock, ms).
+    struct Applying
+    {
+        std::uint32_t poison = 0;   // 0 = none
+        double pickedMs = 0.0;
+    };
+
+    /// Is the pick still counted as the coat at `nowMs`?
+    [[nodiscard]] constexpr bool ApplyingLive(const Applying& a, double nowMs) noexcept
+    {
+        const double age = nowMs - a.pickedMs;
+        return a.poison != 0 && age >= 0.0 && age < kApplyingHoldMs;
+    }
+
+    /// The coat the weapon_poisoned filter reads: the weapon's own (`coat`
+    /// from TargetCoat), else a poison just picked while a hand holds a weapon
+    /// that takes one.
+    [[nodiscard]] constexpr std::uint32_t EffectiveCoat(std::uint32_t coat, const Hand& right, const Hand& left,
+                                                        const Applying& a, double nowMs) noexcept
+    {
+        if (coat != 0) return coat;
+        if (!TakesPoison(right) && !TakesPoison(left)) return 0;
+        return ApplyingLive(a, nowMs) ? a.poison : 0;
     }
 
     /// Drop this poison: the target weapon carries another one (`coat` from

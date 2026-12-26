@@ -85,3 +85,29 @@ TEST_CASE("weapon coat: the filter reason frees a combat key and is appended las
     CHECK(Filter::FreesCombatKey(Reason::weapon_poisoned));
     CHECK_FALSE(Filter::IsActiveBuff(Reason::weapon_poisoned));
 }
+
+TEST_CASE("weapon coat: a poison picked counts as the coat until the game puts it on (0.24.73)")
+{
+    const WC::Applying picked{ kVenom, 1000.0 };
+    // 2026-12-19 13:17:08.8: the wheel pick; the axe shows no coat yet
+    CHECK(WC::EffectiveCoat(0, Weapon(kSword), Empty(), picked, 1000.0) == kVenom);
+    CHECK(WC::EffectiveCoat(0, Weapon(kSword), Empty(), picked, 1000.0 + 1300.0) == kVenom);
+    // the other poisons are dropped meanwhile, the picked one kept
+    const auto coat = WC::EffectiveCoat(0, Weapon(kSword), Empty(), picked, 1500.0);
+    CHECK(WC::OtherThanCoat(kOilOfFrost, coat));
+    CHECK_FALSE(WC::OtherThanCoat(kVenom, coat));
+    // the hold runs out: a pick that never coats holds nothing back after it
+    CHECK(WC::EffectiveCoat(0, Weapon(kSword), Empty(), picked, 1000.0 + WC::kApplyingHoldMs) == 0);
+    CHECK_FALSE(WC::ApplyingLive(picked, 1000.0 + WC::kApplyingHoldMs));
+    CHECK(WC::ApplyingLive(picked, 1000.0 + WC::kApplyingHoldMs - 1.0));
+    CHECK_FALSE(WC::ApplyingLive(picked, 999.0));                       // a clock behind the pick
+    // the weapon's own coat wins: a second poison on a coated weapon only asks to replace it
+    CHECK(WC::EffectiveCoat(kOilOfFrost, Weapon(kSword, kOilOfFrost, 2), Empty(), picked, 1500.0) == kOilOfFrost);
+    // no weapon that takes poison in either hand: the game puts it nowhere
+    CHECK(WC::EffectiveCoat(0, Staff(), Empty(), picked, 1500.0) == 0);
+    CHECK(WC::EffectiveCoat(0, Empty(), Empty(), picked, 1500.0) == 0);
+    // the left hand's weapon takes it when the right holds none
+    CHECK(WC::EffectiveCoat(0, Empty(), Weapon(kDagger), picked, 1500.0) == kVenom);
+    // nothing picked
+    CHECK(WC::EffectiveCoat(0, Weapon(kSword), Empty(), WC::Applying{}, 1500.0) == 0);
+}

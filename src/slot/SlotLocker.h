@@ -240,6 +240,9 @@ namespace Huginn::Slot
             /// showing it takes any challenger past the wanted clock
             /// (core/CombatUpsert.h). Empty = nothing is.
             std::function<bool(RE::FormID formID, uint16_t uniqueID)> needCovered;
+            /// 0.24.73: the filter reason that freed such a key, for the
+            /// upsert's log line (needCovered's item); empty = unknown.
+            std::function<std::string_view(RE::FormID formID, uint16_t uniqueID)> freedBy;
             /// Key i has an active Remembrance hold of its own, or shows one.
             std::array<bool, MAX_SLOTS_PER_PAGE> remembranceHoldOnKey{};
             /// 0.24.29: the page this run's ranking alone builds (no hold,

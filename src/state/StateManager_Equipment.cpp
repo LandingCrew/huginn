@@ -17,6 +17,21 @@
 
 namespace Huginn::State
 {
+   namespace
+   {
+      double SteadyNowMs() noexcept
+      {
+         return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
+      }
+   }
+
+   void StateManager::NotePoisonPicked(RE::FormID formID) noexcept
+   {
+      std::lock_guard lock(m_poisonPickedMutex);
+      m_poisonPicked = formID;
+      m_poisonPickedMs = SteadyNowMs();
+   }
+
    bool StateManager::PollPlayerEquipment()
    {
       Huginn_ZONE_NAMED("PollPlayerEquipment");
@@ -41,6 +56,7 @@ namespace Huginn::State
       m_playerState.hasTorchEquipped = false;
       m_playerState.equippedTorchFormID = 0;
       m_playerState.weaponCoat = 0;
+      m_weaponCoatApplying = false;
       return false;
       }
 
@@ -168,6 +184,7 @@ namespace Huginn::State
       // is read from the hand's worn stack (Util::WornPoison), only for a
       // weapon that takes poison; the left one only when the right takes none.
       RE::FormID newWeaponCoat = 0;
+      bool coatApplying = false;   // 0.24.73: the coat is a poison just picked, not on the weapon yet
       {
       const auto handOf = [player](RE::TESForm* obj, bool left, bool readCoat) {
         Core::WeaponCoat::Hand h;
@@ -185,6 +202,18 @@ namespace Huginn::State
       const auto coatRight = handOf(rightHand, false, true);
       const auto coatLeft = handOf(leftHand, true, !Core::WeaponCoat::TakesPoison(coatRight));
       newWeaponCoat = Core::WeaponCoat::TargetCoat(coatRight, coatLeft);
+      // 0.24.73: a poison picked and not on the weapon yet counts as its coat
+      // (core/WeaponCoat.h EffectiveCoat); forgotten once the weapon shows a
+      // coat or the hold runs out.
+      {
+         std::lock_guard pickLock(m_poisonPickedMutex);
+         const Core::WeaponCoat::Applying picked{ m_poisonPicked, m_poisonPickedMs };
+         const double nowMs = SteadyNowMs();
+         const auto effective = Core::WeaponCoat::EffectiveCoat(newWeaponCoat, coatRight, coatLeft, picked, nowMs);
+         coatApplying = newWeaponCoat == 0 && effective != 0;
+         if (newWeaponCoat != 0 || !Core::WeaponCoat::ApplyingLive(picked, nowMs)) m_poisonPicked = 0;
+         newWeaponCoat = effective;
+      }
       }
 
       // Weapon charge via Actor Values (v0.12.x: replaces unreliable ExtraCharge traversal)
@@ -310,15 +339,22 @@ namespace Huginn::State
       bool returnChanged = false;
       bool coatChanged = false;
       RE::FormID prevWeaponCoat = 0;
+      bool prevCoatApplying = false;
       {
       std::unique_lock lock(m_playerMutex);
       bool changed = false;
 
-      if (m_playerState.weaponCoat != newWeaponCoat) {
+      if (m_playerState.weaponCoat != newWeaponCoat || m_weaponCoatApplying != coatApplying) {
         prevWeaponCoat = m_playerState.weaponCoat;
+        prevCoatApplying = m_weaponCoatApplying;
+        // The same poison going on: not a change the filter sees, only the log's.
+        coatChanged = m_playerState.weaponCoat != newWeaponCoat;
+        changed = changed || coatChanged;
         m_playerState.weaponCoat = newWeaponCoat;
-        coatChanged = true;
-        changed = true;
+        m_weaponCoatApplying = coatApplying;
+        if (!coatChanged) {
+           logger::debug("[StateManager] Weapon coat {:08X} now on the weapon"sv, newWeaponCoat);
+        }
       }
 
       if (m_playerState.hasEnchantedWeapon != newHasEnchantedWeapon) {
@@ -449,13 +485,13 @@ namespace Huginn::State
       // its charges run out, a weapon with another coat drawn).
       if (coatChanged) {
       m_weaponCoatChanged.store(true, std::memory_order_release);
-      const auto nameOf = [](RE::FormID id) -> std::string {
+      const auto nameOf = [](RE::FormID id, bool applying) -> std::string {
         if (!id) return "none";
         const auto* form = RE::TESForm::LookupByID(id);
-        return std::format("{:08X} '{}'", id, form ? form->GetName() : "?");
+        return std::format("{:08X} '{}'{}", id, form ? form->GetName() : "?", applying ? " (picked, going on)" : "");
       };
-      logger::info("[StateManager] Weapon coat: {} -> {} (other poisons {})"sv, nameOf(prevWeaponCoat),
-         nameOf(newWeaponCoat), newWeaponCoat ? "filtered: weapon_poisoned" : "offered");
+      logger::info("[StateManager] Weapon coat: {} -> {} (other poisons {})"sv, nameOf(prevWeaponCoat, prevCoatApplying),
+         nameOf(newWeaponCoat, coatApplying), newWeaponCoat ? "filtered: weapon_poisoned" : "offered");
       }
 
       return returnChanged;  // Stage 3b: Return change detection flag

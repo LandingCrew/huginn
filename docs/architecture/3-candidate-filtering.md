@@ -196,6 +196,14 @@ one pipeline run, as the ammo count does, and logs one
 `[StateManager] Weapon coat:` line. It runs with the active-buff filters
 (`bFilterActiveBuffs`), is counted with them, and frees a combat-locked key
 (`FreesCombatKey`). There is no refresh window: charges, not time, end a coat.
+Since 0.24.73 a poison picked from a key or the wheel counts as the coat until
+the game shows it on the weapon, for 3 s at most (`WeaponCoat::EffectiveCoat`,
+`StateManager::NotePoisonPicked` from the selection tracker): the game took
+1.3 s to coat the axe after a wheel pick, and a combat upsert put another
+poison on a key in between (2026-12-19 13:17:09). The log line reads
+`(picked, going on)` for such a coat. A combat upsert onto a key a filter
+freed names that filter (`freed by weapon_poisoned`), where it read "its need
+is covered" for every one of them.
 
 `ActorBuffs::refreshDue` tracks the refresh blocks and participates in the
 inner skip signature. This does not guarantee that every change to a buff or

@@ -171,7 +171,8 @@ off, offered back). `SkillGearTests.cpp`.
 
 The weapon's coat (0.24.71): `WeaponCoat.h` (the weapon a poison goes on, its
 coat, and the weapon_poisoned filter's rule: every other poison dropped while
-it has charges, its own kept for the reapply). `WeaponCoatTests.cpp`.
+it has charges, its own kept for the reapply; 0.24.73: a poison just picked
+counts as the coat for up to 3 s, `EffectiveCoat`). `WeaponCoatTests.cpp`.
 
 The effect catalog's late entries (0.23.41): `LateCatalog.h` (which held forms
 the catalog maps after its build -- player-made potions, spells no tome

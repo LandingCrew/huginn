@@ -92,6 +92,12 @@ namespace Huginn::State
       logger::info("[StateManager] ResetTrackingState() - clearing accumulated state for save load"sv);
       std::lock_guard pollLock(m_pollMutex);  // not mid-poll on the tick's thread
 
+      // 0.24.73: a poison picked in the last save is not this one's coat
+      {
+         std::lock_guard pickLock(m_poisonPickedMutex);
+         m_poisonPicked = 0;
+      }
+
       // --- Health/Stamina/Magicka tracking state ---
       {
          std::unique_lock lock(m_trackingMutex);
